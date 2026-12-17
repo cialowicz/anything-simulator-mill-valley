@@ -8,6 +8,8 @@
 
 ## Completed
 
+- [Grandma Dot’s speedboat trip](specs/71-grandma-dots-speedboat-trip.md) — Carry sugar to Tiburon, slalom across Raccoon Strait with the cookie tin and chase Dot and Ruth’s 1968 record from Angel Island to Horseshoe Cove. [See the route](docs/speedboat/dots-route.svg).
+
 - [Formula contact and practice ghost](specs/70-formula-contact-and-ghost.md) — Defend your line against AI and LAN drivers, then chase your fastest clean practice lap at Lagunitas Ridge.
 
 - [Lagunitas Ridge access and Fairfax–Bolinas arch](specs/66-race-access.md) — [Follow the new routes](docs/formula-racing/access-plan.svg) to drive a transporter to the garage apron or walk from the tents to the stands across two footbridges.
@@ -205,7 +207,7 @@
 - [A stronger water cannon](specs/42-jobs.md#fires) — The fire engine's stream reaches about 100 m (twice as far), wets a wider patch and cools fires faster, as a thicker spray that arcs over low things and takes effect when it lands.
 - [Shooting while riding](specs/18-weapons.md#while-riding) — The pistol fires one-handed from bicycles, motorcycles and horses: the view moves over your shoulder, you aim up to 150° round, the other hand stays on the bars or reins, and friends see it.
 - [Outdoors and seasonal activities](specs/69-outdoors-and-seasons.md) — Find nine outings under **Activities → Outdoors**, including sailing at Sausalito Yacht Club. Activities and Stories show every season and switch when you launch. Only the host can change a shared season.
-- [Speedboat challenges](specs/47-speedboat-challenges.md) — Find Grandma Dot under **Activities → Racing & time trials**. Deliver powdered sugar to her dock in Tiburon without spilling it, then race her slalom and Golden Gate dash for medals.
+- [Speedboat challenges](specs/47-speedboat-challenges.md) — Find Grandma Dot under **Activities → Racing & time trials**. Deliver powdered sugar to her dock in Tiburon without spilling it, then race the Cookie Tin Slalom and Golden Gate Dash for medals.
 - [Mesozoic Mountain, after the first playtest](specs/45-mesozoic-mountain.md#pteranodons) — Recorded dinosaur calls; rarer pteranodons that circle and shriek before diving and flee when shot; pens moved off every road and trail, and every dinosaur loose while the power is out.
 - [Mesozoic Mountain, after the second playtest](specs/45-mesozoic-mountain.md#the-people) — A founder, a scientist, a hiker and a security officer who talk you through it; roadside exhibits, lamps that die with the power and a gathering storm; a T. rex car chase; raptors that hunt as a pack; nothing attacks from far below; and every vehicle lists who's aboard. Jamie and Officer Brooks climb in when you stop beside them, and the tour's objective says to pick them up. The storm brings a mist again, raptors come to the generator in rounds and keep coming back, and the round-up points at the right pen's fence, with flares thrown from the car.
 - [Mesozoic Mountain's storm builds](specs/45-mesozoic-mountain.md#how-fierce) — Faint lightning far out over the bay as the tour sets off, nearer, brighter and more often at each stop; the storm breaks with a bolt beside Stegosaur Ridge that cuts the power, and is fiercest at the generator, its mist closing in to 150 m on every graphics setting.

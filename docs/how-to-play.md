@@ -496,13 +496,17 @@ In multiplayer, only the host can switch seasons. The host confirms the change f
 
 Choose **Activities → Racing & time trials → Speedboat races and sugar run · Grandma Dot → Go** to reach the dock.
 
-**Grandma Dot** stands at the end of the dock at the **Corinthian Yacht Club** in Tiburon, and she's out of powdered sugar for her famous cookies. Talk to her with **E**, pick a run, and you're at the helm of the speedboat off Richardson Bay Marina. Pass between each pair of buoys, follow the gold beacon, and press **R** to start again or **X** to give up. Medals at 50, 70 and 90 points.
+**Grandma Dot** waits at the end of the **Corinthian Yacht Club** dock in Tiburon. Talk with **E** or **Use**. Pick any open leg, or play the [whole trip](speedboat/dots-route.svg) in order. Each starts in the speedboat facing the first gate. Gold marks the next gate and orange previews the following turn.
 
 | Challenge | What to do |
 | --- | --- |
-| **Grandma's Sugar Run** | Take the sugar round Belvedere to her dock, about 6 km, and pull up gently beside it. Hard turns, slams and knocks spill it, and only what gets there counts, along with your time. |
-| **Dot's Slalom** | Her race course from the summer of '68: 10 gates weaving across the upper bay. Ease off for the turns. |
-| **Golden Gate Dash** | Her record run: 7 gates down past the Sausalito waterfront to Horseshoe Cove, flat out. |
+| **Grandma's Sugar Run** | From Richardson Bay Marina, take three sacks around Belvedere to Dot in Tiburon. The five gates are guides. When **Ease off** appears, straighten out before sugar spills. Stop inside the buoy circle. |
+| **Cookie Tin Slalom** | Bring Dot’s cookies across Raccoon Strait to her sister Ruth on Angel Island. Weave through eight gates, then stop in the circle at Ayala Cove. The tin is strapped down, so take those turns as hard as you dare. Gate 8 is required. |
+| **Golden Gate Dash** | Start at Ayala Cove and chase the lavender boat to Horseshoe Cove. Compare your time with the sisters’ at gates 3 and 5. Pass all seven gates in under **2:42.0** to get your name on the tin. Cross the last gate at speed. |
+
+After delivering sugar or cookies, press **Y** or tap **Next leg** within 30 seconds. Choose **Stay here** to keep cruising. **Delete** or **Retry** restarts the same leg during a run or for 30 seconds afterward. **R** rights a capsized boat. **X** quits.
+
+Sugar delivered or gates passed earn up to 60 points, and time earns up to 40. Medals start at 50, 70 and 90 points. The dash record is independent of medals. In winter Dot offers only routes on open water.
 
 ## The police
 

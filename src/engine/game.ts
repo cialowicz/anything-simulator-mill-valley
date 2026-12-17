@@ -524,7 +524,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   });
   world.gripAt = (x, z) => story.gripAt(x, z);
   // Activities: time trials, Biscuit, pizza deliveries and photo spots, alongside the story.
-  const activities = new Activities(activitySpots, { storage, route: (a, b) => findRoute(world, a, b, 'drive')?.length ?? null });
+  const activities = new Activities(activitySpots, { storage, playerName: () => hero.name, route: (a, b) => findRoute(world, a, b, 'drive')?.length ?? null });
   // Read when asked, so set once rather than a new closure every frame.
   activities.clutch = () => story.lastClutch;
   activities.frozen = (x, z) => world.ice?.frozen(x, z) ?? false;
@@ -877,6 +877,16 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   extraKeys.KeyR = () => {
     if (!game.paused && !game.rightBoat()) game.rightCar();
   };
+  extraKeys.KeyY = () => {
+    const next = activities.nextLeg;
+    if (game.paused || !next || game.mode !== next.vehicle) return;
+    pauseFor(() => dialogue.showLines(giverNames.dot, [{
+      text: activities.tripBriefing(next),
+      choices: [{ label: "Let's go!", next: 1 }, { label: 'Stay here', next: -1 }],
+    }], agreed => {
+      if (agreed) activities.continueTrip(game, next);
+    }));
+  };
   hud.retry = () => !activities.running && activities.canRetry(game);
   // A flight challenge's results card, while it shows (specs/43-flight-challenges.md#scoring).
   const showCard = challengeCard(activities, () => dipsea.day.card());
@@ -954,6 +964,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   const touchControls = new TouchControls(game, controls, {
     lobby: () => lobby.client?.status === 'open',
     usable: () => document.getElementById('prompt')!.textContent!.startsWith('Use ·'),
+    nextLeg: () => !!activities.nextLeg,
     retry: () => !!formula.running() || dipsea.day.canRetry() || activities.canRetry(game),
     drop: () => activities.canDrop(game) || autumn.canDropC130Pumpkin(),
     // At the chunkin' cannon, Fire rather than Punch (specs/52-autumn.md).

@@ -533,7 +533,7 @@ A new test checks that summer decodes exactly the sounds it does today and that 
 | [Animals](15-animals.md) | Deer, coyotes and lions slow to 70% in snow deeper than 30 cm. Deer tracks show in the snow. |
 | [Horses](44-horses.md) | 70% speed in snow deeper than 30 cm, and won't step onto ice. |
 | [Water](20-water.md), [watercraft](40-watercraft.md) | Ice over most of Richardson Bay and the creeks. Boats bump off the ice. A channel and leads keep every dock reachable. Swimming in open water is unchanged. |
-| [Speedboat challenges](47-speedboat-challenges.md) | Every ring and gate must sit in open water in winter. Any course that can't is unavailable in winter (`Activities.frozen`), and with none left Grandma Dot says the cove's iced in. |
+| [Speedboat challenges](47-speedboat-challenges.md) | Each launch, gate and handoff must sit in open water in winter. The slalom and dash remain open when upper Richardson Bay freezes. Any course that can't is unavailable in winter (`Activities.frozen`), and with none left Grandma Dot says the cove's iced in. |
 | [Seaplane tours](42-jobs.md), [seaplane base](40-watercraft.md) | The base's lead stays open. Every tour's landing spot is in open water. |
 | [Brush fires](42-jobs.md) | None in winter. Chief Ruiz says the hills are too wet to burn. |
 | [Flight challenges](43-flight-challenges.md) | Unchanged. Thermals are 70% as strong. The landing targets sit under snow but stay flat and open. |

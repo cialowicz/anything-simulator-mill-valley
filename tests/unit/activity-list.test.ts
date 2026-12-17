@@ -195,6 +195,8 @@ describe('the statuses', () => {
     p.trials[map.trials[1].id] = { best: 400, medal: null };
     p.challenges[map.courses.find((c) => c.craft === 'glider')!.id] = { best: 80, medal: 'silver' };
     p.challenges[map.courses.find((c) => c.craft === 'gyro')!.id] = { best: 5, medal: null };
+    p.dashRecord = { name: 'Sam', time: 161.9 };
+    expect(row('dot').status()).toBe('0 of 3 medals · Dash 2:41.9');
     p.photos.push(map.photos[0].id);
     p.pizzas.delivered = 1;
     p.taxi.runs = 3;

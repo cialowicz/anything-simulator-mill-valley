@@ -1354,6 +1354,32 @@ body.sky-by-host #menu .by-host {
   max-width: 44vw;
   font-weight: 700;
 }
+/* Leave the gate arrow a clear lane between the speedboat's two instruments. */
+@media (min-width: 760px) and (max-width: 1200px) {
+  body:not(.touch-play) #hud:has(#direction:not([hidden])) .mission:has(.boating) {
+    box-sizing: border-box;
+    max-width: calc(50vw - 8rem);
+    font-size: 0.86rem;
+  }
+  body:not(.touch-play) .mission:has(.boating) strong {
+    font-size: 1rem;
+  }
+  body:not(.touch-play) #hud:has(.boating) #direction {
+    max-width: min(13.5rem, calc(100vw - 41rem));
+    font-size: 0.83rem;
+    gap: 0.32rem;
+  }
+  body:not(.touch-play) #hud:has(.boating) #prompt {
+    max-width: calc(100vw - 29rem);
+    text-wrap: balance;
+  }
+}
+@media (min-width: 760px) and (max-width: 875px) {
+  /* Gate name and bearing are in the objective beside the arrow. */
+  body:not(.touch-play) #hud:has(.boating) #direction:has(.distance:not(:empty)) .text {
+    display: none;
+  }
+}
 #direction .arrow {
   font-size: 1.6rem;
   line-height: 1;
@@ -3001,6 +3027,7 @@ body.touch-play {
   right: calc(var(--right) + 6.4rem);
   bottom: var(--bottom);
 }
+#touch .tb-next-leg,
 #touch .tb-fire,
 #touch .tb-horn {
   right: var(--right);
@@ -3279,6 +3306,38 @@ body.touch-play #speech {
     left: auto;
     right: 1.4rem;
     transform: none;
+  }
+}
+#challenge-card.voyage {
+  width: min(23rem, calc(100vw - 2rem));
+  text-align: center;
+}
+#challenge-card .tin-lid {
+  background: #fff1c9;
+  color: #18396a;
+  border: 0.24rem double #245a99;
+  outline: 2px solid #dea857;
+  border-radius: 1.25rem;
+  padding: 0.25rem 1.1rem;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  font: bold 1em/1.25 "Bradley Hand", "Segoe Print", cursive;
+  text-shadow: none;
+  margin-block: 0.2rem;
+}
+#challenge-card .dot-line {
+  font-size: 0.94em;
+  line-height: 1.3;
+}
+@media (max-height: 540px) {
+  #challenge-card.voyage {
+    top: 30%;
+    font-size: 0.8rem;
+    gap: 0.15rem;
+    padding: 0.45rem 0.8rem;
+  }
+  #challenge-card.voyage .total {
+    font-size: 1.1rem;
   }
 }
 #challenge-card .parts {
@@ -3571,7 +3630,7 @@ body.touch-play :is(#scoreboard, #dipsea) {
   #touch .tb-use {
     right: calc(var(--right) + 5.05rem);
   }
-  #touch :is(.tb-fire, .tb-horn) {
+  #touch :is(.tb-next-leg, .tb-fire, .tb-horn) {
     bottom: calc(var(--bottom) + 5.05rem);
     width: 3.9rem;
     height: 3.9rem;

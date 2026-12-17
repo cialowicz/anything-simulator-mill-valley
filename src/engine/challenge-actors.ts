@@ -2,15 +2,17 @@
 // rings (the next two bright), red balloons, the bullseye target with a windsock, and each
 // thermal as a tall column of pale motes spiraling up. A speedboat challenge's buoy gates and
 // finish ride on the water, and its sacks of sugar in the boat (specs/47-speedboat-challenges.md).
-import { Entity, type AppBase, type Mesh } from 'playcanvas';
+import { BLEND_NORMAL, Entity, StandardMaterial, type AppBase, type Mesh } from 'playcanvas';
 import { MeshData, type Vec3 } from '../world/lowpoly';
 import { drapePolygon, type DrapePoint } from '../world/drape';
 import type { MillValley, Terrain } from '../world/map';
-import { propModel } from '../world/models';
+import { pacePose } from '../gameplay/dot';
+import { specs, type BoatSpec } from '../gameplay/vehicles';
+import { boatModel, propModel } from '../world/models';
 import type { Activities } from '../gameplay/activities';
 import { airRules } from '../gameplay/air';
 import type { Course } from '../gameplay/challenges';
-import { glowMaterial, haloMaterial, meshEntity, toMesh } from './meshes';
+import { glowMaterial, haloMaterial, lowPolyMaterial, meshEntity, toMesh } from './meshes';
 import { roadSurfaceMaterial } from './world-render';
 
 /** A hoop standing up, its hole `radius` across, facing along -z. */
@@ -105,6 +107,24 @@ function sackModel() {
   return m;
 }
 
+/** Blue enamel, rolled brass rim, flower on the lid and two canvas straps. */
+function tinModel() {
+  const m = new MeshData();
+  m.cylinder([0, 0, 0], [0, 0.25, 0], 0.32, 0.32, 24, 0x1956ad);
+  m.cylinder([0, 0.21, 0], [0, 0.27, 0], 0.335, 0.335, 24, 0xf3c575);
+  m.cylinder([0, 0.27, 0], [0, 0.29, 0], 0.31, 0.31, 24, 0x3078cb);
+  for (let i = 0; i < 8; i++) {
+    const a = i * Math.PI / 4;
+    m.blob(0.09 * Math.cos(a), 0.29, 0.09 * Math.sin(a), 0.04, 0.01, 0.04, 0xfff3db, 4);
+  }
+  m.blob(0, 0.29, 0, 0.05, 0.01, 0.05, 0xeeb34b, 5);
+  for (const side of [-0.18, 0.18]) {
+    m.box(side, 0.3, 0, 0.06, 0.018, 0.6, 0x73462e);
+    for (const z of [-0.29, 0.29]) m.box(side, 0.07, z, 0.06, 0.46, 0.02, 0x73462e);
+  }
+  return m;
+}
+
 /** Where the sacks sit, on the speedboat's bench behind the two seats (the model's frame). */
 const sackSpots: readonly Vec3[] = [
   [-0.48, 0.9, 2.02],
@@ -125,8 +145,11 @@ export class ChallengeRenderer {
     /** Buoys riding the water, and the sacks in the boat. */
     floats: Entity[];
     sacks: Entity[];
+    tin?: Entity;
+    pace?: Entity;
   } | null = null;
   private time = 0;
+  private lavender?: StandardMaterial;
 
   constructor(
     private readonly app: AppBase,
@@ -227,13 +250,31 @@ export class ChallengeRenderer {
       }
     });
     const sacks = course.parts.sugar ? sackSpots.map(() => meshEntity(device, 'Sugar sack', this.mesh('sack', sackModel))) : [];
-    this.shown = { course, rings, balloons, target, sock, motes, floats, sacks };
+    const tin = course.id === 'slalom' ? meshEntity(device, 'Cookie tin', this.mesh('tin', tinModel)) : undefined;
+    let pace: Entity | undefined;
+    if (course.id === 'goldenGate') {
+      if (!this.lavender) {
+        const m = lowPolyMaterial().clone() as StandardMaterial;
+        this.lavender = m;
+        m.emissive.set(0.38, 0.22, 0.72);
+        m.blendType = BLEND_NORMAL;
+        m.opacity = 0.52;
+        m.depthWrite = false;
+        m.update();
+      }
+      const hull = this.mesh('pace', () => boatModel({ ...(specs.speedboat as BoatSpec), paint: 0x9764e8, trim: 0xe4d8ff }).body);
+      pace = add(meshEntity(device, 'Dot and Ruth', hull, { castShadows: false, receiveShadows: false, material: this.lavender }));
+      // Bay waves is a transparent grid centered on the camera. Blend after
+      // that grid, still depth-testing against its surface and solid boats.
+      pace.render!.meshInstances[0].calculateSortDistance = () => -1000;
+    }
+    this.shown = { course, rings, balloons, target, sock, motes, floats, sacks, tin, pace };
   }
 
   private clear() {
     const s = this.shown;
     if (!s) return;
-    for (const e of [...s.rings, ...s.balloons, ...s.motes.map((m) => m.e), ...s.sacks, s.target, s.sock]) e?.destroy();
+    for (const e of [...s.rings, ...s.balloons, ...s.motes.map((m) => m.e), ...s.sacks, s.target, s.sock, s.tin, s.pace]) e?.destroy();
     this.shown = null;
   }
 
@@ -268,6 +309,20 @@ export class ChallengeRenderer {
         const p = b.getPosition();
         if (Math.hypot(p.x - camera.x, p.z - camera.z) < 800) b.setPosition(p.x, surface(p.x, p.z), p.z);
       }
+    if (s.tin && boat && s.tin.parent !== boat) {
+      boat.addChild(s.tin);
+      s.tin.setLocalPosition(...sackSpots[1]);
+    }
+    if (s.pace) {
+      const pose = pacePose(course, run.clock);
+      s.pace.enabled = !!pose;
+      if (pose) {
+        const water = surface?.(pose.x, pose.z) ?? this.world.waterLevel;
+        const planing = Math.min(1, run.clock / 12);
+        s.pace.setPosition(pose.x, water - 0.5 + planing * 0.2, pose.z);
+        s.pace.setEulerAngles(4 * planing, pose.yaw * 180 / Math.PI, pose.bank * 180 / Math.PI);
+      }
+    }
     // The sacks ride in the boat, slumping lower as the sugar goes.
     s.sacks.forEach((e, i) => {
       if (boat && e.parent !== boat) {

@@ -39,6 +39,8 @@ export interface Course {
   level: 1 | 2 | 3;
   /** What the instructor says about it. */
   briefing: string;
+  /** Endpoints shown on Dot's route cards and the water. */
+  voyage?: { from: string; to: string };
   /** Where it starts: on the ground, stopped, or with `y` in the air, flying level at `speed` m/s. */
   start: { x: number; z: number; yaw: number; y?: number; speed?: number };
   rings: Ring[];
@@ -183,6 +185,11 @@ export class ChallengeRun {
   /** The velocity last step, and the boat's acceleration smoothed. */
   private moving: Point3 | null = null;
   private jolt = { x: 0, y: 0, z: 0 };
+  get sugarWarning() {
+    const acceleration = Math.hypot(this.jolt.x, this.jolt.y, this.jolt.z);
+    return acceleration > sugarRules.limit ? 'Spilling' : acceleration >= 5 ? 'Ease off' : '';
+  }
+
   /** Seconds in the air since last on the ground. */
   private aloft = 0;
   private flown = false;
@@ -233,7 +240,7 @@ export class ChallengeRun {
     }
     if (c.parts.sugar && s.velocity && dt > 0) this.shake(dt, s.velocity);
     const t = c.target;
-    if (t) {
+    if (t && (c.id !== 'slalom' || this.next === c.rings.length)) {
       if (Math.hypot(s.to.x - t.x, s.to.z - t.z) <= t.radius && s.speed < challengeRules.boatStopped) return this.end('delivered');
     } else if (this.next >= c.rings.length) return this.end('finished');
     if (this.clock > 2 * c.par + challengeRules.overtime) return this.end('time');
@@ -602,78 +609,46 @@ function jetpackCourses(world: MillValley): Course[] {
   return [runwayRings, bayBalloons, ridgeHop];
 }
 
-/** Where the speedboat challenges start from, and where Grandma's dock ends. */
-export interface BoatRun {
-  /** The speedboat's vehicle id. */
+/** Dot's 1968 trip (specs/71-grandma-dots-speedboat-trip.md). */
+export function boatCourses(world: MillValley, boat: {
   vehicle: string;
-  /** The end of Grandma's dock, and the way it points out over the water (a unit vector). */
   dock: { x: number; z: number; ux: number; uz: number };
-}
-
-/**
- * Grandma Dot's three speedboat challenges (specs/47-speedboat-challenges.md#the-challenges),
- * from the water off Richardson Bay Marina: the sugar run round Belvedere to her dock, her
- * slalom across the upper bay, and her dash down the Sausalito waterfront to Horseshoe Cove.
- */
-export function boatCourses(world: MillValley, boat: BoatRun): Course[] {
-  const r = challengeRules;
+  ayala?: { x: number; z: number };
+}): Course[] {
   const at = (x: number, z: number): Point3 => ({ x, y: world.waterLevel, z });
-  // Off the marina's dock, in open water, facing down the bay (east).
-  const start = { x: 3790, z: 3285, yaw: yawFor(90) };
-  const gates = (points: Point3[], after: { x: number; z: number }) => ringsThrough(points, start, after, r.gate);
-  const course = { craft: 'speedboat' as const, vehicle: boat.vehicle, start, balloons: [], air: { thermals: [] } };
-
-  const door = { ...at(boat.dock.x + boat.dock.ux * 15, boat.dock.z + boat.dock.uz * 15), radius: r.dock };
-  const round = [at(4500, 3450), at(5600, 4300), at(6600, 4950), at(7900, 5150), at(8200, 4550)];
+  const route = (x: number, z: number, gates: Point3[], after: Point3, from: string, to: string) => {
+    const start = { x, z, yaw: Math.atan2(x - gates[0].x, z - gates[0].z) };
+    return {
+      craft: 'speedboat' as const, vehicle: boat.vehicle, start, voyage: { from, to },
+      rings: ringsThrough(gates, start, after, challengeRules.gate), balloons: [], air: { thermals: [] },
+    };
+  };
+  const { dock, ayala } = boat;
+  const door = { ...at(dock.x + dock.ux * 15, dock.z + dock.uz * 15), radius: challengeRules.dock };
+  const tiburon = 'Corinthian Yacht Club';
+  const cove = 'Ayala Cove';
+  const parts = { rings: 60, balloons: 0, climb: 0, time: 40, landing: 0 };
   const sugarRun: Course = {
-    ...course,
-    id: 'sugarRun',
-    name: "Grandma's Sugar Run",
-    level: 1,
-    briefing: "The sugar's aboard at the marina. Bring it round Belvedere to my dock and pull up gently. Easy on the turns, dear: knock it about and it spills!",
-    rings: gates(round, door),
-    target: door,
-    parts: { rings: 0, balloons: 0, climb: 0, time: 40, landing: 0, sugar: 60 },
-    par: Math.round(lengthOf([start, ...round, door]) / 30 + 20),
+    ...route(3790, 3285, [at(4500, 3450), at(5600, 4300), at(6600, 4950), at(7900, 5150), at(8200, 4550)], door, 'Richardson Bay Marina', tiburon),
+    id: 'sugarRun', name: "Grandma's Sugar Run", level: 1, par: 218,
+    briefing: "I need three sacks of powdered sugar. Two for the cookies and one because I’ve seen you drive. Take the wide turn around Belvedere and stop by my dock in Tiburon. The gates are guides. Save the sugar!",
+    target: door, parts: { ...parts, rings: 0, sugar: 60 },
   };
-
-  // Ten gates along a line east-south-east over the upper bay, 40 m to either side of it in turn.
-  // (Deep water: there's a shoal to the north.)
-  const from = { x: 4150, z: 3520 },
-    to = { x: 5850, z: 4080 };
-  const length = Math.hypot(to.x - from.x, to.z - from.z);
-  const u = { x: (to.x - from.x) / length, z: (to.z - from.z) / length };
-  const weave = Array.from({ length: 10 }, (_, i) => {
-    const along = 180 * i + 150,
-      side = i % 2 ? -40 : 40;
-    return at(from.x + u.x * along - u.z * side, from.z + u.z * along + u.x * side);
-  });
-  // Its start line is out in the channel, the first gate straight ahead of it.
-  const line = { x: from.x - u.x * 120, z: from.z - u.z * 120, yaw: yawFor((Math.atan2(u.x, -u.z) * 180) / Math.PI) };
+  if (!ayala) return [sugarRun];
+  const handoff = { ...at(ayala.x - 36, ayala.z + 12), radius: challengeRules.dock };
   const slalom: Course = {
-    ...course,
-    start: line,
-    id: 'slalom',
-    name: "Dot's Slalom",
-    level: 2,
-    briefing: 'My old race course from the summer of sixty-eight: ten gates weaving across the bay. Pass between every pair of buoys, and be quick about it.',
-    rings: ringsThrough(weave, line, at(to.x + u.x * 200, to.z + u.z * 200), r.gate),
-    parts: { rings: 60, balloons: 0, climb: 0, time: 40, landing: 0 },
-    par: Math.round(lengthOf([line, ...weave]) / 28 + 12),
+    ...route(8040, 4060, [at(8260, 4050), at(8480, 3930), at(8720, 4010), at(8920, 3880), at(9130, 3940), at(9300, 3830), at(9510, 3890), at(9760, 3990)], handoff, tiburon, cove),
+    id: 'slalom', name: 'Cookie Tin Slalom', level: 2, par: 105,
+    briefing: "My sister Ruth used to call the turns. I’d steer, she’d shout, and somehow the cookies always made it. Take her this tin across Raccoon Strait. Eight gates, then stop by the dock on Angel Island. Don’t miss gate 8!",
+    target: handoff, parts,
   };
-
-  const south = [at(4500, 3450), at(5600, 4300), at(6500, 5100), at(6750, 6000), at(6800, 7000), at(6900, 7900), at(6850, 8500)];
-  const goldenGate: Course = {
-    ...course,
-    id: 'goldenGate',
-    name: 'Golden Gate Dash',
-    level: 3,
-    briefing: "My record run, down past the Sausalito waterfront to Horseshoe Cove. Seven gates and no dawdling. Nobody's beaten my time in fifty years.",
-    rings: gates(south, at(6800, 9100)),
-    parts: { rings: 60, balloons: 0, climb: 0, time: 40, landing: 0 },
-    par: Math.round(lengthOf([start, ...south]) / 38 + 10),
+  const dash: Course = {
+    ...route(9840, 4150, [at(9540, 4070), at(9090, 4340), at(8550, 5080), at(7770, 5590), at(6980, 6220), at(6930, 7620), at(6840, 8510)], at(6810, 8810), cove, 'Horseshoe Cove'),
+    id: 'goldenGate', name: 'Golden Gate Dash', level: 3, par: 170,
+    briefing: "All right, my sister Ruth drove the last mile. I was holding the cookies. Chase our lavender boat down the waterfront. All seven gates to beat our 1968 record!",
+    parts,
   };
-  return [sugarRun, slalom, goldenGate];
+  return [sugarRun, slalom, dash];
 }
 
 /** A point on the ground. */

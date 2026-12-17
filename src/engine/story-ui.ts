@@ -83,6 +83,7 @@ export class DialoguePanel {
   }
 
   private go(index: number) {
+    if (index === -1) return this.close();
     if (index >= this.lines.length) {
       this.completed = this.index === this.lines.length - 1;
       this.endedAt = this.index;

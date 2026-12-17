@@ -243,6 +243,7 @@ export interface TouchSituation {
   capsized?: boolean;
   /** A time trial R would race again (specs/24-activities.md). */
   retry?: boolean;
+  nextLeg?: boolean;
   /** Flying the Cal Fire tanker: its primary action drops retardant (specs/27-cargo-plane.md#retardant). */
   retardant?: boolean;
   /** A crate can go out the C-130's open ramp now (specs/42-jobs.md#cargo-drops). */
@@ -282,7 +283,7 @@ export interface TouchSituation {
 export type Press = 'hold' | 'tap' | 'toggle';
 
 export interface TouchButton {
-  id: 'jump' | 'use' | 'fire' | 'aim' | 'reload' | 'weapon' | 'dive' | 'horn' | 'retry' | 'car' | 'actions';
+  id: 'jump' | 'use' | 'fire' | 'aim' | 'reload' | 'weapon' | 'dive' | 'horn' | 'next-leg' | 'retry' | 'car' | 'actions';
   label: string;
   key?: string;
   press?: Press;
@@ -398,6 +399,7 @@ export function touchButtons(s: TouchSituation): TouchButton[] {
     if (s.capsized) list.push({ id: 'retry', label: 'Upright', key: 'KeyR', press: 'tap' });
     // A speedboat challenge to race again (specs/47-speedboat-challenges.md).
     else if (s.retry) list.push(retry);
+    if (s.nextLeg && !s.capsized) list.push({ id: 'next-leg', label: 'Next leg', key: 'KeyY', press: 'tap' });
   } else if (s.mode === 'car') {
     if (s.mounted) list.push({ id: 'fire', label: 'Fire', key: 'Mouse0', press: 'hold' });
     else if (!s.oneHanded || !s.weapon) list.push({ id: 'horn', label: s.bicycle ? 'Bell' : 'Horn', key: 'KeyH', press: 'tap' });
@@ -475,6 +477,7 @@ const literal = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 const promptWords: [RegExp, string][] = [
   [/^E · /, 'Use · '],
+  [/^Y · Next leg/, 'Next leg'],
   // Racing again has its own Retry button, which presses Delete; before Delete's Reset.
   [/^Delete · (Race|Go|Fly) again$/, 'Retry · $1 again'],
   [/(^| )Delete to (race|go|fly|ride) again$/, '$1Retry to $2 again'],

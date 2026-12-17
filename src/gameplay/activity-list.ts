@@ -79,6 +79,7 @@ export const progressRows: Record<keyof ActivityProgress, (map: ActivityMap) => 
   missions: () => ['ortiz'],
   photos: () => ['photos'],
   challenges: () => Object.keys(instructorCraft),
+  dashRecord: () => ['dot'],
   canopy: () => ['ash'],
   salmon: () => ['salmon'],
   hikers: () => ['lost-hiker'],
@@ -336,7 +337,10 @@ export function activityList({ world, layout, activities, story, objective, plan
     wren: () => medals('wren'),
     kestrel: () => medals('kestrel'),
     swift: () => medals('swift'),
-    dot: () => (map.courses.some((c) => c.craft === 'speedboat') ? medals('dot') : ''),
+    dot: () => {
+      const record = progress().dashRecord;
+      return map.courses.some((c) => c.craft === 'speedboat') ? medals('dot') + (record ? ` · Dash ${clockTime(record.time)}` : '') : '';
+    },
     gio: () => (progress().pizzas.delivered ? `${progress().pizzas.delivered} delivered` : ''),
     lou: () => (progress().taxi.runs ? plural(progress().taxi.runs, 'fare') : ''),
     dana: () => (progress().ambulance.runs ? `${progress().ambulance.runs} rescued` : ''),

@@ -32,7 +32,7 @@ In **Racing & time trials**, the **Garage** button on [Formula racing](64-formul
 | | 🏍️ Ride a pit bike | Ridge Paddock | **Go** | Beside a pit bike |
 | | 🚛 Drive the 18-wheeler | Richardson Bay Airfield | **Go** | Beside the transporter |
 | | Each [time trial](24-activities.md#time-trials) | "Gold · 1:42.3", "No medal · 2:10.0" or "Not raced" | **Go** | Beside the car waiting by its start gate |
-| | 🚤 Speedboat races and sugar run (Grandma Dot) | "1 of 3 medals" | **Go** | Grandma Dot on her dock in Tiburon, who offers [her challenges](47-speedboat-challenges.md) |
+| | 🚤 Speedboat races and sugar run (Grandma Dot) | "1 of 3 medals" and any [dash record](71-grandma-dots-speedboat-trip.md) | **Go** | Grandma Dot on her dock in Tiburon, who offers [her challenges](47-speedboat-challenges.md) |
 | [Outdoors](69-outdoors-and-seasons.md#outdoors) | Mountain biking and skiing on Mt. Tam | Autumn or Winter and golds won | **Go** | Birch at Gardner Lookout |
 | | Ice skating and snowshoes | Winter | **Go** | The chosen rack |
 | | Sailing | Boat in use if unavailable | **Go** when available | Beside the sloop at Sausalito Yacht Club |

@@ -3,6 +3,7 @@
 // A Canopy Line timed run's card too (specs/55-muir-woods.md#free-ride-and-the-timed-run).
 import { clockTime, type Activities } from '../gameplay/activities';
 import type { Medal } from '../gameplay/activities';
+import { lid } from '../gameplay/dot';
 import { touchPrompt } from '../controls/touch-layout';
 import { ziplineRules } from '../gameplay/zipline';
 
@@ -44,11 +45,11 @@ function challengeView(r: NonNullable<Activities['result']>): CardView {
   const { ended, course } = r;
   const reason = { landed: 'Landed', crashed: course.craft === 'speedboat' ? 'Capsized' : 'Crashed', climbed: 'Climbed', time: 'Out of time', finished: 'Finished', delivered: 'Delivered' }[ended.reason];
   const rows: [string, number, number][] = [
-    [course.craft === 'speedboat' ? 'Gates' : 'Rings', ended.parts.rings, course.parts.rings],
+    [course.craft === 'speedboat' ? `Gates · ${r.gates} / ${course.rings.length}` : 'Rings', ended.parts.rings, course.parts.rings],
     ['Sugar', ended.parts.sugar, course.parts.sugar ?? 0],
     ['Balloons', ended.parts.balloons, course.parts.balloons],
     ['Climb', ended.parts.climb, course.parts.climb],
-    ['Time', ended.parts.time, course.parts.time],
+    [course.voyage ? `Time · ${clockTime(ended.time)}` : 'Time', ended.parts.time, course.parts.time],
     ['Landing', ended.parts.landing, course.parts.landing],
   ];
   return {
@@ -63,6 +64,11 @@ function challengeView(r: NonNullable<Activities['result']>): CardView {
 /** Returns what shows the card for the latest result, called each frame. `other` gives the Dipsea's (specs/60-dipsea.md). */
 export function challengeCard(activities: Activities, other: () => CardView | null = () => null) {
   const card = document.getElementById('challenge-card')!;
+  const log = document.createElement('div');
+  log.className = 'tin-lid';
+  const quote = document.createElement('div');
+  quote.className = 'dot-line';
+  card.querySelector('.compare')!.before(log, quote);
   let cardFor: object | null = null;
   const showCard = () => {
     const raced = other();
@@ -72,6 +78,16 @@ export function challengeCard(activities: Activities, other: () => CardView | nu
     cardFor = r;
     const view = raced ?? (activities.result ? challengeView(activities.result) : canopyCard(activities.canopyResult!));
     card.classList.toggle('aside', view.aside ?? false);
+    const trip = r === activities.result && activities.result.course.voyage ? activities.result : null;
+    card.classList.toggle('voyage', !!trip);
+    quote.textContent = trip?.line ?? '';
+    quote.hidden = !quote.textContent;
+    log.hidden = !(trip?.line && trip.course.id !== 'sugarRun');
+    if (!log.hidden) {
+      const best = activities.progress.dashRecord;
+      const times = [lid.first, lid.second, lid.finish].map(clockTime).join('  ·  ');
+      log.textContent = `Dot & Ruth · 1968\n${times}${best ? `\n${best.name} · ${clockTime(best.time)}` : ''}`;
+    }
     card.querySelector('.title')!.textContent = view.title;
     card.querySelector('.parts')!.replaceChildren(
       ...view.rows.map(([name, points]) => {

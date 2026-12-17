@@ -111,6 +111,7 @@ export interface ActivityMap {
   swift: Point & { yaw: number; shop: string };
   /** Grandma Dot at the end of her dock in Tiburon (specs/47-speedboat-challenges.md); far away without the docks. */
   dot: Point & { yaw: number; shop: string };
+  ruth?: Point & { yaw: number };
   /** Every flight and speedboat challenge, the glider's first; each giver offers those for their craft. */
   courses: Course[];
   /** Ranger Ash by the kiosk at Muir Woods' entrance (specs/55-muir-woods.md#the-place); far away without it. */
@@ -506,6 +507,8 @@ export function activityMap(world: MillValley, layout?: Pick<Layout, 'vehicles' 
   const pier = hers && world.docks?.find((d) => Math.hypot(d.b.x - hers.x, d.b.z - hers.z) < 0.5);
   const speedboat = home2 && layout?.vehicles.filter((v) => v.model === 'speedboat').sort((a, b) => dist(a, home2) - dist(b, home2))[0];
   let dot = { x: 1e7, z: 1e7, yaw: 0, shop: '' };
+  const ayala = marina('Ayala Cove Marina');
+  const ruth = ayala && { x: ayala.x, z: ayala.z, yaw: Math.atan2(36, -12) };
   if (pier && speedboat && dist(speedboat, home2) < 100) {
     const length = dist(pier.a, pier.b);
     const ux = (pier.b.x - pier.a.x) / length,
@@ -513,7 +516,7 @@ export function activityMap(world: MillValley, layout?: Pick<Layout, 'vehicles' 
     // At the very end, clear of the doors of the boats moored alongside (E would board one
     // nearer than her), looking out over the water for her sugar.
     dot = { x: pier.b.x - ux * 0.6, z: pier.b.z - uz * 0.6, yaw: Math.atan2(-ux, -uz), shop: 'the Corinthian Yacht Club' };
-    courses.push(...boatCourses(world, { vehicle: speedboat.id, dock: { x: pier.b.x, z: pier.b.z, ux, uz } }));
+    courses.push(...boatCourses(world, { vehicle: speedboat.id, ayala, dock: { x: pier.b.x, z: pier.b.z, ux, uz } }));
   }
   const woods = world.muirWoods;
   const ash = woods ? { x: woods.ash.x, z: woods.ash.z, yaw: woods.ash.yaw, shop: 'Muir Woods' } : { x: 1e7, z: 1e7, yaw: 0, shop: '' };
@@ -544,5 +547,5 @@ export function activityMap(world: MillValley, layout?: Pick<Layout, 'vehicles' 
   const woodsJobs = woods
     ? { redds: woods.redds, lostSpots: woods.lostSpots, creekDistance: (x: number, z: number) => woods.creekDistance(x, z, 12), ...(woods.clutch ? { clutchAlong: woods.clutch.along } : {}) }
     : {};
-  return { dangerSite: (pick, flown, near) => pickDangerSite(world, wildGround(world), pick, flown, near), burnoverSite: (pick, flown) => pickBurnoverSite(world, wildGround(world), pick, flown), redFlagSite: (pick, flown) => pickRedFlagSite(world, wildGround(world), pick, flown), jumpSite: (pick, flown) => pickJumpSite(world, wildGround(world), pick, flown), burnLine: (pick, done) => pickBurnLine(world, wildGround(world), pick, done), radioLine: (pick, done, near) => pickRadioLine(world, wildGround(world), pick, done, near), smokeSite: (pick, done) => (ridge ? pickSmokeSite(world, wildGround(world), wildfires, ridge, pick, done) : null), homecoming: () => homecomingSite(world, layout?.places?.find((p) => p.name === 'Downtown Mill Valley')?.place ?? null), trials, maya, dogSpots, gio, houses, photos: photoSpots(world), lou, dana, places, hikers, brushFires, mara, jo, sights, zones, ortiz, ruiz, hollis, wildfires, vega, airAttacks, tanker: { x: herc.x, z: herc.z }, wren, kestrel, swift, dot, courses, ash, canopy, ...woodsJobs };
+  return { dangerSite: (pick, flown, near) => pickDangerSite(world, wildGround(world), pick, flown, near), burnoverSite: (pick, flown) => pickBurnoverSite(world, wildGround(world), pick, flown), redFlagSite: (pick, flown) => pickRedFlagSite(world, wildGround(world), pick, flown), jumpSite: (pick, flown) => pickJumpSite(world, wildGround(world), pick, flown), burnLine: (pick, done) => pickBurnLine(world, wildGround(world), pick, done), radioLine: (pick, done, near) => pickRadioLine(world, wildGround(world), pick, done, near), smokeSite: (pick, done) => (ridge ? pickSmokeSite(world, wildGround(world), wildfires, ridge, pick, done) : null), homecoming: () => homecomingSite(world, layout?.places?.find((p) => p.name === 'Downtown Mill Valley')?.place ?? null), trials, maya, dogSpots, gio, houses, photos: photoSpots(world), lou, dana, places, hikers, brushFires, mara, jo, sights, zones, ortiz, ruiz, hollis, wildfires, vega, airAttacks, tanker: { x: herc.x, z: herc.z }, wren, kestrel, swift, dot, ruth, courses, ash, canopy, ...woodsJobs };
 }

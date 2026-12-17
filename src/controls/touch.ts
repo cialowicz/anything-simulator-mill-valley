@@ -38,6 +38,7 @@ export interface TouchHooks {
   usable: () => boolean;
   /** A time trial R would race again. */
   retry?: () => boolean;
+  nextLeg?: () => boolean;
   /** A crate can go out the C-130's open ramp. */
   drop?: () => boolean;
   /** Manning the chunkin' cannon. */
@@ -220,6 +221,7 @@ export class TouchControls {
       return;
     }
     const s = situationOf(this.game, this.hooks.lobby(), this.hooks.retry?.() ?? false, this.hooks.drop?.() ?? false, this.hooks.cannon?.() ?? false);
+    s.nextLeg = this.hooks.nextLeg?.();
     this.situation = s;
     this.chat.hidden = !s.lobby;
     this.showLever(Boolean(s.lever), Boolean(s.helicopter));

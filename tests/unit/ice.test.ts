@@ -290,7 +290,9 @@ describe("Grandma Dot's courses in winter", () => {
     expect(dots().length).toBeGreaterThan(0);
     a.season = 'winter';
     a.frozen = (x, z) => ice.frozen(x, z);
-    const open = dots().filter((c) => !ice.frozen(c.start.x, c.start.z) && !c.rings.some((r) => ice.frozen(r.x, r.z)));
+    const open = dots().filter((c) => !ice.frozen(c.start.x, c.start.z) && (!c.target || !ice.frozen(c.target.x, c.target.z)) && !c.rings.some((r) => ice.frozen(r.x, r.z)));
+    expect(open.map(c => c.id)).toEqual(['slalom', 'goldenGate']);
+    expect(a.conversation('dot', 'Sam')[0].choices?.slice(0, -1).map(c => c.label)).toEqual(open.map(c => expect.stringContaining(c.name)));
     expect(a.hasNews('dot')).toBe(open.length > 0);
     if (!open.length) expect(a.conversation('dot', 'Sam')[0].text).toMatch(/iced in/);
     a.season = 'summer';

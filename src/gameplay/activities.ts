@@ -21,6 +21,7 @@ import { distanceText } from './units';
 import { keyLabel, keyWord } from '../controls/bindings';
 import type { Line } from './dialogue';
 import type { ActivityMap, Gate, PhotoSpot } from './activity-map';
+import { dashResult, lid, splitGap } from './dot';
 import { ChallengeRun, challengeRules, loadChallenges, medalFor, type ChallengeCraft, type Course, type Ended } from './challenges';
 import { MovingAir } from './air';
 import { saveKeys } from './saves';
@@ -121,7 +122,9 @@ export interface ActivityHost {
   wantedStars?: number;
   /** Sets the vehicle you're driving down at rest at (x, z) facing `yaw`; false if it can't be. */
   placeVehicle(x: number, z: number, yaw: number): boolean;
-  /** A flight challenge's start: you in the aircraft `id` there; false if it can't be (specs/43-flight-challenges.md). */
+  /** Shared vehicles another player is driving. */
+  isElsewhere?(id: string): boolean;
+  /** A flight challenge's start, or a speedboat launch. */
   startFlight?(id: string, start: Course['start']): boolean;
   /** You at the wheel of the car or truck `id`, at rest there, repaired; false if it can't be (specs/63-fire-season.md#first-smoke). */
   startDrive?(id: string, at: { x: number; z: number; yaw: number }): boolean;
@@ -188,7 +191,9 @@ export interface ActivityProgress {
   /** The sergeant's missions won, of each kind, and whose turn is next (missions given so far). */
   missions: Record<MissionId, number> & { turn: number };
   photos: string[];
-  /** Flight challenges: the best score (0–100) and its medal, per challenge. */
+  /** Fastest clean dash to beat the sisters, in seconds. */
+  dashRecord?: { name: string; time: number };
+  /** The best score (0–100) and its medal per challenge. */
   challenges: Record<string, { best: number; medal: Medal | null }>;
   /** The Canopy Line's timed run: the best score (0–100), its medal and its time, s. */
   canopy?: { best: number; medal: Medal | null; time: number };
@@ -216,6 +221,7 @@ const isFireRun = (r: Running | null): r is Extract<Running, { kind: FireRunJob 
  * stops under what it marks in the air.
  */
 export interface ObjectiveTarget {
+  preview?: { x: number; z: number };
   x: number;
   z: number;
   label: string;
@@ -371,6 +377,10 @@ export function loadActivityProgress(storage: StorageLike | undefined, map?: Act
   if (m && [...missionOrder, 'turn'].every((k) => isCount(m[k])))
     out.missions = { getaway: m.getaway as number, escort: m.escort as number, roadblock: m.roadblock as number, turn: m.turn as number };
   out.challenges = loadChallenges(raw.challenges, map ? map.courses.map((c) => c.id) : undefined);
+  const record = raw.dashRecord as Partial<ActivityProgress['dashRecord']> | undefined;
+  if (record && typeof record.name === 'string' && record.name.trim() && record.name.length <= 64 &&
+      typeof record.time === 'number' && record.time > 0 && record.time < lid.finish && Number.isInteger(record.time * 10))
+    out.dashRecord = { name: record.name, time: record.time };
   const cl = raw.canopy as Record<string, unknown> | undefined;
   if (cl && Number.isInteger(cl.best) && (cl.best as number) >= 0 && (cl.best as number) <= 100 && typeof cl.time === 'number' && cl.time > 0 && Number.isFinite(cl.time)) {
     const medal = medalFor(cl.best as number);
@@ -445,9 +455,9 @@ export class Activities {
   frozen?: (x: number, z: number) => boolean;
 
   /** Whether a speedboat course runs into the ice: then it isn't on offer (specs/48-seasons.md#the-audit-existing-things-in-winter). */
-  private iced(c: { craft: string; start: { x: number; z: number }; rings: { x: number; z: number }[] }) {
+  private iced(c: Course) {
     const f = this.season === 'winter' ? this.frozen : undefined;
-    return !!f && c.craft === 'speedboat' && (f(c.start.x, c.start.z) || c.rings.some((r) => f(r.x, r.z)));
+    return !!f && c.craft === 'speedboat' && (f(c.start.x, c.start.z) || (c.target && f(c.target.x, c.target.z)) || c.rings.some((r) => f(r.x, r.z)));
   }
 
   /** Out on a job or one of the sergeant's missions: the police let you speed (specs/32-wanted.md#pull-over). */
@@ -474,6 +484,7 @@ export class Activities {
   private duskWanted = false;
   onChange?: () => void;
   private storage?: StorageLike;
+  private playerName: () => string;
   private route: (from: { x: number; z: number }, to: { x: number; z: number }) => number | null;
   private stopped = new Map<number, number>();
   private primed = new Set<number>();
@@ -483,9 +494,10 @@ export class Activities {
 
   constructor(
     readonly map: ActivityMap,
-    options: { storage?: StorageLike; route?: (from: { x: number; z: number }, to: { x: number; z: number }) => number | null } = {},
+    options: { storage?: StorageLike; playerName?: () => string; route?: (from: { x: number; z: number }, to: { x: number; z: number }) => number | null } = {},
   ) {
     this.storage = options.storage;
+    this.playerName = options.playerName ?? (() => 'Skipper');
     this.route = options.route ?? ((a, b) => Math.hypot(a.x - b.x, a.z - b.z) * 1.4);
     this.progress = loadActivityProgress(this.storage, map);
   }
@@ -906,13 +918,13 @@ export class Activities {
                 wren: "Hi, I'm Wren, the flight instructor. The glider's on the launch, and the air's perfect. Pick a challenge!",
                 kestrel: "Kestrel, gyro instructor. That's her on the apron: no stall, lands on a dime. Pick a challenge!",
                 swift: "I'm Swift! Strap on the jet pack and I'll put it through its paces. Pick a challenge!",
-                dot: "Oh, hello, sweetheart. I'm clean out of powdered sugar, and my famous cookies are no good without it. You can drive a speedboat, can't you?",
+                dot: 'My sister Ruth is back on Angel Island for the first time since we set the bay record in 1968. I promised her cookies. How fast can you get me some powdered sugar?',
               }[id],
         choices: [...courses.map((c, i) => ({ label: `${c.level}. ${c.name}${best(c)}`, next: i + 1 })), { label: 'Maybe later', next: courses.length + 1 }],
       },
       ...courses.map((c) => ({
         text: boat
-          ? `${c.name}: ${c.briefing}${c.parts.sugar ? ' Every grain you deliver counts, and so does a quick time.' : ' The gates you pass and your time are what count.'}`
+          ? this.tripBriefing(c)
           : `${c.name}: ${c.briefing} Rings and balloons score points, and so do a quick time and a soft landing on the bullseye.`,
         choices: [
           { label: boat ? "Let's go!" : "Let's fly!", next: courses.length + 1 },
@@ -1066,6 +1078,8 @@ export class Activities {
     if (run.kind !== this.storyRun) this.storyRun = null;
     this.storyNews = [];
     this.again = null;
+    if (run.kind === 'challenge' || this.flightAgain?.next) this.flightAgain = null;
+    if (run.kind === 'challenge' || this.result?.course.voyage) this.result = null;
     this.running = run;
     this.onChange?.();
   }
@@ -1080,6 +1094,7 @@ export class Activities {
     if (this.canopyAgain > 0) this.canopyAgain = Math.max(0, this.canopyAgain - dt);
     if (this.canopyResult && (this.canopyResult.shown -= dt) <= 0) this.canopyResult = null;
     if (this.flightAgain && (this.flightAgain.left -= dt) <= 0) this.flightAgain = null;
+    if (this.flightAgain?.next && host.mode !== this.flightAgain.next.vehicle) this.flightAgain.next = undefined;
     if (this.dangerAgain && (this.dangerAgain.left -= dt) <= 0) this.dangerAgain = null;
     if (this.burnoverAgain && (this.burnoverAgain.left -= dt) <= 0) this.burnoverAgain = null;
     if (this.fireRunAgain && (this.fireRunAgain.left -= dt) <= 0) this.fireRunAgain = null;
@@ -1211,20 +1226,39 @@ export class Activities {
 
   // Flight challenges ----------------------------------------------------------------------
 
+  /** A delivered load opens the next briefing for the same 30 seconds as Retry. */
+  get nextLeg() {
+    const c = this.flightAgain?.next;
+    return c && !this.running && !this.iced(c) ? c : null;
+  }
+
+  continueTrip(host: ActivityHost, course: Course) {
+    return this.nextLeg === course && host.mode === course.vehicle && this.startChallenge(this.map.courses.indexOf(course), host);
+  }
+
+  tripBriefing(c: Course) {
+    const record = this.progress.dashRecord;
+    const target = c.id === 'goldenGate' ? ` Beat ${clockTime(lid.finish)}.${record ? ` On the lid · ${record.name} ${clockTime(record.time)}` : ''}` : '';
+    return `${c.name} · ${c.voyage?.from} → ${c.voyage?.to} · Par ${clockTime(c.par)}. ${c.briefing}${target}`;
+  }
+
   /** Starts course `i`: you in its aircraft at its start, the air moving as it says. */
   private startChallenge(i: number, host: ActivityHost) {
     const c = this.map.courses[i];
-    if (!c || !host.startFlight?.(c.vehicle ?? c.craft, c.start)) return false;
+    if (!c || this.iced(c)) return false;
+    if (c.craft === 'speedboat' && c.vehicle && host.isElsewhere?.(c.vehicle)) {
+      host.message('Boat in use');
+      return false;
+    }
+    if (!host.startFlight?.(c.vehicle ?? c.craft, c.start)) return false;
     // A restart, not an ending: the run before just stops.
     if (this.running?.kind === 'challenge') this.running = null;
     this.begin({ kind: 'challenge', course: i, run: new ChallengeRun(c), last: null }, host);
-    this.flightAgain = null;
-    this.result = null;
     host.air = new MovingAir(c.air, (x, z) => host.groundAt?.(x, z) ?? 0);
     const task = c.parts.sugar
       ? 'Get the sugar to Grandma. Easy on the turns!'
       : c.craft === 'speedboat'
-        ? `Race through the ${c.rings.length} gates`
+        ? c.id === 'slalom' ? 'Eight gates, then stop by Ruth’s dock.' : `Beat ${clockTime(lid.finish)} through all seven gates!`
         : c.rings.length
           ? `Fly the ${c.rings.length} rings`
           : c.climb !== undefined
@@ -1242,11 +1276,23 @@ export class Activities {
     const vehicle = c.vehicle ?? c.craft;
     if (!f || f.id !== vehicle || (c.craft !== 'jetpack' && host.mode !== vehicle)) return this.quit(host, `${c.name} abandoned`);
     const at = { x: f.x, y: f.y, z: f.z };
+    const next = r.run.next;
     const rings = r.run.ringsFlown,
       popped = r.run.popped.size;
     r.run.step(dt, { from: r.last ?? at, to: at, onGround: f.onGround, speed: f.speed, crashed: f.crashed, sink: f.sink, velocity: f.velocity });
     r.last = at;
-    if (r.run.ringsFlown > rings) host.message(`${c.craft === 'speedboat' ? 'Gate' : 'Ring'} ${r.run.ringsFlown} / ${c.rings.length}`, 1.5);
+    if (r.run.ringsFlown > rings && !r.run.ended) {
+      const gate = r.run.next;
+      const skipped = c.craft === 'speedboat' ? gate - next - 1 : 0;
+      const miss = skipped ? `Skipped ${skipped} gate${skipped > 1 ? 's' : ''} · ` : '';
+      if (c.id === 'goldenGate' && (gate === 3 || gate === 5)) {
+        const target = gate === 3 ? lid.first : lid.second;
+        host.message(`${miss}Split ${gate === 3 ? 1 : 2} · ${splitGap(r.run.clock, target)}`, 3);
+      } else if (c.id === 'sugarRun' && gate === 3 && !r.run.sugarWarning) host.message('Dot · Give that point some elbow room.', 3);
+      else if (c.id === 'slalom' && gate === 8) host.message(`${miss}Ruth · Blue tin? Pull up right here!`, 3);
+      else if (c.craft === 'speedboat') host.message(`${miss}Gate ${gate} / ${c.rings.length}`, 1.5);
+      else host.message(`Ring ${r.run.ringsFlown} / ${c.rings.length}`, 1.5);
+    }
     // A warning at every tenth of the sugar lost.
     if (c.parts.sugar && !r.run.ended && r.run.sugar <= this.warned - 0.1) {
       this.warned = Math.ceil(r.run.sugar * 10 - 1e-9) / 10;
@@ -1261,11 +1307,26 @@ export class Activities {
     const better = !rec || ended.total > rec.best;
     const compare = !rec ? '' : better ? ` · New best, ${ended.total - rec.best} points better!` : ended.total === rec.best ? ' · level with your best' : ` · ${rec.best - ended.total} points off your best`;
     if (better) this.progress.challenges[c.id] = { best: ended.total, medal: ended.medal };
-    this.result = { course: c, ended, compare, shown: 12 };
+    let line = '';
+    if (ended.reason === 'delivered') {
+      if (c.id === 'sugarRun') {
+        line = `Dot · ${grandmaSays(ended.sugar ?? 0)}`;
+        if (ended.sugar) line += ' Take the blue tin to Ruth at Ayala Cove. Mind the lid. That’s our logbook.';
+      } else line = 'Ruth · She told you I called the turns? I drove the last mile. Go on, turn the lid over. Think you can beat us?';
+      if (this.flightAgain && (c.id === 'slalom' || ended.sugar))
+        this.flightAgain.next = this.map.courses.find(other => other.craft === 'speedboat' && other.level === c.level + 1);
+    } else if (c.id === 'goldenGate' && ended.reason === 'finished') {
+      const dash = dashResult(ended.time, r.run.ringsFlown);
+      line = dash.line;
+      if (dash.record && dash.record < (this.progress.dashRecord?.time ?? lid.finish))
+        this.progress.dashRecord = { name: this.playerName(), time: dash.record };
+      else if (dash.record) line = `${splitGap(ended.time, lid.finish)} · Ruth · You beat us again!`;
+    }
+    this.result = { course: c, ended, compare, shown: 12, line, gates: r.run.ringsFlown };
     const boat = c.craft === 'speedboat';
     const why = { landed: 'Landed', crashed: boat ? 'Capsized!' : 'Crashed!', climbed: 'Climbed!', time: 'Out of time', finished: 'Finished!', delivered: 'Delivered!' }[ended.reason];
-    const verdict = ended.reason === 'delivered' && ended.sugar !== undefined ? ` Grandma: "${grandmaSays(ended.sugar)}"` : '';
-    host.message(`${why} ${c.name}: ${ended.total} points${ended.medal ? ` · ${ended.medal[0].toUpperCase() + ended.medal.slice(1)}` : ''}${compare}${verdict} · Delete to ${boat ? 'go' : 'fly'} again`, verdict ? 9 : 6);
+    if (boat) host.message(`${why} ${c.name} · ${clockTime(ended.time)}`, 3);
+    else host.message(`${why} ${c.name}: ${ended.total} points${ended.medal ? ` · ${ended.medal[0].toUpperCase() + ended.medal.slice(1)}` : ''}${compare} · Delete to fly again`, 6);
     this.save();
   }
 
@@ -1279,9 +1340,9 @@ export class Activities {
   }
 
   /** The challenge Delete would fly again, and for how much longer once it's over. */
-  private flightAgain: { course: number; left: number } | null = null;
+  private flightAgain: { course: number; left: number; next?: Course } | null = null;
   /** The last challenge's results, for the HUD's card, and how long it shows, s. */
-  result: { course: Course; ended: Ended; compare: string; shown: number } | null = null;
+  result: { course: Course; ended: Ended; compare: string; shown: number; line: string; gates: number } | null = null;
 
   /** The trial Delete would race again: the one running, or the last one for a while after it ends. Not in a wreck, which Delete tows home. */
   private retryable(host: Pick<ActivityHost, 'car' | 'plane' | 'helpless' | 'needsTow' | 'mode'>): number | null {
@@ -2727,6 +2788,8 @@ export class Activities {
   objective(host: ActivityHost): FireObjective | null {
     const r = this.running;
     if (!r) {
+      const next = this.nextLeg;
+      if (next) return { text: `Y · Next leg → ${next.voyage?.to}`, target: null, here: true };
       // Straight on to the next in a moment: nowhere to go meanwhile.
       const wait = this.storyOn && fireStoryMissions.find((m) => m.job === this.storyOn!.job)?.wait;
       return wait ? { text: `Fire Season · ${wait}`, target: null, here: true } : null;
@@ -2828,19 +2891,23 @@ export class Activities {
     const run = r.run;
     const parts = [c.name, clockTime(run.clock)];
     const boat = c.craft === 'speedboat';
-    if (c.parts.sugar) parts.push(`sugar ${percent(run.sugar)}`);
-    if (c.rings.length && (!boat || run.next < c.rings.length)) parts.push(`${boat ? 'gate' : 'ring'} ${Math.min(run.next + 1, c.rings.length)} / ${c.rings.length}`);
-    else if (c.parts.sugar) parts.push("pull up at Grandma's dock");
-    if (c.balloons.length) parts.push(`${run.popped.size} / ${c.balloons.length} balloons`);
     const f = host.craft;
+    const docking = boat && c.target && f && (c.id === 'sugarRun' || run.next === c.rings.length) &&
+      Math.hypot(c.target.x - f.x, c.target.z - f.z) <= 250;
+    const ring = docking ? undefined : c.rings[run.next];
+    if (c.parts.sugar) parts.push(`sugar ${percent(run.sugar)}`);
+    if (docking) parts.push('Slow to a stop');
+    else if (c.rings.length && (!boat || ring)) parts.push(`${boat ? 'gate' : 'ring'} ${Math.min(run.next + 1, c.rings.length)} / ${c.rings.length}`);
+    if (c.parts.sugar && run.sugarWarning) parts.push(run.sugarWarning);
+    if (c.voyage) parts.push(c.voyage.to);
+    if (c.balloons.length) parts.push(`${run.popped.size} / ${c.balloons.length} balloons`);
     if (c.climb !== undefined && f) parts.push(`climb ${Math.max(0, Math.round((c.climb - f.y) * 3.28084)).toLocaleString('en-US')} ft more`);
-    const ring = c.rings[run.next];
     const balloon = c.balloons.find((_, i) => !run.popped.has(i));
     // The beacon over a ring or a balloon stops at its bottom (specs/43-flight-challenges.md#whats-in-a-course).
     const target: ObjectiveTarget | null = ring
-      ? { x: ring.x, z: ring.z, label: `${boat ? 'Gate' : 'Ring'} ${run.next + 1}`, ...(boat ? {} : { top: ring.y - ring.radius }) }
+      ? { x: ring.x, z: ring.z, label: `${boat ? 'Gate' : 'Ring'} ${run.next + 1}`, ...(boat ? { preview: c.rings[run.next + 1] } : { top: ring.y - ring.radius }) }
       : c.target
-        ? { x: c.target.x, z: c.target.z, label: boat ? "Grandma's dock" : 'Landing target', radius: c.target.radius }
+        ? { x: c.target.x, z: c.target.z, label: boat ? (c.id === 'slalom' ? "Ruth's dock" : "Grandma's dock") : 'Landing target', radius: c.target.radius }
         : balloon
           ? { x: balloon.x, z: balloon.z, label: 'Balloon', top: balloon.y - challengeRules.balloonBottom }
           : null;
@@ -2901,7 +2968,8 @@ export class Activities {
       photos: `${p.photos.length} / ${this.map.photos.length}`,
       challenges: this.map.courses.map((c) => {
         const rec = p.challenges[c.id];
-        return rec ? `${c.name}: ${rec.medal ? rec.medal[0].toUpperCase() + rec.medal.slice(1) : 'no medal'} · best ${rec.best} points` : `${c.name}: not flown yet`;
+        const lidTime = c.id === 'goldenGate' && p.dashRecord ? ` · ${p.dashRecord.name} ${clockTime(p.dashRecord.time)}` : '';
+        return rec ? `${c.name}: ${rec.medal ? rec.medal[0].toUpperCase() + rec.medal.slice(1) : 'no medal'} · best ${rec.best} points${lidTime}` : `${c.name}: ${c.voyage ? "not raced" : "not flown"} yet`;
       }),
       canopy: p.canopy
         ? `Canopy Line: ${p.canopy.medal ? p.canopy.medal[0].toUpperCase() + p.canopy.medal.slice(1) : 'no medal'} · best ${p.canopy.best} points · ${clockTime(p.canopy.time)}`

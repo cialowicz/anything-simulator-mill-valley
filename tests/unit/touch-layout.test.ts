@@ -581,6 +581,8 @@ describe('speedboat challenges', () => {
     const boat: TouchSituation = { ...onFoot, mode: 'car', boat: 'power' };
     expect(touchButtons(boat).map((b) => b.id)).not.toContain('retry');
     expect(touchButtons({ ...boat, retry: true }).map((b) => b.id)).toContain('retry');
+    expect(touchButtons({ ...boat, retry: true, nextLeg: true }).find(b => b.id === 'next-leg')).toMatchObject({ label: 'Next leg', key: 'KeyY', press: 'tap' });
+    expect(touchButtons({ ...boat, retry: true }).some(b => b.id === 'next-leg')).toBe(false);
     // Capsized, the button rights it first.
     expect(touchButtons({ ...boat, retry: true, capsized: true }).filter((b) => b.id === 'retry')).toMatchObject([{ label: 'Upright' }]);
     expect(touchPrompt('Delete · Go again')).toBe('Retry · Go again');

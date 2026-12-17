@@ -1,3 +1,5 @@
+import { boatMapScale } from '../gameplay/dot';
+import type { ObjectiveTarget } from '../gameplay/activities';
 import { horseRules } from '../gameplay/horses';
 import { neverExceed } from '../gameplay/cockpit-warnings';
 import { gearNames, type GearKind } from '../gameplay/winter-gear';
@@ -295,7 +297,7 @@ export function createHud(
      */
     objective: (): {
       text: string;
-      target: { x: number; z: number; label: string; radius?: number } | null;
+      target: ObjectiveTarget | null;
       way?: Route;
       trace?: { x: number; z: number }[];
       arrows?: boolean;
@@ -474,6 +476,7 @@ export function createHud(
     set('view', game.gunner ? 'Gunner' : game.firstPerson ? 'First person' : 'Third person');
     set('mode', name);
     const boat = game.boat;
+    labels.activity.classList.toggle('boating', !!boat);
     set('activity', ride ? 'Riding' : jet ? 'Jet pack' : plane ? (plane.airborne ? 'Flying' : plane.spec.feet ? 'Hang gliding' : 'Airfield') : boat ? (boat.spec.drive === 'sail' ? 'Sailing' : 'Boating') : c ? 'Driving' : game.footRace && !game.footRace.over ? 'Racing' : 'Free roam');
     // Objective and a pointer to the next thing worth doing.
     let objective: string;
@@ -1200,8 +1203,8 @@ export function createHud(
     g.shadowBlur = 0;
   }
 
-  function star(g: CanvasRenderingContext2D, x: number, z: number, r: number) {
-    g.fillStyle = '#ffd23a';
+  function star(g: CanvasRenderingContext2D, x: number, z: number, r: number, color = '#ffd23a') {
+    g.fillStyle = color;
     g.strokeStyle = '#1b2b20';
     g.lineWidth = r * 0.25;
     g.beginPath();
@@ -1226,7 +1229,8 @@ export function createHud(
     ctx.setTransform(k, 0, 0, k, 0, 0);
     const W = mapUnits.w,
       H = mapUnits.h;
-    const metersPerPixel = game.falling ? 4 : flying ? 14 : driving ? 3 : 1.1;
+    const goal = self.objective()?.target;
+    const metersPerPixel = goal?.preview ? boatMapScale(p, goal.preview, H) : game.falling ? 4 : flying ? 14 : driving ? 3 : 1.1;
     const s = METERS_PER_PIXEL / metersPerPixel;
     ctx.fillStyle = '#3f7a99';
     ctx.fillRect(0, 0, W, H);
@@ -1240,7 +1244,8 @@ export function createHud(
     // Turned, the minimap shows a circle's worth of the map round you.
     const reach = Math.hypot(W, H) / 2 / s;
     const half = { x: reach, z: reach };
-    pictures.drawView(ctx, { x0: px(p.x) - half.x, z0: pz(p.z) - half.z, x1: px(p.x) + half.x, z1: pz(p.z) + half.z }, s);
+    if (goal?.preview && metersPerPixel > 14) pictures.drawWhole(ctx);
+    else pictures.drawView(ctx, { x0: px(p.x) - half.x, z0: pz(p.z) - half.z, x1: px(p.x) + half.x, z1: pz(p.z) + half.z }, s);
     drawRoute(ctx, s, flying, p);
     drawGarages(ctx, s, 8);
     // People in the story (gold when they have news), and a star on the objective.
@@ -1286,7 +1291,6 @@ export function createHud(
         ctx.fill();
       }
     }
-    const goal = self.objective()?.target;
     if (goal?.radius) {
       ctx.strokeStyle = '#ffd23a';
       ctx.lineWidth = 2 / s;
@@ -1296,6 +1300,7 @@ export function createHud(
       ctx.stroke();
       ctx.setLineDash([]);
     }
+    if (goal?.preview) star(ctx, px(goal.preview.x), pz(goal.preview.z), 5 / s, '#ff882e');
     if (goal) star(ctx, px(goal.x), pz(goal.z), 6 / s);
     // The motion tracker's blips.
     ctx.fillStyle = '#b8ff4a';

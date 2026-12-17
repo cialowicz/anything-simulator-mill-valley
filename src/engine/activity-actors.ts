@@ -112,6 +112,7 @@ function cameraModel(done: boolean) {
 }
 
 export class ActivityRenderer {
+  private ruth?: PersonActor;
   private people = new Map<GiverId, { actor: PersonActor; mark: Entity }>();
   /** A crate falling from the C-130. */
   private crate: Entity | null = null;
@@ -239,6 +240,16 @@ export class ActivityRenderer {
       p.mark.setLocalEulerAngles(0, this.time * 120, 0);
       p.mark.setLocalPosition(0, giverLooks[id].height + 0.45 + Math.sin(this.time * 3) * 0.08, 0);
     }
+    const ruth = a.map.ruth;
+    if (ruth && near(ruth, 300) && ((a.running?.kind === 'challenge' && a.running.run.course.id === 'slalom') || a.result?.course.id === 'slalom')) {
+      if (!this.ruth) {
+        this.ruth = new PersonActor(this.app, 'ruth', personModel({ ...giverLooks.dot, jacket: 0x2465ac, hairStyle: 'cap', cap: 0xf6d577 }));
+        this.ruth.root.name = 'Ruth';
+      }
+      this.ruth.visible = true;
+      this.ruth.apply(this.ruth.animator.update(dt, { forward: 0, side: 0, airborne: false, vy: 0, swimming: false, height: giverLooks.dot.height, gesture: 'wave' }));
+      this.ruth.stand(ruth.x, this.ground(ruth.x, ruth.z), ruth.z, ruth.yaw);
+    } else if (this.ruth) this.ruth.visible = false;
     // A crate floating down under its parachute.
     const c = a.crate;
     if (c && !this.crate) {

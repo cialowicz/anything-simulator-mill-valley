@@ -6,7 +6,7 @@ import { actOneOver, inActTwo, type StepId } from './story-steps';
 
 export interface Choice {
   label: string;
-  /** Index of the line it leads to (the length of the list ends the conversation). */
+  /** Index of the line it leads to (the length ends the conversation, -1 cancels like Escape). */
   next: number;
 }
 
