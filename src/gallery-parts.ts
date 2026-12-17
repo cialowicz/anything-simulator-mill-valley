@@ -2,19 +2,19 @@ import { hitch } from './physics/trailer';
 import type { MeshData, Vec3 } from './world/lowpoly';
 import type { VehicleModel } from './world/models/types';
 
-export type Part = { mesh: MeshData; at: Vec3; pitch: number; name: string };
+export type Part = { mesh: MeshData; at: Vec3; pitch: number; name: string; widthScale?: number };
 const origin: Vec3 = [0, 0, 0];
 const add = (a: Vec3, b: Vec3): Vec3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
 
 // Rest pose. Count instances, including the normally conditional light passes.
 export function assemble(m: VehicleModel) {
   const parts: Part[] = [];
-  const put = (name: string, mesh: MeshData | undefined, at = origin, pitch = 0) => {
-    if (mesh?.triangleCount) parts.push({ name, mesh, at, pitch });
+  const put = (name: string, mesh: MeshData | undefined, at = origin, pitch = 0, widthScale = 1) => {
+    if (mesh?.triangleCount) parts.push({ name, mesh, at, pitch, widthScale });
   };
   put('body', m.body);
-  if (m.trailer) for (const p of assemble(m.trailer)) put(p.name, p.mesh, add(p.at, [hitch.x, hitch.y, hitch.z]), p.pitch);
-  if (!m.hiddenWheels) for (const wheel of m.wheels) put('wheel', m.wheel, wheel.position);
+  if (m.trailer) for (const p of assemble(m.trailer)) put(p.name, p.mesh, add(p.at, [hitch.x, hitch.y, hitch.z]), p.pitch, p.widthScale);
+  if (!m.hiddenWheels) for (const wheel of m.wheels) put('wheel', m.wheel, wheel.position, 0, wheel.widthScale);
   for (const p of [m.propeller, m.rotor, m.tailRotor]) if (p) put('blade', p.mesh, p.hub);
   for (const h of m.propellers?.hubs ?? []) put('blade', m.propellers!.mesh, h);
   for (const g of m.gear ?? []) put('gear', g.mesh, g.pivot);
@@ -52,6 +52,6 @@ export function vertices(p: Part): Vec3[] {
     c = Math.cos(p.pitch),
     s = Math.sin(p.pitch),
     out: Vec3[] = [];
-  for (let i = 0; i < v.length; i += 3) out.push(add(p.at, [v[i], v[i + 1] * c - v[i + 2] * s, v[i + 2] * c + v[i + 1] * s]));
+  for (let i = 0; i < v.length; i += 3) out.push(add(p.at, [v[i] * (p.widthScale ?? 1), v[i + 1] * c - v[i + 2] * s, v[i + 2] * c + v[i + 1] * s]));
   return out;
 }

@@ -213,9 +213,9 @@ describe('the loaded rig under normal driving controls', () => {
   it('builds speed through 60 mph and reaches 70 within 20 seconds on the runway', () => {
     const { car, drive } = truck();
     // The normal controls apply a small amount of rolling brake even at full throttle.
-    drive(13, 1, 0, 0.02);
+    drive(12, 1, 0, 0.02);
     expect(car.speed * 2.23694).toBeLessThan(60);
-    drive(3, 1, 0, 0.02);
+    drive(4, 1, 0, 0.02);
     expect(car.speed * 2.23694).toBeGreaterThan(60);
     drive(4, 1, 0, 0.02);
     expect(car.speed * 2.23694).toBeGreaterThan(70);

@@ -11,6 +11,7 @@ A **Settings** panel in the start and pause menus lets you tune the game to your
 | Graphics | Low, Medium, High, Ultra (a toggle beside Play) | None: [picked on the first visit](#picking-a-level-first). For players from before that: High; Medium on touch screens until they pick one |
 | Traffic | On, Off | On |
 | Mouse sensitivity | 25% to 250% | 100% |
+| Driving Aids | Enabled, Disabled | Enabled |
 | Airplanes | Arcade, Pro, Mouse aim | Arcade |
 | Helicopters | Arcade, Pro, Mouse aim | Arcade |
 | Pull back to climb (yoke) | On, Off | On |
@@ -54,6 +55,7 @@ The graphics level is the one setting the game can't guess well: a fast computer
 - **Frame rate (FPS)** (off by default) shows a very small counter, such as `60 FPS`, in the top right corner, on the menu and while playing. It's the average over the last second, refreshed twice a second. It sits in the empty strip above the mission panel, left of the full-screen button where there is one, and takes no clicks or touches. On a phone it is smaller still, in the 8 px above Pause and the mission. The address's [`?stats`](00-project-scaffold.md#frame-stats) shows more, for judging a device.
 - **Traffic off** removes every NPC car, pedestrian and airplane. Turning traffic back on fills the town around you again.
 - **Mouse sensitivity** scales looking around, mouse-aim flying, and how far the mouse moves the yoke.
+- **Driving Aids** sits beside the aircraft controls. Enabled applies the standard aids. Disabled turns all five aid flags off without changing the handling model or resetting the vehicle. The choice applies immediately, follows the player between vehicles and survives reload. Missing and invalid saves start Enabled. The lab's O key is a temporary comparison and never writes this preference.
 - **Airplanes** and **Helicopters** each pick how those fly, on every device ([flight controls](59-flight-controls.md#pro-arcade-and-mouse-aim)): **Arcade** (the default) holds the bank and climb you leave it in and coordinates the turns; **Pro** moves the control surfaces (or tips the rotor) directly, as in a flight simulator; **Mouse aim** points where you want to go and an autopilot flies there. Saved from before they were apart (one **Flying** setting), Mouse aim carries into both and anything else starts on Arcade, since Pro was the default for a day and not necessarily picked.
 - **Pull back to climb** is the yoke style from [flight](05-flight.md): moving the mouse down raises the nose. Turning it off makes moving the mouse up raise the nose. The ↑ and ↓ keys follow the same choice.
 - **Volume** sets the level of every [sound](10-sound.md). **M** mutes and unmutes while playing.
@@ -81,6 +83,7 @@ These checks are unit tests in `tests/unit/settings.test.ts`, `tests/unit/simula
 | URL overrides | `?quality=low&traffic=off` overrides the saved graphics and traffic settings without changing what's stored. So do `?time=noon&weather=stormy&season=winter`; unknown values (`?weather=soup`) leave the saved choice. |
 | Start hour (`url-options.test.ts`) | `?hour=11` and `?hour=19.5` start the clock there; `?hour=0` and `?hour=24` are midnight; a missing, empty, negative, over-24 or non-numeric hour is none. |
 | Mouse | At 200% sensitivity, the same mouse movement turns twice as far as at 100%. With the yoke off, moving the mouse down lowers the aim. |
+| Driving Aids | Start Enabled with Physical handling on cars and bikes. Disable while driving, change vehicles and reload. Verify zero aids, then enable again and verify all five. The aircraft controls stay independent. |
 | Flying | Airplanes and Helicopters default to Arcade, each saved and loaded apart; an unknown value falls back to Arcade; the old one Flying setting: Mouse aim carries into both, anything else loads as Arcade; `?flight=` sets both for one visit and `?heli=` the helicopters alone. |
 | Traffic size | Lowering the car count trims traffic to the new size, farthest cars first. Clearing traffic leaves no cars, people or airplanes, and spawning fills it again. |
 | URL options in the browser (e2e) | `?time=noon&weather=stormy&season=winter` shows Noon, Stormy and Winter in Settings and the town has them, and a reload without them brings back what was saved. `?hour=11` shows 11:00 am on a running clock. |

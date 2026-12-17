@@ -35,6 +35,64 @@ export function lateralCurve(slip: number, peakSlip = carPeakSlip, wetness = 0) 
   return Math.sign(slip) * value;
 }
 
+/**
+ * Physical handling's tire constants (specs/67-dynamics-lab.md#tires): grip and cornering
+ * stiffness per newton fall off with load, a steered tire builds its force more slowly through the
+ * steering's give, and drive and brake force take side force along a friction ellipse.
+ */
+export const physicalTires = {
+  /** Grip per newton lost per unit of load over nominal (dfz). */
+  gripFall: 0.12,
+  /** Cornering stiffness per newton lost per unit of dfz: faster than grip, as on real tires. */
+  stiffnessFall: 0.35,
+  /** The steered axle's cornering stiffness, as a share of the tire's own. */
+  compliance: 0.9,
+  /** The range dfz is held to. */
+  least: -0.8,
+  most: 1.5,
+  /** Share of its grip a spinning tire pulls with (a quarter of its side force left). */
+  spin: 0.97,
+  /** ABS: the most of its grip a tire brakes with. */
+  abs: 0.9,
+  /** How quickly sideways slip reduces longitudinal force, per multiple of peak slip. */
+  driveSlip: 0.45,
+  brakeSlip: 0.65,
+  /** Traction control: the most of its grip a driven tire gets. */
+  traction: 0.8,
+};
+
+/** One tire under physical handling: its load sensitivity about a nominal load shared by every wheel of the vehicle. */
+export class PhysicalTire {
+  constructor(
+    /** Nominal load, N: a quarter of the vehicle's weight. */
+    readonly nominal: number,
+    /** Cornering stiffness as a share of the tire's own (the steered axle's compliance). */
+    readonly stiffness: number,
+    /** Full pedal force per newton of actual load for a bike's linked brakes. */
+    readonly linkedBrake?: number,
+    /** Lateral sampling point on a narrow tire. Placement still uses the support span. */
+    readonly tread?: number,
+    /** Tread multiplier for each exposed loose surface. */
+    readonly terrain?: Partial<Record<Surface, number>>,
+  ) {}
+
+  /** Load over nominal, as a share of nominal. */
+  dfz(load: number) {
+    return clamp(load / this.nominal - 1, physicalTires.least, physicalTires.most);
+  }
+
+  /** Peak force, N, at friction coefficient `mu` under `load`. */
+  grip(mu: number, load: number) {
+    return mu * load * (1 - physicalTires.gripFall * this.dfz(load));
+  }
+
+  /** Slip angle of peak force, rad: peak force over cornering stiffness, `peak` at nominal load. */
+  peakSlip(peak: number, load: number) {
+    const dfz = this.dfz(load);
+    return (peak / this.stiffness) * (1 - physicalTires.gripFall * dfz) / (1 - physicalTires.stiffnessFall * dfz);
+  }
+}
+
 export class Wheel {
   /** Wheel center at rest relative to the center of gravity, body frame. */
   readonly rest: V3;
@@ -51,20 +109,13 @@ export class Wheel {
   get peakSlip() {
     return this.surface === 'pavement' && !this.snow ? this.pavementSlip : this.defaultSlip;
   }
-  /**
-   * Slip angle past which the tire squeals and leaves marks: well past its peak grip unless
-   * the vehicle sets it (a car's front tires, beyond what a steady turn at its rating needs).
-   */
-  private assistedSlip?: number;
-  get squealAt() { return this.assistedSlip ?? this.peakSlip * 1.6; }
-  set squealAt(value: number) { this.assistedSlip = value; }
   contact = false;
   /** Spring compression beyond rest in meters (positive is compressed). */
   compression = 0;
   private lastCompression = 0;
   load = 0;
   /** Actual forces and available grip at a contact patch, for a shared tire heat gauge. */
-  patch?: { slip: number; longitudinal: number; lateral: number; limit: number };
+  patch?: { slip: number; longitudinal: number; lateral: number; limit: number; requestedBrake?: number; deliveredBrake?: number };
   steer = 0;
   spin = 0;
   /** How fast the tire turns, rad/s, rolling forward positive (0 when locked). */
@@ -87,14 +138,23 @@ export class Wheel {
   snow: Snow | null = null;
   /** What the tire is (set by its vehicle). */
   tires: Tires = 'standard';
+  /** Under physical handling, the slip angle of peak force at the last step's load, rad. */
+  physicalPeak = 0;
   groundY = 0;
   /** Ground normal under the wheel at the last step. */
   normal = new V3(0, 1, 0);
   /** Wheel center in world space after the last step: on its strut, `rise` above rest. */
   center = new V3();
+  private readonly brakeDrop: number;
 
-  constructor(setup: WheelSetup, cgHeight: number) {
+  // Tracks and aircraft landing gear use the simpler ground contact.
+  constructor(setup: WheelSetup, cgHeight: number, readonly physical: PhysicalTire | null = null) {
     this.rest = new V3(setup.position.x, setup.position.y - cgHeight, setup.position.z);
+    // The suspension model applies forces at the hub. On very low cars that
+    // can put the brake force above the CG and unload the front under braking.
+    // Keep a minimum pitch arm of 12% of CG height at rest. Linked brakes
+    // use the rider's pitch model instead.
+    this.brakeDrop = physical && physical.linkedBrake === undefined ? Math.max(0, this.rest.y + 0.12 * cgHeight) : 0;
     this.radius = setup.radius;
     this.travel = setup.travel;
     this.front = setup.front;
@@ -110,7 +170,8 @@ export class Wheel {
 
   /**
    * Suspension and tire forces for one step. `drive` is the requested longitudinal force,
-   * `brake` the maximum braking force, `locked` slides the tire like a locked wheel.
+   * `brake` is a force in newtons or, for load-proportional bike brakes, the
+   * pedal fraction. A locked wheel slides independently of the service brake.
    */
   update(
     body: RigidBody,
@@ -125,7 +186,9 @@ export class Wheel {
   ) {
     const up = body.up;
     const down = up.scale(-1);
-    const mount = body.toWorld(this.rest.addScaled(new V3(0, 1, 0), this.travel));
+    const local = this.rest.addScaled(new V3(0, 1, 0), this.travel);
+    local.x = this.physical?.tread ?? local.x;
+    const mount = body.toWorld(local);
     const hit = world.ground(mount.x, mount.z, mount.y);
     const n = hit.normal;
     this.groundY = hit.y;
@@ -134,6 +197,8 @@ export class Wheel {
     this.wetness = hit.dry ? 0 : world.wetness ?? 0;
     this.snow = hit.dry ? null : world.snowAt?.(mount.x, mount.z, hit.surface) ?? null;
     this.surfaceGrip = gripOn(hit.surface, this.wetness, this.snow, this.tires) * (world.gripAt?.(mount.x, mount.z) ?? 1);
+    const tread = this.snow ? 1 : this.physical?.terrain?.[hit.surface] ?? 1;
+    this.surfaceGrip *= tread;
     const facing = -n.dot(down);
     const reach = this.travel + this.preload;
     // Distance from the mount to the wheel center along the strut.
@@ -146,8 +211,14 @@ export class Wheel {
     this.rise = this.travel - length;
     this.skidding = false;
     this.slide = 0;
+    const linked = this.physical?.linkedBrake;
+    if (this.patch) {
+      this.patch.requestedBrake = linked === undefined ? brake : 0;
+      this.patch.deliveredBrake = 0;
+    }
     if (!this.contact) {
       this.load = 0;
+      if (this.patch) this.patch.longitudinal = this.patch.lateral = this.patch.limit = this.patch.slip = 0;
       this.compression = this.lastCompression = -this.preload;
       this.rate = this.spinRate(body);
       this.spin = (this.spin + this.rate * dt) % (2 * Math.PI);
@@ -160,6 +231,10 @@ export class Wheel {
     if (s < 0) load += this.stiffness * 12 * -s;
     load = Math.max(0, load);
     this.load = load;
+    if (linked !== undefined) {
+      brake *= linked * load;
+      if (this.patch) this.patch.requestedBrake = brake;
+    }
 
     // Tire frame on the ground plane.
     const heading = body.orientation.rotate(new V3(Math.sin(this.steer), 0, -Math.cos(this.steer)));
@@ -170,16 +245,65 @@ export class Wheel {
     const vLong = v.dot(forward),
       vLat = v.dot(lateral);
     const mu = grip * this.surfaceGrip;
-    const limit = mu * load;
+    const tire = this.physical;
+    const limit = tire ? tire.grip(mu, load) : mu * load;
+    // A sliding tire pushes loose material ahead of it. Recover part of the
+    // tread penalty under braking and sideways scrub, never as extra thrust.
+    const dig = Math.max(0, 1 - tread) * (hit.surface === 'grass' ? 0.75 : hit.surface === 'dirt' ? 0.5 : 0);
+    const brakeLimit = limit * (1 + dig);
+    let patchLimit = limit;
     let fLong: number, fLat: number;
     const slide = Math.hypot(vLong, vLat);
+    if (tire) this.physicalPeak = tire.peakSlip(this.peakSlip, load);
     if (locked && slide > 0.05) {
       // A locked tire slides: friction opposes the sliding direction.
-      const f = 0.85 * limit * Math.min(1, slide / 0.5);
+      patchLimit = brakeLimit;
+      const f = 0.85 * brakeLimit * Math.min(1, slide / 0.5);
       fLong = (-vLong / slide) * f;
       fLat = (-vLat / slide) * f;
       this.skidding = slide > 2;
       this.slide = slide;
+    } else if (tire) {
+      // Physical: the side force for the slip, then the friction ellipse with the drive or brake
+      // force asked of it (specs/67-dynamics-lab.md#tires).
+      const slip = Math.atan2(vLat, Math.max(Math.abs(vLong), 1));
+      const sideLimit = limit * (1 + dig * Math.min(1, Math.abs(vLat) / 2));
+      const pure = -sideLimit * lateralCurve(slip, this.physicalPeak, hit.surface === 'pavement' && !this.snow ? this.wetness : 0);
+      const resist = Math.min(1, Math.abs(vLong) / 0.3);
+      const brakeForce = -Math.sign(vLong) * Math.min(brake, physicalTires.abs * brakeLimit) * resist;
+      const roll = -Math.sign(vLong) * rolling * load * resist;
+      let want = drive + brakeForce + roll;
+      // Hold still on slopes when braking at a standstill.
+      if (brake > 0 && Math.abs(vLong) < 0.3) want -= vLong * Math.min(brake, brakeLimit) * 3;
+      const braking = Math.abs(brakeForce) > Math.abs(drive);
+      const longLimit = braking ? brakeLimit : limit;
+      let cap = braking ? physicalTires.abs : traction ? physicalTires.traction : physicalTires.spin;
+      // On wet loose ground the driven rear wheels can sustain a slide even
+      // after the driver straightens out. Keep grip in reserve as slip builds.
+      if (traction && !braking && drive > 0 && !this.front && linked === undefined &&
+          this.wetness > 0 && !this.snow && hit.surface !== 'pavement' && hit.surface !== 'ice') {
+        const slide = clamp(1.5 * Math.abs(slip) / this.physicalPeak, 0, 1);
+        cap *= 1 - 0.8 * clamp(this.wetness, 0, 1) * slide;
+      }
+      const demand = longLimit > 0 ? Math.min(Math.abs(want) / longLimit, cap) : 0;
+      // Combined slip works both ways. As the tire scrubs sideways it transmits less
+      // thrust or braking. Otherwise braking along a sharply steered wheel can produce
+      // more outward force than the contact patch has left to turn the car.
+      const cross = (braking ? physicalTires.brakeSlip : physicalTires.driveSlip) * slip / this.physicalPeak;
+      const r = demand / Math.hypot(1, cross);
+      fLong = Math.sign(want) * r * longLimit;
+      // Attribute the same reduction from saturation and combined slip to
+      // the service brake as to the whole longitudinal request.
+      if (braking && want && (this.patch || this.brakeDrop)) {
+        const delivered = brakeForce * Math.min(1, Math.abs(fLong / want));
+        if (this.patch) this.patch.deliveredBrake = Math.abs(delivered);
+        if (this.brakeDrop) body.applyTorque(lateral.scale(this.brakeDrop * delivered));
+      }
+      fLat = pure * Math.sqrt(Math.max(0, 1 - r * r));
+      // Telemetry reports one envelope for both axes.
+      patchLimit = Math.max(longLimit, sideLimit);
+      this.skidding = (Math.abs(slip) > this.physicalPeak * 1.05 || demand >= physicalTires.spin - 1e-6) && slide > 3;
+      this.slide = Math.abs(vLat);
     } else {
       const slip = Math.atan2(vLat, Math.max(Math.abs(vLong), 1));
       // Wet pavement lets go suddenly past the peak; snow and ice let go gently, so a slide comes back.
@@ -191,10 +315,8 @@ export class Wheel {
       const left = Math.sqrt(Math.max(0, limit * limit - fLat * fLat));
       const brakeForce = -Math.sign(vLong) * Math.min(brake, left) * resist;
       const roll = -Math.sign(vLong) * rolling * load * resist;
-      // Traction control: the engine gets only the grip that cornering leaves over, so
-      // flooring it mid-turn never breaks the tires loose. Brakes still share the circle.
-      // Without it (a powerful rear-drive car), full throttle can take grip from cornering.
-      const spare = traction ? Math.sqrt(Math.max(0, limit * limit - fLat * fLat)) * 0.95 : limit;
+      // Tracks can drive only with the grip left after scrubbing sideways.
+      const spare = left * 0.95;
       fLong = clamp(drive, -spare, spare) + brakeForce + roll;
       // Hold still on slopes when braking at a standstill.
       if (brake > 0 && Math.abs(vLong) < 0.3) fLong -= vLong * Math.min(brake, limit) * 3;
@@ -203,17 +325,21 @@ export class Wheel {
         fLong *= limit / total;
         fLat *= limit / total;
       }
-      // Squealing and leaving marks past `squealAt`.
-      this.skidding = Math.abs(slip) > this.squealAt && slide > 3;
+      this.skidding = Math.abs(slip) > this.peakSlip * 1.6 && slide > 3;
       this.slide = Math.abs(vLat);
     }
     if (this.patch) {
       this.patch.slip = Math.atan2(vLat, Math.max(Math.abs(vLong), 1));
       this.patch.longitudinal = fLong;
       this.patch.lateral = Math.abs(fLat);
-      this.patch.limit = limit;
+      this.patch.limit = patchLimit;
     }
     body.applyForce(n.scale(load).add(forward.scale(fLong)).add(lateral.scale(fLat)), at);
+    if (linked !== undefined && fLong < 0 && vLong > 0) {
+      // Rider moves low and rearward under deceleration. Offset part of
+      // the pitch moment without adding grip or changing the braking force.
+      body.applyLocalTorque(new V3(0.55 * fLong * this.rest.y, 0, 0));
+    }
     this.rate = locked ? 0 : vLong / this.radius;
     this.spin = (this.spin + this.rate * dt) % (2 * Math.PI);
   }

@@ -243,6 +243,7 @@ async function start() {
     const down = Math.min(1, Math.max(0, Number(params.get('gear') ?? 1)));
     mounts.forEach((w, i) => {
       const e = meshEntity(device, 'wheel', wheelMesh!);
+      if (w.widthScale) e.setLocalScale(w.widthScale, 1, 1);
       const travel = 'travel' in spec ? spec.travel : 0;
       const asked = params.get('rise') === 'full' ? travel : Number(params.get('rise') ?? 0);
       const rise = params.get('bump') === 'off' ? asked : Math.min(asked, w.bump ?? Infinity);

@@ -1,6 +1,7 @@
 import type { AppBase } from 'playcanvas';
+import { formulaRaceId as id } from '../gameplay/vehicles';
 import type { Simulation } from '../gameplay/simulation';
-import { FormulaRace, formulaSpec, garage, gridOffer, gridSpot, order, paints, recovery, storedPaint, type Grid, type Pace } from '../gameplay/formula';
+import { FormulaRace, garage, gridOffer, gridSpot, order, paints, recovery, storedPaint, type Grid, type Pace } from '../gameplay/formula';
 import { applyImpacts } from '../gameplay/formula-contact';
 import { PracticeGhost } from '../gameplay/formula-ghost';
 import type { SettingsStorage } from '../settings';
@@ -11,7 +12,6 @@ import { FormulaActor, FormulaMeshes, preview } from './formula-actors';
 const key = 'lagunitas-paint';
 const clock = (t: number) => (t > 0 ? Math.floor(t / 60) + ':' + (t % 60).toFixed(2).padStart(5, '0') : '–:––.––');
 const hex = (n: number) => '#' + n.toString(16).padStart(6, '0');
-const id = 'formula-88';
 
 export function installFormula(
   app: AppBase,
@@ -87,7 +87,7 @@ export function installFormula(
     // its click. The open connection still queues the join with our pose.
     if (lan && client()?.status !== 'open') return;
     const p = kind === 'practice' ? garage(course.lap) : gridSpot(course.lap, lan ? 0 : 3);
-    const entry = game.parkExtra({ id, model: 'sport', ...p }, formulaSpec);
+    const entry = game.parkExtra({ id, model: 'formula', ...p });
     if (!entry || !game.enterVehicle(id)) {
       if (entry) game.dropVehicle(entry);
       return;

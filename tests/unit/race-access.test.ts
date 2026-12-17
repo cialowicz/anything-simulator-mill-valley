@@ -184,10 +184,13 @@ it.each(['sedan', 'transporter'] as const)('drives a %s through the junction, ro
   car.place(map, p.x, p.z, p.yaw, p.y + 1);
   car.driven = true;
   car.body.wake();
+  // The longer rig needs more look-ahead than the sedan, but at 9 m it
+  // starts cutting the inside of the Paddock Road junction.
+  const lookAhead = model === 'sedan' ? 6 : 8;
   let target = 1;
   for (let k = 0; k < 24000; k++) {
     const { x, z } = car.body.position;
-    while (target < points.length && Math.hypot(points[target].x - x, points[target].z - z) < (model === 'sedan' ? 6 : 9)) target++;
+    while (target < points.length && Math.hypot(points[target].x - x, points[target].z - z) < lookAhead) target++;
     if (target === points.length) break;
     const dx = points[target].x - x,
       dz = points[target].z - z;

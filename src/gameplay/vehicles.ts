@@ -8,6 +8,9 @@ import type { Color, Vec3 } from '../world/lowpoly';
 import type { Posture } from './animation';
 import type { Handling } from '../physics/plane';
 import type { FlapSpec } from './flaps';
+import { metersPerMile } from './units';
+
+const mph = metersPerMile / 3600;
 
 export type CarStyle =
   | 'maluch'
@@ -42,6 +45,19 @@ export type CarStyle =
 export const bikeStyles = ['bmx', 'roadBike', 'mountainBike', 'scooter', 'dirtBike', 'sportBike', 'cruiser'] as const;
 export type BikeStyle = (typeof bikeStyles)[number];
 
+// Bare-ground tread multipliers on top of the surface, weather and existing
+// all-terrain rating. A slick loses the most on grass and loose sand.
+export const treads = {
+  slick: { dirt: 0.42, grass: 0.31, sand: 0.21, mud: 0.22 },
+  performance: { dirt: 0.47, grass: 0.41, sand: 0.34, mud: 0.33 },
+  touring: { dirt: 0.68, grass: 0.59, sand: 0.53, mud: 0.5 },
+  street: { dirt: 0.82, grass: 0.72, sand: 0.65, mud: 0.6 },
+  roadBike: { dirt: 1, grass: 1, sand: 0.87, mud: 0.8 },
+  crossover: { dirt: 0.94, grass: 0.87, sand: 0.79, mud: 0.75 },
+  trail: { dirt: 1.23, grass: 1.28, sand: 1.4, mud: 1.35 },
+  knobby: { dirt: 1, grass: 1.05, sand: 1.15, mud: 1.1 },
+};
+
 export interface CarSpec {
   formula?: boolean;
   kind: 'car';
@@ -62,12 +78,28 @@ export interface CarSpec {
   mass: number;
   /** Peak engine power in watts. */
   power: number;
-  /**
-   * The most its drivetrain pushes it off the line, in g: gear changes and launch control keep a
-   * quick car from putting all its power down from a stop (specs/04-driving-physics.md#launch).
-   * Unlimited by default.
-   */
-  launch?: number;
+  /** Power at rated speed, after the extra launch and passing power tapers off. */
+  basePower?: number;
+  /** Road-test calibration (spec 68). */
+  physical?: {
+    /** Full service brake demand and optional launch limit, in multiples of weight. */
+    brakes: number;
+    launch?: number;
+    /** Formula launch limit on warm slicks, in multiples of weight. */
+    warmLaunch?: number;
+    /** Maximum first-gear push on a climb, in multiples of weight. */
+    climb?: number;
+    /** Ease off the engine near the rated road speed on heavy vehicles. */
+    governed?: boolean;
+    /** Rack response multiplier while steering into a bend. */
+    turnIn?: number;
+    /** Fraction of service brake force sent to the front axle. */
+    frontBrake: number;
+    /** AWD shift from static front load share at full throttle, negative toward the rear. */
+    frontBias?: number;
+    /** Tire coefficient after sustained high lateral load on pavement. */
+    sustainedGrip?: number;
+  };
   drive: 'front' | 'rear' | 'all';
   /** Center of gravity height above the ground at rest. */
   cgHeight: number;
@@ -93,6 +125,8 @@ export interface CarSpec {
   bike?: 'bicycle' | 'motorcycle';
   /** Grip multiplier on dirt, gravel, grass and mud, for knobby tires (1 by default). */
   offroadGrip?: number;
+  /** Physical tire response to exposed terrain, independent of the winter tire choice. */
+  tread?: keyof typeof treads;
   /**
    * Cornering rating on dirt, leaves and grass, in g, when it's more than the usual one: a
    * mountain bike's knobby tires hold a trail's turns harder (specs/52-autumn.md#r3--the-downhill-feel).
@@ -433,6 +467,12 @@ type CarNumbers = Omit<CarSpec, 'kind' | 'style' | 'eye' | 'wheelWidth' | 'dampi
 /** Every wheeled vehicle turns its front wheels this much further than the numbers below (2026-12-04). */
 const widerLock = 1.1;
 
+// Wheeled vehicles keep their rated-speed power. The tank uses its full power throughout.
+function landPower(style: CarStyle, watts: number) {
+  const scale = style === 'offroad' || style === 'hatchback' ? 1.25 : 1.15;
+  return { power: Math.round(watts * scale), basePower: style === 'tank' ? undefined : watts };
+}
+
 function car(style: CarStyle, n: CarNumbers): CarSpec {
   // Eye: left seat, about a fifth of the wheelbase behind the front axle's midpoint.
   const frontAxle = -n.wheelbase / 2 - n.cgBehind;
@@ -444,6 +484,7 @@ function car(style: CarStyle, n: CarNumbers): CarSpec {
     wheelWidth: n.wheelRadius * 0.7,
     damping: 0.35,
     ...numbers,
+    ...landPower(style, n.power),
     steer: n.steer * widerLock,
     eye: [-n.width * 0.2, Math.min(seatHeight, n.height - 0.14), frontAxle + n.wheelbase * seatBack],
   };
@@ -474,7 +515,7 @@ type BikeNumbers = Omit<CarNumbers, 'track' | 'frontOverhang' | 'drive' | 'width
   eye: Vec3;
 };
 
-/** Bikes ride on an invisible 0.5 m-wide pair of wheels; the rider sits on the centerline. */
+/** A bike samples both halves of the tire tread on a wider suspension support. */
 function bike(style: BikeStyle, n: BikeNumbers): CarSpec {
   const spec = car(style, {
     width: n.bike === 'bicycle' ? 0.62 : 0.8,
@@ -486,6 +527,18 @@ function bike(style: BikeStyle, n: BikeNumbers): CarSpec {
     cgBehind: 0.05,
   });
   return { ...spec, eye: n.eye };
+}
+
+/** Rank vehicles in reach by the horizontal direction to the body. The
+ * door marker itself can be underfoot. Behind the walker, use distance.
+ * Round the cosine so small pose differences don't break a tie. */
+export function entryFacing(x: number, z: number, yaw: number | undefined, body: { x: number; z: number }) {
+  if (yaw === undefined) return 0;
+  const dx = body.x - x, dz = body.z - z;
+  const distance = Math.hypot(dx, dz);
+  if (!distance) return 0;
+  const forward = -dx * Math.sin(yaw) - dz * Math.cos(yaw);
+  return Math.max(0, Math.round(1000 * forward / distance));
 }
 
 /** How far out from the centerline you stand to get in: beside a car's body, a cockpit, or just past a float. */
@@ -512,7 +565,7 @@ export function postureOf(style: CarStyle | BoatStyle | 'gyro'): Posture {
  * not from a bike, a boat's helm, an open car or cockpit, or a tank's hatch (specs/58-seat-view.md).
  */
 export function looksThroughGlass(spec: VehicleSpec) {
-  return !ridesInView(spec) && !(spec.kind === 'car' && spec.turret?.hatch);
+  return !ridesInView(spec) && !(spec.kind === 'car' && (spec.formula || spec.turret?.hatch));
 }
 
 /** How far a bike's first-person view tips down from level at rest, radians: enough to see the grips (specs/58-seat-view.md#where-the-eye-sits). */
@@ -620,6 +673,51 @@ const hercules = plane({
   },
 });
 
+// The race has its own grid actors and network poses. Free driving uses the regular vehicle rig.
+export const formulaRaceId = 'formula-88';
+
+export const formulaPaints = [
+  { name: 'White and vermilion', number: 12, body: 0xfffdf5, trim: 0xff3015, ink: 0xd81d10 },
+  { name: 'Golden yellow', number: 2, body: 0xffbd04, trim: 0x122c7d, ink: 0x122c7d },
+  { name: 'Four colors', number: 20, body: 0x009650, trim: 0xffd72b, ink: 0xffffff },
+  { name: 'Scarlet', number: 28, body: 0xd91516, trim: 0xffab34, ink: 0xffffff },
+  { name: 'Blue and white', number: 5, body: 0xfffdf7, trim: 0x1151cf, ink: 0xea2023 },
+  { name: 'Black and gold', number: 11, body: 0x19191e, trim: 0xf6c451, ink: 0xf6c451 },
+];
+
+const formula: CarSpec = {
+  kind: 'car',
+  style: 'sport',
+  paint: formulaPaints[0].body,
+  drive: 'rear',
+  steer: 0.52 * widerLock,
+  formula: true,
+  name: 'Formula 88',
+  length: 4.54,
+  width: 2.1,
+  height: 1.02,
+  wheelbase: 2.88,
+  track: 1.66,
+  wheelRadius: 0.33,
+  wheelWidth: 0.31,
+  frontOverhang: 0.91,
+  clearance: 0.085,
+  mass: 575,
+  ...landPower('sport', 445000),
+  tread: 'slick',
+  physical: { brakes: 1.3, frontBrake: 0.48, launch: 0.84, warmLaunch: 1.12 },
+  cgHeight: 0.315,
+  cgBehind: 0.18,
+  springHz: 4.8,
+  damping: 0.68,
+  travel: 0.075,
+  grip: 1.82,
+  cornering: 1.36,
+  topSpeed: 88,
+  seats: 1,
+  eye: [0, 0.84, -0.55],
+};
+
 /**
  * Every vehicle by model id, with no prototype: a model named in another player's update is
  * looked up here, and on a plain object "constructor" or "toString" would find a function.
@@ -640,6 +738,8 @@ export const specs = withoutPrototype({
     clearance: 0.16,
     mass: 620,
     power: 18000,
+    tread: 'street',
+    physical: { brakes: 0.79, frontBrake: 0.61, launch: 0.34, sustainedGrip: 0.99 },
     drive: 'rear',
     cgHeight: 0.5,
     cgBehind: 0.22,
@@ -668,6 +768,8 @@ export const specs = withoutPrototype({
     clearance: 0.15,
     mass: 1000,
     power: 60000,
+    tread: 'street',
+    physical: { brakes: 0.86, frontBrake: 0.68, launch: 0.34, sustainedGrip: 1.03 },
     drive: 'front',
     cgHeight: 0.55,
     cgBehind: -0.2,
@@ -696,6 +798,8 @@ export const specs = withoutPrototype({
     clearance: 0.13,
     mass: 1350,
     power: 165000,
+    tread: 'touring',
+    physical: { brakes: 0.96, frontBrake: 0.59, launch: 0.56, sustainedGrip: 1.12 },
     drive: 'rear',
     cgHeight: 0.48,
     cgBehind: 0,
@@ -724,6 +828,8 @@ export const specs = withoutPrototype({
     clearance: 0.15,
     mass: 1200,
     power: 85000,
+    tread: 'street',
+    physical: { brakes: 0.94, frontBrake: 0.74, launch: 0.52, turnIn: 1.3, sustainedGrip: 1.2 },
     drive: 'front',
     cgHeight: 0.55,
     cgBehind: -0.25,
@@ -753,6 +859,8 @@ export const specs = withoutPrototype({
     clearance: 0.16,
     mass: 1950,
     power: 140000,
+    tread: 'street',
+    physical: { brakes: 0.85, frontBrake: 0.7, launch: 0.51, sustainedGrip: 1.06 },
     drive: 'front',
     cgHeight: 0.7,
     cgBehind: -0.2,
@@ -782,6 +890,8 @@ export const specs = withoutPrototype({
     clearance: 0.215,
     mass: 1800,
     power: 130000,
+    tread: 'trail',
+    physical: { brakes: 0.82, frontBrake: 0.7, launch: 0.49, climb: 0.72, sustainedGrip: 1.13, frontBias: -0.03 },
     drive: 'all',
     cgHeight: 0.775,
     cgBehind: 0,
@@ -814,6 +924,8 @@ export const specs = withoutPrototype({
     clearance: 0.29,
     mass: 2100,
     power: 250000,
+    tread: 'trail',
+    physical: { brakes: 0.84, frontBrake: 0.71, launch: 0.51, climb: 0.65, sustainedGrip: 1.18, frontBias: -0.07 },
     drive: 'all',
     cgHeight: 0.775,
     cgBehind: -0.3,
@@ -844,6 +956,8 @@ export const specs = withoutPrototype({
     clearance: 0.14,
     mass: 1500,
     power: 125000,
+    tread: 'street',
+    physical: { brakes: 0.93, frontBrake: 0.68, launch: 0.415, sustainedGrip: 1.1 },
     drive: 'front',
     cgHeight: 0.55,
     cgBehind: -0.25,
@@ -873,6 +987,8 @@ export const specs = withoutPrototype({
     clearance: 0.14,
     mass: 1500,
     power: 150000,
+    tread: 'street',
+    physical: { brakes: 0.92, frontBrake: 0.68, launch: 0.465, sustainedGrip: 1.07 },
     drive: 'rear',
     cgHeight: 0.55,
     cgBehind: -0.25,
@@ -902,8 +1018,9 @@ export const specs = withoutPrototype({
     clearance: 0.11,
     mass: 1300,
     power: 290000,
+    tread: 'performance',
     // About 4 s to 60 mph, as the real GT4 does.
-    launch: 0.72,
+    physical: { launch: 0.72, brakes: 1.065, frontBrake: 0.56, sustainedGrip: 1.17 },
     drive: 'rear',
     cgHeight: 0.45,
     cgBehind: 0.1,
@@ -932,6 +1049,8 @@ export const specs = withoutPrototype({
     clearance: 0.198,
     mass: 2100,
     power: 190000,
+    tread: 'crossover',
+    physical: { brakes: 0.88, frontBrake: 0.71, launch: 0.43, sustainedGrip: 1.12, frontBias: -0.025 },
     drive: 'all',
     cgHeight: 0.745,
     cgBehind: -0.1,
@@ -963,6 +1082,8 @@ export const specs = withoutPrototype({
     clearance: 0.15,
     mass: 1550,
     power: 115000,
+    tread: 'street',
+    physical: { brakes: 0.87, frontBrake: 0.66, launch: 0.365, sustainedGrip: 1.06 },
     drive: 'front',
     cgHeight: 0.56,
     cgBehind: -0.15,
@@ -994,8 +1115,8 @@ export const specs = withoutPrototype({
     clearance: 0.12,
     mass: 2075,
     power: 441000,
-    // About 4 s to 60 mph: it carries a lot of weight off the line.
-    launch: 0.72,
+    tread: 'touring',
+    physical: { brakes: 0.99, frontBrake: 0.62, launch: 0.83, frontBias: -0.04, sustainedGrip: 1.19 },
     drive: 'all',
     cgHeight: 0.52,
     cgBehind: -0.15,
@@ -1030,8 +1151,8 @@ export const specs = withoutPrototype({
     clearance: 0.33,
     mass: 2100,
     power: 480000,
-    // About 3.5 s to 60 mph, on knobby tires.
-    launch: 0.85,
+    tread: 'knobby',
+    physical: { brakes: 0.99, frontBrake: 0.57, launch: 0.87, sustainedGrip: 1.22, frontBias: 0.04 },
     drive: 'all',
     // Low for its height: the battery sits in the floor.
     cgHeight: 0.62,
@@ -1066,6 +1187,8 @@ export const specs = withoutPrototype({
       clearance: 0.14,
       mass: 1900,
       power: 520000,
+      tread: 'performance',
+      physical: { brakes: 1.12, frontBrake: 0.53, launch: 0.75, sustainedGrip: 1.38 },
       drive: 'rear',
       cgHeight: 0.45,
       cgBehind: 0.15,
@@ -1099,6 +1222,8 @@ export const specs = withoutPrototype({
     clearance: 0.18,
     mass: 1150,
     power: 260000,
+    tread: 'touring',
+    physical: { brakes: 1.04, frontBrake: 0.58, launch: 0.82, sustainedGrip: 1.23 },
     drive: 'all',
     cgHeight: 0.5,
     cgBehind: 0.05,
@@ -1125,6 +1250,7 @@ export const specs = withoutPrototype({
     clearance: 0.28,
     mass: 82,
     power: 1100,
+    tread: 'trail',
     cgHeight: 0.95,
     springHz: 3,
     travel: 0.03,
@@ -1149,6 +1275,7 @@ export const specs = withoutPrototype({
     clearance: 0.3,
     mass: 82,
     power: 1300,
+    tread: 'roadBike',
     cgHeight: 1.05,
     springHz: 3,
     travel: 0.02,
@@ -1172,6 +1299,7 @@ export const specs = withoutPrototype({
     clearance: 0.33,
     mass: 88,
     power: 1200,
+    tread: 'knobby',
     cgHeight: 1.02,
     springHz: 2.2,
     // Enough to soak up the 5 m terrain's facets on a trail (specs/52-autumn.md#r3--the-downhill-feel).
@@ -1197,6 +1325,7 @@ export const specs = withoutPrototype({
     clearance: 0.2,
     mass: 190,
     power: 6500,
+    tread: 'roadBike',
     cgHeight: 0.85,
     springHz: 2,
     travel: 0.08,
@@ -1220,6 +1349,7 @@ export const specs = withoutPrototype({
     clearance: 0.36,
     mass: 185,
     power: 34000,
+    tread: 'knobby',
     // Engine low in the frame, rider forward. The combined center of gravity
     // sets how hard it can pull away before the front wheel lifts.
     cgHeight: 0.76,
@@ -1246,6 +1376,7 @@ export const specs = withoutPrototype({
     clearance: 0.18,
     mass: 270,
     power: 80000,
+    tread: 'roadBike',
     // With its rider tucked over the tank: low enough to pull about 1 g before the front lifts
     // and brake about 1.05 g before the rear does.
     cgHeight: 0.55,
@@ -1277,6 +1408,7 @@ export const specs = withoutPrototype({
     clearance: 0.15,
     mass: 380,
     power: 52000,
+    tread: 'roadBike',
     cgHeight: 0.72,
     springHz: 1.6,
     travel: 0.1,
@@ -1336,6 +1468,8 @@ export const specs = withoutPrototype({
     clearance: 0.41,
     mass: 2600,
     power: 140000,
+    tread: 'knobby',
+    physical: { brakes: 0.75, frontBrake: 0.6, launch: 0.31, climb: 0.65, sustainedGrip: 1.06 },
     drive: 'all',
     cgHeight: 0.95,
     cgBehind: 0.1,
@@ -1401,6 +1535,8 @@ export const specs = withoutPrototype({
       clearance: 0.36,
       mass: 15000,
       power: 300000,
+      tread: 'crossover',
+      physical: { governed: true, brakes: 0.7, frontBrake: 0.58, launch: 0.24 },
       drive: 'rear',
       cgHeight: 1.25,
       cgBehind: 0.35,
@@ -1409,7 +1545,7 @@ export const specs = withoutPrototype({
       damping: 0.55,
       grip: 1.0,
       cornering: 0.55,
-      topSpeed: 30,
+      topSpeed: 65 * mph,
       steer: 0.55,
       seat: 2.0,
       seats: 4,
@@ -1437,15 +1573,17 @@ export const specs = withoutPrototype({
       clearance: 0.4,
       mass: 9000,
       power: 220000,
+      tread: 'knobby',
+      physical: { governed: true, brakes: 0.77, frontBrake: 0.63, launch: 0.29, climb: 0.62, frontBias: -0.04 },
       drive: 'all',
       cgHeight: 1.15,
       cgBehind: 0.2,
       springHz: 1.3,
       travel: 0.3,
       damping: 0.55,
-      grip: 1.1,
+      grip: 1.16,
       cornering: 0.6,
-      topSpeed: 28,
+      topSpeed: 60 * mph,
       steer: 0.6,
       offroadGrip: 1.35,
       seat: 2.05,
@@ -1474,6 +1612,8 @@ export const specs = withoutPrototype({
       clearance: 0.36,
       mass: 15000,
       power: 300000,
+      tread: 'crossover',
+      physical: { governed: true, brakes: 0.68, frontBrake: 0.58, launch: 0.23 },
       drive: 'rear',
       cgHeight: 1.25,
       cgBehind: 0.35,
@@ -1482,7 +1622,7 @@ export const specs = withoutPrototype({
       damping: 0.55,
       grip: 1.0,
       cornering: 0.55,
-      topSpeed: 30,
+      topSpeed: 60 * mph,
       steer: 0.55,
       seat: 2.0,
       seats: 2,
@@ -1507,6 +1647,8 @@ export const specs = withoutPrototype({
       clearance: 0.36,
       mass: 5200,
       power: 195000,
+      tread: 'trail',
+      physical: { governed: true, brakes: 0.57, frontBrake: 0.66, launch: 0.39, climb: 0.65 },
       drive: 'all',
       cgHeight: 1.0,
       cgBehind: 0.4,
@@ -1515,7 +1657,7 @@ export const specs = withoutPrototype({
       damping: 0.6,
       grip: 1.15,
       cornering: 0.62,
-      topSpeed: 12,
+      topSpeed: 30 * mph,
       steer: 0.62,
       seat: 1.75,
       seats: 4,
@@ -1538,6 +1680,8 @@ export const specs = withoutPrototype({
       clearance: 0.3,
       mass: 13000,
       power: 220000,
+      tread: 'street',
+      physical: { governed: true, brakes: 0.63, frontBrake: 0.55, launch: 0.21 },
       drive: 'rear',
       cgHeight: 1.2,
       cgBehind: 0.6,
@@ -1546,7 +1690,7 @@ export const specs = withoutPrototype({
       damping: 0.55,
       grip: 1.0,
       cornering: 0.5,
-      topSpeed: 26,
+      topSpeed: 70 * mph,
       steer: 0.6,
       seat: 1.9,
       seats: 12,
@@ -1560,7 +1704,9 @@ export const specs = withoutPrototype({
     wheelbase: 5.8, track: 2.06, wheelRadius: 0.52, wheelWidth: 0.27,
     frontOverhang: 1.17, clearance: 0.35, mass: 24500,
     // Arcade gearing. Limit launch torque but keep pulling up to highway speeds.
-    power: 1550000, launch: 0.26,
+    power: 1550000,
+    tread: 'street',
+    physical: { brakes: 0.61, frontBrake: 0.53, launch: 0.27 },
     drive: 'rear', cgHeight: 1.18, cgBehind: 0.65, springHz: 1.5, travel: 0.2,
     damping: 0.58, grip: 0.94, cornering: 0.43, topSpeed: 39, steer: 0.57,
     seat: 2.38, seatBack: 0.195, seats: 2,
@@ -1580,6 +1726,8 @@ export const specs = withoutPrototype({
       clearance: 0.32,
       mass: 11500,
       power: 190000,
+      tread: 'street',
+      physical: { governed: true, brakes: 0.65, frontBrake: 0.56, launch: 0.2 },
       drive: 'rear',
       cgHeight: 1.2,
       cgBehind: 0.6,
@@ -1588,7 +1736,7 @@ export const specs = withoutPrototype({
       damping: 0.55,
       grip: 1.0,
       cornering: 0.5,
-      topSpeed: 25,
+      topSpeed: 65 * mph,
       steer: 0.6,
       seat: 1.85,
       seats: 12,
@@ -2170,6 +2318,7 @@ export const specs = withoutPrototype({
     seats: 8,
     chase: { range: 27, rise: 0.25 },
   }),
+  formula,
 } satisfies Record<string, VehicleSpec>);
 
 export type ModelId = keyof typeof specs;

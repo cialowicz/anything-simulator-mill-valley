@@ -25,8 +25,8 @@ describe('the specs', () => {
   it('sizes, weights, powers, speeds, seats and toughness', () => {
     const h = specs.humvee as CarSpec,
       t = specs.tank as CarSpec;
-    expect(h).toMatchObject({ length: 4.84, width: 2.3, height: 1.9, mass: 2600, power: 140000, topSpeed: 31, seats: 4, drive: 'all', offroadGrip: 1.35 });
-    expect(t).toMatchObject({ length: 7.9, width: 3.66, height: 2.44, mass: 40000, power: 1100000, topSpeed: 19, seats: 4, tracks: true, offroadGrip: 1.5 });
+    expect(h).toMatchObject({ length: 4.84, width: 2.3, height: 1.9, mass: 2600, power: 161000, topSpeed: 31, seats: 4, drive: 'all', offroadGrip: 1.35 });
+    expect(t).toMatchObject({ length: 7.9, width: 3.66, height: 2.44, mass: 40000, power: 1265000, topSpeed: 19, seats: 4, tracks: true, offroadGrip: 1.5 });
     expect(toughnessOf.humvee).toBe(700);
     expect(toughnessOf.tank).toBe(6000);
     expect(h.turret?.weapon).toBe('lmg');
@@ -58,6 +58,7 @@ describe('the tank on its tracks', () => {
 
   it('settles level on its tracks', () => {
     const { world, car } = tank();
+    expect(car.wheels.every((w) => w.physical === null)).toBe(true);
     drive(car, world, 2, {});
     expect(car.wheels.every((w) => w.contact)).toBe(true);
     expect(Math.abs(Math.asin(car.body.forward.y))).toBeLessThan(rad);

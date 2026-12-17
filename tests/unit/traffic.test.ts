@@ -46,6 +46,19 @@ function traffic(network: RoadNetwork, cars: number, people = 0, seed = 7) {
 }
 
 describe('NPC cars', () => {
+  it('chooses the stopped driver you face while other proximity queries keep the closest door', () => {
+    const { game, t } = traffic(street(), 0);
+    const left = t.addCar(t.network.edges[0], true, 40);
+    const right = t.addCar(t.network.edges[0], true, 80);
+    Object.assign(left, { x: -1.6, z: 0, yaw: Math.PI, speed: 0 });
+    Object.assign(right, { x: 2.7, z: 0, yaw: 0, speed: 0 });
+    Object.assign(game.walker, { x: 0, z: 0, yaw: -Math.PI / 2 });
+    expect(t.carAt(0, 0, 3)?.id).toBe(left.id);
+    expect(game.nearby()).toBe('npc:' + right.id);
+    game.walker.yaw = Math.PI / 2;
+    expect(game.nearby()).toBe('npc:' + left.id);
+  });
+
   it('drive exactly the same looking only at the blockers near them as at every one in town', () => {
     // Empty cars of yours in the lanes and at the curbs all over a grid, and people about: what
     // each driver stops for, swerves round and honks at has to come out the same.

@@ -122,6 +122,29 @@ test('drive into the garage, climb into the lobby, walk to the elevator and driv
   expect(out.y).toBeCloseTo(-4.4, 0);
 });
 
+test('a hatchback caught on the garage stair stays below the lobby under power', async ({ page, browserName }) => {
+  test.setTimeout(120_000);
+  await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await skipDrawing(page);
+  await page.evaluate(() => {
+    const { game, world } = (window as unknown as { simulator: Sim }).simulator;
+    const hq = world.hq!;
+    const x = hq.x - 48.5, z = hq.z - 0.75, yaw = -Math.PI / 2;
+    game.parkExtra({ id: 'garage-hatch', model: 'hatchback', x, z, yaw });
+    game.enterVehicle('garage-hatch');
+    game.car!.place(world, x, z, yaw, hq.plaza - 4.4 + 1.5);
+    game.car!.body.wake();
+  });
+  await page.keyboard.down('w');
+  for (let i = 0; i < 12; i++) {
+    await advanceTime(page, 250);
+    const car = await onSite(page);
+    expect(car.mode).toBe('garage-hatch');
+    expect(car.y).toBeLessThan(0);
+  }
+  await page.keyboard.up('w');
+});
+
 test('ride the elevator to the observation deck, go down to an F-16 and board it, and ride back down', async ({ page, browserName }) => {
   test.setTimeout(240_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off');

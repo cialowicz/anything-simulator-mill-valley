@@ -1,5 +1,8 @@
 import { MeshData, type Vec3 } from '../lowpoly';
-import { paints, formulaSpec as car } from '../../gameplay/formula';
+import { formulaPaints as paints, specs } from '../../gameplay/vehicles';
+import type { VehicleModel } from './types';
+
+const car = specs.formula;
 
 const carbon = 0x191c23,
   rubber = 0x24252c,
@@ -95,8 +98,8 @@ export function formulaChassis(seat = false) {
   return m;
 }
 
-export function formulaPanels(id: number, number = paints[id].number, seat = false) {
-  const { body, trim, ink } = paints[id],
+export function formulaPanels(id: number, number = paints[id].number, seat = false, body = paints[id].body) {
+  const { trim, ink } = paints[id],
     m = new MeshData();
   const wing = id === 0 || id === 1 ? body : carbon;
   function shell(a: number[], b: number[], color: number) {
@@ -196,4 +199,17 @@ export function formulaModel(id: number, number = paints[id].number, seat = fals
   const body = formulaChassis(seat);
   body.append(formulaPanels(id, number, seat));
   return { body, wheel: formulaWheel(formulaRim(id)), wheels: formulaMounts };
+}
+
+/** The race car in the normal vehicle rig, with the first livery and optional garage paint. */
+export function formulaCarModel(paint: number): VehicleModel {
+  const body = formulaChassis();
+  body.append(formulaPanels(0, paints[0].number, false, paint));
+  return {
+    body,
+    wheel: formulaWheel(formulaRim(0)),
+    wheels: formulaMounts.map(({ x, y, z, width }) => ({
+      position: [x, y, z], radius: car.wheelRadius, steer: z < 0, widthScale: width,
+    })),
+  };
 }

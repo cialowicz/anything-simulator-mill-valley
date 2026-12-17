@@ -255,7 +255,7 @@ function probe(tris: ReturnType<typeof triangles>, o: Vec3, d: Vec3, far: number
 /** What kind of inside a vehicle shows from its seat: a closed cabin, an aircraft's cockpit, or none. */
 export function insideKind(spec: VehicleSpec): 'cabin' | 'cockpit' | null {
   if (spec.kind === 'car') {
-    if (spec.bike || spec.open || spec.turret?.hatch || spec.style === 'rstron') return null;
+    if (spec.bike || spec.formula || spec.open || spec.turret?.hatch || spec.style === 'rstron') return null;
     return 'cabin';
   }
   if (spec.kind === 'plane') return spec.feet || spec.gyro || spec.style === 'sleigh' ? null : 'cockpit';

@@ -13,7 +13,7 @@ import { skyAt } from '../gameplay/sky';
 import { crowdOpen, festiveFirObstacles } from '../gameplay/festive';
 import { dockObstacles, fixedObstacles, installWorldObstacles, listed } from '../world/obstacle-sources';
 import { dayOf, type Season } from '../gameplay/seasons';
-import { spanOf, specs, type ModelId } from '../gameplay/vehicles';
+import { formulaRaceId, spanOf, specs, type ModelId } from '../gameplay/vehicles';
 import { horseHerd, roadCreatures, townSystems } from '../gameplay/town-setup';
 import type { Horses } from '../gameplay/horses';
 import { arenaGeometry } from '../gameplay/arena';
@@ -347,7 +347,7 @@ export class TownHost {
       for (const d of race.state.drivers) {
         if (d.ai || d.finish || d.out) continue;
         const seat = this.seats.get(d.id);
-        if (seat?.pose.k === 'ride' && seat.pose.model === 'formula') {
+        if (seat?.pose.k === 'ride' && seat.pose.model === formulaRaceId) {
           const p = seat.pose;
           race.move(d, p, seat.time, { x: -Math.sin(p.yaw) * p.speed, z: -Math.cos(p.yaw) * p.speed });
         }

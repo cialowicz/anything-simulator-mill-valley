@@ -36,8 +36,6 @@ export const mtbRules = {
   lipPitch: 3,
   /** On the ground the rider keeps it tracking: yaw torque per kg·m² for each rad of slip, and per rad/s it turns off the path's rate. */
   track: { slip: 30, rate: 4 },
-  /** The steepest slope (rad) a mountain bike brakes on at full force without lifting its rear wheel. */
-  stoppieSlope: (30 * Math.PI) / 180,
   /** Bunny hop upward impulse (m/s) when tapping Space on a rolling mountain bike. */
   bunnyHopSpeed: 4.6,
   /** Minimum rolling speed (m/s) to bunny hop. */

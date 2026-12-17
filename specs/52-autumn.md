@@ -254,7 +254,7 @@ Simple and cheap: each costume is a **layer over a person's usual look**, as win
 ## The Bolinas pumpkin patch *(phase 4)*
 
 - **The patch:** on flat, open farmland at Bolinas (exact spot picked from the map clear of Bolinas Mesa Air Base and Bolinas Lagoon at this phase's start): rows of pumpkins of every size, hay bales, a farm stand and a scarecrow.
-- **Signature autumn vehicle — the farm tractor:** A slow, torquey **farm tractor towing a flatbed hay-wagon** (car-kind vehicle, ~12 m/s top speed, high hill-climbing torque, hay bales on the deck) parks by the Bolinas farm stand in autumn only (replicated like winter's snowmobiles/plow). It has dedicated cargo slots on the hay-wagon for hauling giant pumpkins.
+- **Signature autumn vehicle — the farm tractor:** A slow, torquey **farm tractor towing a flatbed hay-wagon** (car-kind vehicle, 30 mph top speed, high hill-climbing torque, hay bales on the deck) parks by the Bolinas farm stand in autumn only (replicated like winter's snowmobiles/plow). It has dedicated cargo slots on the hay-wagon for hauling giant pumpkins.
 - **Carrying, loading & physics toys:**
   - **On foot:** **E** (and touch **Use**) picks up a pumpkin—bigger pumpkins slow your walk more—and **E** sets it down.
   - **Vehicle loading:** Carrying a pumpkin up to the farm tractor's hay-wagon, a pickup bed, a car trunk, or the C-130's open cargo ramp and pressing **E** snaps it into a cargo slot (capacity by vehicle: e.g., 1 in a trunk, 3 in a pickup bed, 6 on the hay-wagon, 12 in the C-130), so pumpkins ride smoothly without loose-rigid-body jitter.

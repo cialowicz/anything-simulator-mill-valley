@@ -79,7 +79,7 @@ describe('the Webcar', () => {
     expect(spec.name).toBe('Webcar');
     expect(spec.seats).toBe(1);
     expect(spec.drive).toBe('all');
-    expect(spec.power).toBe(260_000);
+    expect(spec.power).toBe(299_000);
     expect(spec.topSpeed).toBe(60);
     expect(spec.cornering).toBeCloseTo(1.05, 5);
     expect(spec.open).toBe(true);

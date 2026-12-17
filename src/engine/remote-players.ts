@@ -13,7 +13,7 @@ import { Plane } from '../physics/plane';
 import { Boat } from '../physics/boat';
 import { poseFootprint } from '../gameplay/town';
 import { Ragdoll } from '../gameplay/ragdoll';
-import { pedalRate, ridesInView, specs, type ModelId } from '../gameplay/vehicles';
+import { formulaRaceId, pedalRate, ridesInView, specs, type ModelId } from '../gameplay/vehicles';
 import { Quat as BodyQuat, V3 } from '../physics/math';
 import type { PhysicsWorld } from '../physics/world';
 import { boatModel, carModel, planeModel, type VehicleModel } from '../world/models';
@@ -169,16 +169,16 @@ export function gearOf(p: FootPose) {
 
 /** A vehicle's pose as this screen draws it: yours, or a police car chasing you. */
 export function vehiclePose(game: Simulation, e: VehicleEntry, drawn: (id: string) => { position: Vec3; rotation: Quat } | null): RidePose | null {
-  const formula = e.spec.kind === 'car' && e.spec.formula;
+  const racing = e.id === formulaRaceId;
   const { position, orientation: q } = e.physics.body;
-  const at = formula ? { position: new Vec3(position.x, position.y, position.z), rotation: new Quat(q.x,q.y,q.z,q.w) } : drawn(e.id);
+  const at = racing ? { position: new Vec3(position.x, position.y, position.z), rotation: new Quat(q.x,q.y,q.z,q.w) } : drawn(e.id);
   if (!at) return null;
   const r = at.rotation;
   const physics = e.physics;
   const steer = 'wheels' in physics && physics.wheels[0] ? physics.wheels[0].steer : 0;
   return {
     k: 'ride',
-    model: formula ? 'formula' : e.model,
+    model: racing ? formulaRaceId : e.model,
     ...(game.isTownVehicle(e) || (e.pursuer && e !== game.current) ? { vid: e.id } : game.isOwnVehicle(e) ? { vid: e.id, ow: 1 as const } : {}),
     paint: e.paint ?? null,
     x: at.position.x,

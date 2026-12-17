@@ -38,6 +38,12 @@ const bin = readTerrain();
 const world = parseMap(json, bin.buffer.slice(bin.byteOffset, bin.byteOffset + bin.byteLength));
 const forest = new Forest(world);
 
+// Exercise the setup actually used on the mountain.
+function mountainBike() {
+  const bike = new Car(specs.mountainBike);
+  return bike;
+}
+
 describe('Mt. Tam downhill mountain bike runs (specs/52-autumn.md)', () => {
   const runs = traceMtbRuns(world, (x, z, r) => forest.clutter(x, z, r));
 
@@ -117,7 +123,7 @@ describe('Mt. Tam downhill mountain bike runs (specs/52-autumn.md)', () => {
 
 describe('mountain bike downhill physics, bunny hops, tricks and touch controls', () => {
   it('bunny hops when tapping hop while rolling forward and coasts faster downhill than 11 m/s flat cap', () => {
-    const bike = new Car(specs.mountainBike);
+    const bike = mountainBike();
     const flat = flatWorld({ surface: 'dirt' });
     bike.body.position = new V3(0, 1.0, 0);
     bike.body.velocity = new V3(0, 0, -6);
@@ -142,7 +148,7 @@ describe('mountain bike downhill physics, bunny hops, tricks and touch controls'
         return { y: z * 0.32, normal: new V3(0, 0.95, -0.31), surface: 'dirt' as const };
       },
     };
-    const dh = new Car(specs.mountainBike);
+    const dh = mountainBike();
     dh.place(slope, 0, 0, 0);
     dh.driven = true;
     dh.body.wake();
@@ -282,7 +288,7 @@ describe('the downhill feel: smooth lines, gravity speed, brakes, berms, flight,
   /** A mountain bike rolling down a `grade`° dirt slope at `speed` m/s, nose downhill (+z). */
   const downhill = (grade: number, speed: number) => {
     const slope = flatWorld({ slope: Math.tan(grade * deg), surface: 'dirt' });
-    const bike = new Car(specs.mountainBike);
+    const bike = mountainBike();
     bike.place(slope, 0, 0, Math.PI);
     bike.driven = true;
     bike.body.wake();
@@ -321,7 +327,7 @@ describe('the downhill feel: smooth lines, gravity speed, brakes, berms, flight,
 
   it('corners at about 0.95 g on dirt, more on a bank leaning into the turn, and as before on pavement', () => {
     const corner = (on: PhysicsWorld, speed: number) => {
-      const bike = new Car(specs.mountainBike);
+      const bike = mountainBike();
       bike.place(on, 0, 0, 0);
       bike.driven = true;
       bike.body.wake();
@@ -391,7 +397,7 @@ describe('the downhill feel: smooth lines, gravity speed, brakes, berms, flight,
 
   it("keeps the bike's rotation in the air (damped by exp(-4·dt)) and eases its nose toward the flight path", () => {
     const air = flatWorld({ height: () => -100 });
-    const bike = new Car(specs.mountainBike);
+    const bike = mountainBike();
     bike.body.position = new V3(0, 10, 0);
     bike.body.velocity = new V3(0, 0, -14);
     bike.body.angular = new V3(0, 0, -1.2);
@@ -399,7 +405,7 @@ describe('the downhill feel: smooth lines, gravity speed, brakes, berms, flight,
     // A quarter second on, about e^-1 of the roll rate is left: not gone in 65 ms.
     expect(Math.abs(bike.body.angular.dot(bike.body.forward))).toBeGreaterThan(1.2 * Math.exp(-1) * 0.7);
     // Thrown nose-high (25°), it lines up with where it's flying within half a second.
-    const nose = new Car(specs.mountainBike);
+    const nose = mountainBike();
     nose.body.position = new V3(0, 10, 0);
     nose.body.orientation = Quat.axisAngle(new V3(1, 0, 0), 25 * deg);
     nose.body.velocity = new V3(0, 0, -14);
@@ -420,7 +426,7 @@ describe('the downhill feel: smooth lines, gravity speed, brakes, berms, flight,
       return y;
     };
     const slope = flatWorld({ height, surface: 'dirt' });
-    const bike = new Car(specs.mountainBike);
+    const bike = mountainBike();
     bike.place(slope, 0, -30, Math.PI);
     bike.driven = true;
     bike.body.wake();
@@ -494,7 +500,7 @@ describe('the downhill feel: smooth lines, gravity speed, brakes, berms, flight,
 function rideLine(run: MtbRun, on: PhysicsWorld) {
   const sim = 1 / 120;
   const pts = run.points;
-  const bike = new Car(specs.mountainBike);
+  const bike = mountainBike();
   const p0 = pts[0],
     p1 = pts[3];
   bike.place(on, p0.x, p0.z, Math.atan2(-(p1.x - p0.x), -(p1.z - p0.z)));

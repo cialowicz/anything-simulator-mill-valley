@@ -50,7 +50,7 @@ import { discovering, startHour } from '../url-options';
 import { frameSteps } from '../gameplay/timing';
 import { millValleyLayout } from '../gameplay/fleet';
 import { loadCar, saveCar } from '../gameplay/your-car';
-import { gunOf, looksThroughGlass, ridesInView, seatEye, specs } from '../gameplay/vehicles';
+import { formulaRaceId, gunOf, looksThroughGlass, ridesInView, seatEye, specs } from '../gameplay/vehicles';
 import { townSystems } from '../gameplay/town-setup';
 import { loadMap } from '../world/map';
 import { Forest } from '../world/trees';
@@ -101,6 +101,8 @@ import { FireRenderer, PlumeRenderer, ScorchRenderer } from './fire-actors';
 import { BusStopRenderer } from './bus-stops';
 import { activityMap } from '../gameplay/activity-map';
 import { startDriveLog } from './drive-log-button';
+import { startVehicleLab } from './vehicle-lab-panel';
+import { labSearch, vehicleLabLayout, vehicleLabRules, wantsLab } from '../gameplay/vehicle-lab';
 import { arrowsAhead, findRoute, routeArrows, type Route, type RouteArrow } from '../gameplay/navigation';
 import { RouteArrows } from './plow-arrows';
 import { ActivityRenderer } from './activity-actors';
@@ -185,7 +187,15 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   const parkSolid = new ParkObstacles(parks, (x, z) => world.terrain.heightAt(x, z));
   obstacles.add(listed((x, z, r) => parkSolid.near(x, z, r)));
   const layout = millValleyLayout(world, forest);
+  // ?lab: every wheeled vehicle in a row at Bolinas Mesa Air Base, with cones on its runway (specs/67-dynamics-lab.md#the-drivable-lab-lab).
+  const labBase = wantsLab(location.search) ? world.airfields.find((f) => f.military) : undefined;
+  const vehicleLab = labBase ? vehicleLabLayout(labBase) : null;
+  if (vehicleLab) {
+    layout.vehicles.push(...vehicleLab.vehicles);
+    layout.places.push({ name: vehicleLabRules.place, place: vehicleLab.place });
+  }
   const game = new Simulation(world, layout);
+  game.drivingAids = settings.drivingAids;
   // Your car, as the browser remembers it, waits at the start.
   const savedCar = loadCar(storage);
   if (savedCar) game.chooseCar(savedCar);
@@ -219,6 +229,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
       }),
       ...shops.map((s) => ({ kind: s.kind === 'barber' ? ('barberPole' as const) : ('clothesRack' as const), x: s.x, z: s.z, yaw: s.yaw })),
       ...garageList.map((g) => ({ kind: 'garageSign' as const, x: g.sign.x, z: g.sign.z, yaw: g.yaw })),
+      ...(vehicleLab?.cones ?? []).map((c) => ({ kind: 'cone' as const, ...c })),
     ],
     (x, z) => world.terrain.heightAt(x, z),
   );
@@ -475,7 +486,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   game.garages = garageList;
   // Around where you start: the saved Start at place, which the menus then take you to
   // (specs/13-navigation.md#where-you-start), so it isn't built around downtown first.
-  const startIndex = loadStartPlace(storage, layout.places.map((p) => p.name), location.search);
+  const startIndex = loadStartPlace(storage, layout.places.map((p) => p.name), labSearch(location.search));
   const startPoint = startIndex > 0 ? layout.places[startIndex].place : layout.start;
   // In its season from the start, so nothing's built for summer and then again (specs/35-graphics.md#memory).
   scenery.setSeason(clock.season);
@@ -484,7 +495,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   const vehicles = new Map<string, PlayerVehicleActor>();
   const syncVehicles = () => {
     for (const e of game.vehicles) {
-      if (e.spec.kind==='car' && e.spec.formula) continue;
+      if (e.id === formulaRaceId) continue;
       // A new coat of paint rebuilds the car's model.
       const actor = vehicles.get(e.id);
       if (actor && (actor.paint !== e.paint || actor.entry !== e)) {
@@ -1060,6 +1071,9 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
 
   // ?drivelog: records how you drive, for playtesting the controls (specs/30-touch-controls.md#drive-log).
   const driveLog = new URLSearchParams(location.search).has('drivelog') ? startDriveLog(game, activities, touchControls) : null;
+  // ?lab: O toggles driving aids for this visit. The strip shows the setting and telemetry.
+  const labPanel = vehicleLab ? startVehicleLab(game) : null;
+  if (labPanel) extraKeys.KeyO = () => void labPanel.cycle();
   let played = false,
     hudTime = 0,
     skyTime = 0;
@@ -1092,6 +1106,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
         game.step(h, keys);
         formula.step();
         driveLog?.step(h, keys);
+        labPanel?.step(h);
         stepped();
       }
       multiplayer.step(dt);
@@ -1537,6 +1552,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     if (hudTime >= 0.07) {
       hud.text();
       formula.hint();
+      labPanel?.frame();
       showForecast();
       showStoryArrows();
       hudTime = 0;
@@ -1549,5 +1565,5 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   if (new URLSearchParams(location.search).has('stats')) showFrameStats(app);
   app.start();
   if (import.meta.env.MODE === 'render-lab') Object.assign(window, { dinoActors });
-  Object.assign(window, { simulator: { formula, airfieldLights, dipsea, santa, santaPresents: winter.presents, santaRound: winter.round, santaFarewell: winter.farewell, plowed: winter.plowed, skiRuns: winter.skiRuns, autumn, park, horseActors, groundShadows, fires, fireActors, dangerActors, plume, plumes, clouds: cloudsNow, fog: fogNow, weatherClock, windshield, cameraRig: rig, post, nightSky, surfaceEffects, headlightShadows, matchPlay, game, walker, effects, animals, npcs, world, forest, furniture, traffic, control, scenery, app, settings, clock, ocean, wakes, swell: () => swell, sky: () => sky, nav: hud.nav, mapPictures: hud.pictures, remotes, othersFx, lobby, vehicles, audio, wildlife, monsters, sealife, weather, story, activities, hero: () => hero, creator, driveLog, rescues: rescues.rescues } });
+  Object.assign(window, { simulator: { formula, airfieldLights, dipsea, santa, santaPresents: winter.presents, santaRound: winter.round, santaFarewell: winter.farewell, plowed: winter.plowed, skiRuns: winter.skiRuns, autumn, park, horseActors, groundShadows, fires, fireActors, dangerActors, plume, plumes, clouds: cloudsNow, fog: fogNow, weatherClock, windshield, cameraRig: rig, post, nightSky, surfaceEffects, headlightShadows, matchPlay, game, walker, effects, animals, npcs, world, forest, furniture, traffic, control, scenery, app, settings, clock, ocean, wakes, swell: () => swell, sky: () => sky, nav: hud.nav, mapPictures: hud.pictures, remotes, othersFx, lobby, vehicles, audio, wildlife, monsters, sealife, weather, story, activities, hero: () => hero, creator, driveLog, labPanel, rescues: rescues.rescues } });
 }

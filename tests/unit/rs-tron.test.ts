@@ -75,12 +75,12 @@ function ride(spec: CarSpec, height: (x: number, z: number) => number, speed: nu
 }
 
 describe('the RS Tron drives', () => {
-  it('launches quicker than any other car: 60 mph in 3.2–3.8 s', () => {
+  it('launches quicker than the sports car and RS Wagon: 60 mph in 3.2–3.6 s', () => {
     const t = sixty(tron);
     expect(t).toBeGreaterThan(3.2);
-    expect(t).toBeLessThan(3.8);
+    expect(t).toBeLessThan(3.6);
     expect(t).toBeLessThan(sixty(specs.sport as CarSpec) - 0.2);
-    expect(t).toBeLessThan(sixty(specs.rs6 as CarSpec) - 0.2);
+    expect(t).toBeLessThan(sixty(specs.rs6 as CarSpec) - 0.08);
   });
 
   it('runs to at least 58 m/s on flat pavement', () => {
@@ -110,9 +110,10 @@ describe('the RS Tron drives', () => {
     const whoops = (x: number, z: number) => 0.22 * Math.sin(z * 0.8) + 0.06 * Math.sin(z * 2.3 + x * 0.9);
     const r = ride(tron, whoops, 22),
       them = ride(offroad, whoops, 22);
-    // The off-roader keeps its wheels down about 55% of the time there, and flies 12% of it.
+    // Physical keeps the off-roader in contact about 72% of the time.
     expect(r.contact).toBeGreaterThan(0.75);
-    expect(r.contact).toBeGreaterThan(them.contact + 0.15);
+    expect(r.contact).toBeGreaterThan(them.contact + 0.05);
+    expect(them.air - r.air).toBeGreaterThan(0.1);
     expect(r.air).toBeLessThan(0.02);
   });
 

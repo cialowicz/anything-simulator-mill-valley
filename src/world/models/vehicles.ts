@@ -1,3 +1,4 @@
+import { formulaCarModel } from './formula';
 import { transporterModel } from './transporter';
 // Code-built, low-poly cars and planes. Every model is fitted to the numbers in
 // src/gameplay/vehicles.ts, so the visible body always matches the simulated one.
@@ -2822,6 +2823,7 @@ function details(m: MeshData, f: Frame, s: CarShape, style: CarStyle, paint: Col
 
 /** A car of any style, in its spec paint or another color for traffic. */
 export function carModel(spec: CarSpec, paint: Color = spec.paint): VehicleModel {
+  if (spec.formula) return formulaCarModel(paint);
   if (spec.style === 'transporter') return transporterModel(spec, paint);
   if (spec.bike) return bikeModel(spec, paint);
   if (spec.style === 'humvee') return humveeModel(spec, paint);

@@ -4,7 +4,7 @@
 import { placeColliders, type Collider, type Obstacle } from '../physics/world';
 import { propColliders, type PropKind } from '../world/models';
 
-export type PoleKind = 'streetlight' | 'stopSign' | 'garageSign' | 'barberPole' | 'clothesRack' | 'signal';
+export type PoleKind = 'streetlight' | 'stopSign' | 'garageSign' | 'barberPole' | 'clothesRack' | 'signal' | 'cone';
 
 export interface PoleRule {
   /** Collision radius, m. */
@@ -16,6 +16,10 @@ export interface PoleRule {
   keep: number;
   /** Condition a vehicle loses knocking it over, %. */
   damage: number;
+  /** Seconds down before it stands up again, when not `fallRules.down`. */
+  standAfter?: number;
+  /** Stands up even in sight (the vehicle lab's cones, set up again by its crew). */
+  inSight?: boolean;
 }
 
 export const poleRules: Record<PoleKind, PoleRule> = {
@@ -25,6 +29,8 @@ export const poleRules: Record<PoleKind, PoleRule> = {
   barberPole: { radius: 0.15, height: 2.2, breakSpeed: 3, keep: 0.97, damage: 0.5 },
   clothesRack: { radius: 0.5, height: 1.6, breakSpeed: 2.5, keep: 0.96, damage: 0.5 },
   signal: { radius: 0.2, height: 5, breakSpeed: Infinity, keep: 1, damage: 0 },
+  // The vehicle lab's traffic cones (specs/67-dynamics-lab.md#what-theres-there): anything rolling knocks one flat for free.
+  cone: { radius: 0.2, height: 0.7, breakSpeed: 0.5, keep: 1, damage: 0, standAfter: 5, inSight: true },
 };
 
 /**
@@ -179,7 +185,8 @@ export class Furniture {
         }
       } else if (p.state === 'down') {
         p.downFor += dt;
-        if (p.downFor >= fallRules.down && unseen(p.x, p.z)) {
+        const rule = poleRules[p.kind];
+        if (p.downFor >= (rule.standAfter ?? fallRules.down) && (rule.inSight || unseen(p.x, p.z))) {
           p.state = 'up';
           p.angle = 0;
           this.changed.add(p);

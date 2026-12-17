@@ -14,6 +14,8 @@ export interface WheelMount {
   radius: number;
   /** True for wheels that turn with the steering. */
   steer: boolean;
+  /** Scale the shared wheel along its axle for different front and rear tread widths. */
+  widthScale?: number;
   /**
    * How far the drawn wheel may rise above rest before its tread would poke up through the
    * body. The suspension may travel further; the drawn wheel stops here. Unlimited if absent.

@@ -63,6 +63,15 @@ describe('riding along in another player’s vehicle', () => {
     expect(game.nearby()).toBe('ride:p2');
   });
 
+  it('can face a parked car across the gap from a passenger seat', () => {
+    const { game, ride } = setup('suv', new V3(20, 0, 0), [{ id: 'car', model: 'compact', x: 24, z: 0, yaw: 0 }]);
+    stand(game, door(ride, 1));
+    game.walker.yaw = -Math.PI / 2;
+    expect(game.nearby()).toBe('car');
+    game.walker.yaw = Math.PI / 2;
+    expect(game.nearby()).toBe('ride:p2');
+  });
+
   it('prefers the other player’s vehicle to the parked copy of it on this device', () => {
     const { game, ride } = setup('suv', new V3(20, 0, 0), [{ id: 'suv', model: 'suv', x: 20, z: 0, yaw: 0 }]);
     stand(game, door(ride, 1));

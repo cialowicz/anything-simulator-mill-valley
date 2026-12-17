@@ -1,46 +1,12 @@
 // A single race director for local sprints, practice and the shared town.
-import { specs, type CarSpec } from './vehicles';
+import { specs, formulaPaints as paints } from './vehicles';
 import { aeroLoad, tireHeat } from '../physics/car';
 import { contact, passingLane, type Impact, type Traffic } from './formula-contact';
 import type { PracticeGhost } from './formula-ghost';
 import { lineMarks, widthAt, type Profile } from '../world/ridge-profile';
 
-export const formulaSpec: CarSpec = {
-  ...specs.sport,
-  formula: true,
-  name: 'Formula 88',
-  length: 4.54,
-  width: 2.1,
-  height: 1.02,
-  wheelbase: 2.88,
-  track: 1.66,
-  wheelRadius: 0.33,
-  wheelWidth: 0.31,
-  frontOverhang: 0.91,
-  clearance: 0.085,
-  mass: 575,
-  power: 445000,
-  launch: 1.12,
-  cgHeight: 0.315,
-  cgBehind: 0.18,
-  springHz: 4.8,
-  damping: 0.68,
-  travel: 0.075,
-  grip: 1.82,
-  cornering: 1.36,
-  topSpeed: 88,
-  seats: 1,
-  eye: [0, 0.84, -0.55],
-};
-
-export const paints = [
-  { name: 'White and vermilion', number: 12, body: 0xfffdf5, trim: 0xff3015, ink: 0xd81d10 },
-  { name: 'Golden yellow', number: 2, body: 0xffbd04, trim: 0x122c7d, ink: 0x122c7d },
-  { name: 'Four colors', number: 20, body: 0x009650, trim: 0xffd72b, ink: 0xffffff },
-  { name: 'Scarlet', number: 28, body: 0xd91516, trim: 0xffab34, ink: 0xffffff },
-  { name: 'Blue and white', number: 5, body: 0xfffdf7, trim: 0x1151cf, ink: 0xea2023 },
-  { name: 'Black and gold', number: 11, body: 0x19191e, trim: 0xf6c451, ink: 0xf6c451 },
-];
+export const formulaSpec = specs.formula;
+export { paints };
 export function storedPaint(s: string | null) {
   return s && /^[0-5]$/.test(s) ? Number(s) : 0;
 }

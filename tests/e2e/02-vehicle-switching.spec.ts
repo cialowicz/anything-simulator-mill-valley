@@ -31,3 +31,30 @@ test('a car stays where you park it and can be entered again', async ({ page, br
   expect(again.mode).toBe('mine');
   expect(Math.hypot(again.x - parked.x, again.z - parked.z)).toBeLessThan(0.3);
 });
+
+test('turning in the gap between lab cars changes the E prompt and the car entered', async ({ page, browserName }) => {
+  test.setTimeout(120_000);
+  await startPlaying(page, browserName, '?quality=low&traffic=off&lab');
+  await skipDrawing(page);
+  type Sim = { game: import('../../src/gameplay/simulation').Simulation };
+  await page.evaluate(() => {
+    const { game } = (window as unknown as { simulator: Sim }).simulator;
+    const a = game.entry('lab-maluch')!.physics.body.position;
+    const b = game.entry('lab-compact')!.physics.body.position;
+    // Slightly nearer the Maluch, with a door of each car in reach.
+    const x = a.x + (b.x - a.x) * 0.45;
+    const z = a.z + (b.z - a.z) * 0.45;
+    const y = game.world.ground(x, z, a.y + 1).y;
+    Object.assign(game.walker, { x, y, z, yaw: Math.atan2(x - a.x, z - a.z) });
+  });
+  await advanceTime(page, 160);
+  await expect(page.locator('#prompt')).toContainText('Maluch');
+  await page.evaluate(() => {
+    (window as unknown as { simulator: Sim }).simulator.game.walker.yaw += Math.PI;
+  });
+  await advanceTime(page, 160);
+  await expect(page.locator('#prompt')).toContainText('Compact');
+  await page.keyboard.press('e');
+  await advanceTime(page, 160);
+  expect((await state(page)).mode).toBe('lab-compact');
+});

@@ -43,9 +43,12 @@ describe("the sergeant's missions", () => {
     const r = missions.run as Extract<SergeantMissions['run'], { id: 'getaway' }>;
     const robber = r.car;
     expect(game.vehicles).toContain(robber);
+    game.drivingAids = 'disabled';
+    expect((robber.physics as Car).wheels.every(w => w.physical)).toBe(true);
+    expect((robber.physics as Car).aids.stability).toBe(true);
     const from = robber.physics.body.position.clone();
     expect(Math.hypot(from.x - 6, from.z)).toBeGreaterThan(250);
-    expect(run(4)).toBeNull();
+    expect(run(4.5)).toBeNull();
     const moved = robber.physics.body.position;
     expect(Math.hypot(moved.x - from.x, moved.z - from.z)).toBeGreaterThan(20);
     // Shot up and rammed: down to 20%.

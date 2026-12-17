@@ -2416,6 +2416,34 @@ body.touch-play:where(.can-full-screen) .mission {
   display: none;
 }
 
+/* ?lab: the vehicle lab's setup and readout while you drive (specs/67-dynamics-lab.md#the-switch-and-the-readout). */
+#vehicle-lab {
+  position: fixed;
+  top: 7rem;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 6;
+  padding: 0.35rem 0.7rem;
+  border-radius: 0.45rem;
+  background: rgba(0, 0, 0, 0.62);
+  color: #eef1f7;
+  font: 0.85rem/1.35 ui-monospace, Menlo, monospace;
+  pointer-events: none;
+  white-space: nowrap;
+}
+#vehicle-lab kbd {
+  padding: 0 0.3rem;
+  border: 1px solid rgba(255, 255, 255, 0.5);
+  border-radius: 0.25rem;
+  font: inherit;
+}
+#vehicle-lab .sliding {
+  color: #ffb36b;
+}
+#vehicle-lab .note {
+  color: #ff8aa8;
+}
+
 /* The Frame rate setting (specs/09-settings.md#other-settings): very small, in the strip above the
    mission panel, left of the full screen button. */
 #fps {

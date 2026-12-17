@@ -22,13 +22,15 @@ The real car runs about 300 kW of electric motors on every wheel; the game gives
 | Clearance, travel | 0.33 m, 0.40 m | The longest travel in town: 40 cm, as the rules allow a T1 car. |
 | Springs, shocks | 0.8 Hz, 0.55 of critical | The softest springs in town, to keep its wheels down at speed over whoops; shocks firm enough that it doesn't wallow. Stiffer springs or firmer shocks both left it in the air more. |
 | Center of gravity | 0.62 m up | Low for its height, the battery in its floor: on 0.72 m it rocked back more than 3° coming out of a full-lock turn. |
-| Mass, power | 2,100 kg, 480 kW | Off the line it is held to 0.85 g: 60 mph in 3.2–3.8 s, the quickest car in town. |
-| Drive | All four wheels | Grips 15% better on dirt, grass, sand and mud, like every all-wheel-drive car ([spec 04](04-driving-physics.md#drivetrains)), and its knobby tires grip a further 40% better there. |
+| Mass, power | 2,100 kg, 552 kW | The Physical launch limit is 0.87 g. It reaches 60 mph in 3.2–3.6 s, the quickest car in town. |
+| Drive | All four wheels | The knobby tread provides 40% more grip on loose ground. AWD distributes torque between the axles. |
 | Grip, cornering | 1.55, 1.05 g | Corners like the sports cars on pavement, and harder than anything else on dirt. |
 | Top speed | 62 m/s (139 mph) | |
 | Steering | 0.6 rad at full lock | Quick, with the off-roaders' wide lock. |
 | Seats | 2 | Driver and co-driver. |
 | Explosion points | 150 | A chromoly roll cage ([spec 36](36-explosions.md)). |
+
+In [Physical handling](68-vehicle-calibration.md#fleet-calibration) both aid settings start at the static weight split and send four extra percentage points of drive to the front at full throttle. The tire coefficient settles toward 1.22 under sustained hard cornering on pavement. The off-road tire multiplier remains 1.4. AWD shares available grip between axles without an extra surface multiplier.
 
 ## What it looks like
 
@@ -48,10 +50,10 @@ All its own builder ([rstron.ts](../src/world/models/rstron.ts)), within the str
 
 | Check | Pass |
 |---|---|
-| Launch | Driven as the game drives it, 60 mph in 3.2–3.8 s, quicker than the sports car and the RS Wagon. |
+| Launch | Driven as the game drives it, 60 mph in 3.2–3.6 s, quicker than the sports car and the RS Wagon. |
 | Top speed | Reaches at least 58 m/s on flat pavement. |
 | Cornering | Holds its 1.05 g rating at any speed without skidding, and turns at full lock and full throttle without the tail stepping out (the every-car checks in car-physics.test.ts). |
-| Off road | On dirt it holds a steady full-lock turn at least 0.1 g harder than the off-roader. Over the rutted fire road at 14 m/s it's airborne less than the off-roader. Over desert whoops at 22 m/s its wheels are down at least 75% of the time (the off-roader's about 55%, and 15 points more than it) and it's never fully airborne more than 2% of the time. |
+| Off road | On dirt it holds a steady full-lock turn at least 0.1 g harder than the off-roader. Over the rutted fire road at 14 m/s it's airborne less than the off-roader. Over desert whoops at 22 m/s its wheels are down at least 75% of the time (at least five percentage points more than the off-roader) and it's never fully airborne more than 2% of the time. |
 | Suspension | The longest travel in town (0.40 m) and the biggest tires of the town's cars (the Humvee, buses, fire engine and plow aside); each drawn wheel can rise more than 0.18 m before it meets the body. |
 | Open arches | Side on, nothing of the body outboard of a wheel's middle covers its tire below the top of the rim. |
 | Scoop | The body's highest point is the scoop: near the middle, behind the driver's eye, at the spec's height. |

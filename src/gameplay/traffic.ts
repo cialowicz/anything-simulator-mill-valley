@@ -12,7 +12,7 @@ import { Kind, type Edge, type Point } from '../world/map';
 import type { Boom, Carriable, Npcs, Target } from './simulation';
 import { blastRules, burns, fate, toughnessOf } from './explosions';
 import { farFromAll, townShare, type Town, type TownPlayer, type TownVehicle } from './town';
-import { specs, type CarStyle } from './vehicles';
+import { entryFacing, specs, type CarStyle } from './vehicles';
 import type { AirTraffic } from './air-traffic';
 import { stopSetback, type TrafficControl } from './traffic-control';
 import { laneCenter, lanesFor } from '../world/lanes';
@@ -1401,13 +1401,17 @@ export class Traffic implements Npcs {
     return { x: car.x + fz * out + fx * ahead, z: car.z - fx * out + fz * ahead };
   }
 
-  carAt(x: number, z: number, reach: number) {
-    let best: { id: number; name: string; distance: number } | undefined;
+  carAt(x: number, z: number, reach: number, yaw?: number) {
+    let best: { id: number; name: string; distance: number; facing: number } | undefined;
     for (const car of this.cars) {
       if (car.speed > 3 || Math.abs(car.x - x) > 8 || Math.abs(car.z - z) > 8) continue;
       const door = this.driverDoor(car);
       const distance = Math.hypot(door.x - x, door.z - z);
-      if (distance <= reach && (!best || distance < best.distance)) best = { id: car.id, name: specs[car.style].name, distance };
+      if (distance > reach) continue;
+      const facing = entryFacing(x, z, yaw, car);
+      if (!best || facing > best.facing || (facing === best.facing && distance < best.distance)) {
+        best = { id: car.id, name: specs[car.style].name, distance, facing };
+      }
     }
     return best;
   }

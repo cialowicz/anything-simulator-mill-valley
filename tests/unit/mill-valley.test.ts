@@ -1189,6 +1189,7 @@ describe('the real Mill Valley map', () => {
   it('keeps the trail pickup on all four wheels pulling away from the trailhead, at any frame rate', () => {
     // A sliver of a physics substep at the end of a 100 Hz frame made the dampers spike, and
     // the rear wheels flickered to no load at all.
+    const speeds: number[] = [];
     for (const dt of [1 / 144, 1 / 100, 1 / 75, 1 / 60, 1 / 50]) {
       const game = new Simulation(world, millValleyLayout(world));
       game.resume();
@@ -1198,13 +1199,16 @@ describe('the real Mill Valley map', () => {
       const keys = new Set(['KeyW']);
       const car = game.car!;
       let lightest = Infinity;
-      for (let t = 0; t < 2; t += dt) {
+      for (let frame = 0; frame < Math.round(2 / dt); frame++) {
         game.step(dt, keys);
-        if (t > 0.2) lightest = Math.min(lightest, ...car.wheels.map((w) => (w.contact ? w.load : 0)));
+        if (frame * dt > 0.2) lightest = Math.min(lightest, ...car.wheels.map((w) => (w.contact ? w.load : 0)));
       }
-      expect(lightest, `at ${Math.round(1 / dt)} Hz`).toBeGreaterThan(500);
-      expect(car.speed).toBeGreaterThan(12);
+      expect(lightest, `at ${Math.round(1 / dt)} Hz`).toBeGreaterThan(3000);
+      // A 0.47 g launch gives 9.22 m/s in 2 s before road load and the residual brake.
+      expect(Math.abs(car.speed - 8.9)).toBeLessThan(0.2);
+      speeds.push(car.speed);
     }
+    expect(Math.max(...speeds) - Math.min(...speeds)).toBeLessThan(0.05);
     // About 14 s alone, but past the usual 30 s beside the rest of the tests on a busy machine.
   }, 90_000);
 

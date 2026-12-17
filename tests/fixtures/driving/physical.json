@@ -1,0 +1,530 @@
+{
+  "maluch": {
+    "physical": {
+      "skidpad": 0.8956,
+      "gradient": -0.3115,
+      "steeringGradient": -0.3072,
+      "yawGain": 13.73,
+      "responseTime": 0.7453
+    },
+    "physicalRaw": {
+      "skidpad": 0.8956,
+      "gradient": -0.3115,
+      "steeringGradient": -0.3072,
+      "yawGain": 13.73,
+      "responseTime": 0.7453
+    }
+  },
+  "compact": {
+    "physical": {
+      "skidpad": 0.96,
+      "gradient": 1.462,
+      "steeringGradient": 1.47,
+      "yawGain": 5.608,
+      "responseTime": 0.2673
+    },
+    "physicalRaw": {
+      "skidpad": 0.96,
+      "gradient": 1.462,
+      "steeringGradient": 1.47,
+      "yawGain": 5.608,
+      "responseTime": 0.2673
+    }
+  },
+  "coupe": {
+    "physical": {
+      "skidpad": 1.034,
+      "gradient": 0.7145,
+      "steeringGradient": 0.7201,
+      "yawGain": 6.783,
+      "responseTime": 0.3336
+    },
+    "physicalRaw": {
+      "skidpad": 1.056,
+      "gradient": 0.7145,
+      "steeringGradient": 0.7201,
+      "yawGain": 6.783,
+      "responseTime": 0.3336
+    }
+  },
+  "hatchback": {
+    "physical": {
+      "skidpad": 0.9851,
+      "gradient": 1.718,
+      "steeringGradient": 1.725,
+      "yawGain": 5.544,
+      "responseTime": 0.2406
+    },
+    "physicalRaw": {
+      "skidpad": 0.9851,
+      "gradient": 1.718,
+      "steeringGradient": 1.725,
+      "yawGain": 5.544,
+      "responseTime": 0.2406
+    }
+  },
+  "minivan": {
+    "physical": {
+      "skidpad": 0.9462,
+      "gradient": 1.469,
+      "steeringGradient": 1.484,
+      "yawGain": 5.092,
+      "responseTime": 0.2989
+    },
+    "physicalRaw": {
+      "skidpad": 0.9513,
+      "gradient": 1.469,
+      "steeringGradient": 1.484,
+      "yawGain": 5.092,
+      "responseTime": 0.2989
+    }
+  },
+  "offroad": {
+    "physical": {
+      "skidpad": 0.9339,
+      "gradient": 0.8471,
+      "steeringGradient": 0.8902,
+      "yawGain": 6.189,
+      "responseTime": 0.3299
+    },
+    "physicalRaw": {
+      "skidpad": 0.9866,
+      "gradient": 0.8471,
+      "steeringGradient": 0.8902,
+      "yawGain": 6.189,
+      "responseTime": 0.3299
+    }
+  },
+  "pickup": {
+    "physical": {
+      "skidpad": 0.9093,
+      "gradient": 1.792,
+      "steeringGradient": 1.841,
+      "yawGain": 4.964,
+      "responseTime": 0.2405
+    },
+    "physicalRaw": {
+      "skidpad": 0.9371,
+      "gradient": 1.792,
+      "steeringGradient": 1.841,
+      "yawGain": 4.964,
+      "responseTime": 0.2405
+    }
+  },
+  "sedan": {
+    "physical": {
+      "skidpad": 0.9948,
+      "gradient": 1.555,
+      "steeringGradient": 1.564,
+      "yawGain": 5.275,
+      "responseTime": 0.2712
+    },
+    "physicalRaw": {
+      "skidpad": 0.9949,
+      "gradient": 1.555,
+      "steeringGradient": 1.564,
+      "yawGain": 5.275,
+      "responseTime": 0.2712
+    }
+  },
+  "police": {
+    "physical": {
+      "skidpad": 0.9961,
+      "gradient": 1.547,
+      "steeringGradient": 1.556,
+      "yawGain": 5.167,
+      "responseTime": 0.2813
+    },
+    "physicalRaw": {
+      "skidpad": 1.026,
+      "gradient": 1.547,
+      "steeringGradient": 1.556,
+      "yawGain": 5.167,
+      "responseTime": 0.2813
+    }
+  },
+  "sport": {
+    "physical": {
+      "skidpad": 1.105,
+      "gradient": 0.1543,
+      "steeringGradient": 0.1593,
+      "yawGain": 8.426,
+      "responseTime": 0.2037
+    },
+    "physicalRaw": {
+      "skidpad": 1.136,
+      "gradient": 0.1543,
+      "steeringGradient": 0.1593,
+      "yawGain": 8.426,
+      "responseTime": 0.2037
+    }
+  },
+  "suv": {
+    "physical": {
+      "skidpad": 0.9772,
+      "gradient": 1.15,
+      "steeringGradient": 1.174,
+      "yawGain": 5.687,
+      "responseTime": 0.3051
+    },
+    "physicalRaw": {
+      "skidpad": 0.9865,
+      "gradient": 1.15,
+      "steeringGradient": 1.174,
+      "yawGain": 5.687,
+      "responseTime": 0.3051
+    }
+  },
+  "wagon": {
+    "physical": {
+      "skidpad": 0.9774,
+      "gradient": 1.243,
+      "steeringGradient": 1.254,
+      "yawGain": 5.665,
+      "responseTime": 0.2938
+    },
+    "physicalRaw": {
+      "skidpad": 0.9831,
+      "gradient": 1.243,
+      "steeringGradient": 1.254,
+      "yawGain": 5.665,
+      "responseTime": 0.2938
+    }
+  },
+  "rs6": {
+    "physical": {
+      "skidpad": 1.092,
+      "gradient": 1.026,
+      "steeringGradient": 1.034,
+      "yawGain": 5.742,
+      "responseTime": 0.2847
+    },
+    "physicalRaw": {
+      "skidpad": 1.117,
+      "gradient": 1.026,
+      "steeringGradient": 1.034,
+      "yawGain": 5.742,
+      "responseTime": 0.2847
+    }
+  },
+  "rstron": {
+    "physical": {
+      "skidpad": 1.145,
+      "gradient": 0.4607,
+      "steeringGradient": 0.4754,
+      "yawGain": 6.246,
+      "responseTime": 0.3385
+    },
+    "physicalRaw": {
+      "skidpad": 1.187,
+      "gradient": 0.4607,
+      "steeringGradient": 0.4754,
+      "yawGain": 6.246,
+      "responseTime": 0.3385
+    }
+  },
+  "nightcar": {
+    "physical": {
+      "skidpad": 1.291,
+      "gradient": 0.2145,
+      "steeringGradient": 0.2246,
+      "yawGain": 6.67,
+      "responseTime": 0.3571
+    },
+    "physicalRaw": {
+      "skidpad": 1.31,
+      "gradient": 0.2145,
+      "steeringGradient": 0.2246,
+      "yawGain": 6.67,
+      "responseTime": 0.3571
+    }
+  },
+  "webcar": {
+    "physical": {
+      "skidpad": 1.153,
+      "gradient": 0.4418,
+      "steeringGradient": 0.4449,
+      "yawGain": 8.139,
+      "responseTime": 0.326
+    },
+    "physicalRaw": {
+      "skidpad": 1.192,
+      "gradient": 0.4418,
+      "steeringGradient": 0.4449,
+      "yawGain": 8.139,
+      "responseTime": 0.326
+    }
+  },
+  "bmx": {
+    "physical": {
+      "skidpad": 0.5548,
+      "gradient": 2.896,
+      "steeringGradient": 2.912,
+      "yawGain": 5.408,
+      "responseTime": 0.1591
+    },
+    "physicalRaw": {
+      "skidpad": 0.5548,
+      "gradient": 2.896,
+      "steeringGradient": 2.912,
+      "yawGain": 5.408,
+      "responseTime": 0.1591
+    }
+  },
+  "roadBike": {
+    "physical": {
+      "skidpad": 0.6668,
+      "gradient": 2.216,
+      "steeringGradient": 2.23,
+      "yawGain": 6.727,
+      "responseTime": 0.1809
+    },
+    "physicalRaw": {
+      "skidpad": 0.7566,
+      "gradient": 2.216,
+      "steeringGradient": 2.23,
+      "yawGain": 6.727,
+      "responseTime": 0.1809
+    }
+  },
+  "mountainBike": {
+    "physical": {
+      "skidpad": 0.6464,
+      "gradient": 0.9221,
+      "steeringGradient": 0.9484,
+      "yawGain": 5.938,
+      "responseTime": 0.1547
+    },
+    "physicalRaw": {
+      "skidpad": 0.7761,
+      "gradient": 1.915,
+      "steeringGradient": 1.937,
+      "yawGain": 5.869,
+      "responseTime": 0.1737
+    }
+  },
+  "scooter": {
+    "physical": {
+      "skidpad": 0.7416,
+      "gradient": 0.9826,
+      "steeringGradient": 0.9833,
+      "yawGain": 9.174,
+      "responseTime": 0.1528
+    },
+    "physicalRaw": {
+      "skidpad": 0.8282,
+      "gradient": 0.9826,
+      "steeringGradient": 0.9833,
+      "yawGain": 9.174,
+      "responseTime": 0.1528
+    }
+  },
+  "dirtBike": {
+    "physical": {
+      "skidpad": 0.8256,
+      "gradient": 0.789,
+      "steeringGradient": 0.79,
+      "yawGain": 9.532,
+      "responseTime": 0.1474
+    },
+    "physicalRaw": {
+      "skidpad": 0.9907,
+      "gradient": 0.7891,
+      "steeringGradient": 0.7901,
+      "yawGain": 9.399,
+      "responseTime": 0.1438
+    }
+  },
+  "sportBike": {
+    "physical": {
+      "skidpad": 1.178,
+      "gradient": 0.5101,
+      "steeringGradient": 0.5112,
+      "yawGain": 11.54,
+      "responseTime": 0.1496
+    },
+    "physicalRaw": {
+      "skidpad": 1.29,
+      "gradient": 0.5101,
+      "steeringGradient": 0.5112,
+      "yawGain": 11.57,
+      "responseTime": 0.1504
+    }
+  },
+  "cruiser": {
+    "physical": {
+      "skidpad": 0.918,
+      "gradient": 0.717,
+      "steeringGradient": 0.7186,
+      "yawGain": 9.617,
+      "responseTime": 0.1768
+    },
+    "physicalRaw": {
+      "skidpad": 0.9918,
+      "gradient": 0.7171,
+      "steeringGradient": 0.7186,
+      "yawGain": 9.607,
+      "responseTime": 0.1764
+    }
+  },
+  "snowmobile": {
+    "physical": {
+      "skidpad": 0.5955,
+      "gradient": 0.5169,
+      "steeringGradient": 0.5153,
+      "yawGain": 5.704,
+      "responseTime": 0.4837
+    },
+    "physicalRaw": {
+      "skidpad": 0.6137,
+      "gradient": 0.5366,
+      "steeringGradient": 0.5339,
+      "yawGain": 3.646,
+      "responseTime": 0.2252
+    }
+  },
+  "humvee": {
+    "physical": {
+      "skidpad": 0.9,
+      "gradient": 0.6414,
+      "steeringGradient": 0.6764,
+      "yawGain": 5.538,
+      "responseTime": 0.3992
+    },
+    "physicalRaw": {
+      "skidpad": 0.9629,
+      "gradient": 0.6414,
+      "steeringGradient": 0.6764,
+      "yawGain": 5.538,
+      "responseTime": 0.3992
+    }
+  },
+  "fireEngine": {
+    "physical": {
+      "skidpad": 0.7414,
+      "gradient": 0.2125,
+      "steeringGradient": 0.2981,
+      "yawGain": 4.152,
+      "responseTime": 0.6164
+    },
+    "physicalRaw": {
+      "skidpad": 0.747,
+      "gradient": 0.2125,
+      "steeringGradient": 0.2981,
+      "yawGain": 4.152,
+      "responseTime": 0.6164
+    }
+  },
+  "wildland": {
+    "physical": {
+      "skidpad": 0.7888,
+      "gradient": 0.4322,
+      "steeringGradient": 0.517,
+      "yawGain": 4.284,
+      "responseTime": 0.4539
+    },
+    "physicalRaw": {
+      "skidpad": 0.8729,
+      "gradient": 0.4322,
+      "steeringGradient": 0.517,
+      "yawGain": 4.284,
+      "responseTime": 0.4539
+    }
+  },
+  "plow": {
+    "physical": {
+      "skidpad": 0.7251,
+      "gradient": 0.2434,
+      "steeringGradient": 0.332,
+      "yawGain": 3.741,
+      "responseTime": 0.593
+    },
+    "physicalRaw": {
+      "skidpad": 0.7251,
+      "gradient": 0.2434,
+      "steeringGradient": 0.332,
+      "yawGain": 3.741,
+      "responseTime": 0.593
+    }
+  },
+  "tractor": {
+    "physical": {
+      "skidpad": 0.922,
+      "gradient": 0.1078,
+      "steeringGradient": 1.273,
+      "yawGain": 2.035,
+      "responseTime": 0.2602
+    },
+    "physicalRaw": {
+      "skidpad": 1.029,
+      "gradient": 0.1056,
+      "steeringGradient": 1.272,
+      "yawGain": 2.035,
+      "responseTime": 0.2599
+    }
+  },
+  "bus": {
+    "physical": {
+      "skidpad": 0.7154,
+      "gradient": 0.005126,
+      "steeringGradient": 0.1816,
+      "yawGain": 3.079,
+      "responseTime": 0.6633
+    },
+    "physicalRaw": {
+      "skidpad": 0.7154,
+      "gradient": 0.005126,
+      "steeringGradient": 0.1816,
+      "yawGain": 3.079,
+      "responseTime": 0.6633
+    }
+  },
+  "transporter": {
+    "physical": {
+      "skidpad": 0.7765,
+      "gradient": -0.3614,
+      "steeringGradient": -0.2683,
+      "yawGain": 4.009,
+      "responseTime": 0.8335
+    },
+    "physicalRaw": {
+      "skidpad": 0.8122,
+      "gradient": -0.3614,
+      "steeringGradient": -0.2683,
+      "yawGain": 4.009,
+      "responseTime": 0.8335
+    }
+  },
+  "schoolBus": {
+    "physical": {
+      "skidpad": 0.701,
+      "gradient": -0.08802,
+      "steeringGradient": 0.07579,
+      "yawGain": 3.248,
+      "responseTime": 0.6607
+    },
+    "physicalRaw": {
+      "skidpad": 0.701,
+      "gradient": -0.08802,
+      "steeringGradient": 0.07579,
+      "yawGain": 3.248,
+      "responseTime": 0.6607
+    }
+  },
+  "formula": {
+    "physical": {
+      "skidpad": 2.162,
+      "gradient": 0.02824,
+      "steeringGradient": 0.03443,
+      "yawGain": 7.676,
+      "responseTime": 0.1926
+    },
+    "physicalRaw": {
+      "skidpad": 2.158,
+      "gradient": 0.02824,
+      "steeringGradient": 0.03443,
+      "yawGain": 7.676,
+      "responseTime": 0.1926
+    }
+  }
+}

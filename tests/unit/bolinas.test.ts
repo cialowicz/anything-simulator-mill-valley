@@ -78,10 +78,10 @@ describe('Phase 4 · Bolinas pumpkin patch, farm tractor and corn maze', () => {
     expect(Math.hypot(spot.x - farm.stand.x, spot.z - farm.stand.z)).toBeLessThan(20);
   });
 
-  it('defines the farm tractor with slow top speed (~12 m/s), high torque and diesel engine', () => {
+  it('defines the farm tractor with a 30 mph top speed, high torque and diesel engine', () => {
     const t = specs.tractor;
     expect(t.kind).toBe('car');
-    expect(t.topSpeed).toBeCloseTo(12, 0);
+    expect(t.topSpeed).toBeCloseTo(30 * 0.44704, 4);
     expect(t.power).toBeGreaterThanOrEqual(160_000);
     expect(t.drive).toBe('all');
     expect(engineForStyle('tractor')).toBe(engines.diesel);

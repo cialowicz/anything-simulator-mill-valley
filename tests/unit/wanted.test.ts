@@ -174,6 +174,7 @@ describe('pulling you over', () => {
 
   it("starts a chase if you don't stop, with the patrol car that saw you as the first pursuer", () => {
     const t = town();
+    t.game.drivingAids = 'disabled';
     const car = patrol(t.traffic, t.edge, -40);
     drive(t.game);
     cruise(t.game, limit * 2.5, 0.6);
@@ -186,6 +187,9 @@ describe('pulling you over', () => {
     // Taken over where the patrol car was, give or take its last few seconds of driving.
     expect(near(at(t.wanted.pursuers[0]), where)).toBeLessThan(60);
     expect(t.wanted.pursuers[0].siren).toBe(true);
+    const pursuer = t.wanted.pursuers[0].physics as Car;
+    expect(pursuer.wheels.every((wheel) => wheel.physical)).toBe(true);
+    expect(pursuer.aids.stability).toBe(true);
   });
 });
 

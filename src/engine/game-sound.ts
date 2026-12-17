@@ -568,7 +568,8 @@ export function installListening(setting: ListeningSetting) {
       state.brush = forest.brush(a.x, a.z, c ? Math.min(1.2, c.spec.kind === 'car' ? c.spec.width / 2 : 1) : 0.3);
     }
     // Poles knocked over since last time.
-    for (const ev of furniture.events.splice(0)) audio.clang({ x: ev.x, y: world.terrain.heightAt(ev.x, ev.z) + 1, z: ev.z }, ev.speed);
+    // The vehicle lab's plastic cones make no clang.
+    for (const ev of furniture.events.splice(0)) if (ev.pole !== 'cone') audio.clang({ x: ev.x, y: world.terrain.heightAt(ev.x, ev.z) + 1, z: ev.z }, ev.speed);
     // Retractable gear: its motor when it starts moving, and the warning horn (specs/05-flight.md).
     const flying = game.plane;
     const gearGoing = flying?.spec.retract ? flying.gearDown : undefined;

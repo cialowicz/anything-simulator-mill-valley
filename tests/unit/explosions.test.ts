@@ -53,6 +53,7 @@ describe('toughness', () => {
       sedan: 100,
       police: 160,
       sport: 90,
+      formula: 90,
       suv: 130,
       wagon: 100,
       rs6: 120,

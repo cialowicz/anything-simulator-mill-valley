@@ -6,6 +6,13 @@
 
 ## Free driving build
 
+Pick **Your car → Performance → Formula 88** or drive the one in the [vehicle lab](67-dynamics-lab.md#the-drivable-lab-lab).
+Both use the race car's single seat, slick tires, downforce, engine and default white and vermilion number 12.
+The garage's saved race livery and the grid belong to race sessions. The free-driving model uses
+`formula` and the race session uses `formula-88` so other players see one car per driver.
+In free driving, the driver and other players use the same collision outline around the rear slicks
+and the narrower rear wing.
+
 **Locations → Around Marin → Lagunitas Ridge Racetrack** puts the player beside a sports car in pit lane. Follow the lane to its merge on the left. **Ridge Paddock** leads to three of the ten dirt bikes. The same vehicles are available from **Activities → Racing & time trials**. The 18-wheeler remains available at Richardson Bay Airfield and in the Specialty picker while the course is tested.
 
 The loaded map uses the survey below. The roadbed is independent of the 5 m terrain grid, with a tapered pit lane and open spans where the ground falls away. The public approach has its own junction, two lanes, a walkway, a 6.3 m tunnel ceiling and a one-way visitor loop. Town traffic continues to the Visitor Loop. Turn right after the tunnel for the paved service road to the truck turnaround behind the garages. The course has five stands, twelve garage bays, a timing booth, a planted turnaround, a team van and five paddock awnings. Four dirt spurs and six walks use the survey with shorter paths to the stands, paddock and garages. The racing surface, stands and trailheads are open for free exploration.
@@ -141,6 +148,8 @@ Preview the actual model in the garage, including side, three-quarter and rear v
 Share one chassis mesh across visible cars and one wheel mesh per rim color. Paint and race numbers stay individual. Rain changes the circuit and access road shade and gloss together with town roads. Pavement receives shadows without casting them.
 
 ### Handling
+
+In [Physical](68-vehicle-calibration.md#fleet-calibration), Formula 88 blends the launch limit from 0.84 g on cold slicks to 1.12 g at full heat. The race and free-driving car share this setting. Grip, traction control and wheel load can reduce the actual acceleration.
 
 Build on the [four sprung wheels](04-driving-physics.md) in `src/physics/car.ts`. Keep the new handling specific to this car. The existing steering assistance limits cornering, so let both the assist and the tire forces use the grip available at this instant. A held key should produce a smooth turn. Lifting off the throttle or easing the steering should catch a small slide.
 

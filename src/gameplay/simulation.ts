@@ -9,7 +9,7 @@ import { cockpitKind, neverExceed, pullUpWanted, type Callout } from './cockpit-
 import { aimLaw, arcadeLaw, freshHold, gliderLaw, heliLaw, heliYokeLaw, leverLaw, pivotLaw, readPilot, throttleLaw, yokeLaw, type ArcadeHold, type Lever, type PilotInput } from './flight-laws';
 import { island } from '../world/mesozoic';
 import { isDinoRef, type Dinosaurs } from './dinosaurs';
-import { Car, bodyCircles } from '../physics/car';
+import { Car, bodyCircles, defaultAids, minimumBrake } from '../physics/car';
 import { Quat, V3, clamp, degrees } from '../physics/math';
 import { Plane, mouseAim } from '../physics/plane';
 import { Helicopter } from '../physics/helicopter';
@@ -23,7 +23,7 @@ import { gravity } from '../physics/rigid-body';
 import { Vehicle, type KinematicBox } from '../physics/vehicle';
 import type { PhysicsWorld, Snow, Tires } from '../physics/world';
 import type { Layout, ParkingSpot } from './fleet';
-import { boatDeck, doorReach, gunOf, hullShape, spanOf, specs, type BoatSpec, type CarSpec, type CarStyle, type ModelId, type PlaneSpec, type TurretSpec, type VehicleSpec } from './vehicles';
+import { boatDeck, doorReach, entryFacing, gunOf, hullShape, spanOf, specs, type BoatSpec, type CarSpec, type CarStyle, type ModelId, type PlaneSpec, type TurretSpec, type VehicleSpec } from './vehicles';
 import type { Spot } from './shops';
 import { homeRules, takesTires, type CarChoice } from './your-car';
 import type { Furniture } from './furniture';
@@ -54,7 +54,7 @@ import { hangreenRules, type Fellable, type Pound } from './hangreen';
 import { Ragdoll, type DollMover, type DollWorld } from './ragdoll';
 import type { SharedTownLink, TargetRef, Town, TownPlayer, TownVehicle } from './town';
 import { horseRules, type Horse, type Horses, type RideEnv } from './horses';
-import type { FlightMode } from '../settings';
+import type { FlightMode, Settings } from '../settings';
 import type { HelpUp } from './help-up';
 import type { MovingAir } from './air';
 import { holdFloor, holdRules, holdStep, rampEnd, type Hold } from './hold';
@@ -532,7 +532,7 @@ export interface Npcs {
   /** Obstacles near (x, z) that player vehicles and the walker collide with. */
   obstacles(x: number, z: number, radius: number): TrafficBox[];
   /** The NPC car whose driver's door is within reach and that is slow enough to take. */
-  carAt?(x: number, z: number, reach: number): { id: number; name: string; distance: number } | undefined;
+  carAt?(x: number, z: number, reach: number, yaw?: number): { id: number; name: string; distance: number; facing?: number } | undefined;
   /** Takes an NPC car out of traffic, puts its driver on the sidewalk and returns its pose. */
   takeCar?(id: number): TakenCar | undefined;
   /** Things shots can hit near (x, z). */
@@ -856,6 +856,24 @@ export class Simulation {
   private gunnerReload = 0;
   /** Mouse sensitivity multiplier from the settings. */
   sensitivity = 1;
+  private _drivingAids: Settings['drivingAids'] = 'enabled';
+  get drivingAids() {
+    return this._drivingAids;
+  }
+  set drivingAids(value: Settings['drivingAids']) {
+    if (value === this._drivingAids) return;
+    this._drivingAids = value;
+    for (const e of this.vehicles) {
+      if (!e.pursuer && !e.mission && e.physics instanceof Car) this.configureDriving(e.physics);
+    }
+  }
+
+  /** The tracked vehicle steers by differential track speed. */
+  private configureDriving(car: Car) {
+    if (car.spec.tracks) return;
+    car.aids = defaultAids(this.drivingAids === 'enabled');
+  }
+
   /** Pull the mouse back (and press ↓) to climb. */
   yoke = true;
   /**
@@ -1007,6 +1025,7 @@ export class Simulation {
   /** A new vehicle parked at a spot, not yet on the map. */
   private build(spot: ParkingSpot, spec: VehicleSpec = specs[spot.model]): VehicleEntry {
     const physics = spec.kind === 'car' ? new Car(spec) : spec.kind === 'boat' ? this.newBoat(spec, spot.id) : spec.rotor ? new Helicopter(spec) : spec.gyro ? new Gyro(spec) : new Plane(spec);
+    if (physics instanceof Car) this.configureDriving(physics);
     // On its own floor where it has one (a garage under a lobby, a deck high on a tower).
     physics.place(this.world, spot.x, spot.z, spot.yaw, spot.y === undefined ? 1e4 : spot.y + 1.5);
     this.park(physics);
@@ -1363,7 +1382,8 @@ export class Simulation {
     // Aboard a boat: E anywhere on its deck takes the helm.
     if (w.deck && w.x === w.deck.wx && w.z === w.deck.wz && this.byId.has(w.deck.id)) return w.deck.id;
     let nearest: string | undefined,
-      distance = Infinity;
+      distance = Infinity,
+      facing = 0;
     for (const e of this.vehicles) {
       const p = e.physics;
       if (this.riding(e) || e.pursuer || e.mission) continue;
@@ -1372,21 +1392,26 @@ export class Simulation {
         const door = this.entryPoint(e.id, side);
         if (Math.abs(door.y - w.y) > 2.5) continue;
         const d = Math.hypot(w.x - door.x, w.z - door.z);
-        if (d <= 3 && d < distance) {
+        if (d > 3) continue;
+        const aim = entryFacing(w.x, w.z, w.yaw, p.body.position);
+        if (aim > facing || (aim === facing && d < distance)) {
           nearest = e.id;
           distance = d;
+          facing = aim;
         }
       }
     }
-    const npc = this.npcs?.carAt?.(w.x, w.z, 3);
-    if (npc && npc.distance < distance) {
+    const npc = this.npcs?.carAt?.(w.x, w.z, 3, w.yaw);
+    const aim = npc?.facing ?? 0;
+    if (npc && (aim > facing || (aim === facing && npc.distance < distance))) {
+      facing = aim;
       this.npcNames.set(npc.id, npc.name);
       nearest = 'npc:' + npc.id;
       distance = npc.distance;
     }
     // Another player's vehicle, ahead of the parked copy of it that sits at the same spot here.
     const ride = this.rideNear();
-    if (ride && ride.distance < distance + 1) {
+    if (ride && (ride.facing > facing || (ride.facing === facing && ride.distance < distance + 1))) {
       nearest = 'ride:' + ride.ride.driver;
       distance = ride.distance;
     }
@@ -1403,11 +1428,11 @@ export class Simulation {
     return nearest;
   }
 
-  /** The free seat nearest you in another player's vehicle, with a door within 3 m, while it's stopped on the ground. */
-  private rideNear(): { ride: Ride; seat: number; distance: number } | undefined {
+  /** The nearest free seat in the ride you face, with a door within 3 m, while it's stopped on the ground. */
+  private rideNear() {
     const w = this.walker;
     const here = new V3(w.x, w.y, w.z);
-    let best: { ride: Ride; seat: number; distance: number } | undefined;
+    let best: { ride: Ride; seat: number; distance: number; facing: number } | undefined;
     for (const ride of this.rides?.all() ?? []) {
       if (ride.airborne || ride.velocity.length() > 1.5) continue;
       const spec = rideSpec(ride);
@@ -1417,7 +1442,9 @@ export class Simulation {
       const door = this.seatDoor(ride, seat);
       if (Math.abs(door.y - w.y) > 2.5) continue;
       const d = Math.hypot(w.x - door.x, w.z - door.z);
-      if (d <= 3 && d < (best?.distance ?? Infinity)) best = { ride, seat, distance: d };
+      if (d > 3) continue;
+      const facing = entryFacing(w.x, w.z, w.yaw, ride.position);
+      if (!best || facing > best.facing || (facing === best.facing && d < best.distance)) best = { ride, seat, distance: d, facing };
     }
     return best;
   }
@@ -1452,7 +1479,7 @@ export class Simulation {
   /** How far the walker is from a `nearby()` target's door. */
   private distanceTo(target: string) {
     const w = this.walker;
-    if (target.startsWith('npc:')) return this.npcs?.carAt?.(w.x, w.z, 3)?.distance ?? Infinity;
+    if (target.startsWith('npc:')) return this.npcs?.carAt?.(w.x, w.z, 3, w.yaw)?.distance ?? Infinity;
     if (target.startsWith('ride:')) return this.rideNear()?.distance ?? Infinity;
     if (target.startsWith('officer:')) {
       const o = this.police?.officers.find((x) => x.id === Number(target.slice(8)));
@@ -1835,6 +1862,7 @@ export class Simulation {
     this.binoculars = 0;
     this.leaveFoot();
     this.mode = id;
+    if (e.physics instanceof Car) this.configureDriving(e.physics);
     e.physics.driven = true;
     e.physics.body.wake();
     this.notice = '';
@@ -2161,6 +2189,7 @@ export class Simulation {
     if (!pose) return;
     const spec = specs[pose.style];
     const physics = new Car(spec);
+    this.configureDriving(physics);
     physics.place(this.world, pose.x, pose.z, pose.yaw, pose.y === undefined ? 1e4 : pose.y + 1.5);
     physics.body.wake();
     physics.body.velocity = physics.body.forward.scale(pose.speed);
@@ -2325,6 +2354,7 @@ export class Simulation {
 
   /** A vehicle that isn't one of the fleet's, such as a police cruiser in a chase. */
   addVehicle(e: VehicleEntry) {
+    if (!e.pursuer && !e.mission && e.physics instanceof Car) this.configureDriving(e.physics);
     this.vehicles.push(e);
     this.byId.set(e.id, e);
   }
@@ -6701,10 +6731,10 @@ export class Simulation {
     if (p instanceof Car) {
       p.power = enginePower(e.condition);
       const forward = p.speed;
-      // Gas or brakes as far as the touch stick is pushed; all or nothing on the keys.
+      // Gas or brakes as far as the touch stick is pushed.
       const gas = this.ahead(keys);
       let throttle = 0,
-        brake = 0.02;
+        brake = minimumBrake;
       if (gas > 0) {
         if (forward < -0.8) brake = gas;
         else throttle = gas;
@@ -6718,6 +6748,12 @@ export class Simulation {
       const isMtb = p.spec.style === 'mountainBike';
       const grounded = p.wheels.some((w) => w.contact);
       let handbrake = keys.has('Space');
+      // Give a brake-key tap in an established bend a light pedal stroke.
+      // A held key builds to full pressure, and a straight stop stays immediate.
+      if (brake === 1 && side && !this.stick?.y && !handbrake && p.spec.physical && forward > 3 &&
+          Math.abs(p.pathRate * forward) > 0.1 * gravity) {
+        brake = Math.min(1, Math.max(0.08, p.controls.brake) + dt / 0.35);
+      }
       if (isMtb) {
         // A fresh press of Space hops, or in the air starts a trick: holding it does neither again,
         // and a trick starts only if the air left can finish it (specs/52-autumn.md).
@@ -6749,7 +6785,7 @@ export class Simulation {
           }
         }
       }
-      p.controls = { throttle, brake: Math.max(brake, 0.02), steer: side, handbrake, byStick };
+      p.controls = { throttle, brake: Math.max(brake, minimumBrake), steer: side, handbrake, byStick };
       if (throttle && e.condition <= 0 && !this.notice)
         this.message(e.burning !== undefined ? 'On fire! Get out · E' : e.burnt ? 'Burnt out · Delete to tow' : 'Engine wrecked · Delete to tow', 2);
       return;

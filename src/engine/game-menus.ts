@@ -40,6 +40,7 @@ import { fillTravelMenus } from './travel-menu';
 import { BuildProgress, LatestBuild, LoadingBar } from './startup';
 import { headlightShadows } from './actors';
 import { loadStartPlace, saveStartPlace } from '../gameplay/start-place';
+import { labSearch } from '../gameplay/vehicle-lab';
 import { postFor } from '../gameplay/graphics';
 import { weatherLabels } from '../gameplay/weather';
 import type { DipseaDay } from '../gameplay/dipsea-day';
@@ -333,7 +334,7 @@ export function installMenus(setting: MenusSetting) {
   syncTravel();
   // Where you start, picked in the start menu (and remembered). Loading built the town around
   // it already (game.ts), so this only moves you there.
-  const startIndex = loadStartPlace(storage, layout.places.map((p) => p.name), location.search);
+  const startIndex = loadStartPlace(storage, layout.places.map((p) => p.name), labSearch(location.search));
   startAt.textContent = layout.places[startIndex].name;
   travelMenu.markStart(startIndex);
   if (startIndex > 0) void goTo(layout.places[startIndex].place);
@@ -383,6 +384,7 @@ export function installMenus(setting: MenusSetting) {
         traffic.clear();
       }
     } else if (changed === 'mouse') game.sensitivity = s.mouse;
+    else if (changed === 'drivingAids') game.drivingAids = s.drivingAids;
     else if (changed === 'yoke') game.yoke = s.yoke;
     else if (changed === 'gore') game.gore = s.gore;
     else if (changed === 'fps') showFrameRate(s.fps);

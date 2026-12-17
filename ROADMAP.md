@@ -2,6 +2,8 @@
 
 ## In progress
 
+- [Vehicle dynamics lab](specs/67-dynamics-lab.md#phases) — [Physical handling](specs/67-dynamics-lab.md#phase-2-physical-handling) is now standard for cars, trucks, buses, bikes and the snowmobile. **Settings → Driving Aids** defaults to Enabled. [Drive the lab](specs/67-dynamics-lab.md#the-drivable-lab-lab) with `?lab` and use O to compare setups across 33 vehicles, including the Formula 88. [Phase 3](specs/68-vehicle-calibration.md) adds linked braking for all seven bikes and [road-test comparisons](docs/dynamics-lab/index.html#road-tests) for the minivan, sports car and RS Wagon. All three cars meet the [braking and launch targets](specs/68-vehicle-calibration.md#braking-and-launch-calibration). The [sports car](specs/68-vehicle-calibration.md#sports-car-sustained-cornering) also meets its full-lap grip target while retaining the 80 km/h double lane change. All [25 cars and utility vehicles](specs/68-vehicle-calibration.md#fleet-calibration) have individual Physical settings and [aid-on and aid-off results](docs/dynamics-lab/index.html#fleet). The [playground adjustments](specs/68-vehicle-calibration.md#playground-tuning-follow-up) cover full-lock starts, extra power, climbing and tire grip on loose surfaces. The fleet checks now include [heavy vehicle speeds](specs/68-vehicle-calibration.md#large-vehicle-top-speeds) and [slide recovery](specs/68-vehicle-calibration.md#recovering-a-slide-on-grass-and-dirt) on grass and dirt. Physical is the only wheeled model. The lab compares both aid settings against [reviewed measurements](tests/fixtures/driving/physical.json). Phase 4 opens the proving ground to players.
+
 - [Rich models on High and Ultra](specs/62-models-and-motion.md#integrate-rich-on-high-and-ultra) — Close geometry is integrated across six model families. [Compare the in-game views](docs/model-review-2026-12-13/index.html#rich-plane) and [review the open performance checks](docs/model-review-2026-12-13/rich.md).
 
 - [Eight-phase visual refinement pass](specs/62-models-and-motion.md#eight-phase-refinement-pass) — Dinosaur movement and encounters, wildlife, characters, vehicles, landscape, architecture and lighting, followed by paired performance and visual checks. [Watch the second animation pass](docs/model-review-2026-12-13/index.html#close) and [see the open checks](specs/62-models-and-motion.md#second-pass--close-animation).
@@ -9,6 +11,8 @@
 ## Completed
 
 - [Grandma Dot’s speedboat trip](specs/71-grandma-dots-speedboat-trip.md) — Carry sugar to Tiburon, slalom across Raccoon Strait with the cookie tin and chase Dot and Ruth’s 1968 record from Angel Island to Horseshoe Cove. [See the route](docs/speedboat/dots-route.svg).
+
+- [Vehicle dynamics lab, phase 1](specs/67-dynamics-lab.md#baseline-findings-16-december-2026) — `npm run lab` puts every wheeled vehicle through ISO skidpad, step-steer, sine-with-dwell, lift-off, lane-change, downhill and real-trail tests, with the aids on and off. [Read the baseline report](docs/dynamics-lab/index.html).
 
 - [Formula contact and practice ghost](specs/70-formula-contact-and-ghost.md) — Defend your line against AI and LAN drivers, then chase your fastest clean practice lap at Lagunitas Ridge.
 
@@ -38,7 +42,7 @@
 
 - [Project scaffold and build pipeline](specs/00-project-scaffold.md) — Local PlayCanvas development, unit tests, static builds, and browser tests.
 - [Initial gameplay build](specs/01-browser-prototype.md) — Explore the block on foot or by car, race the pickup, and fly and land at the airstrip.
-- [Walk up and take the wheel](specs/02-vehicle-switching.md) — Drive eleven independently parked ground vehicles and fly either aircraft. The build includes all thirteen textured models.
+- [Walk up and take the wheel](specs/02-vehicle-switching.md) — Drive eleven independently parked ground vehicles and fly either aircraft. The build includes all thirteen textured models. When several vehicles are in reach, **E** follows the direction you face.
 - [Mill Valley map](specs/03-mill-valley-map.md) — Real OpenStreetMap streets, trails, and buildings on real elevation data, with graded roads, bridges, the Old Railroad Grade time trial, and Richardson Bay Airfield.
 - [Driving physics](specs/04-driving-physics.md) — Rigid-body cars with sprung wheels, center of gravity, weight transfer, tire slip, handbrake drifts, and surface grip.
 - [Flight](specs/05-flight.md) — Lift, drag, stalls, and thrust, with mouse-aim steering, tail-strike protection, and landing and crash rules.

@@ -29,7 +29,7 @@ function fill(mask: Uint8Array, points: Point[]) {
 }
 export function compare(id: ModelId, m: VehicleModel) {
   const t = targets[id];
-  if (!t) return [];
+  if (!t || id === 'formula') return [];
   let [lo, hi] = frames[id];
   let vs: Point[];
   if (t.loft) {

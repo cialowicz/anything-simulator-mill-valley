@@ -101,6 +101,8 @@ const glazing: Partial<Record<ModelId, number[]>> = {
   nightcar: [-0.48, 0.87, -0.06, 1.11],
 };
 export function landmarkErrors(id: ModelId | 'reindeer', m: VehicleModel) {
+  // The Formula 88 uses the grid car's exact mesh, checked in formula.test.ts.
+  if (id === 'formula') return [];
   const [lo, hi] = frames[id];
   const err = (a: Vec3, b: Vec3) => Math.max(...a.map((x, i) => Math.abs(x - b[i]) / (hi[i] - lo[i])));
   const parts = assemble(m);

@@ -32,6 +32,8 @@ export const propKinds = [
   // Gardner Lookout on the East Peak and the planks of its hang-glider launches.
   'lookout',
   'launchPlank',
+  // The vehicle lab's traffic cones (specs/67-dynamics-lab.md#the-drivable-lab-lab).
+  'cone',
   // Bolinas Mesa Air Base's buildings (./military.ts).
   ...militaryKinds,
   // The stable at Horse Hill (./stable.ts).
@@ -223,6 +225,17 @@ function garageSign() {
     m.box(0.38, 2.47, z, 0.16, 0.08, 0.02, 0xf4f1ea);
     m.box(-0.45, 2.55, z, 0.16, 0.22, 0.02, 0xf4f1ea);
   }
+  return m;
+}
+
+/** A 70 cm orange traffic cone on its square base, with a reflective white band. */
+function trafficCone() {
+  const m = new MeshData();
+  const orange = 0xf26a1b;
+  m.box(0, 0.015, 0, 0.42, 0.03, 0.42, 0x2a2a2a);
+  m.cylinder([0, 0.03, 0], [0, 0.32, 0], 0.17, 0.11, 10, orange);
+  m.cylinder([0, 0.32, 0], [0, 0.45, 0], 0.11, 0.075, 10, 0xf4f1ea);
+  m.cylinder([0, 0.45, 0], [0, 0.7, 0], 0.075, 0.02, 10, orange);
   return m;
 }
 
@@ -689,6 +702,8 @@ export function propModel(kind: PropKind, variant = 0, paint?: Color): MeshData 
       return lookoutCabin();
     case 'launchPlank':
       return launchPlank();
+    case 'cone':
+      return trafficCone();
   }
 }
 
@@ -758,6 +773,8 @@ export function propColliders(kind: PropKind): Collider[] {
       return [boxCollider(0, 0, 5, 5, 6)];
     case 'launchPlank':
       return [];
+    case 'cone':
+      return [{ x: 0, z: 0, radius: 0.2, height: 0.7 }];
     case 'controlTower':
       return [
         boxCollider(0, 0, 6.2, 5.2, 3.35),

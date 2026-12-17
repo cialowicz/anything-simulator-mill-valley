@@ -13,6 +13,7 @@ export interface Settings {
   traffic: boolean;
   /** Mouse sensitivity multiplier, 0.25–2.5. */
   mouse: number;
+  drivingAids: 'enabled' | 'disabled';
   /** How the airplanes fly, and the helicopters (specs/59-flight-controls.md#steps). */
   planeFlight: FlightMode;
   heliFlight: FlightMode;
@@ -86,6 +87,7 @@ export const defaultSettings: Readonly<Settings> = Object.freeze({
   quality: 'high',
   traffic: true,
   mouse: 1,
+  drivingAids: 'enabled',
   planeFlight: 'arcade',
   heliFlight: 'arcade',
   yoke: true,
@@ -121,6 +123,7 @@ export function sanitize(raw: unknown): Settings {
     quality: choice(r.quality, qualityLevels, d.quality),
     traffic: flag(r.traffic, d.traffic),
     mouse: number(r.mouse, d.mouse, 0.25, 2.5),
+    drivingAids: choice(r.drivingAids, ['enabled', 'disabled'], d.drivingAids),
     // Saved as one Flying setting, before airplanes and helicopters were apart: mouse aim
     // carries into both; Pro was the default then, not necessarily picked, so the rest start Arcade.
     planeFlight: choice(r.planeFlight ?? (r.flight === 'aim' ? 'aim' : undefined), flightModes, d.planeFlight),

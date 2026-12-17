@@ -63,11 +63,11 @@ With the goggles on, press **N** to flip them down and see in the dark, in brigh
 
 ## Driving and riding
 
-Walk up to any vehicle and press **E**. There are more than 30 kinds to try, plus Brooding Benevolent Billionaire's Nightcar and Webshot's Webcar.
+Walk up to any vehicle and press **E**. Between two vehicles, turn to face the one you want. The prompt shows which one you’ll enter. There are more than 30 kinds to try, plus Brooding Benevolent Billionaire's Nightcar and Webshot's Webcar.
 
 | Kind | Vehicles |
 | --- | --- |
-| Cars | Fiat 126p Maluch, Compact, Coupe, Hatchback, Sedan, Wagon, Audi RS 6 Avant (downtown, a 600 hp V8 wagon), Minivan, SUV, Sports car |
+| Cars | Fiat 126p Maluch, Compact, Coupe, Hatchback, Sedan, Wagon, RS Wagon (downtown, a 600 hp V8 wagon), RS Tron, Minivan, SUV, Sports car, Formula 88 |
 | Trucks | Off-roader, Trail pickup |
 | Police and fire | Police cruiser and fire engine (press **L** for lights and siren; see [Jobs](#jobs) for the fire engine's water cannon) |
 | Bicycles | BMX, Road bike, Mountain bike |
@@ -79,9 +79,15 @@ Walk up to any vehicle and press **E**. There are more than 30 kinds to try, plu
 | Boats | Bowrider, Speedboat, Jet ski, Sailboat, Flybridge cruiser (at the marinas: see [Boats](#boats)) |
 
 - **W** is the gas, **S** brakes and then reverses, **A/D** steer, and **Space** is the handbrake. Pull it in a corner to slide around! The arrow keys drive too, if you'd rather.
-- In the sports car, hold **S** as you steer into a bend to slow down and tighten your line. Ease back onto **W** on the way out. For a power slide, turn hard at low speed and floor it.
-- Every vehicle has its own grip. The sports car, coupe and police cruiser can power-slide, and anything slides on dirt and grass.
-- **Drivetrains feel different.** Front-wheel-drive cars (compact, hatchback, sedan, wagon, minivan) push wide a little when you floor it in a turn. Rear-wheel-drive cars (Maluch, coupe, sports car, police cruiser) tuck their nose in a little. All-wheel drive (Audi, SUV, off-roader, pickup) stays neutral and grips far better on dirt, grass and steep hills.
+- **Settings → Driving Aids** starts **Enabled**. Pick **Disabled** to turn off steering, stability and traction help, including trail assistance on the mountain bike. All seven bikes use linked brakes in either setting. As the rear wheel gets light, more of the braking comes from the front. Your choice takes effect immediately and is saved on this device.
+- In a bend, keep steering and tap **S** or **↓** to trim speed and tighten your line. Hold the key for full braking. If you’re already at the limit, heavy braking can still push you wide.
+- Leave more braking room in the minivan. From 70 mph on level dry pavement it takes about 56 m to stop, compared with 49 m in the RS Wagon and 45 m in the sports car. Wet roads take longer.
+- The sports car turns in quickly, then needs more room on a long, fast bend. Brake before the bend and ease off **S** as you steer in. Feed in **W** on the way out. With aids enabled, you can hear the rear tires squeal while the car keeps the slide small.
+- For a tight exit, hold **A** or **D** and accelerate. The hatchback responds quickly to short taps. Ease off the gas to tuck the nose into a bend.
+- On level pavement the city bus reaches 70 mph. The school bus and pumper reach 65 mph, the snowplow and wildland engine 60, and the farm tractor 30. Give the buses a long straight to get up to speed.
+- **Climbing trails.** The off-roader, trail pickup and wildland engine drive all four wheels automatically. Aim straight up the slope before accelerating so the tires can put their grip into climbing. The mountain bike and dirt bike can pull away on steep dirt too. The SUV can handle gentler tracks. Slow down before leaving pavement in the sports car or Formula 88. The tires spin easily on grass and dirt but dig in under braking. Ease off the gas and use **S** to slow down before steering back onto the road. Sand is especially slippery.
+- For a controlled slide, try the coupe or Nightcar. Enter a bend around 30 mph, steer and squeeze on the power, then ease off and unwind the wheel. The Nightcar swings wider. The RS Tron pulls through a bend with all four wheels.
+- **Drivetrains feel different.** Front-wheel-drive cars (compact, hatchback, sedan, wagon, minivan) push wide a little when you floor it in a turn. Rear-wheel-drive cars (Maluch, coupe, sports car, police cruiser) can step out at the rear. All-wheel drive (RS Wagon, RS Tron, Webcar, SUV, off-roader, pickup) spreads power across both axles, which helps on loose ground and steep hills.
 - **Reverse** tops out at about 20 mph.
 - **Traffic** keeps to its lanes, the speed limit and one-way streets, waits at lights and stop signs, and gives way at junctions. Drivers wait behind your car while you're in it, honking, and go round you after about 10 s (not while you're waiting at a junction or in a queue); they steer round it at once when you've left it. They pull over to the right for a siren behind them, and now and then a parked car pulls out from the curb or a passing car parks. City buses run the big roads and pull in at bus stops, and a yellow school bus stops at the schools with its red lights flashing.
 - **Taking cars:** walk up to a slow or stopped car in traffic and press **E**. Most drivers stop when you step in front of them. Some steer around you, and a few reckless ones don't stop at all.
@@ -420,6 +426,8 @@ The Trail pickup still waits at the **Old Railroad Grade** trailhead, and its tr
 **Photos.** Camera tripods stand on the town's peaks and lookouts. Walk up, face Mt. Tamalpais, Richardson Bay or downtown (the game tells you which), and press **P**. The photo goes in your journal's album. Away from a tripod, **P** tells you where the nearest one is.
 
 ### Formula racing
+
+For a free drive, choose **Your car → Performance → Formula 88**. The white and vermilion number 12 will be waiting downtown. You can drive it anywhere without starting a race.
 
 Open **Activities → Racing & time trials → Formula racing → Garage**, or walk up to garage 01 at Lagunitas Ridge and press **E**. Preview six liveries from three angles. Starting a session saves your choice on this device. **V** switches between chase view and the cockpit.
 

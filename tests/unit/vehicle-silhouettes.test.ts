@@ -31,6 +31,8 @@ describe('spec 50 · fitted reference shapes', () => {
       expect(b.total).toBeLessThanOrEqual(Math.floor(old.total * 1.1));
     }
     expect(b.passes).toBeLessThanOrEqual(old.passes);
+    // The grid car is the reference for free driving (exact geometry in formula.test.ts).
+    if (id === 'formula') return;
     const scores = compare(id, model);
     if (!['glider', ...bikeStyles].includes(id)) expect(scores).toHaveLength(3);
     const landmarks = landmarkErrors(id, model);

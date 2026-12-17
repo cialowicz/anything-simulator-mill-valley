@@ -1,3 +1,5 @@
+import { vehicleModel } from '../../src/world/models/vehicles';
+import { labVehicles } from '../../src/lab/vehicles';
 import { specs } from '../../src/gameplay/vehicles';
 import { expect, it } from 'vitest';
 import { Car, aeroLoad, tireHeat } from '../../src/physics/car';
@@ -21,6 +23,21 @@ it('keeps the six liveries interchangeable and reserves original numbers first',
     expect(m.wheels).toHaveLength(4);
     expect(m.wheels[2].width).toBeGreaterThan(m.wheels[0].width);
   }
+});
+
+it('uses the same single-seater and staggered slicks on the grid, in town and on the bench', () => {
+  expect(specs.formula).toBe(formulaSpec);
+  expect(labVehicles().filter(([id]) => id === 'formula')).toEqual([['formula', formulaSpec]]);
+  const model = vehicleModel(specs.formula);
+  const race = formulaModel(0);
+  expect(model.body.positions).toEqual(race.body.positions);
+  expect(model.body.colors).toEqual(race.body.colors);
+  expect(model.wheel.positions).toEqual(race.wheel.positions);
+  expect(model.panes).toBeUndefined();
+  expect(model.lamps).toBeUndefined();
+  expect(model.wheels.map((w) => w.position)).toEqual(race.wheels.map((w) => [w.x, w.y, w.z]));
+  expect(model.wheels.map((w) => w.steer)).toEqual([true, true, false, false]);
+  expect(model.wheels.map((w) => w.widthScale)).toEqual(race.wheels.map((w) => w.width));
 });
 
 it('caps downforce and heats only under load', () => {
@@ -81,7 +98,8 @@ it.each([-1, 1])('steers through braking in both directions (%i)', (side) => {
   expect(turn(200 / 3.6, side).g).toBeGreaterThan(turn(100 / 3.6, side).g * 1.25);
   const coast = turn(31.29, side);
   expect(coast.yaw).toBeGreaterThan(0.2);
-  expect(turn(31.29, side, true).yaw).toBeGreaterThan(coast.yaw);
+  // Braking consumes some lateral grip but must preserve the requested turn.
+  expect(turn(31.29, side, true).yaw).toBeGreaterThan(0.9 * coast.yaw);
 });
 
 it('ignores pit, reversed, skipped and implausible crossings, resets at the last gate', () => {
@@ -283,7 +301,6 @@ it.each([120, 10])('launches straight from both grid columns without snapping at
 
 it('gives a cold full-throttle player a competitive launch at every pace', () => {
   const car = new Car(formulaSpec);
-  if ('handling' in car) car.handling = 'physical';
   const world = flatWorld();
   car.place(world, 0, 0, 0);
   car.body.wake();
@@ -335,7 +352,7 @@ it('follows the straight racing line after merging when there is nobody to pass'
   }
 });
 
-it('reserves trail braking for players in road cars and follows the current surface for squeal', () => {
+it('reserves trail braking for players in road cars and uses the current surface for peak slip', () => {
   class Probe extends Car {
     brake() {
       return this.wheelInput(this.wheels[0]).brake;
@@ -346,7 +363,7 @@ it('reserves trail braking for players in road cars and follows the current surf
     const world = flatWorld();
     car.place(world, 0, 0, 0);
     car.body.wake();
-    car.body.velocity.z = -31;
+    car.body.velocity.z = -20;
     car.controls.steer = 1;
     for (let i = 0; i < 45; i++) car.step(1 / 120, world);
     car.controls.brake = 1;
@@ -358,8 +375,10 @@ it('reserves trail braking for players in road cars and follows the current surf
     if (spec.formula) expect(manual).toBeCloseTo(direct);
     else expect(manual).toBeLessThan(direct);
     const rear = car.wheels.find((w) => !w.front)!;
+    const pavement = rear.peakSlip;
     rear.surface = 'dirt';
-    expect(rear.squealAt).toBeGreaterThan(rear.peakSlip);
+    expect(rear.peakSlip).toBeCloseTo(8 * Math.PI / 180);
+    if (spec.style === 'sport') expect(rear.peakSlip).toBeGreaterThan(pavement);
   }
 });
 

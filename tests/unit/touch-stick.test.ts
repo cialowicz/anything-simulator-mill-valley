@@ -43,8 +43,12 @@ describe('the touch stick in a car', () => {
       hold(game, y > 0.88 ? ['KeyW', 'ShiftLeft'] : ['KeyW'], 1);
       return car.speed;
     };
-    expect(away(0.2)).toBeLessThan(away(1) * 0.7);
-    expect(away(0.2)).toBeGreaterThan(1);
+    const light = away(0.2), half = away(0.5), full = away(1);
+    expect(light).toBeGreaterThan(0.4);
+    expect(light).toBeLessThan(half * 0.5);
+    expect(half / full).toBeGreaterThan(0.4);
+    expect(half / full).toBeLessThan(0.6);
+    expect(full).toBeGreaterThan(3.5);
   });
 
   it('brakes as hard as it is pulled back while moving, then reverses', () => {

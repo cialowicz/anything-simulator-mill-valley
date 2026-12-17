@@ -1,13 +1,29 @@
-import type { CarSpec } from '../gameplay/vehicles';
+import { treads, type CarSpec } from '../gameplay/vehicles';
 import { Quat, V3, approach, clamp } from './math';
 import { RigidBody, gravity } from './rigid-body';
 import { bodyCircles } from './body-circles';
 export { bodyCircles } from './body-circles';
 import { Trailer } from './trailer';
-import { Vehicle, Wheel } from './vehicle';
-import { bellyDrag, type PhysicsWorld } from './world';
+import { PhysicalTire, Vehicle, Wheel, physicalTires } from './vehicle';
+import { bellyDrag, rollingDrag, type PhysicsWorld } from './world';
 import { trackRules } from '../gameplay/turrets';
 import { MtbTrickController, mtbRules } from '../gameplay/mtb';
+
+/** Footprint from the nose back. The Formula car has wide rear slicks and
+ * a narrower rear wing, so each gets its own corners. */
+export function carCircles(spec: CarSpec) {
+  const circles = bodyCircles(spec.length, spec.width, !spec.bike, spec.tracks);
+  if (spec.formula) {
+    for (const c of circles) if (c.x !== 0 && c.z > spec.length / 2) c.x = Math.sign(c.x) * 0.35;
+    const radius = (spec.width - spec.track) / 2;
+    const z = spec.frontOverhang + spec.wheelbase + spec.wheelRadius - radius;
+    for (const side of [-1, 1]) circles.push({ x: side * spec.track / 2, z, radius });
+  }
+  return circles;
+}
+
+/** Residual brake pedal in the player's normal driving controls. */
+export const minimumBrake = 0.02;
 
 export interface CarControls {
   /** 0–1 accelerator; negative values drive in reverse. */
@@ -55,27 +71,12 @@ export function stickLock(spec: CarSpec, speed: number, peakSlip: number) {
   return Math.min(spec.steer, (spec.wheelbase * ratingAt(spec, speed) * gravity) / (v * v) + stickSteering.slip * peakSlip);
 }
 
-/** How much more the rear tires grip than the fronts, by default (all-wheel drive). */
+/** Wider rear bike tires and the rear support on the tracked hull. */
 export const rearGrip = 1.1;
-
-/**
- * How each drivetrain feels. Front drive understeers a little: its rear tires grip a touch
- * more, and on the throttle the front tires, pulling as well as steering, let the nose run
- * wide. Rear drive oversteers a little: on the throttle the push from behind tightens the
- * line, and stability control lets it rotate a bit more. All-wheel drive is neutral, and with
- * four driven wheels it grips better on loose ground and climbs what the others can't. The
- * shares scale with how hard the engine pulls (see `pull`), so they fade at speed.
- */
-export const drivetrains = {
-  front: { rearGrip: 1.14, onPower: -0.14, leeway: 0, loose: 1 },
-  all: { rearGrip, onPower: 0, leeway: 0, loose: 1.15 },
-  rear: { rearGrip, onPower: 0.08, leeway: 0.2, loose: 1 },
-} as const satisfies Record<CarSpec['drive'], { rearGrip: number; onPower: number; leeway: number; loose: number }>;
 
 /** Reverse gear: its top speed (m/s, about 20 mph) and its pull, as a share of the car's weight. */
 export const reverse = { top: 9, pull: 0.4 };
 
-/** Loose ground, where cars slide: dirt, grass, sand and mud. */
 /** Chains: they cap a car at 50 km/h. */
 export const chainRules = { top: 50 / 3.6 };
 /** A snowmobile off the snow: no faster than `bare` m/s, grinding (drag per m/s of speed, per kg). */
@@ -89,7 +90,54 @@ const looseUnder = (w: Wheel) => loose(w.surface) || (w.snow !== null && w.snow.
  * A powerful rear-drive car (over 90 W/kg): its traction control lets full throttle take grip
  * from cornering, so flooring it in a slow corner kicks the tail out.
  */
-export const powerSlides = (spec: CarSpec) => !spec.bike && spec.drive === 'rear' && spec.power / spec.mass > 90;
+export const powerSlides = (spec: CarSpec) => !spec.bike && spec.drive === 'rear' && (spec.basePower ?? spec.power) / spec.mass > 90;
+
+/**
+ * Driver aids, enabled by default. The dynamics lab turns them off to measure the car beneath
+ * them (specs/67-dynamics-lab.md#aids).
+ */
+export interface Aids {
+  /** Limit steering slip while preserving the direction of driver input. */
+  steering: boolean;
+  /** Reduce power and brake the outside front wheel during a spin. */
+  stability: boolean;
+  /** The engine gets only the grip cornering leaves (a motorcycle rider also eases the throttle in a turn). */
+  traction: boolean;
+  /** The powerful rear-drive cars ease the brakes as steering load rises, and steer quicker under braking. */
+  trailBraking: boolean;
+  /** The mountain bike's trail push, straight-line yaw damping and heading pull. */
+  mtbTrail: boolean;
+}
+export const defaultAids = (enabled = true): Aids => ({
+  steering: enabled, stability: enabled, traction: enabled, trailBraking: enabled, mtbTrail: enabled,
+});
+
+/** Physical handling's light aids (specs/67-dynamics-lab.md#light-aids). */
+export const lightAids = {
+  /** Stability control steps in past this share of the grip's turn rate: a spin starting. */
+  spin: 1.15,
+  /** For a tall vehicle, past this share of the turn rate that would tip it. */
+  tip: 0.9,
+  /** Start leaving the front some reserve when the rear reaches this fraction of peak slip. */
+  rearOnset: 0.9,
+  rearReserve: 0.45,
+  /** Shed one peak slip per unit of fractional yaw overshoot at this speed (m/s). */
+  yawSpeed: 24,
+  maxYawGain: 3,
+  /** Sideslip threshold, capped at the tire's nominal peak. Full cut `cutSlide` radians later. */
+  slide: (8 * Math.PI) / 180,
+  cutSlide: (6 * Math.PI) / 180,
+  /** Excess yaw for full intervention once sideslip reaches the threshold. */
+  cutOver: 0.2,
+  /** As much again, it brakes the outside front wheel with up to this share of the car's weight. */
+  brake: 0.4,
+};
+
+/** Physical handling's inertia: a dynamic index of 0.9 for yaw and 0.8 for pitch (specs/67-dynamics-lab.md#inertia). */
+export const physicalInertia = { yaw: 0.9, pitch: 0.8 };
+
+// Default AWD shift in front share under power and launch force in multiples of body weight.
+const physicalAwd = { frontBias: 0.06, launch: 0.8 };
 
 export const aeroLoad = (speed: number) => Math.min(1.6, 0.2 * (speed * 0.036) ** 2);
 export const tireHeat = (heat: number, work: number, dt: number) => clamp(heat + dt * (3 * work - 1) / 90, 0, 1);
@@ -97,26 +145,39 @@ export const tireHeat = (heat: number, work: number, dt: number) => clamp(heat +
 export class Car extends Vehicle {
   heat = 0;
 
+  // Signed lateral acceleration in g, filtered to distinguish a sustained bend
+  // from a short change of direction. See the sports car calibration in spec 68.
+  private lateralLoad = 0;
+  private uphillPull = 0;
+
   private get compound() {
+    const sustained = this.spec.physical?.sustainedGrip;
+    if (sustained !== undefined) {
+      const blend = clamp((Math.abs(this.lateralLoad) - 0.8) / 0.25, 0, 1);
+      return 1 + (sustained / this.spec.grip - 1) * blend;
+    }
     return this.spec.formula ? 0.88 + 0.12 * this.heat : 1;
   }
 
   controls: CarControls = { throttle: 0, brake: 0, steer: 0, handbrake: false };
+  /** Driver aids (see `Aids`), set independently of the tire model. */
+  aids: Aids = defaultAids();
   /** Engine health: 1 is full power, 0 a dead engine. */
   power = 1;
   /** Current front-wheel angle in radians (positive is right). */
   steerAngle = 0;
   /** The steering keys, eased in and out: -1 (full left) to 1 (full right). */
   steerInput = 0;
-  /** Turning in hard: briefly lets the front tires past their grip (0 to 1). */
-  private bite = 0;
-  /** A deliberate low-speed power slide. Keep the entry and exit thresholds
-   * apart so a single bend cannot chatter in and out of traction control. */
-  private powerSlide = false;
+  /** Physical handling's stability control: the share of the engine's drive it takes away (0 to 1). */
+  private engineCut = 0;
+  /** And how hard it brakes the outside front wheel (0 to 1), on which side (1 right, -1 left). */
+  private escBrake = 0;
+  private escSide = 1;
   /** Smoothed front-tire grip for the steering (see `frontGrip`). */
   private frontShare: number;
   flooded = false;
   private readonly drag: number;
+  private readonly governor?: { drag: number; cutWatts: number };
   private readonly brakeForce: number;
   /** Most drive force before a bike would pop a wheelie: weight × (rear axle to CG) / CG height. */
   private readonly wheelieLimit: number;
@@ -141,6 +202,8 @@ export class Car extends Vehicle {
 
   override place(world: PhysicsWorld, x: number, z: number, yaw: number, fromY = 1e4) {
     super.place(world, x, z, yaw, fromY);
+    this.lateralLoad = 0;
+    this.uphillPull = 0;
     this.trailer?.place(world);
   }
 
@@ -151,14 +214,22 @@ export class Car extends Vehicle {
   }
 
   constructor(readonly spec: CarSpec) {
-    const inertiaBox = RigidBody.box(spec.mass, spec.width, spec.height * 0.6, spec.length);
-    super(spec.mass, inertiaBox.inertia, spec.cgHeight);
+    const box = RigidBody.box(spec.mass, spec.width, spec.height * 0.6, spec.length).inertia;
+    const ab = (spec.wheelbase / 2 + spec.cgBehind) * (spec.wheelbase / 2 - spec.cgBehind);
+    const inertia = spec.tracks ? box : new V3(physicalInertia.pitch * spec.mass * ab, physicalInertia.yaw * spec.mass * ab, box.z);
+    super(spec.mass, inertia, spec.cgHeight);
     if (spec.style === 'transporter') this.trailer = new Trailer(this);
     const frontZ = -spec.wheelbase / 2 - spec.cgBehind,
       rearZ = spec.wheelbase / 2 - spec.cgBehind;
     const frontShare = rearZ / (rearZ - frontZ);
+    const nominal = (spec.mass * gravity) / 4;
+    const terrain = spec.tread && treads[spec.tread];
+    // For linked bike brakes reserve rear load even on a steep descent.
+    const lift = spec.bike ? Math.min(1.15, 0.82 * ((spec.wheelbase / 2 + spec.cgBehind) / (spec.cgHeight - spec.wheelRadius))) : 0;
     for (const front of [true, false])
       for (const side of [-1, 1]) {
+        const linked = spec.bike ? lift * (front ? 1 : 0.8) : undefined;
+        const tread = spec.bike ? side * spec.wheelWidth / 4 : undefined;
         const share = front ? frontShare : 1 - frontShare;
         this.wheels.push(
           new Wheel(
@@ -177,6 +248,7 @@ export class Car extends Vehicle {
               pavementSlip: spec.style === 'sport' ? 4 * (Math.PI / 180) : undefined,
             },
             spec.cgHeight,
+            spec.tracks ? null : new PhysicalTire(nominal, front ? physicalTires.compliance : 1, linked, tread, terrain),
           ),
         );
       }
@@ -189,12 +261,20 @@ export class Car extends Vehicle {
       for (const z of [nose, tail])
         for (const y of [spec.clearance, spec.height]) this.hull.push(new V3(x * 0.95, y, z * 0.97));
     this.hull.push(new V3(0, spec.height, (nose + tail) / 2));
-    for (const c of bodyCircles(spec.length, spec.width, !spec.bike, spec.tracks)) this.circles.push({ ...c, z: nose + c.z });
+    for (const c of carCircles(spec)) this.circles.push({ ...c, z: nose + c.z });
     this.bottom = spec.clearance;
     this.top = spec.height;
     // Steady-state aerodynamic drag: for mountain bikes, lower drag lets gravity carry descents
     // up to ~22 m/s while pedaling still caps at `spec.topSpeed` (11 m/s) on flat ground.
-    this.drag = spec.style === 'mountainBike' ? 0.55 : spec.power / spec.topSpeed ** 3;
+    this.drag = spec.style === 'mountainBike' ? 0.55 : (spec.basePower ?? spec.power) / spec.topSpeed ** 3;
+    if (spec.physical?.governed) {
+      // At rated speed the engine must also overcome rolling resistance and
+      // the small standing brake demand. Split the remaining power equally
+      // between air drag and the governor so the last few mph are reachable.
+      const roadLoad = spec.mass * gravity * (rollingDrag.pavement + minimumBrake * spec.physical.brakes);
+      const cutWatts = Math.max(0, (spec.basePower ?? spec.power) - roadLoad * spec.topSpeed) / 2;
+      this.governor = { drag: cutWatts / spec.topSpeed ** 3, cutWatts };
+    }
     this.tricks = spec.style === 'mountainBike' ? new MtbTrickController() : null;
     // A snowmobile's skis and track grip like snow tires and float on powder (specs/48-seasons.md#snowmobiles).
     if (spec.style === 'snowmobile') {
@@ -203,20 +283,7 @@ export class Car extends Vehicle {
     }
     // The snowplow runs on snow tires (specs/48-seasons.md#the-snowplow).
     if (spec.style === 'plow') this.tires = 'snow';
-    // Bikes brake only as hard as they can without lifting the rear wheel. A mountain bike's
-    // trail disc brakes go as far as they can on a 30° slope with the trail-hugging push holding
-    // it down: the brakes pull at the wheels' centers, (cgHeight − wheelRadius) under the center
-    // of gravity, with a 10% margin (specs/52-autumn.md#r3--the-downhill-feel).
-    const stoppie = (0.75 * spec.mass * gravity * (spec.wheelbase / 2 + spec.cgBehind)) / spec.cgHeight;
-    const trailStoppie =
-      (0.9 * spec.mass * gravity * (Math.cos(mtbRules.stoppieSlope) + mtbRules.downforce) * (spec.wheelbase / 2 + spec.cgBehind)) /
-      (spec.cgHeight - spec.wheelRadius);
-    this.brakeForce =
-      spec.style === 'mountainBike'
-        ? Math.min(spec.mass * gravity * 1.15, trailStoppie)
-        : spec.bike
-          ? Math.min(spec.mass * gravity * 1.3, stoppie)
-          : spec.mass * gravity * 1.3;
+    this.brakeForce = (spec.physical?.brakes ?? 1.3) * spec.mass * gravity;
     this.wheelieLimit = (0.8 * spec.mass * gravity * (spec.wheelbase / 2 - spec.cgBehind)) / spec.cgHeight;
     this.frontShare = spec.grip;
   }
@@ -228,51 +295,167 @@ export class Car extends Vehicle {
     return down.length > 0 && !down.some((w) => w.snow !== null || w.surface === 'ice');
   }
 
+  /** Reserve tire grip for turn-in under heavy braking. Keep the full pedal on
+   * straights and at high speed, and leave light braking and direct inputs alone. */
+  private trailAssist() {
+    const { controls, spec } = this;
+    if (!this.aids.trailBraking || controls.brake <= 0.5 || !controls.steer || controls.handbrake ||
+        controls.directBrake || spec.formula || !powerSlides(spec) || this.speed <= 3 || this.speed >= 30 ||
+        !this.wheels.every(w => w.surface === 'pavement' && !w.snow)) return 0;
+    return (2 * controls.brake - 1) * controls.steer ** 2 * Math.min(1, (this.speed - 3) / 6, (30 - this.speed) / 9);
+  }
+
   protected wheelInput(wheel: Wheel) {
     const { spec, controls } = this;
+    // Wheel forces run before the next steering update. Drop any pending intervention immediately.
+    const stability = !spec.tracks && this.aids.stability && !controls.handbrake && this.speed > 1;
     const driven = spec.drive === 'all' || (spec.drive === 'front') === wheel.front;
-    const drivenCount = spec.drive === 'all' ? 4 : 2;
     let drive = 0;
     if (driven && !this.flooded) {
       const speed = Math.abs(this.speed);
-      // Power-limited force, generous at low speed so heavy cars still climb.
-      const available = this.available(speed);
+      // A slide reduces forward speed. Using that alone gives the engine more and more
+      // thrust as the car turns sideways, enough to sustain a spin.
+      let available = this.available(spec.tracks ? speed : this.body.velocity.length());
+      // A small stick movement should meter the launch, even when first gear
+      // can saturate the tires. Blend back to full engine force at the rim.
+      if (!spec.tracks && controls.byStick && controls.throttle > 0 && controls.throttle < 1) {
+        const excess = Math.max(0, available - spec.mass * gravity);
+        available -= excess * (1 - controls.throttle);
+      }
       // Bikes: traction control holds the drive below what would lift the front wheel. On a
       // motorcycle it also keeps enough weight on the front in a turn to steer, as a rider
       // eases the throttle. (Pedals never get near lifting it.)
-      const ease = spec.bike === 'motorcycle' ? clamp((1 - 0.9 * this.cornering) / 0.8, 0.1, 1) : 1;
-      const limit = spec.bike ? this.wheelieLimit * ease : Infinity;
+      // Leave enough drive to pull through a tight turn from rest. Restore
+      // the usual cornering reserve once the rider is moving.
+      const minimum = 0.1 + 0.16 * clamp((9 - speed) / 4, 0, 1);
+      // A dirt rider needs part of the throttle just to hold position uphill.
+      // Keep the same wheelie and traction limits as on level ground.
+      const holding = spec.style === 'dirtBike' ? this.uphillPull * spec.mass * gravity / this.wheelieLimit : 0;
+      const ease = spec.bike === 'motorcycle' && this.aids.traction
+        ? clamp((1 - 0.9 * (this.cornering - holding)) / 0.8, minimum, 1) : 1;
+      // The mountain bike's force acts at the hub, like its trail brakes.
+      const limit = spec.style === 'mountainBike'
+        ? this.wheelieLimit * spec.cgHeight / (spec.cgHeight - spec.wheelRadius)
+        : spec.bike ? this.wheelieLimit * ease : Infinity;
       // Chains slap above 50 km/h: the engine won't push on past it (specs/48-seasons.md#snow-tires-and-chains).
       // A snowmobile off the snow scrapes along no faster than 6 m/s.
       const chained = (this.tires === 'chains' && speed > chainRules.top) || (this.scraping() && speed > snowmobileRules.bare) ? 0 : 1;
-      if (controls.throttle >= 0) drive = (controls.throttle * Math.min(available, limit) * chained) / drivenCount;
+      // Split by static load near cruise. The usual forward bias protects rear grip.
+      // The wagon sends more of its stronger launch to the loaded rear axle.
+      let share = spec.drive === 'all' ? 0.25 : 0.5;
+      if (!spec.tracks && spec.drive === 'all') {
+        const bias = spec.physical?.frontBias ?? physicalAwd.frontBias;
+        const front = (spec.wheelbase / 2 - spec.cgBehind) / spec.wheelbase + bias * Math.max(0, controls.throttle) ** 2;
+        share = (wheel.front ? front : 1 - front) / 2;
+      }
+      if (controls.throttle >= 0) drive = controls.throttle * Math.min(available, limit) * chained * (stability ? 1 - this.engineCut : 1) * share;
       else {
         // Reverse gear: gentler than first, easing off over the last 1.5 m/s to its top speed.
         const ease = clamp(((this.trailer ? 4 : reverse.top) + this.speed) / 1.5, 0, 1);
         const force = Math.min(available, spec.mass * gravity * (this.trailer ? 0.16 : reverse.pull)) * ease;
-        drive = (controls.throttle * force) / drivenCount;
+        drive = controls.throttle * force * share;
       }
     }
-    const bias = spec.formula ? (wheel.front ? 0.48 : 0.52) : wheel.front ? 0.6 : 0.4;
+    // Meter service pressure separately from lateral grip and from the ABS
+    // and stability interventions. The tire still limits the force on each wheel.
+    const calibration = spec.physical;
+    const frontBrake = calibration?.frontBrake ?? (spec.formula ? 0.48 : 0.6);
+    const bias = wheel.front ? frontBrake : 1 - frontBrake;
     // Trail braking. At full steering ease the pedal progressively, keeping
     // enough grip to tighten the turn as the car slows. No change to a stop
     // in a straight line or to the handbrake.
-    const trail = !spec.formula && !controls.directBrake && powerSlides(spec) && !controls.handbrake && this.speed > 0 && !looseUnder(wheel)
-      ? 1 - (spec.style === 'sport' ? 0.48 : 0.4) * Math.min(this.cornering, Math.abs(this.steerInput)) * clamp((this.speed - 3) / 6, 0, 1) : 1;
+    // The original 60/40 split at 1.3 g leaves 0.312 g per axle at maximum
+    // assistance. Keep that force as the pedal rating and bias change.
+    const release = calibration ? Math.max(0, 1 - 0.312 / (calibration.brakes * bias)) : wheel.front ? 0.6 : 0.4;
+    const trail = 1 - release * this.trailAssist();
     const offroad = this.offroad(wheel);
+    // Physical stability control brakes the outside front wheel to stop a spin.
+    const esc = stability && wheel.front && wheel.side === this.escSide ? this.escBrake * spec.mass * gravity * lightAids.brake : 0;
     return {
       drive,
-      brake: (controls.brake * this.brakeForce * (spec.formula ? 1.22 * (1 + aeroLoad(this.speed)) : 1) * trail * bias) / 2,
+      brake: spec.bike ? controls.brake : esc + (controls.brake * this.brakeForce * (spec.formula ? 1.22 * (1 + aeroLoad(this.speed)) : 1) * trail * bias) / 2,
       locked: controls.handbrake && !wheel.front,
-      // The rear tires grip a little more than the fronts, so at the limit the nose runs wide
-      // (understeer) rather than the tail stepping out: the stable setup of real cars. How much
-      // more depends on the drivetrain.
-      // A tracked hull's tracks scrub sideways while it turns.
-      grip: spec.grip * this.compound * offroad * (wheel.front ? 1 : spec.bike ? rearGrip : this.feel.rearGrip) * (spec.tracks && Math.abs(this.steerInput) > 0.05 ? trackRules.scrub : 1),
-      // Powerful rear-drive cars can spin their rear tires, on pavement; loose ground is
-      // slippery enough already.
-      traction: !this.powerSlide || looseUnder(wheel),
+      // Cars balance through load transfer. Tracks scrub sideways while turning.
+      grip: spec.grip * this.compound * offroad * (!wheel.front && (spec.bike || spec.tracks) ? rearGrip : 1)
+        * (spec.tracks && Math.abs(this.steerInput) > 0.05 ? trackRules.scrub : 1),
+      traction: this.aids.traction,
     };
+  }
+
+  /** Mean peak slip of the tires touching down on this axle, in radians. */
+  axlePeak(front: boolean) {
+    let peak = 0, count = 0;
+    for (const w of this.wheels) if (w.front === front && w.contact) {
+      peak += w.physical ? w.physicalPeak : w.peakSlip;
+      count++;
+    }
+    return count ? peak / count : this.wheels[front ? 0 : 2].peakSlip;
+  }
+
+  /** Travel direction at the axle center, measured to the right of the nose. */
+  private axleTrack(front: boolean) {
+    const { body } = this;
+    const { y, z } = this.wheels[front ? 0 : 2].rest;
+    const v = body.pointVelocity(body.toWorld(new V3(0, y, z)));
+    return Math.atan2(v.dot(body.right), v.dot(body.forward));
+  }
+
+  /** Physical steering and stability control (specs/67-dynamics-lab.md#light-aids). */
+  private lightAids(request: number, track: number, assist: number, dt: number) {
+    const { spec, body } = this;
+    const peak = this.axlePeak(true);
+    const grip = this.aids.stability ? this.frontGrip(dt) : this.frontShare;
+    const rearTrack = this.axleTrack(false);
+    let target = request;
+    if (this.aids.steering) {
+      // Ease off as the rear starts sliding out of this turn. Leave the driver free to
+      // steer into the slide. Using front slip alone can keep winding up an oversteer.
+      const rearUse = -Math.sign(request) * rearTrack / this.axlePeak(false);
+      const reserve = lightAids.rearReserve * clamp(rearUse - lightAids.rearOnset, 0, 1);
+      // With steering help, leave grip for changes in lean. The mountain
+      // bike's existing trail aid accounts for the bank in its rating.
+      let available = 1 - reserve;
+      if (spec.bike === 'motorcycle') {
+        // The motorcycle tire already peaks at half the slip angle. Stay
+        // just inside it without cutting away useful lock at trail speeds.
+        available = Math.min(available, 0.95);
+      } else if (spec.bike) {
+        const rated = this.aids.mtbTrail ? this.rating(this.speed) : ratingAt(spec, this.speed);
+        available = Math.min(available, 0.85, rated / grip);
+      }
+      const slip = peak * available;
+      target += (clamp(request, track - slip, track + slip) - request) * assist;
+    }
+    let cut = 0;
+    if (this.aids.stability) {
+      const most = Math.min(lightAids.spin * grip, spec.bike ? Infinity : (lightAids.tip * spec.track) / (2 * spec.cgHeight));
+      const allowed = (most * gravity) / Math.max(this.speed, 3);
+      const yaw = body.angular.dot(body.up);
+      const excess = Math.max(0, Math.abs(yaw) / allowed - 1);
+      // Scale the correction by tire slip. A wheelbase / speed correction vanishes
+      // just when a brief yaw spike at highway speed would trip the brakes.
+      // Let slower lane changes rotate. The geometric steering angle for a given g
+      // falls with speed squared, so progressively increase the correction with it.
+      const gain = Math.min(lightAids.maxYawGain, (this.speed / lightAids.yawSpeed) ** 2);
+      target += Math.sign(yaw) * peak * excess * gain * assist;
+
+      // Yaw builds before sideslip on turn-in. Only cut power and brake in proportion
+      // to the actual slide, even when the initial yaw rate is high.
+      // Even with perfect rolling, the CG travels across the nose toward
+      // the inside of a tight bend. Only count that motion if the rear axle
+      // is sliding inward too. Keep the full signal when the tail steps out.
+      const across = body.velocity.dot(body.right);
+      const beta = Math.atan2(across, Math.max(this.speed, 3));
+      const slide = across * yaw < 0 ? clamp(Math.sign(across) * rearTrack, 0, Math.abs(beta)) : Math.abs(beta);
+      const threshold = Math.min(lightAids.slide, this.wheels[2].peakSlip);
+      const yawCut = clamp(excess / lightAids.cutOver, 0, 1) * clamp(slide / threshold, 0, 1);
+      cut = Math.max(yawCut, clamp((slide - threshold) / lightAids.cutSlide, 0, 1)) * assist;
+      this.escSide = yaw > 0 ? 1 : -1;
+    }
+    this.escBrake = spec.bike ? 0 : cut;
+    this.engineCut = Math.max(cut, approach(this.engineCut, cut, 3 * dt));
+    // The aids can unwind the driver's steering as far as center. Only the driver can reverse it.
+    return clamp(target, Math.min(0, request), Math.max(0, request));
   }
 
   /** Hops a rolling mountain bike off the ground (specs/52-autumn.md#downhill-mountain-biking). */
@@ -285,18 +468,80 @@ export class Car extends Vehicle {
     return true;
   }
 
+  /** Shape driver input, apply steering and stability assistance, then move the rack. */
+  private updateSteering(speed: number, dt: number) {
+    const { spec, controls } = this;
+    const trailBrake = this.trailAssist();
+    const quick = spec.style === 'mountainBike' ? 1.45 : 1.1 + 3 * trailBrake;
+    const response = spec.physical?.turnIn ?? 1;
+    const turnIn = (spec.bike ? 0.15 + 0.3 * clamp(speed / 30, 0, 1) : 0.13 + 0.27 * clamp(speed / 30, 0, 1)) / (quick * response);
+    const back = Math.sign(controls.steer) !== Math.sign(this.steerInput) || Math.abs(controls.steer) < Math.abs(this.steerInput);
+    // On release or reversal, unwind from the angle the aid actually allowed. Otherwise
+    // the key ramp can spend most of its return stroke with no change at the wheels.
+    if (!spec.tracks && this.aids.steering && back && !controls.byStick && !controls.handbrake) {
+      const active = this.steerAngle / spec.steer;
+      if (Math.abs(controls.steer) < Math.abs(active) || controls.steer * this.steerInput <= 0) this.steerInput = active;
+    }
+    const before = Math.abs(this.steerInput);
+    if (!spec.tracks && before > 0 && this.steerInput * controls.steer <= 0) {
+      // Release and reversal unwind independently of turn-in. Reach center before
+      // applying the opposite input so a quick correction can't kick past zero.
+      const returnRate = (12 + speed / 8) * quick / 1.1;
+      this.steerInput = approach(this.steerInput, 0, returnRate * dt);
+    } else {
+      let travel = dt / (back ? turnIn * 0.6 : turnIn);
+      if (!spec.tracks && !controls.byStick && !controls.handbrake && Math.abs(controls.steer) === 1) {
+        // A small angle asks for lateral acceleration proportional to speed².
+        // Soften taps above 20 m/s, blending back to normal by 18% of lock.
+        // Holding the key still requests the full angle, even at top speed.
+        const reduction = clamp(1 - (20 / Math.max(speed, 1)) ** 2, 0, 0.86);
+        travel = dt * (1 - reduction * clamp(1 - (before / 0.18) ** 2, 0, 1)) / turnIn;
+      }
+      this.steerInput = approach(this.steerInput, controls.steer, travel);
+    }
+    if (spec.tracks) this.turnTracks();
+    // Leave the stick precise around center. Near its edge, give the physical aid
+    // enough travel to reach peak grip even beyond the nominal cornering rating.
+    const peakSlip = this.wheels[0].peakSlip;
+    const manual = controls.handbrake;
+    let lock = spec.steer;
+    if (controls.byStick && !spec.tracks && !manual) {
+      const extra = this.aids.steering ? peakSlip * Math.max(this.steerInput ** 4, trailBrake * controls.steer ** 4) : 2 * trailBrake * peakSlip * Math.abs(controls.steer);
+      lock = Math.min(lock, stickLock(spec, speed, peakSlip) + extra);
+    }
+    let target = this.steerInput * lock;
+    const assist = clamp((this.speed - 1) / 2, 0, 1);
+    const track = assist > 0 ? this.axleTrack(true) : 0;
+    if (manual || !assist || !this.aids.stability) this.engineCut = this.escBrake = 0;
+    if (!spec.tracks && assist > 0 && !manual) target = this.lightAids(target, track, assist, dt);
+    // The hitch must turn on a wider circle than the trailer wheelbase.
+    // Otherwise sustained full lock folds the combination even going forward.
+    if (this.trailer && this.speed >= 0) {
+      const lock = Math.atan(spec.wheelbase / 12.7);
+      target = clamp(target, -lock, lock);
+    }
+    if (this.trailer && this.speed < 0 && target * this.trailer.angle < 0)
+      target *= clamp((1.28 - Math.abs(this.trailer.angle)) / 0.35, 0, 1);
+    // Let the rack follow the faster return, up to 50% quicker at 60 m/s.
+    const returning = !spec.tracks && Math.abs(target) < Math.abs(this.steerAngle);
+    const wheelRate = (spec.bike ? 6 : 7) * quick * (returning ? 1 + Math.min(0.5, speed / 120) : 1);
+    this.steerAngle = approach(this.steerAngle, target, wheelRate * dt);
+    // How much of the front tires' grip the steering asks for (0 to 1). A motorcycle rider eases
+    // the throttle for a turn at once, and rolls it back on over about two thirds of a second.
+    const asking = assist > 0 ? Math.min(1, (Math.abs(this.steerAngle - track) / this.wheels[0].peakSlip) * assist) : 0;
+    this.cornering = Math.max(asking, approach(this.cornering, asking, 1.5 * dt));
+    // Ackermann steering: each front wheel points square to a line from one turning center
+    // beside the rear axle, so the inside wheel turns further and neither scrubs sideways.
+    const t = Math.tan(this.steerAngle);
+    for (const w of this.wheels) w.steer = w.front ? Math.atan((spec.wheelbase * t) / (spec.wheelbase - w.rest.x * t)) : 0;
+  }
+
   protected applyForces(dt: number, world: PhysicsWorld) {
     if (this.hopCooldown > 0) this.hopCooldown = Math.max(0, this.hopCooldown - dt);
     this.stepDt = dt;
     this.stepWorld = world;
     const { spec, controls, body } = this;
-    // The keys turn the wheel in over about 0.12 s when slow, easing to 0.36 s at 30 m/s (a bike
-    // 0.14 s to 0.41 s), so a tap at speed is a small correction; it comes back to center in 60%
-    // of that. `quick` makes every vehicle's steering 10% more responsive than it first was.
     const speed = Math.abs(this.speed);
-    // Respond to turn-in while the pedal is already down. The normal key
-    // ramp otherwise spends much of a short braking zone going straight.
-    const braking = powerSlides(spec) && !controls.handbrake ? clamp((controls.brake - 0.02) / 0.98, 0, 1) : 0;
     if (spec.formula) {
       body.applyForce(body.up.scale(-aeroLoad(speed) * spec.mass * gravity));
       // Drive is limited to the powered axle and, at speed, engine power.
@@ -316,95 +561,7 @@ export class Car extends Vehicle {
       const work = speed > 0.3 && grip ? Math.hypot(lateral / grip, braking / grip, available > 0 ? drive / available : 0) : 0;
       this.heat = tireHeat(this.heat, Math.min(1, work), dt);
     }
-    const trailBrake = spec.style === 'sport' && this.wheels.every(w => w.surface === 'pavement' && !w.snow)
-      ? braking * clamp((this.speed - 3) / 6, 0, 1) : 0;
-    const quick = spec.style === 'mountainBike' ? 1.45 : 1.1 + 1.8 * trailBrake;
-    const turnIn = (spec.bike ? 0.15 + 0.3 * clamp(speed / 30, 0, 1) : 0.13 + 0.27 * clamp(speed / 30, 0, 1)) / quick;
-    const back = Math.sign(controls.steer) !== Math.sign(this.steerInput) || Math.abs(controls.steer) < Math.abs(this.steerInput);
-    const before = Math.abs(this.steerInput);
-    this.steerInput = approach(this.steerInput, controls.steer, dt / (back ? turnIn * 0.6 : turnIn));
-    // The bite of turning in: up while the wheel goes in, fading over about 0.6 s once it stops.
-    this.bite = Math.abs(this.steerInput) > before + 1e-6 ? Math.min(1, this.bite + dt / 0.15) : Math.max(0, this.bite - dt / 0.6);
-    if (powerSlides(spec) && !spec.formula) {
-      // Keep enough rear grip to follow the steering even when the gas key is
-      // fully down. Only a tight turn punched from low speed breaks it loose.
-      const lock = Math.abs(this.steerInput);
-      this.powerSlide = this.powerSlide
-        ? speed < 18 && lock > 0.6 && controls.throttle > 0.7
-        : speed < 12 && lock > 0.85 && controls.throttle > 0.9;
-    }
-    if (spec.tracks) this.turnTracks();
-    // The stick normally asks for a steady turn. Leave room for the same
-    // turn-in as the keys when the stick is pulled hard diagonally back.
-    const peakSlip = this.wheels[0].peakSlip;
-    const lock = controls.byStick && !spec.tracks
-      ? Math.min(spec.steer, stickLock(spec, speed, peakSlip) + 2 * trailBrake * peakSlip * Math.abs(controls.steer))
-      : spec.steer;
-    let target = this.steerInput * lock;
-    // Rolling forward, the front wheels turn only so far past the way the front of the car is
-    // actually going: by the tires' slip for a turn at the car's rating (or all they can give,
-    // on a slippery surface). So full steering corners at the rating at any speed, never skids
-    // the front tires, and steers into a slide by itself.
-    const assist = clamp((this.speed - 1) / 2, 0, 1);
-    let slip = 0,
-      track = 0;
-    if (assist > 0) {
-      const front = this.wheels.filter((w) => w.front);
-      const axle = front.reduce((sum, w) => sum.add(w.rest), new V3()).scale(1 / front.length);
-      const v = body.pointVelocity(body.toWorld(axle));
-      track = Math.atan2(v.dot(body.right), v.dot(body.forward));
-      const grip = this.frontGrip(dt);
-      const peak = front[0].peakSlip;
-      // On loose ground a car's front tires run past their grip at full lock: it slides wide,
-      // scrabbling, and grips again as soon as you ease off.
-      const sliding = !spec.bike && !this.trailer && front.some((w) => w.contact && looseUnder(w));
-      // On the throttle, front drive runs a little wide and rear drive tucks in a little.
-      const pull = this.pull() * (powerSlides(spec) && !this.powerSlide ? 0.25 : 1);
-      const power = pull * this.feel.onPower;
-      const rated = this.rating(speed);
-      const ratedSlip = peak * Math.min(0.85, rated / grip) * (1 + power);
-      // Braking at steered wheels pulls against the turn. Restore part
-      // of that lost side force without asking the tire to pass its peak.
-      const steady = Math.min(peak, ratedSlip * (1 + 0.16 * braking + 0.26 * trailBrake));
-      slip = sliding ? peak * 1.8 : steady;
-      // A car's front tires squeal once pushed 15% past what a steady turn at its rating needs:
-      // turning in hard, or sliding.
-      if (!spec.bike) for (const w of front) w.squealAt = assist >= 1 ? Math.min(steady * 1.15, peak * 1.6) : peak * 1.6;
-      // Turning in hard, a car's front tires bite past their grip for a moment (a squeal and a
-      // little slide), easing back to the rating over about half a second as you hold the turn.
-      const bite = spec.bike || spec.formula || this.trailer ? 0 : this.bite * Math.abs(this.steerInput);
-      slip += (peak * 1.15 - slip) * bite;
-      const held = clamp(target, track - slip, track + slip);
-      target = clamp(target + (held - target) * assist, -spec.steer, spec.steer);
-      // Stability control: never turning faster than the rating (or the ground, if less)
-      // allows at this speed, plus 10%. Turning faster means the rear is stepping out, so the
-      // steering backs off in step. Positive yaw turns left, where the steering is negative.
-      // It allows more on loose ground, and while a powerful rear-drive car is floored.
-      const rating = Math.min(rated, 0.85 * grip);
-      const leeway =
-        (sliding ? 1.25 : this.powerSlide ? 1.6 : 1.1) + 0.1 * bite + pull * this.feel.leeway;
-      const most = ((rating * gravity) / Math.max(this.speed, 3)) * leeway;
-      const yaw = body.angular.dot(body.up);
-      const over = Math.abs(yaw) - most;
-      if (over > 0) target = clamp(target + Math.sign(yaw) * ((spec.wheelbase * over) / Math.max(this.speed, 3)) * 2 * assist, -spec.steer, spec.steer);
-    }
-    // The hitch must turn on a wider circle than the trailer wheelbase.
-    // Otherwise sustained full lock folds the combination even going forward.
-    if (this.trailer && this.speed >= 0) {
-      const lock = Math.atan(spec.wheelbase / 12.7);
-      target = clamp(target, -lock, lock);
-    }
-    if (this.trailer && this.speed < 0 && target * this.trailer.angle < 0)
-      target *= clamp((1.28 - Math.abs(this.trailer.angle)) / 0.35, 0, 1);
-    this.steerAngle = approach(this.steerAngle, target, (spec.bike ? 6 : 7) * quick * dt);
-    // How much of the front tires' grip the steering asks for (0 to 1). A motorcycle rider eases
-    // the throttle for a turn at once, and rolls it back on over about two thirds of a second.
-    const asking = assist > 0 ? Math.min(1, (Math.abs(this.steerAngle - track) / this.wheels[0].peakSlip) * assist) : 0;
-    this.cornering = Math.max(asking, approach(this.cornering, asking, 1.5 * dt));
-    // Ackermann steering: each front wheel points square to a line from one turning center
-    // beside the rear axle, so the inside wheel turns further and neither scrubs sideways.
-    const t = Math.tan(this.steerAngle);
-    for (const w of this.wheels) w.steer = w.front ? Math.atan((spec.wheelbase * t) / (spec.wheelbase - w.rest.x * t)) : 0;
+    this.updateSteering(speed, dt);
     // Aerodynamic drag.
     const v = body.velocity;
     if (Math.hypot(v.x, v.z) > 1) {
@@ -418,13 +575,45 @@ export class Car extends Vehicle {
       this.lastTrack = null;
       this.pathRate = 0;
     }
-    body.applyForce(v.scale(-this.drag * v.length()));
+    // A low first gear can carry a slow vehicle up a hill without giving
+    // it the same acceleration on the flat. Sample the road, not body pitch.
+    const climb = spec.physical?.climb ?? 0.4;
+    const launch = spec.physical?.launch ?? climb;
+    if ((launch < climb || spec.style === 'dirtBike')) {
+      const f = body.forward;
+      let slope = 0, contacts = 0;
+      for (const w of this.wheels) if (w.contact) {
+        slope -= f.x * w.normal.x + f.z * w.normal.z;
+        contacts++;
+      }
+      const grade = contacts ? slope / contacts : 0;
+      this.uphillPull = spec.style === 'dirtBike'
+        ? clamp(grade / Math.max(0.1, Math.hypot(f.x, f.z)), 0, 1)
+        : clamp(grade, 0, climb - launch);
+    }
+    if (spec.physical?.sustainedGrip !== undefined) {
+      const paved = this.wheels.every(w => w.contact && w.surface === 'pavement' && !w.snow);
+      const demand = paved ? clamp(this.pathRate * speed / gravity, -spec.grip, spec.grip) : 0;
+      this.lateralLoad += (demand - this.lateralLoad) * (1 - Math.exp(-dt / 1.2));
+    }
+    const drag = this.governor ? this.governor.drag : this.drag;
+    body.applyForce(v.scale(-drag * v.length()));
+    if (!spec.tracks && speed > 25) {
+      // Approximate lateral air resistance half a wheelbase behind the CG.
+      // Opposing the local sideways velocity damps both slip and yaw without
+      // steering the wheels. Fade in from 25 to 40 m/s and include wing load.
+      const tail = body.toWorld(new V3(0, 0, spec.wheelbase / 2));
+      const across = body.pointVelocity(tail).dot(body.right);
+      const area = spec.height * spec.length * (spec.formula ? 1 + 2 * aeroLoad(speed) : 1);
+      const sideDrag = 0.65 * area * speed * Math.min(1, (speed - 25) / 15);
+      body.applyForce(body.right.scale(-sideDrag * across), tail);
+    }
     // Mountain bike downhill trail stability (specs/52-autumn.md#r3--the-downhill-feel): a
     // trail-hugging push into the ground, along its normal, when rolling or braking on it (not
     // hopping), so small creases don't kick the tires airborne and the brakes can bite without
     // the push speeding it downhill; a drag past 18 m/s, so gravity tops out about 22 m/s; and
     // light yaw damping riding straight, fading out as the steering comes in.
-    if (spec.style === 'mountainBike' && this.wheels.some((w) => w.contact)) {
+    if (spec.style === 'mountainBike' && this.aids.mtbTrail && this.wheels.some((w) => w.contact)) {
       if (this.hopCooldown <= 0 && (speed > 3 || controls.brake > 0)) {
         let n = new V3();
         for (const w of this.wheels) if (w.contact) n = n.add(w.normal);
@@ -491,6 +680,12 @@ export class Car extends Vehicle {
     if (this.trailer && this.stepWorld) this.trailer.follow(this.stepWorld, dt);
     const { spec, body } = this;
     if (!spec.bike) return;
+    // Absorb rotation from a single-wheel impact until both tires carry load.
+    // This passive damping has no target heading. The MTB has its own flight model below.
+    if (spec.style !== 'mountainBike' &&
+        (!this.wheels.some(w => w.front && w.load > 0) || !this.wheels.some(w => !w.front && w.load > 0))) {
+      body.angular = body.angular.scale(Math.exp(-mtbRules.airSpin * dt));
+    }
     let ground = new V3();
     for (const w of this.wheels) if (w.contact) ground = ground.add(w.normal);
     if (ground.length() < 1e-6) {
@@ -606,46 +801,41 @@ export class Car extends Vehicle {
     if (!looseUnder(wheel)) return 1;
     const base = this.spec.offroadGrip ?? 1;
     const trail = this.spec.style === 'mountainBike' ? 1.35 : 1;
-    return base * trail * (this.spec.bike ? 1 : this.feel.loose);
+    return base * trail * (this.spec.tracks ? 1.15 : 1);
   }
 
-  /**
-   * The engine's full drive force at a speed, N: its power, held to the car's launch limit
-   * going straight. The limit lifts as the steering turns in, gone at full lock, so the
-   * powerful cars still kick their tails out in a slow corner (specs/04-driving-physics.md#launch).
-   */
+  /** Full drive force in newtons, limited by power, gearing and engine health. */
   private available(speed: number) {
     const { spec } = this;
+    // Keep the coast-down drag and top speed. Taper the additional power
+    // through the last tenth of the speed range as the engine runs out of revs.
+    const base = spec.basePower ?? spec.power;
+    const boost = clamp(10 * (1 - speed / spec.topSpeed), 0, 1);
+    let watts = base + (spec.power - base) * boost;
+    // Reduce drive over the last 5% of rated speed. Coasting and downhill
+    // overspeed are still governed by the forces acting on the vehicle.
+    if (this.governor) {
+      const reduction = Math.max(0, (speed / spec.topSpeed - 0.95) / 0.05);
+      watts = Math.max(0, watts - this.governor.cutWatts * reduction);
+    }
     // Mountain bike pedaling still caps at ~11 m/s on flat ground, while downhill gravity coasts faster.
     if (spec.style === 'mountainBike' && speed > spec.topSpeed - 0.5) {
       const fade = clamp((spec.topSpeed + 0.3 - speed) / 0.8, 0, 1);
       if (fade <= 0) return 0;
-      return ((spec.power * this.power) / Math.max(speed, 4)) * fade;
+      return ((watts * this.power) / Math.max(speed, 4)) * fade;
     }
-    const force = (spec.power * this.power) / Math.max(speed, 4);
-    if (spec.launch === undefined) return force;
+    // A smaller climbing gear trades speed for pedal force at walking pace.
+    const first = spec.style === 'mountainBike' ? 3 : 4;
+    const force = (watts * this.power) / Math.max(speed, first);
+    const launch = spec.physical?.launch ?? (spec.drive === 'all' && !spec.tracks ? physicalAwd.launch : undefined);
+    if (launch === undefined) return force;
     // A turn mustn't release the tractor's torque limit. Reserve a little
     // extra pull for steep grades without making it lunge on the flat.
-    if (this.trailer) return Math.min(force, (spec.launch + clamp(this.body.forward.y, 0, 0.12)) * spec.mass * gravity);
-    const straight = 1 - Math.abs(this.steerInput);
-    return straight <= 0 ? force : Math.min(force, (spec.launch * spec.mass * gravity) / straight);
-  }
-
-  /**
-   * How hard the engine pulls, as a share of half the car's grip (0 to 1): full throttle at
-   * low speed asks a lot of the driven tires, at high speed (where power runs out) little.
-   * Bikes and reverse gear: 0.
-   */
-  private pull() {
-    const { spec, controls } = this;
-    if (spec.bike || controls.throttle <= 0) return 0;
-    const available = this.available(Math.abs(this.speed));
-    return controls.throttle * Math.min(1, available / (0.5 * spec.mass * gravity * spec.grip));
-  }
-
-  /** How this car's drivetrain feels (see `drivetrains`). */
-  private get feel() {
-    return drivetrains[this.spec.drive];
+    if (this.trailer) return Math.min(force, (launch + clamp(this.body.forward.y, 0, 0.12)) * spec.mass * gravity);
+    // Cold racing slicks need a gentler launch. Recover the full rating as they warm.
+    const warm = spec.physical?.warmLaunch;
+    const pull = warm === undefined ? launch + this.uphillPull : launch + (warm - launch) * this.heat;
+    return Math.min(force, pull * spec.mass * gravity);
   }
 
   /**
@@ -672,9 +862,11 @@ export class Car extends Vehicle {
     this.steerAngle = 0;
     this.pathRate = 0;
     this.lastTrack = null;
+    this.lateralLoad = 0;
+    this.uphillPull = 0;
     this.steerInput = 0;
-    this.bite = 0;
-    this.powerSlide = false;
+    this.engineCut = 0;
+    this.escBrake = 0;
     this.frontShare = this.spec.grip;
     this.controls = { throttle: 0, brake: 0, steer: 0, handbrake: false };
   }

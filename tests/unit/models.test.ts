@@ -41,7 +41,9 @@ import {
 } from '../../src/world/models';
 import { parkBadge, parkPaint } from '../../src/world/models/liveries';
 
-const cars = Object.values(specs).filter((s): s is CarSpec => s.kind === 'car' && !s.bike);
+// The open-wheel Formula 88 has no road lamps, fenders or glazed cabin. Its race mesh
+// and staggered wheel mounts are checked in formula.test.ts.
+const cars = Object.values(specs).filter((s): s is CarSpec => s.kind === 'car' && !s.bike && !s.formula);
 // Airplanes; the helicopter's model has its own checks in helicopter.test.ts.
 // The gyrocopter's has its own in gyrocopter.test.ts: its rotor, not its body, spans it.
 const planes = Object.values(specs).filter((s): s is PlaneSpec => s.kind === 'plane' && !s.rotor && !s.gyro);
@@ -200,8 +202,7 @@ describe('wheels under the body', () => {
   });
 
   it('gives every car wheel room to ride over ordinary bumps before the drawn wheel stops', () => {
-    for (const spec of Object.values(specs)) {
-      if (spec.kind !== 'car' || spec.bike) continue;
+    for (const spec of cars) {
       for (const mount of carModel(spec).wheels) {
         // A 3 cm road ripple at 25 m/s compresses every car's springs about 4 cm. The coupe's front
         // tire, swung to the wider full lock (2026-12-04), keeps 4.7 cm under its fender.

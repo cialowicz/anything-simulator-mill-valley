@@ -238,7 +238,7 @@ describe('the Nightcar', () => {
     expect(spec.kind).toBe('car');
     if (spec.kind !== 'car') return;
     expect(spec.seats).toBe(2);
-    expect(spec.power).toBe(520_000);
+    expect(spec.power).toBe(598_000);
     expect(spec.topSpeed).toBeGreaterThanOrEqual(90);
     expect(spec.cornering).toBeCloseTo(1.15, 5);
     expect(toughnessOf.nightcar).toBe(250);

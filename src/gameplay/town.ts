@@ -5,7 +5,7 @@
 // specs/31-multiplayer.md#one-town-for-everyone.
 import { Quat, V3 } from '../physics/math';
 import { hitch, trailerFootprint } from '../physics/trailer';
-import { bodyCircles } from '../physics/car';
+import { bodyCircles, carCircles } from '../physics/car';
 import { specs, type ModelId } from './vehicles';
 import type { RigidBody } from '../physics/rigid-body';
 import type { PhysicsWorld } from '../physics/world';
@@ -196,8 +196,11 @@ export function poseFootprint(model: ModelId, x: number, y: number, z: number, y
   const fx = -Math.sin(yaw),
     fz = -Math.cos(yaw);
   // Circles run from the nose (z = 0) backward, centered on the drawn origin.
-  const circles = bodyCircles(length, width).map((c) => {
-    const t = length / 2 - c.z;
+  const formula = spec.kind === 'car' && spec.formula;
+  const outline = formula ? carCircles(spec) : bodyCircles(length, width);
+  const nose = formula ? spec.frontOverhang + spec.wheelbase / 2 + spec.cgBehind : length / 2;
+  const circles = outline.map((c) => {
+    const t = nose - c.z;
     return { x: x + fx * t - fz * c.x, z: z + fz * t + fx * c.x, radius: c.radius, y0: y + 0.15, y1: y + height };
   });
   if (model === 'transporter') {

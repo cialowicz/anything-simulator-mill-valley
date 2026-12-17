@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { boxCollider, flatWorld, obstacleContact, obstacleSpans, placeColliders, type Collider } from '../../src/physics/world';
-import { Car, bodyCircles } from '../../src/physics/car';
+import { Car, bodyCircles, carCircles } from '../../src/physics/car';
 import { V3 } from '../../src/physics/math';
+import { poseFootprint } from '../../src/gameplay/town';
 import { specs, type CarSpec } from '../../src/gameplay/vehicles';
 import { Furniture, poleModel, poleRules, type PoleKind } from '../../src/gameplay/furniture';
 import { carModel, parkColliders, parkKinds, parkModel, propColliders, propKinds, propModel, treeModel } from '../../src/world/models';
@@ -97,10 +98,14 @@ describe('colliders fit what is drawn', () => {
   });
 
   it.each(cars.map((s) => [s.name, s] as const))('%s body', (_, spec) => {
-    const body = carModel(spec).body;
+    const { body, wheels, wheel } = carModel(spec);
+    // The Formula car's exposed slicks form the outside of its footprint.
+    if (spec.formula) for (const { position: [x, y, z], widthScale } of wheels) {
+      body.append(wheel, ([a, b, c]) => [x + a * (widthScale ?? 1), y + b, z + c]);
+    }
     const { min } = body.bounds();
     // The model's nose is its most forward point (−z).
-    const circles = bodyCircles(spec.length, spec.width, !spec.bike, spec.tracks).map((c) => ({ ...c, z: min[2] + c.z, height: spec.height }));
+    const circles = carCircles(spec).map((c) => ({ ...c, z: min[2] + c.z, height: spec.height }));
     const heights = bodyHeights.filter((h) => h > spec.clearance + 0.05 && h < spec.height - 0.05);
     // Mirrors and handlebars stand a little proud; a bike is narrow but long-bodied.
     // A bike's circles also cover its rider, who isn't part of the body model.
@@ -110,15 +115,30 @@ describe('colliders fit what is drawn', () => {
 
 describe('car footprints', () => {
   it.each(cars.filter((s) => !s.bike).map((s) => [s.name, s] as const))('%s covers its corners', (_, spec) => {
-    const circles = bodyCircles(spec.length, spec.width);
+    const circles = spec.formula ? carCircles(spec) : bodyCircles(spec.length, spec.width);
     const w = spec.width / 2;
-    for (const x of [-w, w])
-      for (const z of [0, spec.length]) expect(Math.min(...circles.map((c) => Math.hypot(c.x - x, c.z - z) - c.radius))).toBeLessThan(0.13);
+    for (const z of [0, spec.length]) {
+      const edge = spec.formula && z > 0 ? 0.55 : w;
+      for (const x of [-edge, edge]) expect(Math.min(...circles.map((c) => Math.hypot(c.x - x, c.z - z) - c.radius))).toBeLessThan(0.13);
+    }
     // And nothing reaches past the body.
     for (const c of circles) {
       expect(Math.abs(c.x) + c.radius).toBeLessThanOrEqual(w + 1e-9);
       expect(c.z - c.radius).toBeGreaterThanOrEqual(-1e-9);
       expect(c.z + c.radius).toBeLessThanOrEqual(spec.length + 1e-9);
+    }
+  });
+
+  it('uses the same Formula footprint for the driver and other players', () => {
+    const car = new Car(specs.formula);
+    car.place(flatWorld(), 5, 7, 0.8);
+    const local = car.footprint();
+    const remote = poseFootprint('formula', 5, 0, 7, 0.8);
+    expect(remote).toHaveLength(local.length);
+    for (const [i, c] of local.entries()) {
+      expect(remote[i].x).toBeCloseTo(c.x);
+      expect(remote[i].z).toBeCloseTo(c.z);
+      expect(remote[i].radius).toBe(c.radius);
     }
   });
 

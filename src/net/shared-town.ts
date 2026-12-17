@@ -125,8 +125,8 @@ export class SharedTown implements Npcs, SharedTownLink {
     });
   }
 
-  carAt(x: number, z: number, reach: number) {
-    return this.sys.traffic.carAt(x, z, reach);
+  carAt(x: number, z: number, reach: number, yaw?: number) {
+    return this.sys.traffic.carAt(x, z, reach, yaw);
   }
 
   /** Takes a car here at once (the server confirms, or someone else got it first). */

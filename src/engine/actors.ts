@@ -375,6 +375,7 @@ export class VehicleRig {
     for (const mount of wheel ? model.wheels : []) {
       const holder = new Entity('Wheel');
       holder.setLocalPosition(...mount.position);
+      if (mount.widthScale) holder.setLocalScale(mount.widthScale, 1, 1);
       holder.addChild(meshEntity(app.graphicsDevice, 'Tire', wheel!));
       this.root.addChild(holder);
       this.wheels.push(holder);
@@ -717,7 +718,7 @@ export class PlayerVehicleActor {
     this.detailSize = spec.kind === 'plane' && (spec.style === 'cessna' || spec.floats || spec.style === 'cargo' || spec.style === 'md500' || spec.style === 'apache')
       ? spec.wingspan * 0.5 :
       spec.kind === 'boat' ? spec.length * 0.5 :
-      spec.kind === 'car' && Object.hasOwn(shapeStyles, spec.style) ? spec.wheelRadius * 5 : 0;
+      spec.kind === 'car' && !spec.formula && Object.hasOwn(shapeStyles, spec.style) ? spec.wheelRadius * 5 : 0;
     this.paint = entry.paint;
     const key = entry.paint === undefined ? entry.model : `${entry.model}-${entry.paint.toString(16)}`;
     const model = vehicleModelFor(key, () => (spec.kind === 'car' ? carModel(spec, entry.paint) : spec.kind === 'boat' ? boatModel(spec) : planeModel(spec)));

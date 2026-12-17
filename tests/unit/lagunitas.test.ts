@@ -384,16 +384,20 @@ it('brakes and rotates into the second right on the dry racing surface', () => {
     c.body.velocity = c.body.forward.scale(70 * 0.44704);
     c.body.wake();
     c.controls.steer = 1;
-    for (let i = 0; i < 120; i++) {
+    // Compare lines 30 m into the bend. At equal time the slower car is still near turn-in.
+    for (let i = 0; i < 240; i++) {
       c.heat = 1;
       c.controls.brake = braking && i < 60 ? 1 : 0;
       c.step(1 / 120, map);
+      const pos = c.body.position;
+      const at = course.lap.project(pos.x, pos.z)!;
+      if (at.s >= 1615) return { d: at.d, speed: c.speed };
     }
-    const at = c.body.position;
-    return course.lap.project(at.x, at.z)!;
+    throw new Error('Did not reach the comparison point in Turn 2');
   };
   const coast = run(false),
     brake = run(true);
-  expect(brake.d).toBeGreaterThan(coast.d);
+  expect(brake.speed).toBeLessThan(coast.speed);
+  expect(brake.d).toBeGreaterThan(coast.d + 0.5);
   expect(map.ground(course.car.x, course.car.z, course.car.y + 1).dry).toBe(true);
 });

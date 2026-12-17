@@ -47,6 +47,15 @@ describe('settings', () => {
     expect(loadSettings(store, '')).toEqual(changed);
   });
 
+  it('starts with driving aids enabled and saves the choice independently of flight controls', () => {
+    for (const value of [undefined, null, false, 'sometimes']) {
+      const store = memory({ 'anything-simulator:settings': JSON.stringify({ drivingAids: value, heliFlight: 'pro' }) });
+      expect(loadSettings(store, '').drivingAids).toBe('enabled');
+      saveSettings(store, { ...loadSettings(store, ''), drivingAids: 'disabled' });
+      expect(loadSettings(store, '', { touch: true })).toMatchObject({ drivingAids: 'disabled', heliFlight: 'pro' });
+    }
+  });
+
   it('flies airplanes and helicopters each as picked, Arcade unless picked otherwise (specs/59-flight-controls.md#steps)', () => {
     const load = (saved: object, touch = false) => loadSettings({ getItem: () => JSON.stringify(saved), setItem() {} }, '', { touch });
     for (const touch of [false, true]) expect(load({}, touch)).toMatchObject({ planeFlight: 'arcade', heliFlight: 'arcade' });

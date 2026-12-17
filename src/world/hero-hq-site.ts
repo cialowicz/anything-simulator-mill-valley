@@ -593,10 +593,13 @@ export function heroHQBays(): { x: number; z: number; noseZ: number }[] {
   );
 }
 
-/** Solid steps under a flight rising along x from the forecourt's level to the plaza's, one a meter. */
+/** Stack horizontal layers so a vehicle caught in a riser is pushed
+ * out of the flight. Vertical blocks can push it into the next step. */
 function stepBlocks(name: string, x: readonly [number, number], z: readonly [number, number]): HQSolid[] {
   const rise = (0 - F) / (x[1] - x[0]);
-  return Array.from({ length: Math.round(x[1] - x[0]) - 1 }, (_, k) => ({ name, x: [x[0] + k + 1, x[0] + k + 2] as const, z, y: [F, F + rise * (k + 1)] as const }));
+  return Array.from({ length: Math.round(x[1] - x[0]) - 1 }, (_, k) => ({
+    name, x: [x[0] + k + 1, x[1]] as const, z, y: [F + rise * k, F + rise * (k + 1)] as const,
+  }));
 }
 
 const wall = (name: string, x: readonly [number, number], z: readonly [number, number], y: readonly [number, number] = [F, P.roof]): HQSolid => ({ name, x, z, y });

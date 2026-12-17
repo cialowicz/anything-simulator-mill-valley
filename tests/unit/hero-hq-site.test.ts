@@ -42,6 +42,16 @@ describe('the site plan', () => {
       for (let z = g.z[0] + 1.2; z <= g.z[1] - 1.2; z += 1) expect(carBlocked(x, z, F), `${x}, ${z}`).toBe(false);
   });
 
+  it('pushes a car embedded in a lower step back toward the foot of the flight', () => {
+    for (const stairs of [r.stair, r.steps]) {
+      const x = stairs.x[0] + 1.75;
+      const z = (stairs.z[0] + stairs.z[1]) / 2;
+      const hit = heroHQSolid(x, z, 0.5, F + 0.2, F + 1.4);
+      expect(hit?.nx).toBe(-1);
+      expect(hit?.depth).toBeCloseTo(1.25);
+    }
+  });
+
   it("keeps cars out of the garage stair and off the entry steps, but lets people by", () => {
     const S = r.stair;
     const foot = { x: S.x[0] - 1, z: (S.z[0] + S.z[1]) / 2 };

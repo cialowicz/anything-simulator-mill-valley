@@ -55,7 +55,7 @@ type Sim = {
   world: import('../../src/world/map').MillValley;
 };
 
-test('D turns the wheel in quicker when slow than at speed, and a car holds its cornering rating', async ({ page, browserName }) => {
+test('D turns the wheel in quicker when slow than at speed, and the Maluch uses the available grip', async ({ page, browserName }) => {
   test.setTimeout(120_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off');
   await skipDrawing(page);
@@ -71,29 +71,30 @@ test('D turns the wheel in quicker when slow than at speed, and a car holds its 
       car.place(game.world, a.x + (b.x - a.x) * 0.2, a.z + (b.z - a.z) * 0.2, Math.atan2(-(b.x - a.x), -(b.z - a.z)));
       car.body.wake();
       car.body.velocity = car.body.forward.scale(speed);
-      car.steerInput = 0;
+      // Start each run with both the handwheel and the road wheels centered.
+      car.resetState();
     }, speed);
-  const input = () => page.evaluate(() => ((window as unknown as { simulator: Sim }).simulator.game.current!.physics as import('../../src/physics/car').Car).steerInput);
+  const angle = () => page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.game.car!.steerAngle);
   await roll(2);
   await driveFor(page, ['d'], 100);
-  const slow = await input();
+  const slow = await angle();
   await roll(28);
   await driveFor(page, ['w', 'd'], 100);
-  const fast = await input();
+  const fast = await angle();
+  expect(fast).toBeGreaterThan(0);
   expect(slow).toBeGreaterThan(fast * 1.8);
-  // Held at full steering, coasting, the Maluch settles into a turn near its rating (0.75 g).
+  // Measure the bend in the path, so spinning the body can't pass as tighter cornering.
   await roll(15);
   await driveFor(page, ['d'], 2000);
-  const g = await page.evaluate(() => {
-    const { game } = (window as unknown as { simulator: Sim }).simulator;
-    const b = game.current!.physics.body;
-    return (Math.abs(b.angular.y) * b.velocity.length()) / 9.81;
+  const { g, grip, rating } = await page.evaluate(() => {
+    const car = (window as unknown as { simulator: Sim }).simulator.game.car!;
+    return { g: -car.pathRate * car.body.velocity.length() / 9.81, grip: car.spec.grip, rating: car.spec.cornering };
   });
-  expect(g).toBeGreaterThan(0.55);
-  expect(g).toBeLessThan(0.85);
+  expect(g).toBeGreaterThan(rating);
+  expect(g).toBeLessThan(grip);
 });
 
-test('the sports car kicks its tail out flooring it in a slow corner, and the tires squeal', async ({ page, browserName }) => {
+test('the sports car squeals its rear tires in a slow corner while driving aids limit the slide', async ({ page, browserName }) => {
   test.setTimeout(120_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off');
   await skipDrawing(page);
@@ -131,7 +132,8 @@ test('the sports car kicks its tail out flooring it in a slow corner, and the ti
     sideways = Math.max(sideways, s.sideways);
   }
   expect(rear).toBeGreaterThan(0);
-  expect(sideways).toBeGreaterThan((10 * Math.PI) / 180);
+  expect(sideways).toBeGreaterThan((3 * Math.PI) / 180);
+  expect(sideways).toBeLessThan((10 * Math.PI) / 180);
 });
 
 test('the sports car reaches 60 mph in about 4 s from a stop on W', async ({ page, browserName }) => {
@@ -235,6 +237,7 @@ test('the sports car holds a right turn at Lagunitas Ridge through W, lift and W
     const p = world.lagunitas!.lap.at(approach ? 1200 : 1225);
     const car = game.car!;
     car.place(world, p.x, p.z, p.yaw);
+    car.resetState();
     car.body.velocity = car.body.forward.scale(approach ? 70 * 0.44704 : 24);
     car.body.wake();
   }, approach);
@@ -247,6 +250,7 @@ test('the sports car holds a right turn at Lagunitas Ridge through W, lift and W
       slip: Math.abs(Math.atan2(b.velocity.dot(b.right), car.speed)) * 180 / Math.PI,
       heading: Math.atan2(b.velocity.x, -b.velocity.z),
       speed: car.speed,
+      pedal: car.controls.brake,
       turn: -car.pathRate / car.speed,
       offset: Math.abs(world.lagunitas!.lap.project(b.position.x, b.position.z)!.d),
     };
@@ -271,9 +275,17 @@ test('the sports car holds a right turn at Lagunitas Ridge through W, lift and W
   await page.keyboard.down('d');
   await advanceTime(page, 800);
   const entry = await read();
-  await driveFor(page, ['s'], 750);
+  await page.keyboard.down('s');
+  await advanceTime(page, 100);
+  const tap = await read();
+  expect(tap.pedal).toBeGreaterThan(0.2);
+  expect(tap.pedal).toBeLessThan(0.5);
+  expect(tap.turn).toBeGreaterThan(entry.turn * 0.9);
+  await advanceTime(page, 650);
   const braking = await read();
+  await page.keyboard.up('s');
   await page.keyboard.up('d');
+  expect(braking.pedal).toBe(1);
   expect(braking.speed).toBeLessThan(entry.speed - 5);
   expect(braking.turn).toBeGreaterThan(entry.turn * 1.2);
   expect(braking.slip).toBeLessThan(8);
@@ -282,10 +294,15 @@ test('the sports car holds a right turn at Lagunitas Ridge through W, lift and W
   // Brake from 70 mph before asking for steering at about 45 mph.
   await setUp(true);
   await page.keyboard.down('s');
-  await advanceTime(page, 850);
-  const approach = await read();
+  // Trigger on road speed so the maneuver stays the same as brake pressure changes.
+  await advanceTime(page, 800);
+  let approach = await read();
+  for (let i = 0; i < 10 && approach.speed > 45 * 0.44704; i++) {
+    await advanceTime(page, 40);
+    approach = await read();
+  }
   expect(approach.speed / 0.44704).toBeGreaterThan(40);
-  expect(approach.speed / 0.44704).toBeLessThan(47);
+  expect(approach.speed / 0.44704).toBeLessThanOrEqual(45);
   await driveFor(page, ['d'], 500);
   const apex = await read();
   await page.keyboard.up('s');

@@ -1,3 +1,4 @@
+import { formulaSpec } from '../../src/gameplay/formula';
 import { describe, expect, it } from 'vitest';
 import type { ParkingSpot } from '../../src/gameplay/fleet';
 import { mountStats, type Garage } from '../../src/gameplay/garage';
@@ -192,6 +193,7 @@ describe('your car', () => {
 
   it('makes a car taken from traffic yours', () => {
     const game = testGame();
+    game.drivingAids = 'disabled';
     game.npcs = {
       step() {},
       obstacles: () => [],
@@ -202,10 +204,25 @@ describe('your car', () => {
     stand(game, 1, -30, 0, -1);
     game.interact();
     const taken = game.mode;
+    expect(game.car!.wheels.every(w => w.physical)).toBe(true);
+    expect(Object.values(game.car!.aids)).toEqual(Array(5).fill(false));
     expect(game.makeMine()).toEqual({ model: 'wagon', paint: 0x884422, loadout: { weapon: null, ram: false, armor: false } });
     expect(game.entry(taken)).toBeUndefined();
     expect(game.mode).toBe('maluch');
     expect(game.current!.taken).toBe(false);
+  });
+
+  it('restores the Formula 88 as a drivable personal car without a race', () => {
+    const choice = loadCar({ getItem: () => JSON.stringify({ model: 'formula' }) });
+    expect(choice).toEqual({ model: 'formula' });
+    const game = testGame();
+    game.resume();
+    expect(game.chooseCar(choice!)).toBe(true);
+    expect(game.enterVehicle(game.layout.yours)).toBe(true);
+    expect(game.car?.spec).toBe(formulaSpec);
+    expect(game.yourCar()?.model).toBe('formula');
+    hold(game, ['KeyW'], 1);
+    expect(game.car!.speed).toBeGreaterThan(3);
   });
 
   it('lets the player board the personal 18-wheeler with its trailer attached', () => {
@@ -263,7 +280,7 @@ describe('your car', () => {
   it('groups the list into sections, every car and bike in exactly one', () => {
     expect(carSections().map((s) => [s.label, s.cars.map((c) => c.model)])).toEqual([
       ['Everyday', ['maluch', 'compact', 'coupe', 'hatchback', 'minivan', 'sedan', 'wagon', 'suv']],
-      ['Performance', ['sport', 'rs6']],
+      ['Performance', ['sport', 'rs6', 'formula']],
       ['Off Road and Trail', ['pickup', 'offroad', 'rstron']],
       ['Two Wheels', ['bmx', 'roadBike', 'mountainBike', 'scooter', 'dirtBike', 'cruiser', 'sportBike']],
       ['Specialty', ['police', 'snowmobile', 'plow', 'tractor', 'bus', 'schoolBus', 'fireEngine', 'wildland', 'transporter']],

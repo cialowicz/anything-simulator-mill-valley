@@ -76,6 +76,29 @@ describe('parked vehicle handoffs', () => {
     }
   });
 
+  it('turning between two parked vehicles changes both the prompt and the vehicle E enters', () => {
+    const g = testGame({}, [twins[0], { ...twins[1], x: 104, z: 12 }]);
+    g.resume();
+    Object.assign(g.walker, g.entryPoint('first', 1), { yaw: Math.PI / 2 });
+    expect(g.nearby()).toBe('first');
+    // Stand on the first door marker, looking across the gap to the other car.
+    g.walker.yaw = -Math.PI / 2;
+    expect(g.nearby()).toBe('second');
+    g.interact();
+    expect(g.mode).toBe('second');
+  });
+
+  it('prefers the more directly faced car when both are ahead and uses distance when looking away', () => {
+    const g = testGame({}, [twins[0], { ...twins[1], x: 104, z: 12 }]);
+    Object.assign(g.walker, { x: 101.7, z: 14, yaw: -Math.PI / 4 });
+    expect(g.nearby()).toBe('second');
+    g.walker.yaw = Math.PI;
+    expect(g.nearby()).toBe('first');
+    g.walker.yaw = -Math.PI / 4;
+    g.entry('second')!.physics.body.velocity = new V3(0, 0, 1);
+    expect(g.nearby()).toBe('first');
+  });
+
   it('selects the closest door within three meters with stable ties', () => {
     const g = testGame({}, twins);
     const door = g.entryPoint('first', 1);
@@ -98,8 +121,8 @@ describe('parked vehicle handoffs', () => {
     g.toggleView();
     Object.assign(g.walker, g.entryPoint('first', 1));
     g.interact();
-    // Drive away north, then stop.
-    hold(g, ['KeyW'], 1.5);
+    // Drive north past the origin before braking, allowing for the compact's launch rate.
+    for (let i = 0; i < 40 && g.active.z >= 0; i++) hold(g, ['KeyW'], 0.1);
     hold(g, ['Space'], 3);
     const parked = { ...g.active };
     expect(parked.z).toBeLessThan(0);
