@@ -112,11 +112,23 @@ export function recovery(lap: Profile, d: Driver, practice: boolean) {
   return d.lap ? lap.at(line + (d.gate * lap.length) / count) : practice ? garage(lap) : gridSpot(lap, d.slot);
 }
 
+// The simplified driver has no wheel simulation. Calibrate its net pull against
+// a full-throttle Formula 88, including the traction lost at the driven axle.
+const engine: { launch?: number; physical?: { launch?: number } } = formulaSpec;
+const warmLaunch = engine.launch ?? 1;
+const coldLaunch = engine.physical?.launch ?? warmLaunch;
+const rivals = {
+  Rookie: { reaction: 0.4, throttle: 0.84, pace: 0.64 },
+  Club: { reaction: 0.26, throttle: 0.95, pace: 0.78 },
+  Pro: { reaction: 0.15, throttle: 1, pace: 0.93 },
+};
+
 interface Trace {
   at: number;
   missing?: number;
   s: number;
   offset: number;
+  lateral: number;
 }
 
 /** The garage can stay open as another driver creates or starts a grid. */
@@ -183,7 +195,7 @@ export class FormulaRace {
     };
     ds.push(d);
     numbers(ds.map((r) => r.paint)).forEach((n, i) => (ds[i].number = n));
-    this.traces.set(d, { at: 0, s: 634 - slot * 9, offset: slot % 2 ? -3.6 : 3.6 });
+    this.traces.set(d, { at: 0, s: 634 - slot * 9, offset: slot % 2 ? -3.6 : 3.6, lateral: 0 });
   }
   start(id: string, now: number, fill: boolean) {
     const g = this.state;
@@ -217,6 +229,8 @@ export class FormulaRace {
     const trace = this.traces.get(d)!;
     trace.at = now;
     trace.s = line + d.progress;
+    trace.offset = d.lap ? 0 : d.slot % 2 ? -3.6 : 3.6;
+    trace.lateral = 0;
   }
 
   move(d: Driver, p: Location, now: number) {
@@ -313,7 +327,15 @@ export class FormulaRace {
     const t = this.traces.get(d)!,
       length = this.lap.length,
       v = d.speed;
-    const factor = (this.state.pace === 'Pro' ? 0.98 : this.state.pace === 'Club' ? 0.87 : 0.73) * (1 - 0.012 * (d.slot % 5));
+    const { pace, start } = this.state;
+    if (pace === 'Practice' || start === null) return;
+    const skill = rivals[pace];
+    // Only drive the part of this tick after the driver's reaction, even on a slow host.
+    const reaction = skill.reaction + 0.025 * ((3 * d.slot) % 5);
+    dt = Math.min(dt, this.time - start - reaction);
+    if (dt <= 0) return;
+    const consistency = 1 - 0.012 * (d.slot % 5);
+    const factor = skill.pace * consistency;
     const mu = formulaSpec.cornering * 9.81 * (0.88 + 0.12 * d.heat);
     const sample = (s: number) => this.curve[Math.floor(((s % length) / length) * (this.curve.length - 1))];
     let limit = formulaSpec.topSpeed * factor;
@@ -324,10 +346,15 @@ export class FormulaRace {
       limit = Math.min(limit, Math.sqrt(corner * factor ** 2 + 2 * ahead * (13 + grade * 9.81) * factor));
     }
     const grip = mu * (1 + aeroLoad(v));
-    const drive = Math.min(10.8, formulaSpec.power / formulaSpec.mass / Math.max(v, 1)) * (1 - (v / 88) ** 3);
+    const launch = coldLaunch + (warmLaunch - coldLaunch) * d.heat;
+    const pull = Math.min(0.85 * launch * 9.81, formulaSpec.power / formulaSpec.mass / Math.max(v, 1));
+    const drag = pull * (v / formulaSpec.topSpeed) ** 3;
+    const drive = pull * skill.throttle * consistency - drag;
     const accel = Math.max(-grip, Math.min(drive - here.grade * 9.81, (limit - v) / dt));
     d.speed = Math.max(0, v + accel * dt);
-    const effort = accel > 0 ? accel / Math.max(0.1, drive) : -accel / grip;
+    // Maintaining speed against drag and grade still works the tires.
+    const traction = accel + drag + here.grade * 9.81;
+    const effort = traction > 0 ? traction / pull : -traction / grip;
     d.heat = tireHeat(d.heat, Math.min(1, Math.hypot(effort, (here.bend * v * v) / grip)), dt);
     t.s += d.speed * dt;
     const s = t.s % length;
@@ -338,13 +365,23 @@ export class FormulaRace {
     let target = a[1] + (b[1] - a[1]) * u * u * (3 - 2 * u);
     for (const other of this.state.drivers) {
       const gap = other.progress - d.progress;
-      if (other === d || other.out || other.finish || gap < -4 || gap > 28 || other.speed > v + 1) continue;
+      // Pull out only when catching a car within two seconds, or already
+      // alongside. A pack accelerating together can merge without weaving.
+      const reach = Math.min(28, 6 + 2 * Math.max(0, v - other.speed));
+      if (other === d || other.out || other.finish || gap < -4 || gap > reach) continue;
       const lane = this.lap.project(other.x, other.z)?.d;
-      if (lane !== undefined && Math.abs(target - lane) < 2.6) target = lane + (lane > 0 ? -3 : 3);
+      if (lane === undefined || Math.abs(target - lane) >= 2.6) continue;
+      const side = Math.abs(t.offset - lane) > 1 ? Math.sign(t.offset - lane) : lane > 0 ? -1 : 1;
+      target = Math.max(-5, Math.min(5, lane + side * 3));
     }
-    t.offset += Math.max(-3 * dt, Math.min(3 * dt, target - t.offset));
+    // Stay in the grid lane until rolling, then ease into line changes. Derive
+    // heading from velocity so a tiny step near rest cannot spin the car sideways.
+    const merge = Math.max(0, Math.min(1, (d.speed - 9) / 12));
+    const lateral = merge * Math.max(-3, Math.min(3, 1.6 * (target - t.offset)));
+    t.lateral += (lateral - t.lateral) * (1 - Math.exp(-5 * dt));
+    t.offset += t.lateral * dt;
     const p = this.lap.at(t.s, t.offset);
-    p.yaw = Math.atan2(d.x - p.x, d.z - p.z);
+    p.yaw -= Math.atan2(t.lateral, d.speed);
     this.move(d, p, this.time);
     if (d.missed) this.recover(d, this.time);
   }

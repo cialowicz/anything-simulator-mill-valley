@@ -254,9 +254,82 @@ it('re-anchors after a LAN stall without granting progress or wedging future sam
   expect(d.clean).toBe(false);
 });
 
-it('follows the straight racing line when there is nobody to pass', () => {
+it.each([120, 10])('launches straight from both grid columns without snapping at %i Hz', (hz) => {
+  const race = new FormulaRace(lap, 'Club');
+  race.join('lead', 0, true);
+  race.start('lead', 0, true);
+  const drivers = race.state.drivers;
+  const grid = drivers.map((d) => ({ ...d }));
+  race.step(5);
+  expect(drivers).toEqual(grid);
+  let maxTurn = 0;
+  const yaw = drivers.map((d) => d.yaw);
+  for (let i = 1; i <= 6 * hz; i++) {
+    race.step(5 + i / hz);
+    for (const d of drivers) {
+      const angle = d.yaw - yaw[d.slot];
+      maxTurn = Math.max(maxTurn, Math.abs(Math.atan2(Math.sin(angle), Math.cos(angle))) * hz);
+      yaw[d.slot] = d.yaw;
+      if (i === hz) {
+        const a = grid[d.slot];
+        expect(lap.project(d.x, d.z)!.d).toBeCloseTo(lap.project(a.x, a.z)!.d, 2);
+        expect(d.progress).toBeGreaterThan(a.progress);
+      }
+    }
+  }
+  expect(maxTurn).toBeLessThan(0.8);
+  expect(drivers.every((d) => d.lap === 1 && !d.reset)).toBe(true);
+});
+
+it('gives a cold full-throttle player a competitive launch at every pace', () => {
+  const car = new Car(formulaSpec);
+  if ('handling' in car) car.handling = 'physical';
+  const world = flatWorld();
+  car.place(world, 0, 0, 0);
+  car.body.wake();
+  car.controls.throttle = 1;
+  const fields = (['Rookie', 'Club', 'Pro'] as const).map((pace) => {
+    const race = new FormulaRace(lap, pace);
+    race.join('lead', 0, true);
+    race.start('lead', 0, true);
+    return race;
+  });
+  for (let i = 1; i <= 120 * 5; i++) {
+    car.step(1 / 120, world);
+    for (const race of fields) race.step(5 + i / 120);
+  }
+  const player = -car.body.position.z;
+  const [rookie, club, pro] = fields.map((race) =>
+    Math.max(...race.state.drivers.map((d) => d.progress + 9 * (1 + d.slot))),
+  );
+  expect(pro).toBeLessThanOrEqual(player + 1);
+  expect(pro).toBeGreaterThan(0.88 * player);
+  expect(club).toBeLessThan(pro);
+  expect(club).toBeGreaterThan(0.75 * player);
+  expect(rookie).toBeLessThan(club);
+});
+
+it('pulls out to pass a slower car on the straight', () => {
+  const race = new FormulaRace(lap, 'Club');
+  race.join('slow', 0);
+  race.join('rival', 1, true);
+  race.start('slow', 0, false);
+  const [slow, rival] = race.state.drivers;
+  for (let i = 1; i <= 150; i++) {
+    const time = 5 + i / 10;
+    race.move(slow, lap.at(634 + 2 * i, -1.5), time);
+    race.step(time);
+    if (rival.progress >= slow.progress) {
+      expect(Math.abs(lap.project(rival.x, rival.z)!.d + 1.5)).toBeGreaterThan(formulaSpec.width);
+      return;
+    }
+  }
+  throw new Error('Rival never caught the slower car');
+});
+
+it('follows the straight racing line after merging when there is nobody to pass', () => {
   const { race, d } = solo(true);
-  for (let i = 75; i <= 95; i++) {
+  for (let i = 100; i <= 110; i++) {
     race.step(i / 10);
     expect(lap.project(d.x, d.z)!.d).toBeCloseTo(-1.5, 0);
   }

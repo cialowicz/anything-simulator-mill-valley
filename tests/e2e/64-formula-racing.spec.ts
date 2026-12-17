@@ -338,7 +338,32 @@ test('Formula racing from Activities, garage preview, grid, recovery and practic
   });
   expect(meshes).toEqual([8, 1, 3, 8]);
   await expect(page.locator('#speed')).toContainText('0 mph');
-  await driveFor(page, ['w'], 6500);
+  await page.keyboard.down('w');
+  const launch = () => page.evaluate(() => {
+    const { game, formula, world } = (window as unknown as {
+      simulator: Sim & { formula: { grid(): import('../../src/gameplay/formula').Grid } };
+    }).simulator;
+    const grid = formula.grid();
+    const lap = world.lagunitas!.lap;
+    const distance = grid.drivers.map((d) => d.progress + 9 * (d.slot + 1));
+    return {
+      elapsed: game.time - grid.start!,
+      player: distance[3],
+      fastest: Math.max(...distance.filter((_, i) => i !== 3)),
+      drift: Math.max(...grid.drivers.filter((d) => d.ai).map((d) =>
+        Math.abs(lap.project(d.x, d.z)!.d - (d.slot % 2 ? -3.6 : 3.6)))),
+    };
+  });
+  await advanceTime(page, 4300);
+  const first = await launch();
+  expect(first.elapsed).toBeGreaterThan(0);
+  expect(first.drift).toBeLessThan(0.05);
+  await advanceTime(page, 2200);
+  await page.keyboard.up('w');
+  const pack = await launch();
+  expect(pack.player).toBeGreaterThan(10);
+  expect(pack.fastest).toBeGreaterThan(0.65 * pack.player);
+  expect(pack.fastest).toBeLessThanOrEqual(pack.player + 1);
   await expect(panel).toContainText('Lap 1');
   expect(await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.game.car!.heat)).toBeGreaterThan(0);
   await page.keyboard.press('v');

@@ -424,7 +424,7 @@ The Trail pickup still waits at the **Old Railroad Grade** trailhead, and its tr
 Open **Activities → Racing & time trials → Formula racing → Garage**, or walk up to garage 01 at Lagunitas Ridge and press **E**. Preview six liveries from three angles. Starting a session saves your choice on this device. **V** switches between chase view and the cockpit.
 
 - **Practice** starts in the garage. Leave the pits and cross the line on the circuit to start timing. Keep to the asphalt and curbs for a clean best lap. **E** returns to the garage.
-- **AI race** puts you fourth on an eight-car grid. Pick Rookie, Club or Pro and race three laps. Go when the five red lights go out.
+- **AI race** puts you fourth on an eight-car grid. Race three laps on Rookie, Club or Pro. Go when the five red lights go out. Rivals launch in their lanes on cold tires. Rookie gives you the most time to react, Club picks up the pace and Pro brakes later into corners.
 - **LAN race** requires a shared town. Each player joins through the garage. With 2–12 people ready, the organizer presses **E** or **Use** to start. Leave **Fill grid with AI** checked for Club rivals up to eight cars. A duplicate paint choice gets a different number.
 
 Cold slicks give less grip. Braking, accelerating and cornering warm them up. More speed adds downforce. Rivals fade when you overlap, so you can race side by side without bumping. If you miss a gate, look for the orange circle on the course map. **Delete** recovers you at the last valid gate and invalidates the lap for best time. **X** twice retires you.
