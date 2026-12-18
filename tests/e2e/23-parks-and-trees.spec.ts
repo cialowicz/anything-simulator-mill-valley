@@ -11,6 +11,38 @@ type Sim = {
   app: import('playcanvas').AppBase;
 };
 
+test('on Low a forest beside the circuit switches crowns without replacing its instance buffers', async ({ page, browserName }) => {
+  test.setTimeout(120_000);
+  await startPlaying(page, browserName, '?quality=low&traffic=off&at=Lagunitas-Ridge');
+  await skipDrawing(page);
+  await advanceTime(page, 300);
+  const result = await page.evaluate(() => {
+    type Chunk = { center: { x: number; z: number }; trees: import('playcanvas').Entity | null };
+    type View = { chunks: Chunk[]; update: (eye: import('playcanvas').Vec3, budget: number) => void };
+    const { scenery, app } = (window as unknown as { simulator: Sim & { scenery: View } }).simulator;
+    const chunk = scenery.chunks.find(c => c.trees?.render?.meshInstances.length)!;
+    const trees = chunk.trees!;
+    const draws = trees.render!.meshInstances;
+    const original = draws.map(d => ({ mesh: d.mesh, buffer: d.instancingData!.vertexBuffer }));
+    const triangles = () => draws.reduce((n, d) => n + d.instancingCount * d.mesh!.primitive[0].count / 3, 0);
+    const full = triangles();
+    const eye = app.root.findByName('Camera')!.getPosition().clone();
+    function move(meters: number) {
+      eye.set(chunk.center.x + meters, eye.y, chunk.center.z);
+      scenery.update(eye, 0);
+      return chunk.trees === trees && draws.every((d, i) => d.instancingData!.vertexBuffer === original[i].buffer);
+    }
+    // Distances to the center include the chunk's half diagonal of 226 m.
+    const retained = move(750);
+    const simpler = triangles() < full;
+    const returned = move(400);
+    const restored = draws.every((d, i) => d.mesh === original[i].mesh);
+    move(1300);
+    return { retained, simpler, returned, restored, released: chunk.trees === null };
+  });
+  expect(result).toEqual({ retained: true, simpler: true, returned: true, restored: true, released: true });
+});
+
 /** Puts you on foot at a point, facing a direction, and lets the world build around you. */
 async function standAt(page: import('@playwright/test').Page, x: number, z: number, yaw: number) {
   await page.evaluate(

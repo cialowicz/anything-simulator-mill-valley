@@ -1,5 +1,23 @@
 import { describe, expect, it } from 'vitest';
-import { coarserAfter, fullParked, terrainLevel } from '../../src/engine/chunk-levels';
+import { coarserAfter, fullParked, terrainLevel, treeLevel } from '../../src/engine/chunk-levels';
+
+describe('tree detail on either side of the loading radius', () => {
+  it('simplifies retained trees on Low, then restores them on the way back', () => {
+    const path = [350, 349, 420, 421, 950, 390, 360, 951];
+    let level: ReturnType<typeof treeLevel> = null;
+    expect(path.map(d => (level = treeLevel(d, level, 350)))).toEqual([
+      null, 'usual', 'usual', 'far', 'far', 'far', 'usual', null,
+    ]);
+  });
+
+  it('can load a distant forest directly and holds its detail inside the transition band', () => {
+    expect(treeLevel(500, null, 1800)).toBe('far');
+    expect(treeLevel(400, null, 1800)).toBe('usual');
+    expect(treeLevel(400, 'usual', 1800)).toBe('usual');
+    expect(treeLevel(400, 'far', 1800)).toBe('far');
+    expect(treeLevel(2401, 'far', 1800)).toBeNull();
+  });
+});
 
 // specs/35-graphics.md#memory: a chunk goes finer at a line but coarser only some way past it,
 // so two places building a few meters apart (fast travel's and the camera's) can't fight over it.

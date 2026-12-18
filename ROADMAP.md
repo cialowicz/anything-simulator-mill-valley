@@ -10,6 +10,10 @@
 
 ## Completed
 
+- [LAN town updates](specs/31-multiplayer.md#one-town-for-everyone) — Match nearby characters and traffic once per pair of server updates and blend their movement on every step. See the [Formula 88 performance measurements and device checklist](docs/performance-findings-2026-12-18.md).
+
+- [Scenery at speed](specs/23-parks-and-trees.md#close-trees) — Reuse tree buffers as detail changes, simplify receding forests on Low and sort nearby scenery without building a distance table for the whole map.
+
 - [Distance haze](specs/35-graphics.md#distance-haze) — Skip drawing distant vehicles’ bodywork and Viewtower glass past the haze. Looking toward town from the circuit on Low no longer prepares the glass shader.
 
 - [Formula race map](specs/64-formula-racing.md#race-map-and-frame-rate) — Race sessions skip the hidden town map. In free driving and on the [big map](specs/13-navigation.md#map-pictures), new terrain tiles fill in over several frames to avoid a pause at tile boundaries.

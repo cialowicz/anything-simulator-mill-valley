@@ -8,6 +8,12 @@ const settled = (c: C) => c.settled;
 const dist = (c: C, at: { x: number; z: number }) => Math.hypot(c.center.x - at.x, c.center.z - at.z);
 
 describe('the order chunks are looked at in', () => {
+  it('includes the exact padded radius and keeps ties in survey order among neighbors and stragglers', () => {
+    const chunks = [41, -40, -42, 40, -41, 0, 1].map(x => ({ center: { x, z: 0 } }));
+    const list = new ChunkOrder(chunks).around({ x: 0, z: 0 }, 0, c => c.center.x === -42);
+    expect(list.map(c => c.center.x)).toEqual([0, 1, -40, 40, 41, -41]);
+  });
+
   it('is nearest first', () => {
     const chunks = grid(10, 100);
     const order = new ChunkOrder(chunks).around({ x: 420, z: 610 }, Infinity, settled);

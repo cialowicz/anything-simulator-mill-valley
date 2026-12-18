@@ -22,3 +22,13 @@ export function terrainLevel(d: number, current: number, q: { fineTerrain: numbe
 export function fullParked(d: number, current: boolean | null, close: number) {
   return current ? d < close + coarserAfter : d < close;
 }
+
+export type TreeLevel = 'usual' | 'far';
+export const treeMargin = 600;
+
+/** Retained trees still change detail, even on Low where the loading
+ * radius is smaller than the distance to the simpler crowns. */
+export function treeLevel(d: number, current: TreeLevel | null, radius: number): TreeLevel | null {
+  if (current === null ? d >= radius : d > radius + treeMargin) return null;
+  return d > (current === 'far' ? 360 : 420) ? 'far' : 'usual';
+}

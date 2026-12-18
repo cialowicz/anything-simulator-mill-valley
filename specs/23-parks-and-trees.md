@@ -41,6 +41,8 @@ On High and Ultra the close tree vertex shader bends the upper trunk and crown w
 
 On High and Ultra, trees and bushes within 150 m of the camera are drawn with fuller crowns. From 150 m to about 420 m they keep the usual crowns. Farther out, redwoods have three overlapping, staggered whorls and a tapered trunk in 18 triangles. Their crown bounds match the usual tree. Low and Medium use the same distant stand-ins and omit the close trees.
 
+Use the chunk's nearest estimated distance for the switch to distant trees. A loaded chunk switches to stand-ins past 420 m and back to usual crowns at 360 m, even in the 600 m margin where it stays loaded after leaving the build radius. On Low this means trees load inside 350 m, simplify as you drive away and unload past 950 m. Swap the shared meshes in place. Keep the same instance buffers for positions and autumn colors, with bounds covering both crowns.
+
 - **Fuller crowns.** An oak's, a bay's or a eucalyptus's crown is the same mass in 320 faces (a bush's in 80), with the same lobes and gaps, stretched to exactly the usual crown's bounds. A redwood tier keeps its six bough tips, with a notch drawn in between each pair and a ring halfway out where the boughs arch up. A crown keeps its height and its spread within 3%.
 - **Eucalyptus.** The two main limbs set the axis of a dip across the crown and a higher opening underneath. Both levels fit the same bounds so the split follows the fork as the viewer approaches. [Compare the four shapes](../docs/model-review-2026-12-13/index.html#detail-land-gum).
 - **Same trunks.** Trunks and limbs are exactly those of the trees farther out, so they stay as solid as drawn.

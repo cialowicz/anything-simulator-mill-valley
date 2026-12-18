@@ -5,6 +5,36 @@ const car = (i: number, x: number, h = 0): CarNet => ({ i, s: 'sedan', p: 0xffff
 const snap = (cars: CarNet[]): TownSnapshot => ({ ...emptySnapshot(), cars });
 
 describe('blending the town', () => {
+  it('matches IDs once per pair while blending each frame independently, even going back in time', () => {
+    const feed = new TownFeed();
+    let lookups = 0;
+    const first = { ...car(1, 0), get i() { lookups++; return 1; } };
+    feed.add(0, snap([first, car(2, 10)]));
+    feed.add(0.1, snap([car(2, 12), car(1, 4)]));
+    feed.add(0.2, snap([car(1, 8)]));
+    const cars = (t: number) => feed.at(t + townNetRules.delay)!.cars;
+    const early = cars(0.025);
+    const used = lookups;
+    expect(cars(0.075)[1].x).toBeCloseTo(3);
+    expect(lookups).toBe(used);
+    expect(early[1].x).toBeCloseTo(1);
+    expect(cars(0.15)[0].x).toBeCloseTo(6);
+    expect(cars(0.05)[0].x).toBeCloseTo(11);
+  });
+
+  it('keeps last sightings separate across kinds and never draws a new arrival early', () => {
+    const feed = new TownFeed();
+    feed.add(0, { ...snap([car(2, 10)]), extra: [car(2, 70)] });
+    feed.add(0.1, { ...snap([car(2, 11)]), extra: [] });
+    const extra = (t: number) => feed.at(t + townNetRules.delay)!.extra as CarNet[];
+    expect(extra(0.05).map(e => e.x)).toEqual([70]);
+    feed.add(0.2, { ...snap([]), extra: [car(2, 80)] });
+    expect(extra(0.05)).toEqual([]);
+    expect(extra(0.2).map(e => e.x)).toEqual([80]);
+    expect(feed.at(0.2 + townNetRules.delay)!.cars.map(e => e.x)).toEqual([11]);
+    expect(feed.at(1.15 + townNetRules.delay)!.cars).toEqual([]);
+  });
+
   it('draws a car halfway between two snapshots halfway in time, the delay behind', () => {
     const feed = new TownFeed();
     feed.add(10, snap([car(1, 0)]));

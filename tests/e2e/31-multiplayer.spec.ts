@@ -505,7 +505,7 @@ test('one town for everyone: two players see the same townspeople, and one knock
   type Town = {
     game: { shared?: unknown; walker: { x: number; y: number; z: number } };
     traffic: { people: { id: number; x: number; z: number; doll: unknown; cycle: unknown; bench: unknown }[] };
-    lobby: { client: { send: (m: unknown) => void } };
+    lobby: { client: { send: (m: unknown) => void; town: import('../../src/net/town-net').TownFeed } };
   };
   const una = await joinAs(browser, 'Una', 'touch');
   const vic = await joinAs(browser, 'Vic', 'touch');
@@ -546,6 +546,14 @@ test('one town for everyone: two players see the same townspeople, and one knock
       return b && !b.down ? Math.hypot(a.x - b.x, a.z - b.z) : Infinity;
     }, { timeout: 30_000 })
     .toBeLessThan(2);
+  // Two reads between packets must not double up any of the people
+  // temporarily kept after leaving the server's visible range.
+  const sample = await una.evaluate(() => {
+    const { town } = (window as unknown as { simulator: Town }).simulator.lobby.client;
+    const frames = [town.at(town.newest), town.at(town.newest + 0.01)];
+    return frames.every(s => s && s.people.length > 0 && new Set(s.people.map(p => p.i)).size === s.people.length);
+  });
+  expect(sample).toBe(true);
   // Una's car hits them (as her device reports it): they fall on Vic's screen too.
   await una.evaluate((id) => {
     const { game, traffic, lobby } = (window as unknown as { simulator: Town }).simulator;

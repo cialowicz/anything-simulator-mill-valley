@@ -376,6 +376,18 @@ function blendOne<T extends EntityNet>(a: T, b: T, t: number): T {
   return out;
 }
 
+// Snapshot order can change. Match once for the pair being displayed,
+// keeping the newer list's order and interpolating afresh on every step.
+function matchSnapshots(a: TownSnapshot, b: TownSnapshot) {
+  const groups = listsOf(b).map(kind => {
+    const older = new Map<number, EntityNet>();
+    for (const e of listIn(a, kind)) older.set(e.i, e);
+    const current = listIn(b, kind);
+    return { kind, current, previous: current.map(e => older.get(e.i)) };
+  });
+  return { a, b, groups };
+}
+
 /**
  * The snapshots one device has received, stamped with the server's time, and the town as it
  * stands `delay` seconds behind the newest: each NPC blended between the two snapshots around
@@ -385,7 +397,8 @@ export class TownFeed {
   get formula() { return this.list.at(-1)?.s.formula; }
   private list: { time: number; s: TownSnapshot }[] = [];
   /** When each NPC was last in a snapshot, by kind and id. */
-  private seen = new Map<string, { time: number; last: unknown }>();
+  private seen = new Map<string, Map<number, { time: number; last: EntityNet }>>();
+  private pair?: ReturnType<typeof matchSnapshots>;
   /** The events in snapshots taken in since last asked (repeats and all: the mirror keeps them once). */
   private heard: ObjectEvent[] = [];
 
@@ -393,10 +406,25 @@ export class TownFeed {
     if (this.list.length && time <= this.list[this.list.length - 1].time) return;
     this.list.push({ time, s });
     if (s.ev) this.heard.push(...s.ev);
-    for (const kind of listsOf(s)) for (const e of listIn(s, kind)) this.seen.set(`${kind}:${e.i}`, { time, last: e });
+    for (const kind of listsOf(s)) {
+      const entities = listIn(s, kind);
+      if (!entities.length) continue;
+      let seen = this.seen.get(kind);
+      if (!seen) this.seen.set(kind, (seen = new Map()));
+      for (const e of entities) {
+        const entry = seen.get(e.i);
+        if (entry) {
+          entry.time = time;
+          entry.last = e;
+        } else seen.set(e.i, { time, last: e });
+      }
+    }
     // Two seconds of snapshots are plenty to blend.
     while (this.list.length > 2 && this.list[1].time < time - 2) this.list.shift();
-    for (const [key, v] of this.seen) if (v.time < time - townNetRules.gone - 1) this.seen.delete(key);
+    for (const [kind, seen] of this.seen) {
+      for (const [id, v] of seen) if (v.time < time - townNetRules.gone - 1) seen.delete(id);
+      if (!seen.size) this.seen.delete(kind);
+    }
   }
 
   /** The events in snapshots taken in since last asked. */
@@ -420,22 +448,20 @@ export class TownFeed {
     const out = emptySnapshot();
     if (b.s.dino) out.dino = b.s.dino;
     out.t = lerp(a.s.t, b.s.t, t);
-    for (const kind of listsOf(b.s)) {
-      const older = new Map(listIn(a.s, kind).map((e) => [e.i, e]));
+    if (this.pair?.a !== a.s || this.pair.b !== b.s) this.pair = matchSnapshots(a.s, b.s);
+    for (const { kind, current, previous } of this.pair.groups) {
       const list: EntityNet[] = [];
       out[kind] = list;
-      const present = new Set<number>();
-      for (const e of listIn(b.s, kind)) {
-        present.add(e.i);
-        const before = older.get(e.i);
+      for (let j = 0; j < current.length; j++) {
+        const e = current[j], before = previous[j];
         list.push(before ? blendOne(before, e, t) : e);
       }
-      // Missing lately but seen within `gone`: as last seen.
-      for (const [key, v] of this.seen) {
-        if (!key.startsWith(kind + ':')) continue;
-        const e = v.last as EntityNet;
-        if (present.has(e.i) || v.time > b.time) continue;
-        if (b.time - v.time <= townNetRules.gone && time - v.time <= townNetRules.gone) list.push(e);
+      // Snapshot times strictly increase. An ID last seen at b.time
+      // is already present, and a later sighting belongs to the future.
+      const seen = this.seen.get(kind);
+      if (!seen) continue;
+      for (const v of seen.values()) {
+        if (v.time < b.time && b.time - v.time <= townNetRules.gone && time - v.time <= townNetRules.gone) list.push(v.last);
       }
     }
     // Airplanes keep their order: blend by index.

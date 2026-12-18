@@ -13,7 +13,7 @@ import { FernBed, fernReach } from './ferns';
 import { HeroHQView } from './hero-hq-render';
 import { parkLamps } from '../world/park-tour';
 import { inSteps } from './startup';
-import { fullParked, terrainLevel } from './chunk-levels';
+import { fullParked, terrainLevel, treeLevel, treeMargin, type TreeLevel } from './chunk-levels';
 import { bankFogPS } from './fog-layer';
 import { fogRules } from '../gameplay/fog';
 import { cloudMesh, skyDome } from '../world/cloud-mesh';
@@ -67,8 +67,6 @@ import { specs, type CarSpec } from '../gameplay/vehicles';
 import { detailMargin, type Graphics } from '../settings';
 import { parkGround, pieceModel, type ParkLayout, type Piece } from '../world/parks';
 
-/** Chunks closer than this draw full trees; farther ones a single crown each. */
-const NEAR_TREES = 420;
 /** The terrain's level of detail past the detail radius: one vertex every 8 cells (40 m). */
 const FAR_LOD = 8;
 /**
@@ -132,8 +130,7 @@ interface Chunk {
   /** Park equipment, benches and tables standing in the chunk. */
   pieces: Piece[];
   trees: Entity | null;
-  /** Whether the chunk's trees are the far-away stand-ins. */
-  farTrees: boolean;
+  treeForm: TreeLevel;
   buffers: VertexBuffer[];
   /** Drawn as part of its block's one mesh, not on its own (`terrain` is null meanwhile). */
   joined: boolean;
@@ -229,6 +226,7 @@ export class WorldRenderer {
   /** The far ground's blocks (see `terrainBlocks`). */
   private blocks: TerrainBlock[] = [];
   private treeMeshes = new Map<string, Mesh>();
+  private treeAlternates = new Map<Mesh, Mesh>();
   /** The close trees' fuller crowns (specs/23-parks-and-trees.md#close-trees), and their instance buffers. */
   private closeSet = new CloseTreeSet();
   private closeTrees: Entity | null = null;
@@ -406,7 +404,7 @@ export class WorldRenderer {
           festive: null,
           pieces: [],
           trees: null,
-          farTrees: false,
+          treeForm: 'usual',
           buffers: [],
           joined: false,
         });
@@ -494,7 +492,7 @@ export class WorldRenderer {
     const half = CHUNK_CELLS * this.world.terrain.cell * Math.SQRT1_2;
     // Past the farthest radius where anything is built or let go, a chunk only keeps its
     // 40 m terrain, so only the chunks within it (and any still to settle) are looked at.
-    const reach = Math.max(q.fineTerrain, q.detail + detailMargin, q.close + 150, q.trees + 600) + half;
+    const reach = Math.max(q.fineTerrain, q.detail + detailMargin, q.close + 150, q.trees + treeMargin) + half;
     this.updateBlocks(camera, reach);
     const ranked = this.order.around(camera, reach, this.settled);
     let work = 0,
@@ -561,14 +559,15 @@ export class WorldRenderer {
         c.festive = null;
         if (c.far) c.far.enabled = true;
       }
-      // Full trees close by, simplified stand-ins farther out.
-      const far = c.trees ? (c.farTrees ? d > NEAR_TREES - 60 : d > NEAR_TREES) : d > NEAR_TREES;
-      if (d < q.trees && (!c.trees || c.farTrees !== far)) {
-        if (job()) {
-          this.dropTrees(c);
-          this.buildTrees(c, far);
-        }
-      } else if (d > q.trees + 600 && c.trees) this.dropTrees(c);
+      const form = treeLevel(d, c.trees ? c.treeForm : null, q.trees);
+      if (!form) {
+        if (c.trees) this.dropTrees(c);
+      } else if (!c.trees) {
+        if (job()) this.buildTrees(c, form);
+      } else if (c.treeForm !== form) {
+        for (const draw of c.trees.render?.meshInstances ?? []) draw.mesh = this.treeAlternates.get(draw.mesh!)!;
+        c.treeForm = form;
+      }
       this.fitShadows(c, d < shadowReach);
       this.fitGround(c);
     }
@@ -1133,9 +1132,8 @@ export class WorldRenderer {
     for (const c of this.chunks) {
       if (!c.trees) continue;
       if (changed.some((p) => Math.abs(p.x - c.center.x) <= size / 2 + 6 && Math.abs(p.z - c.center.z) <= size / 2 + 6)) {
-        const far = c.farTrees;
         this.dropTrees(c);
-        this.buildTrees(c, far);
+        this.buildTrees(c, c.treeForm);
       }
     }
     changed.length = 0;
@@ -1149,17 +1147,34 @@ export class WorldRenderer {
     c.buffers = [];
   }
 
-  private treeMesh(kind: TreeKind, variant: number, form: 'usual' | 'far' | 'close' = 'usual') {
-    const key = kind + variant + form;
-    let mesh = this.treeMeshes.get(key);
-    if (!mesh) {
-      const model = form === 'far' ? treeFarModel(kind, variant) : treeModel(kind, variant, form === 'close');
-      mesh = toMesh(this.app.graphicsDevice, model, kind === 'redwood' ? boughWeights(model) : undefined);
+  private treeMesh(kind: TreeKind, variant: number, form: TreeLevel | 'close') {
+    const key = kind + variant;
+    const cached = this.treeMeshes.get(key + form);
+    if (cached) return cached;
+    const build = (level: TreeLevel | 'close') => {
+      const model = level === 'far' ? treeFarModel(kind, variant) : treeModel(kind, variant, level === 'close');
+      const mesh = toMesh(this.app.graphicsDevice, model, kind === 'redwood' ? boughWeights(model) : undefined);
       // Shared by many chunks: keep it alive when a chunk releases its instances.
       mesh.incRefCount();
-      this.treeMeshes.set(key, mesh);
+      this.treeMeshes.set(key + level, mesh);
+      return mesh;
+    };
+    if (form === 'close') return build(form);
+    // The usual and far forms share a material and instance layout. Use
+    // their combined bounds when binding either form to a group of trees.
+    const usual = build('usual');
+    // Bushes have the same geometry at both distances.
+    if (kind === 'bush') {
+      this.treeMeshes.set(key + 'far', usual);
+      this.treeAlternates.set(usual, usual);
+      return usual;
     }
-    return mesh;
+    const far = build('far');
+    usual.aabb.add(far.aabb);
+    far.aabb.copy(usual.aabb);
+    this.treeAlternates.set(usual, far);
+    this.treeAlternates.set(far, usual);
+    return form === 'far' ? far : usual;
   }
 
   /** Each tree's instance matrix (plus autumn tint for oaks/bushes), grouped by kind and variant. */
@@ -1237,13 +1252,13 @@ export class WorldRenderer {
     return entity;
   }
 
-  private buildTrees(c: Chunk, far: boolean) {
+  private buildTrees(c: Chunk, form: TreeLevel) {
     const size = CHUNK_CELLS * this.world.terrain.cell;
     const minX = c.center.x - size / 2,
       minZ = c.center.z - size / 2;
     const groups = this.treeInstances(this.forest.within(minX, minZ, minX + size - 0.01, minZ + size - 0.01));
-    c.trees = this.treeEntity(`Trees ${c.ci},${c.cj}`, groups, far ? 'far' : 'usual', c.buffers);
-    c.farTrees = far;
+    c.trees = this.treeEntity(`Trees ${c.ci},${c.cj}`, groups, form, c.buffers);
+    c.treeForm = form;
     c.cast = null;
   }
 

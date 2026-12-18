@@ -24,17 +24,20 @@ export class ChunkOrder<C extends { center: { x: number; z: number } }> {
    */
   around(camera: { x: number; z: number }, reach: number, settled: (c: C) => boolean): readonly C[] {
     if (reach !== this.reach || Math.hypot(camera.x - this.at.x, camera.z - this.at.z) > reorderAfter) {
-      const within = reach + reorderAfter;
-      const d = new Map<C, number>();
+      const within = (reach + reorderAfter) ** 2;
+      // Squared distance gives the same order. Recompute for the short
+      // lists being sorted instead of storing all 5,952 distances.
+      const distance = (c: C) => (c.center.x - camera.x) ** 2 + (c.center.z - camera.z) ** 2;
       const near: C[] = [],
         strays: C[] = [];
       for (const c of this.chunks) {
-        const dist = Math.hypot(c.center.x - camera.x, c.center.z - camera.z);
-        d.set(c, dist);
-        if (dist <= within) near.push(c);
+        if (distance(c) <= within) near.push(c);
         else if (!settled(c)) strays.push(c);
       }
-      const by = (a: C, b: C) => d.get(a)! - d.get(b)!;
+      // Preserve the previous build order even where Math.hypot rounds
+      // two otherwise equal distances a fraction of a millimeter apart.
+      const meters = (c: C) => Math.hypot(c.center.x - camera.x, c.center.z - camera.z);
+      const by = (a: C, b: C) => distance(a) - distance(b) || meters(a) - meters(b);
       near.sort(by);
       strays.sort(by);
       this.near = near.length;
