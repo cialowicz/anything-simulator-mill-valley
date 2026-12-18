@@ -87,7 +87,7 @@ export async function captureMouse(page: Page, button: string) {
     // with the menu still showing until pointerlockchange arrives. Bound the click so a
     // menu that hides mid-click gets retried instead of waiting on the button forever.
     if (await page.locator('#menu').isVisible()) {
-      const target = page.getByRole('button', { name: button });
+      const target = page.getByRole('button', { name: button, exact: true });
       await settleCursor(page, target);
       await target.click({ timeout: 1000 });
     }
@@ -133,7 +133,7 @@ export const loadTimeout = 60_000;
 
 /** Waits until the world has loaded and the menu's Play button can be pressed. */
 export async function waitForPlay(page: Page) {
-  await expect(page.getByRole('button', { name: 'Play' })).toBeEnabled({ timeout: loadTimeout });
+  await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeEnabled({ timeout: loadTimeout });
 }
 
 /**

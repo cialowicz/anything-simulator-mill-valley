@@ -62,7 +62,7 @@ test('the menu keeps its parts in tabs, and pausing turns it into a pause menu w
     await expect(page.getByLabel('Weather')).toHaveValue('changing');
     // Summer's and Winter's words sit on one line, as tall as Graphics', and Graphics ends where the lists do.
     const layout = await page.evaluate(() => {
-      const words = [...document.querySelectorAll('.season-toggle label, .quality-toggle label')].map((label) => {
+      const words = [...document.querySelectorAll('.launch-options [role=radiogroup] label')].map((label) => {
         const range = document.createRange();
         range.selectNodeContents([...label.childNodes].filter((n) => n.nodeType === Node.TEXT_NODE && n.textContent!.trim()).pop()!);
         return { bottom: range.getBoundingClientRect().bottom - label.getBoundingClientRect().top, height: label.getBoundingClientRect().height };
@@ -84,7 +84,7 @@ test('the menu keeps its parts in tabs, and pausing turns it into a pause menu w
       const wasHidden = join.hidden;
       join.hidden = false;
       const box = (selector: string) => document.querySelector(selector)!.getBoundingClientRect();
-      const cut = [...document.querySelectorAll<HTMLElement>('.season-toggle')].map((t) => t.scrollWidth - t.clientWidth);
+      const cut = [...document.querySelectorAll<HTMLElement>('.launch-options [role=radiogroup]')].map((t) => t.scrollWidth - t.clientWidth);
       const result = { cut, joinTop: box('#join').top, playBottom: box('#play').bottom };
       join.hidden = wasHidden;
       return result;
@@ -95,10 +95,10 @@ test('the menu keeps its parts in tabs, and pausing turns it into a pause menu w
     const upright = await page.evaluate(() => {
       const menu = document.querySelector('.menu-content')!;
       const edge = menu.getBoundingClientRect().right;
-      const past = [...document.querySelectorAll<HTMLElement>('.launch-options select, .season-toggle')]
+      const past = [...document.querySelectorAll<HTMLElement>('.launch-options :is(select, [role=radiogroup])')]
         .filter((el) => el.getBoundingClientRect().right > edge - 10 + 0.5)
         .map((el) => el.id || el.className || el.textContent);
-      const cut = [...document.querySelectorAll<HTMLElement>('.season-toggle')].map((t) => t.scrollWidth - t.clientWidth);
+      const cut = [...document.querySelectorAll<HTMLElement>('.launch-options [role=radiogroup]')].map((t) => t.scrollWidth - t.clientWidth);
       return { past, cut, overflow: menu.scrollWidth - menu.clientWidth };
     });
     await page.setViewportSize(viewport);
@@ -114,7 +114,7 @@ test('the menu keeps its parts in tabs, and pausing turns it into a pause menu w
     // Graphics too, with the URL's level chosen, so nothing asks for a pick.
     await expect(page.getByRole('radiogroup', { name: 'Graphics' }).getByRole('radio', { name: 'Low' })).toBeChecked();
     await expect(page.locator('#quality-note')).toBeEmpty();
-    // You: your character, Human or Superhero, and your car.
+    // You: your character and the choice of Human, Superhero or Dinosaur.
     await tab('You').click();
     await expect(page.getByRole('group', { name: 'Play as' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Character' })).toBeVisible();
@@ -209,7 +209,7 @@ test('the pause menu is a card: the choices on top, lined up, the tabs and Resum
       const buttons = [...document.querySelectorAll('.menu-tabs [role=tab]')].map((t) => t.getBoundingClientRect());
       const settings = box('#open-settings');
       const lists = ['#your-car', '#time-of-day', '#weather'].map(box);
-      const toggles = ['.season-toggle:not(.quality-toggle)', '#quality-toggle'].map(box);
+      const toggles = ['#season-row [role=radiogroup]', '#quality-toggle'].map(box);
       const same = (values: number[]) => Math.max(...values) - Math.min(...values) < 1;
       const rows = [...document.querySelectorAll('#places .place-row')].filter((r) => {
         const b = r.getBoundingClientRect();

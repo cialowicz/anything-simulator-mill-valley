@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { advanceTime, captureMouse, jumpTo, look, startPlaying, state, skipDrawing, drawNow } from './controls';
+import { advanceTime, captureMouse, jumpTo, look, startPlaying, state, skipDrawing, drawNow, until } from './controls';
 
 test.use({ deviceScaleFactor: 0.5 });
 
@@ -249,7 +249,8 @@ test("Santa's round: he sends you up over Mill Valley at night, and after it you
   expect(await notice()).toContain('gold ring on your map');
   // Out on the mountain at the start: the way down to town, and no warning.
   await expect(page.locator('#objective')).toContainText('fly down to town');
-  await advanceTime(page, 10_500);
+  // The second line is due ten seconds into the round. The round can lag behind the browser clock.
+  await until(page, () => (window as unknown as { simulator: Round }).simulator.santaRound()!.time >= 10, 15);
   expect(await notice()).toContain('lands on a lit house or right beside it counts');
   expect(await notice()).toContain('180 houses in 5 minutes');
   // The big map shows the houses as red dots, gold once reached.
