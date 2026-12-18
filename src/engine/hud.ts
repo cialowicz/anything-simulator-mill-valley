@@ -1150,6 +1150,18 @@ export function createHud(
 
   function drawGarages(g: CanvasRenderingContext2D, scale: number, size: number) {
     const half = size / 2 / scale;
+    for (const site of game.wash.sites) {
+      const x = px(site.x), z = pz(site.z);
+      g.strokeStyle = '#fff';
+      g.fillStyle = '#008da9';
+      g.lineWidth = 1.3 / scale;
+      for (const [dx, dz, r] of [[-0.25, 0.25, 0.94], [0.67, -0.7, 0.63], [-0.65, -1.05, 0.38]]) {
+        g.beginPath();
+        g.arc(x + dx * half, z + dz * half, r * half, 0, Math.PI * 2);
+        g.fill();
+        g.stroke();
+      }
+    }
     for (const garage of game.garages) {
       const x = px(garage.x),
         z = pz(garage.z);
@@ -1191,9 +1203,9 @@ export function createHud(
     if (goal) star(g, px(goal.x), pz(goal.z), 9 / scale);
     g.font = `bold ${12 / scale}px system-ui`;
     g.textAlign = 'center';
-    const places = game.layout.places;
+    const places = [...game.layout.places, ...game.wash.sites.map(place => ({ name: place.name, place }))];
     g.fillStyle = '#ffe68e';
-    for (const { place } of places) {
+    for (const { place } of game.layout.places) {
       g.beginPath();
       g.arc(px(place.x), pz(place.z), 4 / scale, 0, Math.PI * 2);
       g.fill();

@@ -8,6 +8,7 @@ export class WindshieldView {
   private readonly canvas: HTMLCanvasElement;
   private readonly g: CanvasRenderingContext2D | null;
   private drawn = false;
+  private washing = false;
 
   constructor(parent: HTMLElement) {
     this.canvas = document.createElement('canvas');
@@ -18,7 +19,7 @@ export class WindshieldView {
   }
 
   /** Steps and draws; `inside` while you look out through a windshield, `wipers` in a car. */
-  update(dt: number, s: { inside: boolean; rain: number; speed: number; wipers: boolean }) {
+  update(dt: number, s: { inside: boolean; wash?: number; rain: number; speed: number; wipers: boolean }) {
     const g = this.g;
     if (!s.inside) {
       // Out of the seat, the glass and what's on it are gone from view.
@@ -29,7 +30,11 @@ export class WindshieldView {
       this.canvas.hidden = true;
       return;
     }
-    this.glass.update(dt, { rain: s.rain, speed: s.speed, wipers: s.wipers && s.rain > 0.15 });
+    const t = s.wash;
+    if (this.washing && t === undefined) this.glass.drops.length = 0;
+    this.washing = t !== undefined;
+    this.glass.update(dt, t === undefined ? { rain: s.rain, speed: s.speed, wipers: s.wipers && s.rain > 0.15 }
+      : { rain: t < 7 ? 1 : 0, speed: t >= 7 ? 90 : 0, wipers: false });
     if (!g) return;
     this.canvas.hidden = false;
     const w = Math.round(this.canvas.clientWidth * Math.min(2, devicePixelRatio)),
@@ -65,6 +70,26 @@ export class WindshieldView {
       g.beginPath();
       g.arc(x - r * 0.35, y - r * 0.35, r * 0.3, 0, Math.PI * 2);
       g.fill();
+    }
+    // Clusters cling at the edges of the glass, then run down in the rinse.
+    if (t !== undefined && t < 7) {
+      this.drawn = true;
+      for (let i = 0; i < 185; i++) {
+        const seed = (i * 0.618034) % 1;
+        const x = ((i * 0.75488) % 1) * w;
+        const run = Math.max(0, t - 5 - seed * 0.7);
+        const y = (seed + run * run) * h;
+        const edge = Math.max(Math.abs(x / w - 0.5), Math.abs(seed - 0.5));
+        const r = h * (0.025 + 0.064 * ((i * 0.377) % 1)) * Math.min(1, Math.max(0, t - seed) * 2) * Math.min(1, edge * 3);
+        g.fillStyle = i % 4 ? 'rgba(241,252,255,.77)' : 'rgba(251,206,241,.78)';
+        g.beginPath();
+        g.arc(x, y, r, 0, 2 * Math.PI);
+        g.fill();
+        g.fillStyle = '#fff';
+        g.beginPath();
+        g.arc(x - 0.28*r, y - 0.4*r, r*0.2, 0, 2*Math.PI);
+        g.fill();
+      }
     }
     const a = this.glass.wiper;
     if (a >= 0) {

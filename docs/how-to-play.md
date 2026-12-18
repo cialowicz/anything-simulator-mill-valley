@@ -437,6 +437,16 @@ Bikes can get repairs and paint, but no weapons or armor.
 
 ![The garage panel with a rocket pod and ram plate fitted to the Trail pickup](screenshots/garage.jpg)
 
+## Car washes
+
+Follow the **bubbles** on the map to **Shineology** or **Mill Valley Car Wash**. You can also find both under **Activities → Around town**. **Go** takes you there on foot. To repair the car you're driving, drive it there yourself.
+
+Line up with the white arrows and stop on the yellow stripe for a second. The conveyor takes over for eight seconds. Try **V** for a view through the soapy windshield. Once the dryers finish and the light turns green, drive away with **100% condition**, smooth bodywork and intact glass. Your ammo and fittings stay as they were.
+
+The wash is free and works on cars, SUVs, minivans and pickups. You can take a clean car through as often as you like. If someone blocks the lane, the ride waits for them. Getting out early cancels the wash. While the conveyor is moving, press **E** twice or double-tap **Use** to get out.
+
+[See the brushes at Shineology](car-washes/shineology.png) · [Look through the windshield at Mill Valley Car Wash](car-washes/mill-valley.png)
+
 ## Activities
 
 The menu's **Activities** tab lists everything else there is to do (the stories have their own tab), with how far you've got, and a button for each that takes you there: **Go** puts you a few steps from the person who gives it (or beside a car waiting at a time trial's start), and **Nearest new spot** to a photo you haven't taken. It quits whatever you were doing first.

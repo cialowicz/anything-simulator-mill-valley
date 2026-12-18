@@ -35,6 +35,7 @@ Crashes leave their mark. Cars dent where they're hit, start to steam and then s
 - A dent breaks the panes it reaches. A crash at about 7 m/s or more (a dent 12 cm deep) reaches 0.9 m from where it hit, and a harder one farther, up to 1.6 m. A bullet (a dent of 5 cm or more) breaks only a pane within 45 cm of where it hit. A pane counts as reached if its middle or any corner is in reach.
 - A broken side or rear window falls out, leaving the opening. A broken windshield stays in, crazed a pale white.
 - Repairs and towing put the glass back with the dents. Other players see the same broken glass, since it follows from the dents they're sent.
+- Completing a [car wash](77-car-washes.md) restores full condition and engine power, clears dents and restores the glass at the exit.
 
 ## Smoke
 

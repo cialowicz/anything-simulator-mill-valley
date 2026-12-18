@@ -1,3 +1,4 @@
+import { CarWash } from './car-wash';
 import { dinosaurThreats, dinoStrike } from './dino-encounters';
 import { DinoControls, DinoTown, type PlayDino, type DinoMove, type DinoAction, type DinoFrame } from './play-dino';
 import { dinoRules } from './dinosaurs';
@@ -639,6 +640,7 @@ export class Simulation {
   get mode() { return this.activeMode; }
   set mode(next: string) {
     if (this.activeMode !== next) {
+      this.wash.cancel();
       this.pendingExit = null;
       this.plane?.clearBurner();
       this.dryUntil = 0;
@@ -885,6 +887,7 @@ export class Simulation {
   /** Parked cars put away (not drawn, not solid) while their street is closed for Halloween night. */
   private readonly parkedHidden = new Set<number>();
   private parkedHiddenOf: ReadonlySet<number> | null = null;
+  readonly wash = new CarWash();
   /** Garages, and what happens when you stop at one. */
   garages: Garage[] = [];
   onGarage?: (garage: Garage, e: VehicleEntry) => void;
@@ -2636,6 +2639,7 @@ export class Simulation {
     }
     const at = this.resetSpot(e);
     if (!at) return this.message('Parking spot occupied');
+    this.wash.cancel();
     this.restore(e, at);
     this.notice = '';
     this.center();
@@ -2658,6 +2662,7 @@ export class Simulation {
       this.message('The start gate is blocked');
       return false;
     }
+    this.wash.cancel();
     p.resetState();
     p.place(this.world, x, z, yaw);
     p.body.wake();
@@ -4878,14 +4883,17 @@ export class Simulation {
     return true;
   }
 
-  /** A garage visit: full repair, dents out, ammo filled. */
-  private visitGarage(e: VehicleEntry, g: Garage) {
+  private repair(e: VehicleEntry) {
     e.condition = 100;
     e.burning = undefined;
     e.burnt = false;
     e.crushed = false;
     e.dents.length = 0;
     if (e.physics instanceof Car || e.physics instanceof Boat) e.physics.power = enginePower(100);
+  }
+
+  private visitGarage(e: VehicleEntry, g: Garage) {
+    this.repair(e);
     const lo = e.loadout;
     if (lo?.weapon) lo.ammo = mountStats[lo.weapon].ammo;
     this.message(`Repaired${lo?.weapon ? ' and reloaded' : ''} at ${g.name || 'the garage'}`, 3);
@@ -6586,7 +6594,10 @@ export class Simulation {
     this.helpUp?.step(dt);
     const c = this.current;
     if (c) {
-      this.control(c, dt, keys);
+      if (this.wash.ride && c.physics instanceof Car) {
+        c.physics.controls = { throttle: 0, brake: 0, steer: 0, handbrake: false };
+        c.physics.steerAngle = c.physics.steerInput = 0;
+      } else this.control(c, dt, keys);
       this.weatherGrounds(c, dt);
     }
     if (!this.yoking) {
@@ -6622,7 +6633,7 @@ export class Simulation {
     for (let i = 0; i < substeps; i++) {
       this.moveAir();
       if (c?.physics instanceof Plane && !c.physics.onGround) this.sinkBefore = -c.physics.body.velocity.y;
-      for (const e of this.vehicles) if (!this.riding(e) && !e.flown) e.physics.step(h, this.world);
+      for (const e of this.vehicles) if (!this.riding(e) && !e.flown && e !== this.wash.ride?.entry) e.physics.step(h, this.world);
       if (c?.physics instanceof Car) this.feel(c.physics);
       this.collideVehicles();
       // The strongest hit on each vehicle this frame, for damage: cars, aircraft and boats alike.
@@ -6649,6 +6660,10 @@ export class Simulation {
     if (this.liftPanel && this.liftStopNear() !== this.liftPanel.from) this.liftPanel = null;
     this.stepMissionDoor();
     if (c && this.mode === c.id && !this.riding(c)) {
+      if (this.wash.sites.length && this.wash.step(this, c, dt)) {
+        this.repair(c);
+        this.message('All clean! Car repaired to 100%.', 3);
+      }
       this.checkGarage(c, dt);
       this.useMount(c, dt, keys);
       this.useTurret(c, dt, keys);

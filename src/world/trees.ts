@@ -4,6 +4,7 @@
 // north-facing canyons, oaks dot the sunny grassy slopes, bay laurels mix in between,
 // eucalyptus line the flats by the bay, and scrub grows as bushes. Either way the renderer
 // and the physics agree on every trunk.
+import { onWashLot } from './wash-sites';
 import { onLaunch, onSummit } from './lookout';
 import { inStableYard } from './stable';
 import { inParkClearing } from './mesozoic';
@@ -439,11 +440,12 @@ export class Forest {
 
   /** Whether a tree is cut from the glades, by its crown's reach. */
   private cut(t: Tree) {
-    return !!this.glades && this.cleared(t.x, t.z, t.kind, modelSize(t.kind, t.variant).crown * t.spread);
+    return onWashLot(t.x, t.z, 2) || !!this.glades && this.cleared(t.x, t.z, t.kind, modelSize(t.kind, t.variant).crown * t.spread);
   }
 
   /** Whether the glades clear a tree at (x, z) of this kind, its crown `crown` m across from its middle. */
   private cleared(x: number, z: number, kind: TreeKind, crown: number) {
+    if (onWashLot(x, z, 2)) return true;
     const segs = this.glades?.cells.get(gladeCell(x, z));
     if (!segs) return false;
     let d = Infinity;

@@ -1,3 +1,5 @@
+import { WashRenderer } from './car-wash';
+import { carWashes, onWashLot } from '../world/wash-sites';
 import { PlayerDino, DinoSnacks } from './player-dino';
 import { outsideGear, racingGear } from '../gameplay/formula-gear';
 import { formulaRainLight } from '../gameplay/formula-effects';
@@ -240,7 +242,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   const garageList = garageSpots(world);
   const furniture = new Furniture(
     [
-      ...roadPoles(world, control),
+      ...roadPoles(world, control).filter(p => !onWashLot(p.x, p.z, 1)),
       ...shops.map((s) => ({ kind: s.kind === 'barber' ? ('barberPole' as const) : ('clothesRack' as const), x: s.x, z: s.z, yaw: s.yaw })),
       ...garageList.map((g) => ({ kind: 'garageSign' as const, x: g.sign.x, z: g.sign.z, yaw: g.yaw })),
       ...(vehicleLab?.cones ?? []).map((c) => ({ kind: 'cone' as const, ...c })),
@@ -500,6 +502,8 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   // tire shops and car dealers, each with a wrench sign (all street furniture, above).
   game.spots = shops;
   game.garages = garageList;
+  game.wash.sites = carWashes;
+  const washRenderer = new WashRenderer(app, carWashes, world.terrain);
   // Around where you start: the saved Start at place, which the menus then take you to
   // (specs/13-navigation.md#where-you-start), so it isn't built around downtown first.
   const startIndex = loadStartPlace(storage, layout.places.map((p) => p.name), labSearch(location.search));
@@ -1347,7 +1351,10 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     }
     // Rain on the windshield from the seat of a closed car or a cockpit; a car's wipers sweep it.
     const seat = game.current;
-    windshield.update(game.paused ? 0 : dt, {
+    const wash = game.wash.ride;
+    audio.carWash(game.paused || wash?.blocked ? undefined : wash?.elapsed, game.wash.completed);
+    windshield.update(game.paused || wash?.blocked ? 0 : dt, {
+      wash: wash?.elapsed,
       inside: !creator.open && game.firstPerson && !!seat && looksThroughGlass(seat.spec),
       rain: weather.rain,
       speed: seat?.physics.speed ?? 0,
@@ -1487,6 +1494,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
       doubleGamma: post.active,
     });
     const focalPixels = device.height / (2 * Math.tan(((camera.camera!.fov ?? 60) * Math.PI) / 360));
+    washRenderer.update(game.wash, vehicles.get(game.mode)?.root, eye, focalPixels, settings.quality === 'low');
     exhaustHeat.update(settings.quality, game.time, vehicles.values(), remotes);
     const detailedSea = settings.quality === 'high' || settings.quality === 'ultra';
     sea.update(game.paused ? 0 : dt, eye, 150, detailedSea ? focalPixels : 0);

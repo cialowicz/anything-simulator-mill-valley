@@ -2,7 +2,8 @@
 // `world.obstacles` asks in turn, shared by every device and the home network's server
 // (audit A2, docs/review-2026-12-08). It was wrapped seven times over, each wrapper copying
 // every list into a new one on every query, and the server had only the trunks and the parks.
-import type { Obstacle } from '../physics/world';
+import { boxCollider, type Obstacle } from '../physics/world';
+import { carWashes, washLift, washPoint } from './wash-sites';
 import { seaplaneBeaconPoles } from './airfield-lights';
 import { lighthouseLayout, lighthouseObstacles } from './lighthouse';
 import type { MillValley } from './map';
@@ -58,6 +59,14 @@ export function fixedObstacles(world: MillValley): ObstacleGrid {
     ...(world.stable ? stableProps(world.stable, height) : []),
     ...(world.mesozoic ? mesozoicProps(world.mesozoic, height) : []),
   ]);
+  for (const s of carWashes) {
+    const y = height(s.x, s.z) + washLift;
+    for (const side of [-1, 1]) {
+      const p = washPoint(s, 0, side * 2.85);
+      fixed.add(boxCollider(p.x, p.z, 0.5, 14, y + 4, s.yaw));
+    }
+    fixed.add(boxCollider(s.x, s.z, 6.4, 14, y + 4.5, s.yaw, y + 3.7));
+  }
   // Mesozoic Mountain's fences (specs/45-mesozoic-mountain.md#paddocks-and-fences).
   for (const runs of world.mesozoic?.fences ?? []) for (const o of fenceObstacles(runs, height)) fixed.add(o);
   // Shore Drive's seawall (specs/03-mill-valley-map.md#made-up-roads).

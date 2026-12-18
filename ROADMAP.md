@@ -10,6 +10,8 @@
 
 ## Completed
 
+- [Car washes](specs/77-car-washes.md) — Follow the bubbles to Shineology or Mill Valley Car Wash. Stop on the yellow stripe for a free ride through the suds, spinning brushes, rinse and dryers. Leave with full condition and your ammo unchanged.
+
 - [Play as a dinosaur](specs/76-play-as-a-dinosaur.md) — Pick one of seven dinosaurs in **You → Play as**. Roar, chomp dropped sandwiches, stomp and try each species’ [special move](docs/how-to-play.md#play-as-a-dinosaur).
 
 - [Formula 88](specs/64-formula-racing.md#rear-rain-light) — The car reaches about 215 mph on level pavement. Its red rear light flashes at night and in wet conditions.

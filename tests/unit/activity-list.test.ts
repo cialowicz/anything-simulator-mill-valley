@@ -25,6 +25,9 @@ import { heroIds } from '../../src/gameplay/heroes';
 import type { Medal } from '../../src/gameplay/activities';
 import type { RescueId } from '../../src/gameplay/rescues';
 import { readTerrain } from './map-files';
+import { carWashes, washPoint } from '../../src/world/wash-sites';
+import { fixedObstacles } from '../../src/world/obstacle-sources';
+import { obstacleContact, obstacleSpans } from '../../src/physics/world';
 
 const json = JSON.parse(readFileSync('public/data/mill-valley.json', 'utf8')) as MapJson;
 const bin = readTerrain();
@@ -111,6 +114,30 @@ describe('the activities tab’s rows', () => {
       expect(s.rows.length, s.title).toBeGreaterThan(0);
     }
     expect(new Set(rows.map((r) => r.id)).size).toBe(rows.length);
+  });
+
+  it('has two clear, driveable lanes at the requested coordinates', () => {
+    const fixed = fixedObstacles(world);
+    expect(carWashes.map(s => s.name)).toEqual(['Shineology', 'Mill Valley Car Wash']);
+    for (const [i, s] of carWashes.entries()) {
+      const activity = row('wash-' + i);
+      expect(activity.name).toBe(s.name);
+      expect(activityIcon(activity.id, 'town')).toBe('🫧');
+      const arrival = activity.go(layout.start)!;
+      expect(dist(arrival, washPoint(s, -10))).toBeLessThan(5);
+      expect(world.buildingNear(arrival.x, arrival.z, 1)).toBe(false);
+      const [cx, cz] = [[2804.35, 1835.33], [1899.75, 578.36]][i];
+      expect(Math.hypot(s.x - cx, s.z - cz)).toBeLessThan(0.5);
+      for (let d = -15; d <= 15; d++) {
+        const { x, z } = washPoint(s, d);
+        const y = world.ground(x, z, 100).y;
+        expect(world.solid(x, z, 2, y+0.15, y+2.4), s.name + d).toBeNull();
+        expect(fixed.near(x, z, 2).some(o => obstacleSpans(o, y + 0.15, y + 2.4) && obstacleContact(o, x, z, 2))).toBe(false);
+        expect(forest.clutter(x, z, 2), s.name + d).toBe(false);
+        expect(layout.vehicles.some(v => Math.hypot(v.x - x, v.z - z) < 4), s.name + d).toBe(false);
+        expect(world.ground(x, z, 100).surface).toBe('pavement');
+      }
+    }
   });
 
   it('lists the racing shortcuts, road trials and Grandma Dot’s speedboat challenges in order', () => {

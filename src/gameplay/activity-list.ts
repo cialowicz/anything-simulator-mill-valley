@@ -4,6 +4,7 @@
 // Keeping it current: a new giver or a new kind of saved progress won't typecheck until it has
 // a row here (`giverRows`, `progressRows`). Anything with neither, like the horses or the
 // story's acorns and discoveries, has to be added by hand in `activityList`.
+import { carWashes, washPoint } from '../world/wash-sites';
 import type { MillValley, Place } from '../world/map';
 import { clutchState } from './last-clutch';
 import { fireStoryMissions } from './fire-story';
@@ -517,7 +518,13 @@ export function activityList({ world, layout, activities, story, objective, plan
       };
     });
 
-  const townRows: ActivityRow[] = [];
+  const townRows: ActivityRow[] = carWashes.map((s, i) => ({
+    id: 'wash-' + i,
+    name: s.name,
+    status: () => 'Car wash · Stop on the arrows for a free repair',
+    button: go,
+    go: () => ({ ...washPoint(s, -13, -3), yaw: s.yaw - 0.45 }),
+  }));
   // Santa's rescue, from Juniper at Pantoll: a story (its delivery rounds are activities).
   const santaRows: ActivityRow[] = [];
   if (santa) {

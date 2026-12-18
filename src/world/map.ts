@@ -1,5 +1,6 @@
 // Runtime Mill Valley: terrain, road graph, bridge decks, buildings and land cover, parsed
 // from the files that scripts/build-map.mjs writes. Implements the physics world queries.
+import { carWashes, washLift, washMargin } from './wash-sites';
 import { scannedTree } from './trees';
 import { archContact, inletArch } from './inlet-arch';
 import { Lagunitas } from './lagunitas';
@@ -735,6 +736,7 @@ export class MillValley implements PhysicsWorld {
         minZ = Infinity,
         maxZ = -Infinity;
       for (const p of ring) (minX = Math.min(minX, p.x)), (maxX = Math.max(maxX, p.x)), (minZ = Math.min(minZ, p.z)), (maxZ = Math.max(maxZ, p.z));
+      if (carWashes.some(s => s.x >= minX && s.x <= maxX && s.z >= minZ && s.z <= maxZ && pointInRing(ring, s.x, s.z))) return [];
       if (!onIsland((minX + maxX) / 2, (minZ + maxZ) / 2)) return [footprint(b, ring)];
       const roads: RoadStretch[] = [];
       const seen = new Set<string>();
@@ -936,7 +938,7 @@ export class MillValley implements PhysicsWorld {
     if (dock !== null && dock > y) return { y: dock, normal: new V3(0, 1, 0), surface: 'pavement' };
     const ice = this.iceTop(x, z, y, fromY);
     if (ice !== null) return { y: ice, normal: new V3(0, 1, 0), surface: 'ice' };
-    const apron = this.onApron(x, z);
+    const apron = this.onApron(x, z) || washMargin(x, z) >= 0;
     return { y: y + this.roadRaise(x, z, apron), normal: this.terrain.normalAt(x, z), surface: apron ? 'pavement' : this.surfaceAt(x, z, y) };
   }
 
@@ -947,7 +949,8 @@ export class MillValley implements PhysicsWorld {
 
   /** The drawn road's height above the terrain here, easing to 0 just past the road's edge. */
   roadRaise(x: number, z: number, apron = this.onApron(x, z)) {
-    let raise = apron ? apronLift : 0;
+    const edgeDistance = washMargin(x, z);
+    let raise = edgeDistance >= -1 ? washLift * Math.min(1, 1 + edgeDistance) : apron ? apronLift : 0;
     for (const { edge, i } of this.roads.at(x, z)) {
       const lift = roadLift[edge.kind] ?? 0;
       if (lift <= raise) continue;

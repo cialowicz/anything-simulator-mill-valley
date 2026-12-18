@@ -1433,3 +1433,50 @@ test('a dinosaur in town is visible to a friend and one roar drops the same lunc
   await expect.poll(() => food(rex)).not.toHaveLength(0);
   await expect.poll(() => food(friend)).toEqual(await food(rex));
 });
+
+test("a friend sees a dented car travel through Shineology and leave repaired", async ({ browser }) => {
+  type WashSim = {
+    game: import('../../src/gameplay/simulation').Simulation;
+    remotes: import('../../src/engine/remote-players').RemotePlayers;
+  };
+  const driver = await joinAs(browser, 'Cam', 'touch', false);
+  const friend = await joinAs(browser, 'Ali', 'touch', false);
+  for (const page of [friend, driver]) {
+    await page.bringToFront();
+    await page.getByRole('button', { name: 'Back' }).click();
+    await page.getByRole('button', { name: 'Play', exact: true }).click();
+    await expect(page.locator('#hud')).toBeVisible();
+    await expect.poll(() => page.evaluate(() => !!(window as unknown as { simulator: WashSim }).simulator.game.shared), { timeout: 60_000 }).toBe(true);
+  }
+  await friend.evaluate(() => {
+    const { game } = (window as unknown as { simulator: WashSim }).simulator;
+    const s = game.wash.sites[0];
+    game.travel({ x: s.x, z: s.z - 7, yaw: Math.PI });
+  });
+  await driver.evaluate(() => {
+    const { game } = (window as unknown as { simulator: WashSim }).simulator;
+    const s = game.wash.sites[0];
+    const car = game.entry('rs6')!;
+    car.physics.place(game.world, s.x + 10*Math.sin(s.yaw), s.z + 10*Math.cos(s.yaw), s.yaw);
+    car.condition = 25;
+    car.dents.push({ point: [0.6, 0.6, -1.4], normal: [-1, 0, 0], depth: 0.08 });
+    Object.assign(game.walker, game.entryPoint('rs6', -1));
+  });
+  await expect.poll(async () => (await game(driver)).nearby).toBe('rs6');
+  await driver.getByRole('button', { name: 'Use', exact: true }).click();
+  const observed = () => friend.evaluate(() => {
+    const { game, remotes } = (window as unknown as { simulator: WashSim }).simulator;
+    const s = game.wash.sites[0], p = remotes.markers().find(m => m.name === 'Cam');
+    if (!p) return null;
+    const d = (s.x - p.x)*Math.sin(s.yaw) + (s.z - p.z)*Math.cos(s.yaw);
+    return { along: d, damage: remotes.damage()[0] };
+  });
+  await expect.poll(async () => {
+    const car = await observed();
+    return car && Math.abs(car.along) < 6 && car.damage?.dents === 1;
+  }, { intervals: [150], timeout: 60_000 }).toBe(true);
+  await expect.poll(async () => {
+    const car = await observed();
+    return car && car.along > 9 && car.damage?.dents === 0 && !car.damage.smoke;
+  }, { timeout: 60_000 }).toBe(true);
+});

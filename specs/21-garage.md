@@ -10,6 +10,7 @@ Mill Valley's real repair shops, tire shops and car dealers are garages. Drive i
 - Stop a car within 5 m of the pad, slower than 1.5 m/s, for 1 s, and the garage opens and the game pauses. It won't open again until you've driven 15 m away.
 - Bikes can use a garage for repairs and paint, but can't mount weapons or armor.
 - Every visit repairs the car to 100% condition, smooths out its dents, and fills its ammunition. The garage says so at the top.
+- [Car washes](77-car-washes.md) use the same repair at the end of the ride. Only garages refill ammo and offer parts.
 - Everything is free.
 
 ## The garage panel

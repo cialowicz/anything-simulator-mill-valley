@@ -6,6 +6,8 @@ Car and motorcycle engines, tires, wind, rain and horns are synthesized live wit
 
 ## Your vehicle
 
+- During a [car wash](77-car-washes.md), filtered noise changes from a hiss to pulsing brushes, spray and the rush of the dryers. Stop the loop when paused, blocked or cancelled. A bell rings once on completion.
+
 - **Getting in and out.** Getting into a car, truck or van, its door opens and shuts, then its engine cranks and catches if you're driving. Getting out, the engine is switched off, then the door opens and shuts behind you. A motorcycle has no door, only its engine; a bicycle has neither; a passenger hears only the door. (It used to go silent the instant you got out.)
 - **Engines** are modeled, not looped. Each cylinder's firing sends a pressure pulse down the exhaust, and the pipe's echoes and the muffler shape the note. Every cycle varies a little, so engines sound rough rather than like a tone. The model runs in an `AudioWorklet`. If a browser can't load it, the game falls back to the older two-oscillator engine. The note is soft-clipped, and the offset that leaves (from the uneven pulses, up to 7% of full scale flat out) is tracked slowly and taken off, so no engine carries a steady offset (under −60 dBFS). Changing to another engine fades the old one out over 10 ms, runs the new one unheard for 50 ms (its first firings into empty pipes are louder than it runs) and fades it in over 10 ms, so the change doesn't click. Each vehicle has its own engine:
 

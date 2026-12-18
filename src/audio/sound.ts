@@ -2493,6 +2493,45 @@ export class SoundSystem {
     };
   }
 
+  private carWashNoise?: { source: AudioBufferSourceNode; filter: BiquadFilterNode; gain: GainNode };
+  private washesFinished = 0;
+
+  /** Continuous spray, pulsing swishes and a low rush of air, on the driver's sound bus. */
+  carWash(time: number | undefined, completed: number) {
+    const ctx = this.ctx;
+    if (!ctx) return;
+    if (completed !== this.washesFinished) {
+      this.washesFinished = completed;
+      this.ring();
+    }
+    if (time === undefined) {
+      if (this.carWashNoise) {
+        const { source, filter, gain } = this.carWashNoise;
+        gain.gain.setTargetAtTime(0, ctx.currentTime, 0.012);
+        source.onended = () => this.release(source, filter, gain);
+        source.stop(ctx.currentTime + 0.06);
+        this.carWashNoise = undefined;
+      }
+      return;
+    }
+    if (!this.carWashNoise) {
+      const source = ctx.createBufferSource(), filter = ctx.createBiquadFilter(), gain = ctx.createGain();
+      source.buffer = this.noise;
+      source.loop = true;
+      filter.type = 'bandpass';
+      gain.gain.value = 0;
+      source.connect(filter).connect(gain).connect(this.own);
+      source.start();
+      this.carWashNoise = { source, filter, gain };
+    }
+    const { filter, gain } = this.carWashNoise;
+    const pulse = 0.5 + 0.5 * Math.sin(time * 18);
+    const hz = time < 2 ? 3400 : time < 5 ? 320 + 690*pulse : time < 7 ? 1800 : 310;
+    const level = time < 2 ? 0.17 : time < 5 ? 0.18 + pulse*0.26 : time < 7 ? 0.26 : 0.55;
+    filter.frequency.setTargetAtTime(hz, ctx.currentTime, 0.05);
+    gain.gain.setTargetAtTime(level, ctx.currentTime, 0.035);
+  }
+
   /** A pole knocked over: a crash with a metallic ring, where it happened. */
   clang(at: Heard, speed: number) {
     if (!this.ctx) return;
