@@ -1444,6 +1444,8 @@ test("a friend sees a dented car travel through Shineology and leave repaired", 
   for (const page of [friend, driver]) {
     await page.bringToFront();
     await page.getByRole('button', { name: 'Back' }).click();
+    // The shared town remembers the fleet RS6's fire from the damage test.
+    if (page === driver) await page.getByLabel('Your car').selectOption('rs6');
     await page.getByRole('button', { name: 'Play', exact: true }).click();
     await expect(page.locator('#hud')).toBeVisible();
     await expect.poll(() => page.evaluate(() => !!(window as unknown as { simulator: WashSim }).simulator.game.shared), { timeout: 60_000 }).toBe(true);
@@ -1453,17 +1455,19 @@ test("a friend sees a dented car travel through Shineology and leave repaired", 
     const s = game.wash.sites[0];
     game.travel({ x: s.x, z: s.z - 7, yaw: Math.PI });
   });
-  await driver.evaluate(() => {
+  const mine = await driver.evaluate(() => {
     const { game } = (window as unknown as { simulator: WashSim }).simulator;
     const s = game.wash.sites[0];
-    const car = game.entry('rs6')!;
+    const car = game.entry(game.layout.yours)!;
     car.physics.place(game.world, s.x + 10*Math.sin(s.yaw), s.z + 10*Math.cos(s.yaw), s.yaw);
     car.condition = 25;
     car.dents.push({ point: [0.6, 0.6, -1.4], normal: [-1, 0, 0], depth: 0.08 });
-    Object.assign(game.walker, game.entryPoint('rs6', -1));
+    Object.assign(game.walker, game.entryPoint(car.id, -1));
+    return car.id;
   });
-  await expect.poll(async () => (await game(driver)).nearby).toBe('rs6');
+  await expect.poll(async () => (await game(driver)).nearby).toBe(mine);
   await driver.getByRole('button', { name: 'Use', exact: true }).click();
+  await expect.poll(async () => (await game(driver)).mode).toBe(mine);
   const observed = () => friend.evaluate(() => {
     const { game, remotes } = (window as unknown as { simulator: WashSim }).simulator;
     const s = game.wash.sites[0], p = remotes.markers().find(m => m.name === 'Cam');

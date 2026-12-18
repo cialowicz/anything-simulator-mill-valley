@@ -76,8 +76,9 @@ in chase view and [Mill Valley Car Wash at night](../docs/car-washes/mill-valley
 from the seat. At Mill Valley the pickup drove past the stripe and stopped
 more than 2 m down the belt. Both trips kept the three remaining rockets. Double-tapping **E**
 on the conveyor ended a third trip with the damage intact. In a separate
-[two-player test](../tests/e2e/31-multiplayer.spec.ts), the driver used the
-on-screen **Use** button. The other player saw the dent during the ride and
+[two-player test](../tests/e2e/31-multiplayer.spec.ts), the driver selected a
+personal RS6 so earlier damage to the town's RS6 could not affect the ride.
+The driver used the on-screen **Use** button. The other player saw the dent during the ride and
 saw it disappear at the exit. These checks used desktop browsers.
 
 ## Delivery checks
