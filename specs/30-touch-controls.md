@@ -1,5 +1,7 @@
 # Touch controls
 
+[Moving exits and afterburner](72-flight-effects.md) — Tap **Use** twice within 450 ms while moving or airborne. Both jets eject. Tap **AB** at full F-16 throttle to turn the burner on or off.
+
 The game plays on touch screens such as the iPad, laid out like Minecraft on the iPad. This spec grows with the touch controls themselves. Phase 0 of [playing together](../ROADMAP.md) covers starting and pausing.
 
 ## Which controls a device gets

@@ -64,6 +64,7 @@ export interface FootPose {
   dive: boolean;
   /** 0 on the ground, 1 in free fall, 2 under the parachute; `open` is how full it is. */
   fall: 0 | 1 | 2;
+  eject?: 1;
   open: number;
   w: NetWeapon | null;
   pitch: number;
@@ -146,6 +147,7 @@ export interface RidePose {
   ow?: 1;
   /** The driver's throttle, 0–1, for its engine's sound on others' devices. */
   th?: number;
+  ab?: number;
   paint: number | null;
   /** Where the vehicle's model is drawn, and its rotation, bike lean included. */
   x: number;
@@ -273,6 +275,7 @@ function parseKind(v: unknown): NetPose | null {
     if (!finite(o.fw) || !finite(o.sd) || !finite(o.vy)) return null;
     if (!bool(o.air) || !bool(o.swim) || !bool(o.dive)) return null;
     if (o.fall !== 0 && o.fall !== 1 && o.fall !== 2) return null;
+    if (o.eject !== undefined && (o.eject !== 1 || !o.fall)) return null;
     if (!within(o.open, 0, 1) || !within(o.pitch, -4, 4)) return null;
     if (o.w !== null && !(weapons as readonly string[]).includes(o.w as string) && !(powers as readonly string[]).includes(o.w as string)) return null;
     // A doll that doesn't look like one is left out, not the whole pose.
@@ -296,6 +299,7 @@ function parseKind(v: unknown): NetPose | null {
       dive: o.dive,
       fall: o.fall,
       open: o.open,
+      ...(o.eject === 1 ? { eject: 1 as const } : {}),
       w: o.w as NetWeapon | null,
       pitch: o.pitch,
       tq,
@@ -360,6 +364,7 @@ function parseKind(v: unknown): NetPose | null {
     if (o.vid !== undefined && (typeof o.vid !== 'string' || !/^[A-Za-z0-9-]{1,32}$/.test(o.vid))) return null;
     if (o.th !== undefined && !within(o.th, -10, 10)) return null;
     if (o.gr !== undefined && !within(o.gr, 0, 1)) return null;
+    if (o.ab !== undefined && (o.model !== 'f16' || !within(o.ab, 0, 1))) return null;
     if (o.fl !== undefined && !within(o.fl, 0, 1)) return null;
     if (o.tu !== undefined && !(Array.isArray(o.tu) && o.tu.length === 2 && within(o.tu[0], -7, 7) && within(o.tu[1], -2, 2))) return null;
     if (o.trailer !== undefined && !(o.model === 'transporter' && Array.isArray(o.trailer) && o.trailer.length === 3 &&
@@ -382,6 +387,7 @@ function parseKind(v: unknown): NetPose | null {
       siren: o.siren,
       ramp: o.ramp,
       ...(o.gr !== undefined ? { gr: o.gr as number } : {}),
+      ...(o.ab !== undefined ? { ab: o.ab as number } : {}),
       ...(o.fl !== undefined ? { fl: o.fl as number } : {}),
       ...(o.tu !== undefined ? { tu: [o.tu[0], o.tu[1]] as [number, number] } : {}),
       ...gunAim(o.ga),
@@ -492,6 +498,7 @@ export function blendPose(a: NetPose, b: NetPose, t: number): NetPose {
       steer: lerp(a.steer, b.steer, t),
       ramp: lerp(a.ramp, b.ramp, t),
       ...(a.gr !== undefined || b.gr !== undefined ? { gr: lerp(a.gr ?? 1, b.gr ?? 1, t) } : {}),
+      ...(a.ab !== undefined || b.ab !== undefined ? { ab: lerp(a.ab ?? 0, b.ab ?? 0, t) } : {}),
       ...(a.fl !== undefined || b.fl !== undefined ? { fl: lerp(a.fl ?? 0, b.fl ?? 0, t) } : {}),
       ...(a.tu && b.tu ? { tu: [lerpAngle(a.tu[0], b.tu[0], t), lerp(a.tu[1], b.tu[1], t)] as [number, number] } : {}),
       ...(a.trailer && b.trailer ? { trailer: a.trailer.map((v, i) => lerp(v, b.trailer![i], t)) as [number, number, number] } : {}),

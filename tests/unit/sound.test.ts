@@ -920,10 +920,10 @@ describe('jets and the C-130 (specs/10-sound.md#your-vehicle)', () => {
     expect(flying('f16', 1).loops.jet.rate).toBeLessThan(flying('iskra', 1).loops.jet.rate);
   });
 
-  it("lights the F-16's afterburner over the top of the throttle, and the Iskra has none", () => {
+  it("lights the F-16's afterburner only on command, and the Iskra has none", () => {
     expect(flying('f16', 0.8).thruster.roar.gain).toBe(0);
-    expect(flying('f16', 1).thruster.roar.gain).toBeGreaterThan(0.5);
-    expect(flying('f16', 0.95).thruster.roar.gain).toBeLessThan(flying('f16', 1).thruster.roar.gain);
+    expect(flying('f16', 1).thruster.roar.gain).toBe(0);
+    expect(mixFor({ ...silentState, mode: 'plane', plane: 'f16', throttle: 1, burner: 1 }).thruster.roar.gain).toBeGreaterThan(0.5);
     expect(flying('iskra', 1).thruster.roar.gain).toBe(0);
   });
 

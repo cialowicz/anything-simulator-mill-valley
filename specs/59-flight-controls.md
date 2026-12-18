@@ -14,6 +14,8 @@ Input reaches an aircraft through three layers, each knowing nothing of the ones
 
 ## Bindings
 
+On the F-16, a [fresh throttle-up press at 100%](72-flight-effects.md) lights the afterburner. Throttle down cancels it. Moving exits use two presses of E, including during a hover.
+
 As of step 1:
 
 | Action | Keys | What it does |

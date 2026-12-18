@@ -6,6 +6,7 @@ import { mirrorOffset } from '../physics/trailer';
 import { seatEye, seatTilt, specs, type VehicleSpec } from '../gameplay/vehicles';
 import { mtbChase } from '../gameplay/mtb';
 import { chaseUp, easeChase, gunnerChase, gunnerView, planeChase } from './chase';
+import { tremor } from '../gameplay/flight-effects';
 import { Shake } from '../gameplay/shake';
 import { rush, rushRules } from '../gameplay/rush';
 import { fitFov } from '../gameplay/lens';
@@ -123,6 +124,7 @@ export class CameraRig {
     this.opened = fitted - lens.fov;
     lens.fov = fitted;
     const o = this.shake.update(intro || sim.paused ? 0 : dt);
+    if (!intro && !this.shake.reduced && sim.plane?.buffet) this.camera.rotateLocal(0.2 * sim.plane.buffet * tremor(sim.time), 0, 0);
     if (!intro && (o.pitch || o.yaw || o.roll)) this.camera.rotateLocal(o.pitch, o.yaw, o.roll);
   }
 
@@ -242,8 +244,10 @@ export class CameraRig {
       const wing = w.fall?.opened ? w.fall.open : 0;
       const focus = new Vec3(w.x, w.y + 1.45 + mounted + 2 * wing, w.z);
       const e = 0.25 - pitch * 0.65,
-        range = mounted ? 6.2 : 4.4 + 8 * wing;
-      const yaw = w.yaw + (w.zip ? sim.lookYaw : 0);
+        range = mounted ? 6.2 : 4.4 + 8 * wing + (w.fall?.seat ? 5.6 * (1 - wing) : 0);
+      // See the pilot clear the cockpit from the side, then settle behind the opening chute.
+      const side = w.fall?.seat && !this.shake.reduced ? 1.15 * (1 - wing) ** 2 : 0;
+      const yaw = w.yaw + side + (w.zip ? sim.lookYaw : 0);
       const desired = new Vec3(
         w.x + Math.sin(yaw) * range * Math.cos(e),
         focus.y + range * Math.sin(e),

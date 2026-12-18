@@ -199,6 +199,17 @@ export interface Stance {
   climb?: SkiClimb | null;
 }
 
+export interface SeatLaunch {
+  drogue: boolean;
+  separation?: { at: number; position: V3; velocity: V3 };
+  age: number;
+  origin: V3;
+  velocity: V3;
+  orientation: Quat;
+  jet: PlaneSpec;
+  pilot: boolean;
+}
+
 export interface Walker {
   /** Sliding on ice (specs/48-seasons.md#ice-skating): your velocity along it, or null off it. */
   slide?: Slide | null;
@@ -235,7 +246,7 @@ export interface Walker {
    * `held`: Space is still down from before the jump (a helicopter's Hover), so it doesn't open the canopy until pressed again.
    * `wing`: the canopy's toggles, bank and swing once it's open (specs/54-steerable-canopy.md).
    */
-  fall?: { vx: number; vz: number; opened: boolean; open: number; held?: boolean; wing?: Wing; aim?: { x: number; z: number } | null } | null;
+  fall?: { seat?: SeatLaunch; vx: number; vz: number; opened: boolean; open: number; held?: boolean; wing?: Wing; aim?: { x: number; z: number } | null } | null;
   /** Swinging on a web line (specs/37-superheroes.md). */
   swing?: Swing | null;
   /** Flying free after letting go of a swing: horizontal velocity, m/s, until you land. */
@@ -618,7 +629,62 @@ export class Simulation {
   readonly vehicles: VehicleEntry[];
   private readonly byId = new Map<string, VehicleEntry>();
   readonly walker: Walker;
-  mode = 'foot';
+  private activeMode = 'foot';
+  get mode() { return this.activeMode; }
+  set mode(next: string) {
+    if (this.activeMode !== next) {
+      this.pendingExit = null;
+      this.plane?.clearBurner();
+      this.dryUntil = 0;
+    }
+    this.activeMode = next;
+  }
+
+  private dryUntil = 0;
+  pressPower(toggle = false) {
+    const p = this.plane;
+    if (!this.paused && p?.spec.style === 'f16' && !p.crashed && p.controls.throttle === 1 && this.current!.condition > 0) {
+      p.afterburner = !toggle || !p.afterburner;
+    }
+  }
+
+  private pendingExit: { action: string; until: number } | null = null;
+
+  /** Only voluntary exits need confirmation. Use ground speed so a boat bobbing at the dock counts as stopped. */
+  get movingExit() {
+    const passenger = this.passenger;
+    const ride = passenger && this.mode === 'passenger' ? this.rides?.get(passenger.driver) : undefined;
+    const spec = ride ? rideSpec(ride) : this.vehicle;
+    const v = ride?.velocity ?? this.current?.physics.body.velocity;
+    const air = ride?.airborne ?? this.plane?.airborne;
+    if (!spec || !v || (!air && Math.hypot(v.x, v.z) <= 0.5)) return null;
+    if (spec.kind === 'plane' && !this.plane?.crashed) {
+      if (spec.style === 'f16' || spec.style === 'iskra') return 'Eject';
+      if (air) return (ride?.ramp ?? this.current?.ramp ?? 0) >= 1 ? 'Jump out the back' : 'Bail out';
+      if (!ride) return null; // Grounded pilots must stop before leaving.
+    }
+    if (spec.kind === 'car' && spec.bike) return 'Get off';
+    if (Math.hypot(v.x, v.z) > 4) return spec.kind === 'boat' ? 'Jump in the water' : 'Jump out (ouch!)';
+    return 'Exit';
+  }
+
+  get confirmingExit() {
+    return !!this.pendingExit && this.time <= this.pendingExit.until + 1e-9 && this.pendingExit.action === this.movingExit;
+  }
+
+  confirmExit() {
+    const action = this.movingExit;
+    if (action && !this.confirmingExit) {
+      this.pendingExit = { action, until: this.time + 0.45 };
+      return false;
+    }
+    this.pendingExit = null;
+    return true;
+  }
+
+  get ejection() {
+    return this.walker.fall?.seat;
+  }
   firstPerson = false;
   /** Vehicles other players are driving (in multiplayer), to ride along in. */
   rides?: Rides;
@@ -1519,6 +1585,7 @@ export class Simulation {
   }
   /** Pausing lowers the binoculars, so their frame never covers the menu. */
   pause() {
+    this.pendingExit = null;
     this.paused = true;
     this.binoculars = 0;
   }
@@ -1737,12 +1804,13 @@ export class Simulation {
     return who;
   }
 
-  interact() {
-    if (this.paused || this.wanted?.jailed) return;
+  interact(scripted = false) {
+    if (this.paused || this.wanted?.jailed || (this.ejection && !this.ejection.separation)) return;
     if (this.mode === 'passenger') {
       // Riding along through Mesozoic Mountain: a flare out of the window, if there's one to throw.
       if (this.parkAct?.()) return;
-      return this.getOut();
+      if (scripted || this.confirmExit()) return this.getOut();
+      return;
     }
     if (this.mode === 'foot') {
       const a = this.eAction();
@@ -1802,11 +1870,18 @@ export class Simulation {
       if (this.transfer) return;
       // A flare out of the window, at a stray's pen (specs/45-mesozoic-mountain.md#the-round-up).
       if (this.parkAct?.()) return;
+      if (!scripted && !this.confirmExit()) return;
+      if (!scripted && p instanceof Plane && this.movingExit === 'Eject') {
+        if (p.airborne) e.autopilot = { yaw: p.body.yaw, throttle: Math.max(0.7, p.controls.throttle), height: p.body.position.y };
+        else this.park(p);
+        p.canopyGone = true;
+        return this.launchSeat(p.spec, this.modelPoint(e, new V3(...p.spec.eye)), p.body.velocity, p.body.orientation, true);
+      }
       // An airplane in the air: jump out (of a cargo plane with its ramp down, out the back).
       if (p instanceof Plane && p.airborne && !p.crashed) return this.jump(e);
       // A cargo plane, stopped with its ramp down: drive the load out.
       if (p instanceof Plane && !p.airborne && Math.abs(p.speed) <= 0.5 && (e.ramp ?? 0) >= 1 && e.cargo && this.unload(e)) return;
-      if (p instanceof Plane && !p.crashed && Math.abs(p.speed) > 0.5) return this.message('Stop before exiting');
+      if (p instanceof Plane && !p.crashed && Math.hypot(p.body.velocity.x, p.body.velocity.z) > 0.5) return this.message('Stop before exiting');
       const doors = [-1, 1].map((side) => ({ side, ...this.entryPoint(e.id, side) }));
       // In the water you can always get out: you swim from the door.
       // A floatplane at a dock: out onto the deck on that side, and only into the water if neither side is dry.
@@ -1939,13 +2014,17 @@ export class Simulation {
     this.mode = 'passenger';
     this.followRide(ride);
     this.center();
-    this.message(`Riding with ${ride.name} · E to get out`, 3);
+    this.message(`Riding with ${ride.name} · E twice while moving`, 3);
   }
 
   /** Keeps you in your seat as the vehicle goes, moving over if someone who joined first took it. */
   private rideAlong() {
     const p = this.passenger;
     const ride = p && this.rides?.get(p.driver);
+    if (p?.model === 'jet' && !ride && this.rides?.ejected?.(p.driver)) {
+      this.passenger = null;
+      return this.launchSeat(specs.jet, p.eye, p.velocity, p.orientation, false);
+    }
     if (!p || !ride || ride.model !== p.model) return this.leaveRide("Your ride's over");
     const me = this.rides?.me;
     const seat = me ? settleSeat(rideSpec(ride), { id: me, seat: p.seat }, ride.aboard) : p.seat < rideSpec(ride).seats ? p.seat : null;
@@ -1953,6 +2032,7 @@ export class Simulation {
       this.followRide(ride);
       return this.leaveRide('No seat left', this.seatDoor(ride, p.seat < rideSpec(ride).seats ? p.seat : 0));
     }
+    if (p.seat !== seat) this.pendingExit = null;
     p.seat = seat;
     this.followRide(ride);
   }
@@ -1979,6 +2059,7 @@ export class Simulation {
     const ride = p && this.rides?.get(p.driver);
     if (!p || !ride) return this.leaveRide("Your ride's over");
     const spec = rideSpec(ride);
+    if (this.movingExit === 'Eject') return this.ejectPassenger(ride);
     if (ride.airborne) return spec.kind === 'plane' ? this.jumpFrom(ride, p.seat) : this.message('Land before exiting');
     const side = seatPoints(spec)[p.seat][0] < 0 ? -1 : 1;
     this.leaveRide('', this.seatDoor(ride, p.seat));
@@ -2026,6 +2107,20 @@ export class Simulation {
     }
     this.passenger = null;
     this.freeFall(ride.position.add(ride.orientation.rotate(local)), ride.velocity);
+  }
+
+  private ejectPassenger(ride: Ride) {
+    const eye = ride.position.add(ride.orientation.rotate(new V3(...seatPoints(rideSpec(ride))[this.passenger!.seat])));
+    this.passenger = null;
+    this.launchSeat(specs.jet, eye, ride.velocity, ride.orientation, false);
+  }
+
+  private launchSeat(jet: PlaneSpec, origin: V3, velocity: V3, orientation: Quat, pilot: boolean) {
+    const forward = orientation.rotate(new V3(0, 0, -1));
+    this.firstPerson = false;
+    this.freeFall(origin, velocity.add(orientation.rotate(new V3(0, 24, 0))), Math.atan2(-forward.x, -forward.z));
+    this.walker.fall!.seat = { age: 0, drogue: false, origin, velocity, orientation, jet, pilot };
+    this.message('Ejecting! · Automatic parachute', 0.6);
   }
 
   /** The player in free fall from `at`, carried along at `velocity`. */
@@ -2424,6 +2519,7 @@ export class Simulation {
     this.horses?.release();
     if (this.mode === 'foot' && this.jetpack?.worn) this.setPackDown();
     const p = e.physics;
+    this.pendingExit = null;
     this.restore(e, start);
     p.place(this.world, start.x, start.z, start.yaw);
     if (p instanceof Boat) p.controls = { throttle: 0, steer: 0, sail: 0, motor: false };
@@ -2508,6 +2604,7 @@ export class Simulation {
   }
 
   reset() {
+    this.pendingExit = null;
     if (this.paused || this.knockedOut > 0 || this.wanted?.jailed || this.grabbed) return;
     if (this.mode === 'passenger') return this.message('Get out first');
     const e = this.current;
@@ -2974,9 +3071,33 @@ export class Simulation {
   private skydive(dt: number, keys: ReadonlySet<string>) {
     const w = this.walker,
       f = w.fall!;
+    if (f.seat) {
+      const seat = f.seat;
+      seat.age += dt;
+      if (seat.separation) {
+        if (seat.age - seat.separation.at > 2.4) f.seat = undefined;
+      } else {
+        const air = this.air?.at(w.x, w.y, w.z) ?? new V3(this.wind.x, 0, this.wind.z);
+        const velocity = new V3(f.vx, w.vy, f.vz);
+        const relative = velocity.sub(air);
+        const speed = relative.length();
+        // The drogue slows the occupied seat. Give low launches priority over the speed gate.
+        if (seat.age >= 0.6 && (speed <= 85 || seat.age >= 4 || this.heightOverLanding() <= Math.max(60, -2 * w.vy))) {
+          seat.drogue = false;
+          seat.separation = { at: seat.age, position: new V3(w.x, w.y, w.z), velocity };
+          this.openChute();
+        } else if (seat.age >= 0.25 && speed > 85) {
+          seat.drogue = true;
+          const slowed = air.addScaled(relative, 1 / (1 + 0.002 * speed * dt));
+          f.vx = slowed.x;
+          w.vy = slowed.y;
+          f.vz = slowed.z;
+        }
+      }
+    }
     // The canopy stays packed until you open it: E, or a fresh press of Space.
     if (!keys.has('Space')) f.held = false;
-    else if (!f.opened && !f.held) this.openChute();
+    else if (!f.seat && !f.opened && !f.held) this.openChute();
     if (f.opened) {
       // Flying the canopy (specs/54-steerable-canopy.md): the stick back brakes, forward dives.
       f.open = Math.min(1, f.open + dt / canopyRules.inflate);
@@ -5610,7 +5731,7 @@ export class Simulation {
       this.breath = Math.min(breathRules.max, this.breath + breathRules.refill * dt);
       return;
     }
-    if (this.mode !== 'foot' && this.noticeTime < 0.3) this.message('Sinking! E to get out', 1);
+    if (this.mode !== 'foot' && this.noticeTime < 0.3) this.message(this.movingExit ? 'Sinking! Double-tap E to get out' : 'Sinking! E to get out', 1);
     this.breath = Math.max(0, this.breath - dt);
     if (this.breath > 0 || this.knockedOut > 0) return;
     this.health = Math.max(0, this.health - breathRules.drown * dt);
@@ -6409,6 +6530,7 @@ export class Simulation {
   private advance(dt: number, keys: ReadonlySet<string>) {
     if (this.mode !== 'foot' && this.mode !== 'passenger') this.lastDrove = this.mode;
     this.time += dt;
+    if (this.pendingExit && !this.confirmingExit) this.pendingExit = null;
     this.glancing = keys.has('Mouse2') && this.glanceFree;
     if (!this.glancing) this.glanceYaw = this.glancePitch = 0;
     this.packHome();
@@ -6811,6 +6933,14 @@ export class Simulation {
       : this.pilotInput(keys);
     // A burning or burnt-out engine gives nothing.
     const taxi = touchYoke ? null : this.taxiHold(e, p, keys, dt);
+    if (p.spec.style === 'f16') {
+      if (input.powerKeys.down) {
+        if (p.afterburner && !p.onGround) this.dryUntil = this.time + 0.2;
+        p.afterburner = false;
+        input.power = this.time < this.dryUntil && !p.onGround ? 0 : -1;
+      } else this.dryUntil = 0;
+      if (e.condition <= 0) p.clearBurner();
+    }
     let throttle: number, brake: number;
     if (touchYoke) {
       // W and S move the lever as they would the throttle.

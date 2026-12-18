@@ -93,7 +93,7 @@ Walk up to any vehicle and press **E**. Between two vehicles, turn to face the o
 - **Taking cars:** walk up to a slow or stopped car in traffic and press **E**. Most drivers stop when you step in front of them. Some steer around you, and a few reckless ones don't stop at all.
 - **Parked cars** on driveways and residential streets become real cars when you get close, so you can take those too.
 - **Riding together:** when you're playing with others, walk up to a car someone else is driving and press **E** to ride along. You can't steer, but you can look around, and **V** shows the view from your seat. SUVs, hatchbacks and sedans seat 5, the minivan 7, the pickup 3, the sports car 2, the Cessna 4, the Iskra 2 (one behind the other), the C-130 12, the Super Cub 2 (one behind the other), the Beaver 6, the MD 500 5, the bowrider 5, the jet ski 3 (one behind the other), the sailboat 4 and the cruiser 8. Scooters, sport bikes and cruisers have a pillion seat. Jump out of the C-130's open ramp in flight! If the driver's Wi-Fi drops for a moment, you keep your seat; the ride only ends if they're gone for 15 seconds.
-- **Getting out:** **E** works at any speed. Slow, and you tuck and roll. Fast, and you ragdoll down the road, and it hurts a lot.
+- **Getting out.** Press **E** once when stopped. In a moving vehicle or any aircraft in flight, tap **E** twice within 0.45 seconds. On touch, double-tap **Use**. This applies to passengers too. Jumping out at speed can still hurt.
 - **Watch out for people:** townspeople jump out of the way of cars they see coming, but a car from behind, or one that follows them, knocks them flying like a rag doll. They get back up and run off, and if a cop sees it, the police come after you.
 - **Damage:** crashes dent the car where you hit. A badly damaged car steams, then smokes and loses power, and finally the engine is wrecked. **Delete** tows it back to its spot, good as new, or a garage fixes it.
 - **Explosions:** at 0% a vehicle catches fire (**On fire! Get out · E**) and blows up 5 seconds later, or at once from a big enough hit like a rocket. The fireball knocks people over, hurts you, shoves cars away and can set them off too. Big vehicles take much more: a bike or a Maluch goes up quickly, and a tank takes a beating. What's left is a charred shell; get in and press **Delete** to tow it back.
@@ -161,6 +161,13 @@ The **AC-130 Spooky**, a dark gray gunship version of the C-130, is parked on th
 3. Taxi onto the runway and line up with it. Give it full throttle.
 4. Pull the mouse back (down) to pull back the yoke. When you're going fast enough, the plane lifts off.
 
+**Flying at the limit**
+
+- **F-16 afterburner.** Hold **W** to 100%, release it, then press **W** again. Watch **AB** light up as the exhaust flares. Tap **S** to return to dry power in flight or hold it to throttle back. On the runway **S** still brakes. On touch tap **AB** at full power.
+- **G-meter.** Level flight reads about 1 g. Pull past 4 g and the edges of your view darken. Even at 9 g you can still see ahead and use your instruments. Ease off to clear the view.
+- **Buffet.** Try a power-on stall in the 172 in Pro. The elevator starts shaking as the wing approaches the stall. In wet air, look back at the twin trails in a tight turn. In the F-16, pull hard as you slow to see mist spread over the wings and tail.
+- **Ejection.** In a moving F-16 or Iskra, double-tap **E** or **Use**. At high speed, a small drogue slows you and the seat together. The seat falls away as your main parachute opens automatically. Near the ground or at low speed, the main chute opens sooner. Watch your bank and height. You can eject during the takeoff roll too. A stopped jet lets you step out normally.
+
 **In the air**
 
 - The mouse is the yoke. Move it sideways to roll into a bank, then back toward the middle: the bank stays and the plane keeps turning. Roll the other way to level the wings.
@@ -182,7 +189,7 @@ Line up with a runway, throttle back, and come down gently. Touch down with your
 
 - Press **B** to lower the rear ramp. On the ground, you can drive a car or bike right up into the hold.
 - Fly it anywhere, land, lower the ramp, and drive out.
-- Or open the ramp in the air and press **E** to jump. You fall, steering a little with **WASD**. Press **E** again (or **Space**) to open your parachute. It never opens by itself, so open it before you hit the ground at 120 mph. The same goes for bailing out of any airplane or helicopter. The empty plane keeps flying on its own.
+- Or open the ramp in the air and double-tap **E** to jump. You fall, steering a little with **WASD**. Press **E** again (or **Space**) to open your parachute. It never opens by itself, so open it before you hit the ground at 120 mph. The two jets have ejection seats and automatic parachutes. The empty plane keeps flying on its own.
 - The parachute is a steerable wing. **A/D** bank and turn, **W** dives and speeds you up, and **S** brakes. Pulled about 1.5 m over the ground, **S** flares: the canopy flies level for a moment and sets you down softly. Land into the wind: on a windy day you'll hardly make headway against it, and landing downwind (or out of a dive) hurts. The HUD shows your height over the ground and your sink.
 
 ![Floating down under a parachute over the bay and the hills](screenshots/parachute.jpg)
@@ -210,7 +217,7 @@ An **MD 500** helicopter waits on the apron at Richardson Bay Airfield, and othe
 - On a touch screen, the stick is the cyclic and the lever beside the buttons is the collective; push the lever sideways for the pedals.
 - Hold **Space** to hover: it stops wherever it is and holds its height, and keeps hovering when you let go.
 - Coming down near the ground, it slows itself and settles softly onto its skids, so you can land anywhere. Just don't touch the ground with a rotor blade!
-- Bail out with **E** and the empty helicopter sets itself down. As from any aircraft, you free-fall until **E** (or **Space**) opens your parachute; it never opens by itself.
+- Bail out with **E** twice and the empty helicopter sets itself down. You free-fall until **E** (or **Space**) opens your parachute; it never opens by itself.
 
 **Lights**
 
@@ -675,7 +682,7 @@ Key by key:
 | **Mouse** | Look | Look (aims a turret) | The yoke, or aim where to fly in Mouse aim (helicopter: look down to fly forward, up to slow) |
 | **Shift** | Run | | |
 | **Space** | Jump, or open the parachute | Handbrake (sailboat: run the outboard) | Wheel brakes (helicopter: hover) |
-| **E** | Get in, talk, take a car | Get out | Get out (after landing), or jump from the C-130 |
+| **E** | Get in, talk, take a car | Once stopped, twice moving | Once parked, twice in flight to bail out or eject |
 | **Click** | Swing or fire (punch with nothing in hand), or use a hero's power | Fire car weapons or the turret's gun | The main weapon or action: the gun (Apache, F-16), the howitzer (AC-130), retardant (the Cal Fire tanker) |
 | **Right-click** | Aim | | |
 | **1 2 3 4 5** | Bat, pistol, shotgun, rifle, RPG (a hero's powers) | | |

@@ -535,3 +535,11 @@ it('drops the previous driver’s delayed pose as soon as the shared rig is rele
   expect(releasedRide(p, 'first', [{ id: 'transporter', by: 'second' }])).toBe(true);
   expect(releasedRide({ ...p, ow: 1 }, 'first', [{ id: 'transporter', by: null }])).toBe(false);
 });
+
+it('sends afterburner intensity separately from dry power and marks a pilot ejection', () => {
+  const jet = ride(5, [0,0,0,1], { model: 'f16', th: 1, ab: 0.6 });
+  expect(parsePose(jet)).toMatchObject({ ab: 0.6 });
+  expect(parsePose({ ...jet, ab: 2 })).toBeNull();
+  expect(parsePose({ ...jet, model: 'jet' })).toBeNull();
+  expect(parsePose(foot(1,2,0,{ fall: 1, eject: 1 }))).toMatchObject({ eject: 1 });
+});

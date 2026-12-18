@@ -382,7 +382,7 @@ test('yoke: held fully back at the stall edge, the stall warning stays on steadi
   expect(unstalled).toBeGreaterThan(0);
 });
 
-test('bail out of the Iskra in flight with E, then open the parachute with E', async ({ page, browserName }) => {
+test('double E ejects from the Iskra and opens the parachute automatically', async ({ page, browserName }) => {
   test.setTimeout(120_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off&flight=pro');
   await skipDrawing(page);
@@ -406,20 +406,14 @@ test('bail out of the Iskra in flight with E, then open the parachute with E', a
     game.center();
   });
   await advanceTime(page, 300);
-  await expect(page.locator('#prompt')).toContainText('E · Bail out');
+  await expect(page.locator('#prompt')).toContainText('E twice · Eject');
   await page.keyboard.press('e');
-  await advanceTime(page, 1000);
-  await expect(page.locator('#mode')).toHaveText('Free fall');
-  // Bring it down low: the parachute still waits for E.
-  await page.evaluate(() => {
-    const { game } = (window as unknown as { simulator: { game: import('../../src/gameplay/simulation').Simulation } }).simulator;
-    const w = game.walker;
-    w.y = game.world.ground(w.x, w.z, 1e4).y + 120;
-  });
-  await advanceTime(page, 500);
-  await expect(page.locator('#mode')).toHaveText('Free fall');
+  await advanceTime(page, 160);
+  await expect(page.locator('#prompt')).toContainText('E again · Eject');
   await page.keyboard.press('e');
-  await advanceTime(page, 1000);
+  await advanceTime(page, 240);
+  await expect(page.locator('#mode')).toHaveText('Ejection seat');
+  await advanceTime(page, 800);
   await expect(page.locator('#mode')).toHaveText('Parachute');
 });
 

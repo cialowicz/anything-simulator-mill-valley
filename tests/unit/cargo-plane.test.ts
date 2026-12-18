@@ -324,8 +324,9 @@ describe('jumping with the parachute', () => {
     return { game, plane, p };
   }
 
-  it('jumps out the back with E when the ramp is down in the air', () => {
+  it('jumps out the back with double E when the ramp is down in the air', () => {
     const { game, p } = inFlight();
+    game.interact();
     game.interact();
     expect(game.mode).toBe('foot');
     const w = game.walker;
@@ -335,8 +336,9 @@ describe('jumping with the parachute', () => {
     expect(w.y).toBeLessThan(p.body.position.y);
   });
 
-  it('opens with E a second time and sinks under 6 m/s within 3 s, then dives, brakes and turns (specs/54-steerable-canopy.md)', () => {
+  it('opens with a fresh E and sinks under 6 m/s within 3 s, then dives, brakes and turns (specs/54-steerable-canopy.md)', () => {
     const { game } = inFlight();
+    game.interact();
     game.interact();
     hold(game, [], 3);
     expect(game.walker.fall!.opened).toBe(false);
@@ -367,6 +369,7 @@ describe('jumping with the parachute', () => {
   it('also opens with Space', () => {
     const { game } = inFlight();
     game.interact();
+    game.interact();
     hold(game, [], 1);
     hold(game, ['Space'], 0.1);
     expect(game.walker.fall!.opened).toBe(true);
@@ -375,6 +378,7 @@ describe('jumping with the parachute', () => {
   it('stays closed while Space is still held from the cockpit, until it is pressed again', () => {
     const { game } = inFlight();
     hold(game, ['Space'], 0.1);
+    game.interact();
     game.interact();
     hold(game, ['Space'], 2);
     expect(game.walker.fall!.opened).toBe(false);
@@ -387,6 +391,7 @@ describe('jumping with the parachute', () => {
     const { game, plane, p } = inFlight();
     plane.rampDown = false;
     plane.ramp = 0;
+    game.interact();
     game.interact();
     expect(game.mode).toBe('foot');
     const w = game.walker;
@@ -401,6 +406,7 @@ describe('jumping with the parachute', () => {
 
   it('never opens by itself: you fall at 120 mph all the way down and hit hard', () => {
     const { game } = inFlight(600);
+    game.interact();
     game.interact();
     let fastest = 0;
     for (let t = 0; t < 60 && game.walker.fall; t += 1 / 60) {
@@ -417,6 +423,7 @@ describe('jumping with the parachute', () => {
 
   it('lands you on your feet under the canopy', () => {
     const { game } = inFlight(400);
+    game.interact();
     game.interact();
     hold(game, [], 2);
     game.interact();
@@ -564,6 +571,7 @@ describe('jumping with the parachute', () => {
     const { game, p } = inFlight(800);
     const height = p.body.position.y,
       heading = p.body.yaw;
+    game.interact();
     game.interact();
     // Watch it go (otherwise, out of sight, it would go home).
     for (let t = 0; t < 20; t += 1 / 60) {

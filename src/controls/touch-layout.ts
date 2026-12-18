@@ -232,6 +232,7 @@ export interface TouchSituation {
   /** In a sleigh: flying, Space throws presents (specs/48-seasons.md#the-delivery-challenge); on the ground it brakes. */
   sleigh?: 'flying' | 'ground';
   /** Flying an armed aircraft: a gun, and its secondary action fires rockets (the Apache) or missiles (the F-16). */
+  burner?: boolean;
   armed?: 'rockets' | 'missiles';
   bicycle: boolean;
   /** Riding a mountain bike (Space hops grounded, triggers tricks airborne; specs/52-autumn.md). */
@@ -283,7 +284,7 @@ export interface TouchSituation {
 export type Press = 'hold' | 'tap' | 'toggle';
 
 export interface TouchButton {
-  id: 'jump' | 'use' | 'fire' | 'aim' | 'reload' | 'weapon' | 'dive' | 'horn' | 'next-leg' | 'retry' | 'car' | 'actions';
+  id: 'burner' | 'jump' | 'use' | 'fire' | 'aim' | 'reload' | 'weapon' | 'dive' | 'horn' | 'next-leg' | 'retry' | 'car' | 'actions';
   label: string;
   key?: string;
   press?: Press;
@@ -363,6 +364,7 @@ export function touchButtons(s: TouchSituation): TouchButton[] {
     ...(s.boat === 'power' ? [] : [{ id: 'jump', label: jump, key: 'Space', press: s.mode !== 'foot' && s.mountainBike ? 'tap' : 'hold' } as TouchButton]),
     { id: 'use', label: 'Use', key: 'KeyE', press: 'tap' },
   ];
+  if (s.burner) list.push({ id: 'burner', label: 'AB', key: 'Afterburner', press: 'tap' });
   if (s.mode === 'foot' && s.jetpack) {
     // The jet pack: Jump burns full, Hover holds your height, and the stick leans you.
     if (s.swimming) list.push({ id: 'dive', label: 'Dive', key: 'KeyC', press: 'hold' });
@@ -476,6 +478,7 @@ export function menuItems(s: TouchSituation): MenuItem[] {
 const literal = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 const promptWords: [RegExp, string][] = [
+  [/^Sinking! Double-tap E/, 'Sinking! Double-tap Use'],
   [/^E · /, 'Use · '],
   [/^Y · Next leg/, 'Next leg'],
   // Racing again has its own Retry button, which presses Delete; before Delete's Reset.

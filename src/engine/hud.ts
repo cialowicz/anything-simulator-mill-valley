@@ -345,6 +345,9 @@ export function createHud(
   const [shaft, head] = [dial.querySelector('.arrow line')!, dial.querySelector('.arrow path')!];
   let dialShown = '';
   // The throttle gauge beside an aircraft's speed, flying with the keys (specs/05-flight.md#the-hud-in-the-air).
+  const load = document.getElementById('g-load')!;
+  const burner = document.getElementById('ab-light')!;
+  const shade = document.getElementById('g-shade')!;
   const gauge = document.getElementById('power-gauge')!;
   const [gaugeLabel, gaugeFill, gaugeReading] = [gauge.querySelector('.label')!, gauge.querySelector<HTMLElement>('.bar i')!, gauge.querySelector('.reading')!];
   let gaugeShown = '';
@@ -466,13 +469,14 @@ export function createHud(
     const c = game.current;
     const plane = game.plane;
     const sky = game.walker.fall;
+    telemetry.classList.toggle('skydiving', !!sky);
     // Wearing the jet pack (specs/43-flight-challenges.md#the-jet-pack).
     const jet = !c && game.jetpack?.worn ? game.jetpack : null;
     // On horseback (specs/44-horses.md#riding).
     const ride = !c && !game.walker.tumble ? (game.horses?.riding ?? null) : null;
     // On the Canopy Line (specs/55-muir-woods.md#riding).
     const zip = !c ? (game.walker.zip ?? null) : null;
-    const name = game.vehicle?.name ?? (zip ? 'Zip line' : game.walker.ladder && !c ? 'Rope ladder' : game.hold ? 'Tanker 122 · In the hold' : sky ? (sky.opened ? 'Parachute' : 'Free fall') : jet ? 'Jet pack' : ride ? 'On horseback' : 'On foot');
+    const name = game.vehicle?.name ?? (zip ? 'Zip line' : game.walker.ladder && !c ? 'Rope ladder' : game.hold ? 'Tanker 122 · In the hold' : sky ? (sky.opened ? 'Parachute' : sky.seat ? 'Ejection seat' : 'Free fall') : jet ? 'Jet pack' : ride ? 'On horseback' : 'On foot');
     set('view', game.gunner ? 'Gunner' : game.firstPerson ? 'First person' : 'Third person');
     set('mode', name);
     const boat = game.boat;
@@ -580,6 +584,18 @@ export function createHud(
       const d = Math.hypot(target.x - p.x, target.z - p.z);
       set('record', d < 8 ? '' : `${target.label} · ${distanceText(d)} ${compass(target.x - p.x, target.z - p.z)}`);
     } else set('record', '');
+    load.hidden = !plane?.flightEffects;
+    if (plane?.flightEffects) {
+      load.textContent = (Math.abs(plane.normalG) < 0.05 ? 0 : plane.normalG).toFixed(1) + ' g';
+      load.classList.toggle('high', plane.normalG > 4);
+    }
+    shade.hidden = !plane?.shade;
+    if (plane?.shade) shade.style.opacity = plane.shade.toFixed(3);
+    burner.hidden = plane?.spec.style !== 'f16' || (plane.controls.throttle < 1 && !plane.burner);
+    if (plane && !burner.hidden) {
+      burner.textContent = plane.afterburner || plane.burner ? 'AB' : self.touch() ? 'AB ready' : keyLabel('throttleUp') + ' for AB';
+      burner.classList.toggle('lit', plane.burner > 0);
+    }
     // Out of an aircraft the throttle gauge goes, rather than staying at its last reading.
     if (!plane) showGauge(null);
     if (plane) {
@@ -714,6 +730,7 @@ export function createHud(
       // Co-op: down and waiting for a friend, or helping one up.
       if (game.helpUp?.waiting()) prompt = `Waiting for a friend to help you up · ${Math.ceil(game.helpUp.waitLeft())} s · Space to wake up downtown`;
       else if (game.helpUp?.helping) prompt = `Helping ${game.helpUp.helping.name} up…`;
+      else if (sky?.seat && !sky.opened) prompt = sky.seat.drogue ? 'Drogue out · Slowing down' : 'Ejecting! · Automatic parachute';
       else if (sky) prompt = sky.opened ? 'A/D turn · W dive · S flare' : 'E · Open the parachute';
       else if (act) prompt = eLabel(act);
       else if (game.passenger) prompt = 'E · ' + (game.parkOffer?.() ?? 'Get out');
@@ -753,7 +770,16 @@ export function createHud(
       else if (Math.abs(p.speed) <= 0.5 && !(plane?.airborne ?? false)) prompt = `E · ${boardVerbs(c.spec).off} ${name}`;
     }
     if (self.dropReady()) prompt = `${keyLabel('drop')} · ${self.dropDoes()}`;
-    set('prompt', self.touch() ? touchPrompt(prompt, game.yoking) : prompt);
+    const exit = game.movingExit;
+    const confirm = game.confirmingExit;
+    const exitHint = (self.touch() ? 'Tap Use' : 'E') + (confirm ? ' again' : ' twice') + ' · ' + exit;
+    const ordinary = !prompt || /^E · (Jump|Bail|Get out|Exit|Get off)/.test(prompt);
+    if (exit && ordinary) prompt = exitHint + (prompt.includes('Ramp open') ? ' · Ramp open' : '');
+    else {
+      if (self.touch()) prompt = touchPrompt(prompt, game.yoking);
+      if (exit && (confirm || prompt.includes('On fire!'))) prompt = prompt.replace('Get out · E', '') + ' · ' + exitHint;
+    }
+    set('prompt', prompt);
     // What's said names buttons on a touch screen, as the story's lines do (specs/30-touch-controls.md#what-people-say).
     const said = self.speech();
     caption(said && self.touch() ? { ...said, text: touchSpeech(said.text, game.flownBy !== 'aim') } : said);

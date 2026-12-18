@@ -67,6 +67,7 @@ export function situationOf(game: Simulation, lobby: boolean, retry = false, dro
     lever: spec?.kind === 'plane' && game.mode !== 'passenger' && game.yoking,
     helicopter: spec?.kind === 'plane' && Boolean(spec.rotor),
     sleigh: spec?.kind === 'plane' && spec.style === 'sleigh' ? (game.plane?.airborne ? 'flying' : 'ground') : undefined,
+    burner: spec?.style === 'f16' && game.plane?.controls.throttle === 1,
     armed: spec?.kind === 'plane' ? (spec.fighter ? 'missiles' : spec.rocketPods ? 'rockets' : undefined) : undefined,
     gunship: spec?.kind === 'plane' && spec.gun?.weapon === 'howitzer',
     retardant: spec?.kind === 'plane' && Boolean(spec.retardant),

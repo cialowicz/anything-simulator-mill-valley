@@ -536,6 +536,7 @@ describe('flying it in the game', () => {
     hold(game, [], 6);
     expect(h.airborne).toBe(true);
     game.interact();
+    game.interact();
     expect(game.mode).toBe('foot');
     hold(game, [], 40);
     expect(h.crashed).toBe(false);
@@ -554,6 +555,7 @@ describe('flying it in the game', () => {
     hold(game, ['Space'], 2);
     expect(h.airborne).toBe(true);
     expect(h.body.position.y).toBeLessThan(150);
+    game.interact();
     game.interact();
     // Still holding Space from the hover: the parachute stays packed.
     hold(game, ['Space'], 0.5);

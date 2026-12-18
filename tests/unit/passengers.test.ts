@@ -153,6 +153,7 @@ describe('riding along in another player’s vehicle', () => {
     ride.velocity = new V3(0, 0, -12);
     hold(game, [], 0.1);
     game.interact();
+    game.interact();
     expect(game.mode).toBe('foot');
     expect(game.walker.tumble).not.toBeNull();
   });
@@ -167,6 +168,7 @@ describe('riding along in another player’s vehicle', () => {
     cessna.ride.velocity = new V3(0, 0, -50);
     hold(cessna.game, [], 0.1);
     cessna.game.interact();
+    cessna.game.interact();
     expect(cessna.game.mode).toBe('foot');
     expect(cessna.game.walker.fall).toMatchObject({ opened: false });
     expect(cessna.game.walker.y).toBeGreaterThan(290);
@@ -178,6 +180,7 @@ describe('riding along in another player’s vehicle', () => {
     expect(herc.game.passenger?.seat).toBeGreaterThanOrEqual(2);
     Object.assign(herc.ride, { airborne: true, ramp: 1, position: new V3(20, 600, 0), velocity: new V3(0, 0, -60) });
     hold(herc.game, [], 0.1);
+    herc.game.interact();
     herc.game.interact();
     expect(herc.game.mode).toBe('foot');
     expect(herc.game.walker.fall).not.toBeNull();
@@ -241,4 +244,33 @@ describe('riding along in another player’s vehicle', () => {
     expect(touchButtons(s).map((b) => b.id)).toEqual(['use', 'actions']);
     expect(touchActions(s).map((a) => a.id)).toEqual(['view']);
   });
+});
+
+it('allows the Iskra passenger to eject independently', () => {
+  const { game, ride } = setup('jet');
+  stand(game, door(ride, 1));
+  game.interact();
+  ride.airborne = true;
+  ride.position.y = 400;
+  game.interact();
+  expect(game.mode).toBe('passenger');
+  game.interact();
+  expect(game.ejection).toBeTruthy();
+  hold(game, [], 0.65);
+  expect(game.walker.fall?.opened).toBe(true);
+});
+
+it('launches the rear seat when the pilot ejects, but not when the driver disconnects', () => {
+  for (const ejected of [false, true]) {
+    const { game, ride, gone } = setup('jet');
+    stand(game, door(ride, 1));
+    game.interact();
+    ride.airborne = true;
+    ride.position.y = 400;
+    hold(game, [], 0.1);
+    game.rides!.ejected = () => ejected;
+    gone();
+    hold(game, [], 0.7);
+    expect(!!game.walker.fall?.opened).toBe(ejected);
+  }
 });

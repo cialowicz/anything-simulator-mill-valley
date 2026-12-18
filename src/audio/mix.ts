@@ -300,6 +300,8 @@ export class Gearbox {
 export const firingRate = (rpm: number, cylinders: number) => (rpm / 60) * (cylinders / 2);
 
 export interface SoundState {
+  burner?: number;
+  buffet?: number;
   paused: boolean;
   volume: number;
   mode: 'foot' | 'car' | 'plane';
@@ -934,15 +936,16 @@ export function mixFor(s: SoundState): Mix {
     } else {
       // The Iskra's and the F-16's jet (the F-16 deeper and heavier), slowed, its whine and hiss
       // low-passed out until the throttle opens it up; a rumble under it, and the F-16's
-      // afterburner lighting over the last 15% of the throttle.
+      // separately selected afterburner.
       const f16 = s.plane === 'f16';
       const t = s.throttle;
       mix.loops.jet = f16 ? { rate: 0.6 + 0.3 * t, gain: v * (0.18 + 0.32 * t), cutoff: 1200 + 3800 * t ** 1.5 } : { rate: 0.7 + 0.3 * t, gain: v * (0.15 + 0.3 * t), cutoff: 1500 + 4000 * t ** 2 };
-      const afterburner = f16 ? Math.max(0, (t - 0.85) / 0.15) : 0;
+      const afterburner = f16 ? (s.burner ?? 0) : 0;
       const burner = thrusterVoice(afterburner);
       mix.thruster = { ...burner, roar: { ...burner.roar, gain: v * burner.roar.gain }, rush: { ...burner.rush, gain: v * burner.rush.gain }, rumble: v * Math.max(burner.rumble, (f16 ? 0.12 : 0.08) + 0.15 * t) };
     }
     mix.wind = v * wind;
+    if (s.buffet) mix.loops.mtbRoll = { rate: 0.65, gain: v * 0.22 * s.buffet };
   } else if (s.fall > 3) mix.wind = v * wind;
   // The jet pack and Steelsuit's armor: a rocket's roar and rumble rising and brightening with the
   // burn, silent when it doesn't burn; Steelsuit flying, the wind of his speed too.

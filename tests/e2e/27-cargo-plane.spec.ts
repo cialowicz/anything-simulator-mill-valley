@@ -96,6 +96,7 @@ test('drive the Maluch into the Hercules (the Cal Fire tanker), fly it, drive ou
   await advanceTime(page, 300);
   await expect(page.locator('#prompt')).toContainText('Jump out the back');
   await page.keyboard.press('e');
+  await page.keyboard.press('e');
   await advanceTime(page, 300);
   await expect(page.locator('#mode')).toHaveText('Free fall');
   await page.keyboard.press('e');

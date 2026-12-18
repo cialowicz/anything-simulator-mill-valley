@@ -463,6 +463,23 @@ button.travelling::after {
   right: 1.4rem;
   bottom: 3.5rem;
 }
+#g-shade {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse 50% 50%, transparent 57%, #000 100%);
+  pointer-events: none;
+}
+.speed-line {
+  display: flex;
+  gap: 0.6rem;
+  align-items: baseline;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+#g-load { color: #d3f3fc; }
+#g-load.high, #ab-light.lit { color: #ffd180; }
+#ab-light { font-size: 0.8em; }
+#ab-light.lit { text-shadow: 0 0 8px #ff8033; }
 .telemetry strong {
   font-size: 1.65rem;
 }
@@ -612,6 +629,35 @@ body.touch-play .wind-dial {
 #prompt:empty,
 #record:empty {
   display: none;
+}
+/* Reserve a lane between the radio prompt and the flight instruments on compact displays. */
+@media (max-width: 1299px) {
+  body:not(.touch-play) #hud:has(#g-load:not([hidden]), #compass:not([hidden]), .skydiving) #prompt {
+    max-width: min(29vw, 22rem);
+    font-size: 0.82rem;
+    text-wrap: balance;
+    padding: 0.5rem;
+  }
+}
+@media (max-width: 1120px) {
+  body:not(.touch-play) #hud:has(#g-load:not([hidden]), #compass:not([hidden]), .skydiving) {
+    .instrument { padding: 0.45rem 0.6rem; }
+    .mode, .mission { max-width: 26vw; top: 0.7rem; }
+    .meters { grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 0.3rem; }
+    .mode { width: 26vw; }
+    .mission, .telemetry, .weapon { right: 0.7rem; }
+    .mode, .map { left: 0.7rem; }
+    .instrument strong, .power-gauge .reading { font-size: 1rem; }
+    .instrument span, .instrument small { font-size: 0.65rem; }
+    .telemetry, .weapon { max-width: 30vw; box-sizing: border-box; }
+    .telemetry.powered { column-gap: 0.4rem; }
+    .speed-line { gap: 0.35rem; font-size: 0.8rem; }
+    .power-gauge { column-gap: 0.25rem; }
+    .power-gauge .bar { height: 2.4rem; width: 0.45rem; }
+    .weapon { bottom: 8.5rem; }
+    #direction { font-size: 0.8rem; max-width: 33vw; top: 0.7rem; }
+    #compass { width: 34vw; top: 3.3rem; }
+  }
 }
 /* Who rides with you, under the vehicle's name. */
 #aboard {
@@ -3050,6 +3096,13 @@ body.touch-play {
   width: 5.6rem;
   height: 5.6rem;
   font-size: 1rem;
+}
+#touch .tb-burner {
+  right: calc(var(--right) + 5rem);
+  bottom: calc(var(--bottom) + 10.3rem);
+  width: 3rem;
+  height: 3rem;
+  border-color: #ffd180;
 }
 #touch .tb-use {
   right: calc(var(--right) + 6.4rem);

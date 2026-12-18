@@ -537,6 +537,8 @@ describe('shooting while riding', () => {
     game.selectWeapon('pistol');
     run(game, 3, new Set(['KeyW']));
     game.interact();
+    expect(game.armory.current).toBe('pistol');
+    game.interact();
     run(game, 0.1);
     expect(game.mode).toBe('foot');
     expect(game.armory.current).toBeNull();

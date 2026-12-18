@@ -2,6 +2,7 @@
 // parachute), their vehicles, name tags over their heads, and markers for the map. Drawn
 // from the lobby client's pose tracks, a little in the past so motion is smooth. Also builds
 // the pose this device sends.
+import { Burner } from './flight-effects';
 import { vehicleState } from '../gameplay/vehicle-state';
 import { type AppBase, type Entity, Quat, Vec3 } from 'playcanvas';
 import { sanitizeHero } from '../gameplay/character';
@@ -110,6 +111,7 @@ export function localPose(game: Simulation, drawn: (id: string) => { position: V
     dive: w.underwater,
     fall: w.fall ? (w.fall.opened ? 2 : 1) : 0,
     open: w.fall?.open ?? 0,
+    ...(game.ejection?.pilot ? { eject: 1 as const } : {}),
     w: hold?.weapon ?? game.powers.current,
     pitch: hold ? Math.max(-4, Math.min(4, hold.pitch)) : 0,
     ...(hold?.reload !== undefined ? { rl: Math.round(hold.reload * 100) / 100 } : {}),
@@ -188,6 +190,7 @@ export function vehiclePose(game: Simulation, e: VehicleEntry, drawn: (id: strin
     yaw: headingOf(r),
     speed: physics.speed,
     th: throttleOf(game, e),
+    ...(physics instanceof Plane && physics.burner ? { ab: r2(physics.burner) } : {}),
     steer: Math.max(-2, Math.min(2, steer)),
     siren: Boolean(e.siren),
     ramp: Math.max(0, Math.min(1, e.ramp ?? 0)),
@@ -333,6 +336,7 @@ const scratch = { body: new Quat(), roll: new Quat(), steer: new Quat(), wheel: 
 /** A vehicle someone else is driving: the model, with turning wheels and propellers. */
 export class RemoteVehicle {
   readonly rig: VehicleRig;
+  private readonly burner?: Burner;
   private spin = 0;
   /** How far the drawn wheels have turned (see `drawnSpinStep`). */
   private wheelTurn = 0;
@@ -363,6 +367,7 @@ export class RemoteVehicle {
     // A car gets its own copy of its body, to dent.
     const car = spec.kind === 'car';
     this.rig = new VehicleRig(app, 'remote:' + key, built, car);
+    if (spec.kind === 'plane' && spec.fighter && spec.exhausts) this.burner = new Burner(app, this.rig.root, spec.exhausts[0]);
     if (car && this.rig.body) this.damage = new BodyDamage(this.rig.body, built);
     this.smoke = new Smoke(app);
     this.flames = new Smoke(app);
@@ -385,6 +390,7 @@ export class RemoteVehicle {
   update(dt: number, p: RidePose, world: PhysicsWorld, eye: { x: number; y: number; z: number }, now?: number) {
     const spec = specs[this.model];
     this.rig.root.setPosition(p.x, p.y, p.z);
+    this.burner?.update(p.ab ?? 0, now ?? 0);
     this.rig.root.setRotation(scratch.body.set(p.q[0], p.q[1], p.q[2], p.q[3]));
     this.rig.drive?.turn(dt, pedalRate(spec, p.speed, p.th ?? 1));
     const wheelRadius = spec.kind === 'boat' ? 1 : spec.wheelRadius;
@@ -898,6 +904,11 @@ export class RemotePlayers implements Rides {
       out.push({ driver: id, name, model: r.vehicle.model, position, orientation, velocity, airborne, ramp: p.ramp, aboard });
     }
     return out;
+  }
+
+  ejected(driver: string) {
+    const pose = this.poseOf(driver);
+    return pose?.k === 'foot' && pose.eject === 1;
   }
 
   get(driver: string) {

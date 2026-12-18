@@ -3278,7 +3278,7 @@ function cessna(spec: PlaneSpec, panels?: Panel[]): VehicleModel {
  * a straight mid wing, and a tall swept fin carrying the tailplane partway up. Silver, with the
  * Polish checkerboard on the fin and the rear fuselage.
  */
-function iskra(spec: PlaneSpec, panels?: Panel[]): VehicleModel {
+function iskra(spec: PlaneSpec, panels?: Panel[], released?: MeshData): VehicleModel {
   const m = new MeshData();
   const paint = spec.paint,
     red = spec.trim,
@@ -3330,14 +3330,14 @@ function iskra(spec: PlaneSpec, panels?: Panel[]): VehicleModel {
     const left = bubble.map(([x, y]): Vec3 => [-x * ws * grow, sill + y * 0.47 * hs * grow, z]);
     return [...left, ...left.slice(0, -1).map(([x, y]): Vec3 => [-x, y, z]).reverse()];
   };
-  m.tube(
+  (released ?? m).tube(
     [canopy(-3.55, 0.35, 0.05), canopy(-3.15, 0.8, 0.55), canopy(-2.75, 0.95, 0.88), canopy(-2.2, 1, 1), canopy(-1.2, 1, 0.98), canopy(-0.5, 0.93, 0.85), canopy(0, 0.82, 0.66)],
     glass,
     { y0: sill, y1: 2.4, caps: false },
   );
   m.tube([canopy(0, 0.82, 0.66), canopy(0.6, 0.62, 0.35), canopy(1.2, 0.42, 0.08)], paint, { y0, y1 });
   // Frames: the windshield's, the bow between the cockpits, and the rear one.
-  const frame = (z: number, ws: number, hs: number) => m.tube([canopy(z - 0.03, ws, hs, 1.03), canopy(z + 0.03, ws, hs, 1.03)], shade(paint, -0.15), { caps: false });
+  const frame = (z: number, ws: number, hs: number) => (released ?? m).tube([canopy(z - 0.03, ws, hs, 1.03), canopy(z + 0.03, ws, hs, 1.03)], shade(paint, -0.15), { caps: false });
   frame(-2.85, 0.9, 0.78);
   frame(-1.56, 1, 0.99);
   frame(0, 0.82, 0.66);
@@ -3470,7 +3470,7 @@ function iskra(spec: PlaneSpec, panels?: Panel[]): VehicleModel {
  * intake, a bubble canopy far forward, leading-edge extensions blending into a cropped-delta
  * wing with a Sidewinder on each tip, one tall fin, all-moving tailplanes and a single nozzle.
  */
-function f16(spec: PlaneSpec, panels?: Panel[]): VehicleModel {
+function f16(spec: PlaneSpec, panels?: Panel[], released?: MeshData): VehicleModel {
   const m = new MeshData();
   const paint = spec.paint,
     dark = spec.trim,
@@ -3526,7 +3526,7 @@ function f16(spec: PlaneSpec, panels?: Panel[]): VehicleModel {
       const a = (Math.PI * k) / 6;
       return [-Math.cos(a) * w, 2.56 + Math.sin(a) * h, z];
     });
-  m.tube([canopy(-4.45, 0.12, 0.06), canopy(-3.95, 0.36, 0.42), canopy(-3.2, 0.46, 0.74), canopy(-2.4, 0.45, 0.8), canopy(-1.5, 0.3, 0.44), canopy(-1.0, 0.14, 0.24)], (_, side) => (side === 6 ? interior : glass), { y0: 2.56, y1: 3.36 });
+  (released ?? m).tube([canopy(-4.45, 0.12, 0.06), canopy(-3.95, 0.36, 0.42), canopy(-3.2, 0.46, 0.74), canopy(-2.4, 0.45, 0.8), canopy(-1.5, 0.3, 0.44), canopy(-1.0, 0.14, 0.24)], (_, side) => (side === 6 ? interior : glass), { y0: 2.56, y1: 3.36 });
   // The spine behind the canopy, back to the fin.
   m.box(0, 2.78, 1.1, 0.5, 0.2, 5.0, paint, [1, 0.8]);
   // Leading-edge extensions from the canopy back to the wing.
@@ -4271,7 +4271,7 @@ function md500(spec: PlaneSpec, rich: boolean): VehicleModel {
   };
 }
 
-export function planeModel(spec: PlaneSpec, panels?: Panel[], rich = false): VehicleModel {
+export function planeModel(spec: PlaneSpec, panels?: Panel[], rich = false, released?: MeshData): VehicleModel {
   const model =
     spec.style === 'glider'
       ? hangGliderModel(spec)
@@ -4282,7 +4282,7 @@ export function planeModel(spec: PlaneSpec, panels?: Panel[], rich = false): Veh
       : spec.style === 'apache'
       ? apacheModel(spec, rich)
       : spec.style === 'f16'
-      ? f16(spec, panels)
+      ? f16(spec, panels, released)
       : spec.style === 'md500'
       ? md500(spec, rich)
       : spec.style === 'cessna'
@@ -4291,7 +4291,7 @@ export function planeModel(spec: PlaneSpec, panels?: Panel[], rich = false): Veh
           ? hercules(spec, panels, rich)
           : spec.style === 'cub' || spec.style === 'beaver'
             ? floatplane(spec, panels, rich)
-            : iskra(spec, panels);
+            : iskra(spec, panels, released);
   // The hang glider has no lights to draw.
   return spec.nav ? { ...model, navLights: navLightModel(spec) } : model;
 }

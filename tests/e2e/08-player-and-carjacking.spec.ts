@@ -16,6 +16,7 @@ test('bail out of the Maluch at speed, recover, then take a car from traffic', a
   await driveFor(page, ['w'], 3000);
   await expect(page.locator('#prompt')).toContainText('Jump out');
   await page.keyboard.press('e');
+  await page.keyboard.press('e');
   await advanceTime(page, 300);
   await expect(page.locator('#mode')).toHaveText('On foot');
   // A rag doll, not a tuck and roll (specs/34-ragdolls.md#you).

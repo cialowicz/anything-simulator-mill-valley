@@ -10,6 +10,8 @@
 
 ## Completed
 
+- [Flying at the limit](specs/72-flight-effects.md) — Press **W** again at full throttle for F-16 afterburner. Watch wingtip trails in moist air and feel the buffet near a stall. The g-meter and darkening edges show heavy loads. Double-tap **E** to exit while moving. In either jet a drogue slows high-speed ejections before the parachute opens.
+
 - [Grandma Dot’s speedboat trip](specs/71-grandma-dots-speedboat-trip.md) — Carry sugar to Tiburon, slalom across Raccoon Strait with the cookie tin and chase Dot and Ruth’s 1968 record from Angel Island to Horseshoe Cove. [See the route](docs/speedboat/dots-route.svg).
 
 - [Vehicle dynamics lab, phase 1](specs/67-dynamics-lab.md#baseline-findings-16-december-2026) — `npm run lab` puts every wheeled vehicle through ISO skidpad, step-steer, sine-with-dwell, lift-off, lane-change, downhill and real-trail tests, with the aids on and off. [Read the baseline report](docs/dynamics-lab/index.html).

@@ -23,7 +23,7 @@ Your character can get hurt now. Jump out of a speeding car and you tuck and rol
 
 ## Getting out at speed
 
-- In a car, **E** works at any speed. You leave by the driver's door, or by the other door if that side is blocked. You carry the car's velocity plus a small push away from it.
+- In any moving vehicle including a passenger seat, [tap **E** twice within 450 ms](72-flight-effects.md). Once stopped, press it once. You leave by the driver's door, or by the other door if that side is blocked. You carry the car's velocity plus a small push away from it.
 - Below 4 m/s you simply step out. Faster, you **ragdoll**: you tumble end over end with your limbs flailing, and slide to a stop. The same goes for falling off a bike or a horse, and for landing a parachute too fast. (There used to be a tuck and roll from 4 to 11 m/s, one rolling ball, but on a hill it rolled on to the bottom. Only a raptor's shove still rolls you, and that ball stops on a slope too.)
 - Being hit by a car faster than 3 m/s knocks you down as a jointed [rag doll](34-ragdolls.md), at any speed.
 - A tumble has real motion. You fall under gravity, bounce off the ground, slide with friction, and get pushed off walls and trees. A ragdoll is a jointed body of 16 points (see [rag dolls](34-ragdolls.md)). Once it has settled, you get back up over one second, facing your direction of travel. You can't walk while tumbling, and the camera follows in third person.

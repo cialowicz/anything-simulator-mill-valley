@@ -259,6 +259,7 @@ export function installFormula(
       const g = grid();
       if (g?.start === null && g.host === self()) client()?.townEvent({ k: 'formula', do: 'start', fill });
       else if (g?.pace === 'Practice') {
+        if (!game.confirmExit()) return true;
         leave();
         pauseFor(open);
       } else game.message('Press X twice to retire');

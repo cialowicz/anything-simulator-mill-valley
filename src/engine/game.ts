@@ -107,6 +107,7 @@ import { arrowsAhead, findRoute, routeArrows, type Route, type RouteArrow } from
 import { RouteArrows } from './plow-arrows';
 import { ActivityRenderer } from './activity-actors';
 import { ChallengeRenderer } from './challenge-actors';
+import { FlightEffects } from './flight-effects';
 import { JetpackRenderer } from './jetpack-actors';
 import { jetpackRules } from '../gameplay/jetpack';
 import { sheltered, Weather } from '../gameplay/weather';
@@ -671,6 +672,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   // A flight challenge's rings, balloons, target and thermals (specs/43-flight-challenges.md).
   const challengeActors = new ChallengeRenderer(app, world, activities);
   // The jet pack's rack, and the pack on it or set down (specs/43-flight-challenges.md#the-jet-pack).
+  const flightEffects = new FlightEffects(app);
   const jetpackActors = new JetpackRenderer(app, game);
   wanted.onBusted = () => {
     activities.quit(game, 'Busted!');
@@ -986,6 +988,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   Object.assign(
     extraKeys,
     pressHandlers({
+      throttleUp: () => (game.pressPower(), true),
       // A pilot's ramp, or on foot the binoculars.
       ramp: () => (game.current ? (game.toggleRamp(), true) : false),
       binoculars: () => (game.toggleBinoculars(), true),
@@ -1001,6 +1004,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
       },
     }),
   );
+  extraKeys.Afterburner = () => game.pressPower(true);
   extraKeys.KeyM = () => {
     audio.muted = !audio.muted;
   };
@@ -1382,6 +1386,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     }
     app.scene.fog.color = fogColor;
     const low = fogLayer(under ? 0 : fogNow.thickness, fogNow.top, fogNow.layer);
+    flightEffects.update(game, game.paused ? 0 : dt, falling(), fogNow.thickness, low, eye);
     fogNow.above = fogAbove(low, eye.y);
     fogNow.overhead = fogOverhead(low, eye.y);
     const paint = fogPaint(sky, fogNow.above, fogLook.paint);

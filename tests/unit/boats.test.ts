@@ -516,6 +516,7 @@ describe('at the helm', () => {
     expect(game.boat!.speed).toBeGreaterThan(8);
     expect(game.boat!.controls.throttle).toBe(1);
     game.interact();
+    game.interact();
     expect(game.mode).toBe('foot');
     hold(game, [], 3);
     expect(game.walker.swimming).toBe(true);

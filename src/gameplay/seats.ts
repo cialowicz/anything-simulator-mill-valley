@@ -159,6 +159,7 @@ export interface Rides {
   /** This device's player id. */
   me: string | null;
   get(driver: string): Ride | undefined;
+  ejected?(driver: string): boolean;
   all(): Ride[];
 }
 

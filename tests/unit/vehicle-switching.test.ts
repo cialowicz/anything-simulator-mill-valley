@@ -288,6 +288,7 @@ describe('parked vehicle handoffs', () => {
     const jet = g.plane!;
     jet.airborne = true;
     g.interact();
+    g.interact();
     expect(g.mode).toBe('foot');
     expect(g.walker.fall).not.toBeNull();
     g.walker.fall = null;

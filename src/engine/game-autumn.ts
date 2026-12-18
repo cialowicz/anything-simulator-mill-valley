@@ -185,7 +185,7 @@ export function installAutumn(setting: AutumnSetting) {
 
   const startCornMaze = () => {
     const f = ensureFarm();
-    if (game.mode !== 'foot') game.interact();
+    if (game.mode !== 'foot') game.interact(true);
     const spooky = mazeHaunted(clock.season, clock.hour);
     mazeTry = new CornMazeTry(f.maze, spooky);
     haunts?.reset();
@@ -209,7 +209,7 @@ export function installAutumn(setting: AutumnSetting) {
 
   const startChunkin = () => {
     const f = ensureFarm();
-    if (game.mode !== 'foot') game.interact();
+    if (game.mode !== 'foot') game.interact(true);
     const at = cannonPoint(chunkinRules.operator.x, chunkinRules.operator.z);
     if (Math.hypot(game.walker.x - at.x, game.walker.z - at.z) > 3) game.travel({ x: at.x, z: at.z, yaw: chunkinRules.cannon.yaw });
     manCannon(new ChunkinCannon(f, true));

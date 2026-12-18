@@ -97,6 +97,7 @@ describe('getting out at speed', () => {
     const game = testGame();
     inMaluch(game, 2);
     game.interact();
+    game.interact();
     expect(game.mode).toBe('foot');
     expect(game.walker.tumble).toBeNull();
     expect(game.health).toBe(100);
@@ -113,6 +114,7 @@ describe('getting out at speed', () => {
         // Rolling downhill (+z), not quite stopped.
         car.body.velocity = new V3(0, 0, speed);
         hold(game, [], 0.05);
+        if (Math.hypot(car.body.velocity.x, car.body.velocity.z) > 0.5) game.interact();
         game.interact();
         expect(game.mode, `slope ${slope}, ${speed} m/s`).toBe('foot');
         expect(game.walker.tumble).toBeNull();
@@ -127,6 +129,7 @@ describe('getting out at speed', () => {
   it('ragdolls at 8 m/s, then gets up and walks again while the car coasts on', () => {
     const game = testGame();
     inMaluch(game, 8);
+    game.interact();
     game.interact();
     expect(game.mode).toBe('foot');
     expect(game.walker.tumble?.mode).toBe('flop');
@@ -154,6 +157,7 @@ describe('getting out at speed', () => {
   it('ragdolls at 20 m/s and the damage knocks you out', () => {
     const game = testGame();
     inMaluch(game, 20);
+    game.interact();
     game.interact();
     expect(game.walker.tumble?.mode).toBe('flop');
     expect(game.health).toBe(0);
@@ -192,6 +196,7 @@ describe('getting out at speed', () => {
   it('ragdolls out of a car at 20 m/s and gets up after waking', () => {
     const game = testGame();
     inMaluch(game, 20);
+    game.interact();
     game.interact();
     expect(game.walker.tumble?.doll).toBeDefined();
     for (let t = 0; t < 12 && (game.walker.tumble || game.walker.getUp < 1); t += dt) game.step(dt, new Set());
@@ -279,7 +284,7 @@ describe('getting out at speed', () => {
 });
 
 describe('bailing out', () => {
-  it('jumps out of an airplane in flight with E, and E again opens the parachute', () => {
+  it('jumps out of an airplane in flight with double E, and E again opens the parachute', () => {
     const game = testGame();
     game.resume();
     game.mode = 'plane';
@@ -288,6 +293,7 @@ describe('bailing out', () => {
     p.body.position = p.body.position.add(new V3(0, 400, 0));
     p.body.velocity = new V3(0, 0, -50);
     p.airborne = true;
+    game.interact();
     game.interact();
     expect(game.mode).toBe('foot');
     const w = game.walker;

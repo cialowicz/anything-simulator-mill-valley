@@ -26,7 +26,7 @@ async function board(page: import('@playwright/test').Page, marina: string, mode
   expect(await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.game.mode)).toBe(id);
 }
 
-test('take a bowrider out from the marina: W speeds it over the water, and E at speed is a swim', async ({ page, browserName }) => {
+test('take a bowrider out from the marina: W speeds it over the water, and double E at speed is a swim', async ({ page, browserName }) => {
   test.setTimeout(120_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off');
   await skipDrawing(page);
@@ -72,6 +72,7 @@ test('take a bowrider out from the marina: W speeds it over the water, and E at 
   await page.keyboard.down('w');
   await advanceTime(page, 100);
   await page.keyboard.press('e');
+  await page.keyboard.press('e');
   await page.keyboard.up('w');
   await advanceTime(page, 2500);
   const after = await page.evaluate(() => ({ mode: (window as unknown as { simulator: Sim }).simulator.game.mode, swimming: (window as unknown as { simulator: Sim }).simulator.game.walker.swimming }));
@@ -92,6 +93,7 @@ test('stopped out on the water, E stands you on the bowrider’s deck, and E aga
     return Math.hypot(v.x, v.z);
   });
   expect(coasting).toBeLessThan(2);
+  if (coasting > 0.5) await page.keyboard.press('e');
   await page.keyboard.press('e');
   await advanceTime(page, 1000);
   const aboard = await page.evaluate(() => {

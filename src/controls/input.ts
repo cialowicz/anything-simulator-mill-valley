@@ -135,10 +135,11 @@ export function bindControls(canvas: HTMLCanvasElement, game: Simulation, extra:
   });
   /** A key going down, from the keyboard or a touch button: held for the simulation, and its action. */
   const down = (code: string, repeat = false) => {
+    const duplicate = keys.has(code) && !released.has(code);
     keys.add(code);
     released.delete(code);
     seen.delete(code);
-    if (repeat) return;
+    if (repeat || duplicate) return;
     if (intercept?.(code)) return;
     // The screen's black from a cut: only the menu and starting over (specs/63-fire-season.md#no-dull-drives).
     if (game.handsOff && code !== 'Escape') return;

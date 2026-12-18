@@ -252,9 +252,9 @@
                 <dt>Superheroes</dt>
                 <dd>1, 2… pick your hero's powers in place of the guns, and click uses them. Webshot looks up and holds click to swing, and F calls his Webcar. Steelsuit jumps, then presses Space again to fly (Space up, C down, Shift+W boost). Brooding Benevolent Billionaire jumps, then Space glides, and F calls the Nightcar. Mr. Hangreen holds Space to leap.</dd>
                 <dt>Driving</dt>
-                <dd>W gas, S brake and reverse, A/D steer (or the arrow keys), Space handbrake, H horn. L lights and siren in a police car. Click fires a car's guns. E jumps out, even at speed (ouch!). In a tank or Humvee, the turret follows where you look.</dd>
+                <dd>W gas, S brake and reverse, A/D steer (or the arrow keys), Space handbrake, H horn. L lights and siren in a police car. Click fires a car's guns. Press E once to exit when stopped, twice quickly while moving. In a tank or Humvee, the turret follows where you look.</dd>
                 <dt>Flying</dt>
-                <dd>The mouse is the yoke: move it sideways to bank and pull it back to raise the nose; in a turn, pull a little to hold your height. The wheel or [ ] trims, C centers the yoke, and holding the right button looks around. W/S throttle, A/D rudder, ↓/↑ full nose down or up. On the ground, hold S to cut the power and brake (with A or D, just that side's wheel, to pivot round it); let go to coast. Space brakes fully, F flaps (a notch at a time, then all the way up), G gear, B the cargo ramp. That's Pro; Arcade, where you start (Settings, Airplanes and Helicopters, apart), flies the same but holds the climb and bank you leave it in and coordinates the rudder for you, and Mouse aim flies toward where you point. E bails out, and E again opens the parachute. A click is an aircraft's main weapon and Q its second: fighters fire their gun with a click and missiles with Q, and the Apache its rockets; the Apache's gun follows the crosshair. In the Cal Fire tanker, hold the click to drop retardant. On a cargo drop, Q drops a crate out the open ramp. In the AC-130 a click fires the 105 mm howitzer out the left side, and K takes the gunner's seat: it circles on its own while you aim. Where a gun can't swing to the crosshair, it turns into a red X.</dd>
+                <dd>The mouse is the yoke: move it sideways to bank and pull it back to raise the nose; in a turn, pull a little to hold your height. The wheel or [ ] trims, C centers the yoke, and holding the right button looks around. W/S throttle, A/D rudder, ↓/↑ full nose down or up. On the ground, hold S to cut the power and brake (with A or D, just that side's wheel, to pivot round it); let go to coast. Space brakes fully, F flaps (a notch at a time, then all the way up), G gear, B the cargo ramp. That's Pro; Arcade, where you start (Settings, Airplanes and Helicopters, apart), flies the same but holds the climb and bank you leave it in and coordinates the rudder for you, and Mouse aim flies toward where you point. At 100% in the F-16, release W and press it again for afterburner. S cancels. Double-tap E to eject from a moving F-16 or Iskra with an automatic parachute. Double-tap E to bail out of other aircraft, then E or Space opens the parachute. A click is an aircraft's main weapon and Q its second: fighters fire their gun with a click and missiles with Q, and the Apache its rockets; the Apache's gun follows the crosshair. In the Cal Fire tanker, hold the click to drop retardant. On a cargo drop, Q drops a crate out the open ramp. In the AC-130 a click fires the 105 mm howitzer out the left side, and K takes the gunner's seat: it circles on its own while you aim. Where a gun can't swing to the crosshair, it turns into a red X.</dd>
                 <dt>Hang glider</dt>
                 <dd>The mouse as for flying, but no engine and no rudder. On the ground hold W to run off the launch, A/D turn you, S stops you. Wren at Gardner Lookout has the challenges: R flies one again.</dd>
                 <dt>Jet pack</dt>
@@ -279,7 +279,7 @@
                 <dt>More</dt>
                 <dd>⋯ opens the actions: view, reset, photo, binoculars, the lights and siren, flaps, gear, the ramp, ending an activity, and every weapon or power by name. ☰ Menu opens the map, your journal, chat and sound. ❚❚ pauses.</dd>
                 <dt>Flying</dt>
-                <dd>Flown Pro or Arcade (Settings, Airplanes), the stick is the yoke: sideways banks, down raises the nose, and it centers when you let go. The lever beside the buttons is the throttle, up for more; below its dashed idle mark it brakes on the ground. Slide it left or right, toward its arrows, for the rudder, which also steers on the ground. Arcade holds the climb and bank you leave it in. Mouse aim flies toward where you drag instead, the stick the throttle and rudder.</dd>
+                <dd>Flown Pro or Arcade (Settings, Airplanes), the stick is the yoke: sideways banks, down raises the nose, and it centers when you let go. The lever beside the buttons is the throttle, up for more; below its dashed idle mark it brakes on the ground. Slide it left or right, toward its arrows, for the rudder, which also steers on the ground. Arcade holds the climb and bank you leave it in. Mouse aim flies toward where you drag instead, the stick the throttle and rudder. At full power in the F-16, tap AB to toggle afterburner. Tap Use twice to leave a moving vehicle or bail out. In either jet, that fires the ejection seat.</dd>
               </dl>
               <p class="credits"><a href="%BASE_URL%ASSET_CREDITS.md" target="_blank" rel="noreferrer">Map data and credits</a></p>
             </section>
@@ -384,6 +384,7 @@
         <button type="button" id="bigmap-close">Close</button>
       </div>
       <aside id="hud" hidden aria-label="Driving instruments">
+        <div id="g-shade" hidden aria-hidden="true"></div>
         <div id="speedlines" aria-hidden="true"></div>
         <div class="instrument mode">
           <small id="view"></small><strong id="mode"></strong>
@@ -412,7 +413,7 @@
           ><small id="location"></small>
         </div>
         <div class="instrument weapon" id="weapon" hidden><small>Weapon</small><strong id="ammo"></strong></div>
-        <div class="instrument telemetry"><strong id="speed"></strong><span id="details"></span
+        <div class="instrument telemetry"><div class="speed-line"><strong id="speed"></strong><b id="g-load" hidden></b><b id="ab-light" hidden></b></div><span id="details"></span
           ><div id="power-gauge" class="power-gauge" role="meter" aria-label="Throttle" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" hidden
             ><small class="label">Throttle</small><div class="bar" aria-hidden="true"><i></i></div><b class="reading">IDLE</b></div
           ><svg id="wind-dial" class="wind-dial" viewBox="-50 -50 100 100" role="img" aria-label="Wind dial"

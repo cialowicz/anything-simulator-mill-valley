@@ -4,6 +4,8 @@
 
 The parachute you open in free fall ([spec 27](27-cargo-plane.md#jumping)) is a ram-air canopy: a rectangular wing you fly. It has a flight model of its own instead of gliding at a set speed. You turn by banking, push forward to dive and speed up, and pull back to slow down and flare for a soft landing. Cargo crates keep their round chutes ([spec 42](42-jobs.md#cargo-drops)).
 
+After a [jet ejection](72-flight-effects.md#ejection-sequence), the canopy starts opening automatically at seat separation. At low speed this takes 0.6 s. At high speed a drogue first slows the occupied seat, with earlier separation near the ground. Other bailouts still require a fresh **E** or **Space** in free fall. The steering and landing rules are the same in both cases.
+
 The flight model lives in `src/gameplay/canopy.ts`; the simulation moves you with it.
 
 ## Controls

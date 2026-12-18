@@ -6,6 +6,8 @@ import { ankleHeight } from '../gameplay/bike-rider';
 import { jointPivot } from '../gameplay/ik';
 import { closePersonModel } from '../world/models/people';
 import { CloseGroup, closeEnough } from './close-models';
+import { tremor } from '../gameplay/flight-effects';
+import { Burner } from './flight-effects';
 import { FlightSurfaces } from './flight-surfaces';
 import { closeCessna } from '../world/models/close-vehicle';
 import { closeRoadWheel, shapeStyles } from '../world/models/vehicles';
@@ -701,6 +703,9 @@ export class PlayerVehicleActor {
   private rich = false;
   private readonly detailSize: number;
   private surfaces?: FlightSurfaces;
+  private buffetTime = 0;
+  private burner?: Burner;
+  private closedCockpit?: Mesh;
   private rotorTurns = 0;
   private readonly gait = new TeamGait();
   private flash = 0;
@@ -995,9 +1000,24 @@ export class PlayerVehicleActor {
     }
     if (p instanceof Plane) {
       const spec = this.entry.spec;
-      if (spec.kind === 'plane' && (spec.flaps || spec.style === 'gyro') && !p.crashed && (p.driven || this.entry.autopilot)) {
+      if (p.burner && p.spec.exhausts) this.burner ??= new Burner(this.app, this.root, p.spec.exhausts[0]);
+      this.burner?.update(p.burner, this.buffetTime);
+      if (p.canopyGone !== !!this.closedCockpit) {
+        this.surfaces?.release();
+        this.surfaces = undefined;
+        const body = (this.root.findByName('Body') as Entity).render!.meshInstances[0];
+        if (p.canopyGone) {
+          this.closedCockpit = body.mesh!;
+          body.mesh = cached(this.app, p.spec.style + ':open', () => planeModel(p.spec, undefined, false, new MeshData()).body);
+        } else {
+          body.mesh = this.closedCockpit!;
+          this.closedCockpit = undefined;
+        }
+      }
+      if (spec.kind === 'plane' && (spec.flaps || spec.style === 'gyro') && !p.crashed && !p.canopyGone && (p.driven || this.entry.autopilot)) {
         this.surfaces ??= new FlightSurfaces(this.root.findByName('Body') as Entity, spec, this.rich);
-        this.surfaces.pose(p.controls);
+        this.buffetTime += dt;
+        this.surfaces.pose(p.controls, 2 * p.buffet * tremor(this.buffetTime));
       } else if (this.surfaces) {
         this.surfaces.release();
         this.surfaces = undefined;
@@ -1981,6 +2001,13 @@ export class WalkerActor {
     this.showTrolley(this.zipline && !t && visible ? { ...this.zipline, x: w.x, y: w.y + ziplineRules.hang, z: w.z } : null);
     if (!t || !visible) this.person.releaseGrip(0);
     if (!visible) return;
+    if (w.fall?.seat && !w.fall.opened) {
+      const j = pose.joints;
+      j.leftThigh = j.rightThigh = [75,0,0];
+      j.leftShin = j.rightShin = [-70,0,0];
+      j.leftUpperArm = j.rightUpperArm = [15,0,0];
+      j.leftForearm = j.rightForearm = [65,0,0];
+    }
     this.person.apply(pose);
     if (t) {
       if (t.doll) this.person.doll(t.doll);
@@ -2041,6 +2068,11 @@ export class WalkerActor {
     const f = w.fall;
     if (this.canopy) this.canopy.root.enabled = Boolean(f?.opened);
     if (f && !f.opened) {
+      if (f.seat) {
+        const q = toQuat(f.seat.orientation);
+        this.person.tumble(q.transformVector(new Vec3(0,0.9,0)).add(new Vec3(w.x,w.y,w.z)), q);
+        return;
+      }
       // Free fall: spread out, belly down, facing where you're headed.
       const q = new Quat().setFromEulerAngles(0, (w.yaw * 180) / Math.PI, 0).mul(new Quat().setFromEulerAngles(-80, 0, 0));
       this.person.tumble(new Vec3(w.x, w.y + 0.9, w.z), q);

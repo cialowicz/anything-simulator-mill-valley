@@ -211,7 +211,7 @@ describe('steering on the ground', () => {
     ['plane', 0.3, 6],
     // About 6.5 kN to get the long-wheelbase trainer rolling on grass.
     ['jet', 0.35, 5.4],
-    ['f16', 0.15, 5.5],
+    ['f16', 0.20, 5.5],
   ] as const)('%s turns a quarter round from a stop on grass as briskly as before the castor', (key, throttle, seconds) => {
     const world = flatWorld({ surface: 'grass' });
     const plane = new Plane(specs[key] as PlaneSpec);
@@ -1148,7 +1148,7 @@ describe('braking with S', () => {
         plane.body.velocity = new V3(0, 0, -4);
         let tilt = 0;
         for (let t = 0; t < 2; t += dt) {
-          plane.controls = { ...plane.controls, throttle: 0.15, steer: -1, brake: brakeSide ? 1 : 0, brakeSide };
+          plane.controls = { ...plane.controls, throttle: spec.style === 'f16' ? 0.20 : 0.15, steer: -1, brake: brakeSide ? 1 : 0, brakeSide };
           plane.step(dt, world);
           tilt = Math.max(tilt, Math.abs(plane.body.right.y));
         }
@@ -1326,6 +1326,7 @@ describe('the F-16', () => {
   it('passes 300 m/s in level flight at full throttle, and holds its height doing it', () => {
     const { plane, world } = cruising(specs.f16, 150);
     plane.engine = 1;
+    plane.afterburner = true;
     let low = Infinity,
       high = -Infinity;
     fly(plane, world, 40, direction(0, 0), 1, () => {
@@ -1343,6 +1344,7 @@ describe('the F-16', () => {
     for (const spec of [specs.f16, specs.jet]) {
       const { plane, world } = cruising(spec, 150, 300);
       plane.engine = 1;
+      plane.afterburner = spec.style === 'f16';
       fly(plane, world, 60, direction(0, 0), 1);
       const v = plane.airspeed;
       const lift = (spec.mass * 9.81) / (plane.dynamicPressure(v) * spec.wingArea);

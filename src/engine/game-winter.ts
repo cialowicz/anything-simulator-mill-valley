@@ -563,7 +563,7 @@ export function installWinter(setting: WinterSetting) {
         const aboard = !!sleigh && game.mode === sleigh.id;
         if (farewell.dropOff(dt, { aboard, airborne: game.plane?.airborne === true, speed: sleigh?.physics.speed ?? 0 })) {
           // Out you get: once you're down, the sleigh is his.
-          if (aboard) game.interact();
+          if (aboard) game.interact(true);
           if (!sleigh || game.mode !== sleigh.id) {
             const b = sleigh?.physics.body;
             const home = santa.home();

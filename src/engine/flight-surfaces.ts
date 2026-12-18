@@ -55,9 +55,11 @@ export class FlightSurfaces {
     instance.skinInstance.bones = [body, ...this.hinges.map(h => h.joint)];
   }
 
-  pose(input: PlaneControls) {
+  pose(input: PlaneControls, shake = 0) {
     for (const h of this.hinges) {
-      const angle = deflection(h.panel, input);
+      const limit = h.panel.kind === 'elevator' ? 24 : h.panel.kind === 'stabilator' ? 25 : 0;
+      const target = deflection(h.panel, input);
+      const angle = limit ? Math.max(-limit, Math.min(limit, target + shake)) : target;
       if (angle === h.angle) continue;
       h.joint.setLocalRotation(rotation.setFromAxisAngle(h.axis, angle));
       h.angle = angle;

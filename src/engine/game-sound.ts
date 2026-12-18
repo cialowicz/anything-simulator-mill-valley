@@ -147,6 +147,7 @@ export function installListening(setting: ListeningSetting) {
     wasStopping = false;
   /** Arrivals against a zip line's brake block heard so far. */
   let zipArrivals = game.zipArrivals.count;
+  let lastSeatLaunch: Simulation['ejection'];
   /** The message showing last frame: a new radio call plays its chatter (specs/10-sound.md#the-radio). */
   let lastNotice = '';
   /** The seat you were in last frame: getting in or out sounds its doors and engine. */
@@ -373,13 +374,15 @@ export function installListening(setting: ListeningSetting) {
     let jet: { at: Heard; burn: number; d: number } | null = null;
     for (const m of remotes.markers()) {
       const pose = remotes.poseOf(m.id);
-      if (pose?.k !== 'foot') continue;
-      const burn = pose.fl ? (pose.fl === 2 ? 1 : 0.5) : (pose.jp?.[0] ?? 0);
+      if (pose?.k !== 'foot' && pose?.k !== 'ride') continue;
+      const burn = pose.k === 'ride' ? (pose.ab ?? 0) : pose.fl ? (pose.fl === 2 ? 1 : 0.5) : (pose.jp?.[0] ?? 0);
       if (burn <= 0.02) continue;
       const d = Math.hypot(pose.x - eye.x, pose.y - eye.y, pose.z - eye.z);
       if (!jet || d < jet.d) jet = { at: { x: pose.x, y: pose.y + 1.2, z: pose.z, v: motion.velocity(`jet ${m.id}`, pose, game.time) }, burn, d };
     }
     audio.thrusterAt(jet?.at ?? null, jet?.burn ?? 0);
+    if (game.ejection && game.ejection !== lastSeatLaunch) audio.thump(18);
+    lastSeatLaunch = game.ejection;
     state.fire = fire;
     // Winter (specs/48-seasons.md#sound): skis and skates gliding, tires in snow, the plow's blade,
     // and the crowds murmuring round the trees; the carolers' handbells by Mill Valley's.
@@ -483,7 +486,7 @@ export function installListening(setting: ListeningSetting) {
     } else if (c && game.plane) {
       const plane = game.plane;
       // The hang glider's variometer hears how fast it climbs (specs/43-flight-challenges.md).
-      Object.assign(state, { mode: 'plane', speed: plane.airspeed, throttle: plane.engine, plane: c.spec.style, vario: plane.airborne ? plane.body.velocity.y : 0 });
+      Object.assign(state, { mode: 'plane', speed: plane.airspeed, throttle: plane.engine, burner: plane.burner, buffet: plane.buffet, plane: c.spec.style, vario: plane.airborne ? plane.body.velocity.y : 0 });
       // Just sat down: silent while the starter cranks, coming in as the engine catches.
       if (crankedAt !== null) state.starting = engineUp(game.time - crankedAt);
     } else if (back) {
@@ -507,7 +510,7 @@ export function installListening(setting: ListeningSetting) {
       const w = game.walker;
       state.speed = w.swimming || w.airborne ? 0 : w.speed;
       state.fall = w.tumble ? w.tumble.velocity.length() : Math.max(0, -w.vy);
-      state.jetpack = game.jetpack?.worn ? game.jetpack.pack.thrust / jetpackRules.full : 0;
+      state.jetpack = game.ejection && game.ejection.age < 0.4 ? 1 : game.jetpack?.worn ? game.jetpack.pack.thrust / jetpackRules.full : 0;
       // Steelsuit's burners, by how hard he works, and lit with a whump taking off and boosting.
       const flight = w.flight;
       state.armor = flight ? { speed: flight.velocity.length(), climb: flight.velocity.y, boost: flight.boost } : undefined;

@@ -1,3 +1,4 @@
+import { buffetLevel, edgeShade } from '../gameplay/flight-effects';
 import type { PlaneSpec } from '../gameplay/vehicles';
 import { gearRules } from '../gameplay/gear';
 import { flapGain, flapRules } from '../gameplay/flaps';
@@ -255,6 +256,44 @@ export class Plane extends Vehicle {
   controls: PlaneControls = { throttle: 0, pitch: 0, roll: 0, yaw: 0, steer: 0, brake: 0 };
   /** Actual engine output 0–1. */
   engine = 0;
+  canopyGone = false;
+  afterburner = false;
+  burner = 0;
+  normalG = 1;
+  buffet = 0;
+  shade = 0;
+  forwardFlow = false;
+
+  get flightEffects() {
+    return !this.spec.feet && !this.spec.gyro && !this.spec.rotor;
+  }
+
+  get thrustShare() {
+    return this.engine * (this.spec.style === 'f16' ? 0.75 + 0.25 * this.burner : 1);
+  }
+
+  clearBurner() {
+    this.afterburner = false;
+    this.burner = 0;
+  }
+
+  private clearLoad() {
+    this.normalG = 1;
+    this.buffet = this.shade = 0;
+    this.forwardFlow = false;
+  }
+
+  private senseLoad(dt: number, force: V3, alpha: number, forward: number) {
+    if (!this.airborne || !this.flightEffects) return;
+    const g = force.dot(this.body.up) / (this.spec.mass * gravity);
+    this.normalG += (g - this.normalG) * -Math.expm1(-dt / 0.1);
+    const target = edgeShade(this.normalG);
+    this.shade = approach(this.shade, target, dt * 0.6 / (target > this.shade ? 0.35 : 0.5));
+    this.forwardFlow = forward > 1;
+    const jet = this.spec.style === 'iskra' || this.spec.style === 'f16';
+    const level = this.forwardFlow ? buffetLevel(alpha / this.stallAngle, this.normalG / loadLimit(this.spec), this.engine, jet) : 0;
+    this.buffet = approach(this.buffet, level, dt / (level > this.buffet ? 0.08 : 0.3));
+  }
   airborne = false;
   landed = false;
   crashed = false;
@@ -733,7 +772,12 @@ export class Plane extends Vehicle {
       body.applyForce(new V3(along.x, 0, along.z).normalize().scale(spec.mass * 3.5 * controls.throttle));
     }
     // Thrust along the nose.
-    const thrust = this.engine * this.availableThrust(forwardSpeed);
+    if (spec.style === 'f16') {
+      if (controls.throttle < 1) this.afterburner = false;
+      const lit = this.afterburner && this.engine >= 1;
+      this.burner = approach(this.burner, lit ? 1 : 0, dt / (lit ? 0.4 : 0.2));
+    }
+    const thrust = this.thrustShare * this.availableThrust(forwardSpeed);
     body.applyForce(body.forward.scale(thrust));
     const q = this.dynamicPressure(speed);
     let alpha = 0,
@@ -747,12 +791,15 @@ export class Plane extends Vehicle {
       // Past the critical angle a wing's drag jumps as it stalls; a rotor's grows steadily instead.
       const past = alpha > this.stallAngle ? (spec.gyro ? 0.8 * (alpha - this.stallAngle) : 0.15) : 0;
       const drag = this.parasiticDrag() + spec.induced * lift * lift + past;
-      body.applyForce(
-        liftDir
-          .scale(q * spec.wingArea * lift)
-          .addScaled(flow, -q * spec.wingArea * drag)
-          .addScaled(body.right, -q * spec.wingArea * 0.6 * beta),
-      );
+      const aerodynamic = liftDir
+        .scale(q * spec.wingArea * lift)
+        .addScaled(flow, -q * spec.wingArea * drag)
+        .addScaled(body.right, -q * spec.wingArea * 0.6 * beta);
+      body.applyForce(aerodynamic);
+      // Thrust along the nose contributes no normal force.
+      this.senseLoad(dt, aerodynamic, alpha, forwardSpeed);
+    } else if (this.airborne) {
+      this.senseLoad(dt, new V3(), 0, 0);
     }
     const magic = this.magicShare(speed);
     if (magic > 0) body.applyForce(body.up.scale(magic * spec.mass * gravity));
@@ -939,6 +986,7 @@ export class Plane extends Vehicle {
       if (this.afloat && b.velocity.length() > floatRules.tooFast * this.stallSpeed) return this.crash('Hit the water too fast');
       if (this.afloat && Math.asin(clamp(b.forward.y, -1, 1)) < -floatRules.noseDown) return this.crash('Dug the floats in');
       this.airborne = false;
+      this.clearLoad();
       this.landed = true;
       this.looseTime = 0;
     }
@@ -956,6 +1004,8 @@ export class Plane extends Vehicle {
     this.crashReason = reason;
     this.airborne = false;
     this.engine = 0;
+    this.clearBurner();
+    this.clearLoad();
     // The crash itself takes most of its speed and spin; what's left carries the wreck on.
     this.body.velocity = this.body.velocity.scale(wreckRules.keep);
     this.body.angular = this.body.angular.scale(wreckRules.keep);
@@ -971,6 +1021,7 @@ export class Plane extends Vehicle {
   }
 
   resetState() {
+    this.canopyGone = false;
     this.crashed = false;
     this.crashReason = '';
     this.airborne = false;
@@ -980,6 +1031,8 @@ export class Plane extends Vehicle {
     this.stallHold = 0;
     this.afloat = false;
     this.engine = 0;
+    this.clearBurner();
+    this.clearLoad();
     this.controls = { throttle: 0, pitch: 0, roll: 0, yaw: 0, steer: 0, brake: 0 };
     this.lowerGear();
     this.flapsJammed = false;
