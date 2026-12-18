@@ -440,6 +440,7 @@ test('Blackout, from the ranger post to the Apache', async ({ page, browserName 
   await expect(page.locator('#objective')).toContainText('radio');
   // With nothing left to lure, E gets you out again.
   await page.keyboard.press('e');
+  if (await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.game.confirmingExit)) await page.keyboard.press('e');
   await advanceTime(page, 500);
   expect(await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.game.mode)).toBe('foot');
   await hush(page);

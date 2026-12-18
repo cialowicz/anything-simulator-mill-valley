@@ -305,12 +305,13 @@ test("Captain Hollis's wildfire on a clear day: the wildland engine's cannon kno
   let good = -0.1;
   /** Turns the cannon toward the nearest patch, and sweeps it up and down from the last good pitch until the stream cools it. */
   const knockDown = async () => {
-    await page.evaluate(() => {
+    const target = await page.evaluate(() => {
       const { game, activities } = (window as unknown as { simulator: Sim }).simulator;
       const b = game.car!.body;
       const near = activities.wildfire!.burning.sort((p, q) => Math.hypot(p.x - b.position.x, p.z - b.position.z) - Math.hypot(q.x - b.position.x, q.z - b.position.z))[0];
       const d = b.orientation.unrotate(new (b.position.constructor as new (x: number, y: number, z: number) => typeof b.position)(near.x - b.position.x, 0, near.z - b.position.z));
       game.lookYaw = Math.atan2(-d.x, -d.z);
+      return near.id;
     });
     // The handbrake on, so the engine doesn't roll down the slope while it sprays.
     await page.keyboard.down('Space');
@@ -321,7 +322,12 @@ test("Captain Hollis's wildfire on a clear day: the wildland engine's cannon kno
       await page.mouse.down();
       await advanceTime(page, 1500);
       await page.mouse.up();
-      if (!(await burning()) || (await heat()) < before - 20) {
+      // A patch with less than 20 heat can go out without a large drop in total heat.
+      const out = await page.evaluate(
+        (id) => !(window as unknown as { simulator: Sim }).simulator.activities.wildfire?.burning.some((p) => p.id === id),
+        target,
+      );
+      if (out || (await heat()) < before - 20) {
         good = pitch;
         await page.keyboard.up('Space');
         return true;

@@ -100,9 +100,10 @@ test('the BMX ticks its freewheel coasting and rings its bell, and the Cessna st
   await page.keyboard.press('h');
   await expect.poll(async () => (await sound(page)).horn).toBe(true);
   await expect.poll(async () => (await sound(page)).lastSample).toBe('bell');
-  await driveFor(page, ['Space'], 1500);
+  await driveFor(page, ['Space'], 2500);
   await page.keyboard.press('e');
   await advanceTime(page, 300);
+  expect(await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.game.mode)).toBe('foot');
   await board(page, 'plane');
   // Sitting down on the apron cranks the engine into life; it runs once it catches.
   await advanceTime(page, 300);

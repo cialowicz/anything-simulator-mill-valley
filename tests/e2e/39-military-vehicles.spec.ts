@@ -112,7 +112,7 @@ test('board an F-16 in its shelter: its weapons show, and the Vulcan buzzes whil
   expect(await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.audio.state.vulcan)).toBe(0);
   await drawNow(page);
   await page.screenshot({ path: test.info().outputPath('f16.png') });
-  // Its jet plays alone over a rumble; at full throttle the afterburner lights its rocket roar under it
+  // Its jet plays alone over a rumble; a fresh press of W at full throttle lights the afterburner
   // (specs/10-sound.md#your-vehicle).
   const heard = () => page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.audio.state);
   const idle = await heard();
@@ -124,7 +124,8 @@ test('board an F-16 in its shelter: its weapons show, and the Vulcan buzzes whil
     p.engine = 1;
     p.controls = { ...p.controls, throttle: 1 };
   });
-  await advanceTime(page, 100);
+  await page.keyboard.press('w');
+  await advanceTime(page, 560);
   const full = await heard();
   expect(full.planeLoops).toEqual(['jet']);
   expect(full.burners.roar).toBeGreaterThan(0.5);

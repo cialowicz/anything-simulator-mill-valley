@@ -63,6 +63,7 @@ test('drive into the garage, climb into the lobby, walk to the elevator and driv
 
   // Out, to the stair's foot, up into the lobby and over to the elevator.
   await page.keyboard.press('e');
+  if (await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.game.confirmingExit)) await page.keyboard.press('e');
   await advanceTime(page, 1200);
   expect((await onSite(page)).mode).toBe('foot');
   await page.evaluate(() => {

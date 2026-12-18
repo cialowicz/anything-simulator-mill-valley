@@ -79,7 +79,8 @@ test('bail out of the Maluch at speed, recover, then take a car from traffic', a
   await expect(page.locator('#prompt')).toHaveText("Hey, that's my car!");
   const taken = await state(page);
   expect(taken.mode).toMatch(/^taken-/);
-  await driveFor(page, ['w'], 1500);
+  // The model and grade vary with the driver selected above.
+  await driveFor(page, ['w'], 2500);
   expect((await state(page)).speed).toBeGreaterThan(3);
 });
 
