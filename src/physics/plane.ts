@@ -184,6 +184,18 @@ export const loadLimits: Record<PlaneSpec['style'], number> = {
   apache: 3.5,
 };
 export const loadLimit = (spec: PlaneSpec) => loadLimits[spec.style];
+
+// Fraction of the load limit where the elevator response changes, its strength
+// at the limit, and how much of a full Arcade pull commands load (spec 05).
+const lightPull = { onset: 0.85, strength: 0.5, arcade: 0.5, easeClimb: true };
+export const pullResponse: Partial<Record<PlaneSpec['style'], typeof lightPull>> = {
+  iskra: { onset: 0.7, strength: 1, arcade: 1, easeClimb: false },
+  f16: { onset: 0.7, strength: 0.85, arcade: 1, easeClimb: false },
+  cessna: lightPull,
+  cub: lightPull,
+  beaver: lightPull,
+};
+
 /**
  * Pushed, the airframe carries this share of its g limit the other way: about -3.6 g for the
  * F-16 and -1.5 g for the Cessna (specs/05-flight.md#g-limit).
@@ -841,10 +853,14 @@ export class Plane extends Vehicle {
       // And pushed, never more than its share of that the other way.
       const least = ((-negativeLoadShare * loadLimit(spec) - magic) * spec.mass * gravity) / (q * spec.wingArea * this.liftShare);
       target = Math.max(target, this.angleFor(least));
-      // Above 70% of the Iskra's limit, stiffen the elevator response and ease
+      // Near the load limit, stiffen the elevator response and ease
       // off pitch-rate damping. Otherwise it fights the turn and the jet loses
       // speed before reaching the commanded load. Keep angle-of-attack damping.
-      if (spec.style === 'iskra') pullShare = clamp((this.liftCoefficient(target) / most - 0.7) / 0.3, 0, 1);
+      const response = pullResponse[spec.style];
+      if (response) {
+        const fraction = this.liftCoefficient(target) / most;
+        pullShare = response.strength * clamp((fraction - response.onset) / (1 - response.onset), 0, 1);
+      }
     }
     let pitchAccel =
       authority * pitchRules.stiffness * (1 + 0.4 * pullShare) * (target - alpha) -

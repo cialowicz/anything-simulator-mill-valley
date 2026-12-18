@@ -189,41 +189,78 @@ describe('the arcade law', () => {
     return Math.atan2(local.x, -local.z);
   };
 
-  it.each(['pro', 'arcade'] as const)('the Iskra reaches 6.5 g at speed but stays lift-limited when slow in %s', (mode) => {
+  function peakPull(spec: PlaneSpec, speed: number, mode: 'pro' | 'arcade', stick = 1) {
     const world = flatWorld();
-    const input = pilot(keysOf('ArrowDown'));
-    for (const speed of [90, 150, 190]) {
-      const plane = new Plane(specs.jet);
-      plane.place(world, 0, 0, 0);
-      plane.body.wake();
-      plane.body.position = new V3(0, 800, 0);
-      plane.body.velocity = new V3(0, 0, -speed);
-      plane.body.orientation = Quat.fromYawPitchRoll(0, plane.angleFor(plane.spec.mass * 9.81 / (plane.dynamicPressure(speed) * plane.spec.wingArea)));
-      plane.airborne = true;
+    const plane = new Plane(spec);
+    plane.place(world, 0, 0, 0);
+    plane.body.wake();
+    plane.body.position = new V3(0, 800, 0);
+    plane.body.velocity = new V3(0, 0, -speed);
+    const alpha = plane.angleFor((spec.mass * 9.81) / (plane.dynamicPressure(speed) * spec.wingArea));
+    plane.body.orientation = Quat.fromYawPitchRoll(0, alpha);
+    const input = stick === 1 ? pilot(keysOf('ArrowDown')) : pilot(keysOf(), { yoke: { roll: 0, pitch: stick, trim: plane.pitchFor(alpha) } });
+    plane.airborne = true;
+    if (plane.spec.retract) {
       plane.gearDown = false;
       plane.gear = 0;
-      plane.engine = 1;
-      let hold = freshHold();
-      let peak = 0,
-        stalled = false,
-        maxPath = 0;
-      const seconds = mode === 'arcade' ? 6 : 2;
-      for (let i = 0; i < seconds * 120; i++) {
-        const out = mode === 'arcade' ? arcadeLaw(plane, input, hold, 1 / 120) : { controls: yokeLaw(input, false), hold };
-        hold = out.hold;
-        plane.controls = { ...out.controls, throttle: 1, brake: 0 };
-        plane.step(1 / 120, world);
-        maxPath = Math.max(maxPath, path(plane));
-        if (i < 2 * 120) peak = Math.max(peak, plane.normalG);
-        stalled ||= plane.stalled;
-      }
-      if (mode === 'arcade') {
-        expect(stalled).toBe(false);
-        expect(maxPath).toBeLessThan(arcadeRules.maxPath + deg);
-      }
-      if (speed === 90) expect(peak).toBeLessThan(4.5);
-      else expect.soft(Math.abs(peak - 6.5), `${speed} m/s reached ${peak} g`).toBeLessThan(0.1);
     }
+    plane.engine = 1;
+    let hold = freshHold();
+    let peak = 0,
+      stalled = false,
+      maxPath = 0;
+    const seconds = mode === 'arcade' ? 10 : 2;
+    for (let i = 0; i < seconds * 120; i++) {
+      const out = mode === 'arcade' ? arcadeLaw(plane, input, hold, 1 / 120) : { controls: yokeLaw(input, false), hold };
+      hold = out.hold;
+      plane.controls = { ...out.controls, throttle: 1, brake: 0 };
+      plane.step(1 / 120, world);
+      maxPath = Math.max(maxPath, path(plane));
+      if (i < 2 * 120) peak = Math.max(peak, plane.normalG);
+      stalled ||= plane.stalled;
+    }
+    if (mode === 'arcade') {
+      expect(stalled).toBe(false);
+      expect(maxPath).toBeLessThan(arcadeRules.maxPath + deg);
+    }
+    return peak;
+  }
+
+  it.each([
+    ['jet', 150, 6.5], ['jet', 190, 6.5],
+    ['f16', 225, 9], ['f16', 260, 9],
+  ] as const)('the %s reaches its limit on a full pull at %i m/s', (id, speed, limit) => {
+    for (const mode of ['pro', 'arcade'] as const) {
+      const peak = peakPull(specs[id], speed, mode);
+      expect(Math.abs(peak - limit), mode + ' peak ' + peak).toBeLessThan(0.1);
+    }
+  });
+
+  it.each([['jet', 90, 4.5], ['f16', 160, 7]] as const)('a slow pull in the %s stays lift-limited', (id, speed, ceiling) => {
+    for (const mode of ['pro', 'arcade'] as const) expect(peakPull(specs[id], speed, mode)).toBeLessThan(ceiling);
+  });
+
+  it.each([['plane', 56], ['cub', 45.5], ['beaver', 64]] as const)('the %s has a stronger full pull but stays gentler in Arcade', (id, speed) => {
+    const assisted = peakPull(specs[id], speed, 'arcade');
+    const direct = peakPull(specs[id], speed, 'pro');
+    expect(assisted).toBeGreaterThan(2.1);
+    expect(assisted).toBeLessThan(2.8);
+    expect(direct).toBeGreaterThan(3.3);
+    expect(direct).toBeLessThan(3.7);
+  });
+
+  it.each([
+    ['plane', 56, 1.67, 2.68],
+    ['cub', 45.5, 1.53, 2.47],
+    ['beaver', 64, 1.78, 2.70],
+  ] as const)('the %s retains its half-stick response', (id, speed, assisted, direct) => {
+    expect(peakPull(specs[id], speed, 'arcade', 0.5)).toBeCloseTo(assisted, 1);
+    expect(peakPull(specs[id], speed, 'pro', 0.5)).toBeCloseTo(direct, 1);
+  });
+
+  it.each(['tanker', 'spooky'] as const)('the %s keeps its existing full pull at 245 kt indicated', (id) => {
+    expect(peakPull(specs[id], 131, 'arcade')).toBeCloseTo(2.71, 1);
+    expect(peakPull(specs[id], 131, 'pro')).toBeCloseTo(2.79, 1);
   });
 
   it('holds level flight hands off', () => {
