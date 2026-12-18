@@ -62,6 +62,8 @@ All three wear the park's markings, our own: three slanting red claw marks along
 
 ## Dinosaurs
 
+The seven land species can also be [played in free roam](76-play-as-a-dinosaur.md). A player dinosaur is independent of these herds.
+
 A watching T. rex raises its neck and settles its gaze. On the run its neck loads twice per stride while the head turns back to steady the gaze. The jaw opens with the hunting snarl every four seconds and the running roar every seven seconds, using the same elapsed state time as the calls. The bite event still takes precedence. A stalking raptor keeps its muzzle forward. At launch its tail base moves first, with the tip following 80 ms later.
 
 They're the park's own, the same ones in the same paddocks every time. They move only while someone is within 600 m of the island. Alone they're this device's; on the home network, the server's, for everyone.

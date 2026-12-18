@@ -1,3 +1,4 @@
+import type { DinoAction } from '../gameplay/play-dino';
 // This device's side of the shared town: the server's snapshots written into the game's own
 // NPC systems (so everything that draws, collides with and shoots at them works as before),
 // hits this device deals predicted at once and told to the server, and the server's word on
@@ -61,7 +62,44 @@ export class SharedTown implements Npcs, SharedTownLink {
   /** The server's one-off events heard so far, each played once. */
   private readonly events = new EventLog();
 
+  dinoAction(a: DinoAction) {
+    this.send({ k: 'dino', ...a });
+  }
+
+  private lastDino = 0;
+  private fallen = new Set<number>();
+  private mirrorDinos(data: TownSnapshot['dino']) {
+    const town = this.sim.dinoTown;
+    town.food = data?.food.map((f) => ({ ...f })) ?? [];
+    for (const e of data?.effects ?? [])
+      if (e.id > this.lastDino) {
+        town.effects.push(e);
+        this.lastDino = e.id;
+      }
+    const f = this.sim.furniture;
+    if (!f || (!this.fallen.size && !data?.fallen.length)) return;
+    const next = new Set<number>();
+    for (const [id, dx, dz, angle] of data?.fallen ?? []) {
+      const p = f.poles[id];
+      if (!p) continue;
+      next.add(id);
+      if (p.state === 'up') {
+        Object.assign(p, { state: angle >= Math.PI / 2 ? 'down' : 'falling', fallX: dx, fallZ: dz, angle, downFor: 0 });
+        f.changed.add(p);
+      }
+      p.downFor = p.state === 'down' ? 0 : p.downFor;
+    }
+    for (const id of this.fallen)
+      if (!next.has(id)) {
+        const p = f.poles[id];
+        Object.assign(p, { state: 'up', angle: 0 });
+        f.changed.add(p);
+      }
+    this.fallen = next;
+  }
+
   private mirror(s: TownSnapshot, dt: number) {
+    if (s.dino || this.fallen.size || this.sim.dinoTown.food.length) this.mirrorDinos(s.dino);
     const frame = { dt, time: this.time, clock: s.t, boom: (b: Boom) => void this.explosions.push(b) };
     for (const k of this.kinds) k.mirror((s[k.name] ?? []) as Parameters<SharedKind['mirror']>[0], frame);
     // Airplanes keep their order, so they're matched by it.
@@ -78,6 +116,8 @@ export class SharedTown implements Npcs, SharedTownLink {
 
   /** Leaving the shared town: the mirrored things go, and the device's own town takes over. */
   clear() {
+    this.mirrorDinos(undefined);
+    this.lastDino = 0;
     for (const k of this.kinds) k.clear();
   }
 

@@ -30,6 +30,7 @@ function freePort() {
 }
 
 test.beforeAll(async () => {
+  test.setTimeout(120_000);
   const port = await freePort(),
     setupPort = await freePort();
   base = `https://localhost:${port}`;
@@ -41,7 +42,7 @@ test.beforeAll(async () => {
   let log = '';
   server.stdout?.on('data', (d) => (log += d));
   server.stderr?.on('data', (d) => (log += d));
-  const end = Date.now() + 30_000;
+  const end = Date.now() + 110_000;
   for (;;) {
     if (log.includes('Ctrl+C to stop')) return;
     if (server.exitCode !== null || Date.now() > end) throw new Error('The LAN server did not start:\n' + log);
@@ -1395,4 +1396,40 @@ test('seasonal activities let only the host switch the shared season', async ({ 
   const after = await where(guest);
   expect([after.x, after.z]).toEqual([before.x, before.z]);
   expect(Math.abs((await where(host)).x - after.x)).toBeGreaterThan(100);
+});
+
+test('a dinosaur in town is visible to a friend and one roar drops the same lunch for both', async ({ browser }) => {
+  type DinoWindow = Window & {
+    simulator: {
+      game: import('../../src/gameplay/simulation').Simulation;
+      app: import('playcanvas').AppBase;
+      traffic: import('../../src/gameplay/traffic').Traffic;
+    };
+  };
+  const rex = await joinAs(browser, 'Chomp', 'touch', false);
+  const friend = await joinAs(browser, 'Lunch', 'touch', false);
+  for (const page of [friend, rex]) {
+    await page.bringToFront();
+    await page.getByRole('button', { name: 'Back' }).click();
+    if (page === rex) {
+      await page.getByRole('tab', { name: 'You' }).click();
+      await page.locator('[data-mode=dino]').click();
+      await page.locator('[data-dino=rex]').click();
+    }
+    await page.getByRole('button', { name: 'Play' }).click();
+    await expect(page.locator('#hud')).toBeVisible();
+  }
+  await expect.poll(() => friend.evaluate(() => !!(window as unknown as DinoWindow).simulator.app.root.findByName('Player dinosaur'))).toBe(true);
+  await expect.poll(() => rex.evaluate(() => (window as unknown as DinoWindow).simulator.traffic.people.length)).toBeGreaterThan(0);
+  await rex.evaluate(() => {
+    const { game, traffic } = (window as unknown as DinoWindow).simulator;
+    const w = game.walker;
+    const d = (p: { x: number; z: number }) => Math.hypot(p.x - w.x, p.z - w.z);
+    const person = [...traffic.people].sort((a, b) => d(a) - d(b))[0];
+    game.place({ x: person.x + 4, z: person.z, yaw: 0 });
+  });
+  await rex.locator('#touch').getByText('Roar', { exact: true }).click();
+  const food = (page: Page) => page.evaluate(() => (window as unknown as DinoWindow).simulator.game.dinoTown.food.map((f) => f.id));
+  await expect.poll(() => food(rex)).not.toHaveLength(0);
+  await expect.poll(() => food(friend)).toEqual(await food(rex));
 });

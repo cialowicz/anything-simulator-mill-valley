@@ -1,3 +1,4 @@
+import { dinoRules } from '../gameplay/dinosaurs';
 import { type Entity, Quat, Vec3 } from 'playcanvas';
 import type { Simulation } from '../gameplay/simulation';
 import type { MillValley } from '../world/map';
@@ -144,6 +145,19 @@ export class CameraRig {
     const w = sim.walker;
     const scoped = !sim.current && ((sim.armory.current === 'rifle' && sim.armory.aiming) || sim.binoculars > 0);
     cam.camera!.nearClip = !intro && (sim.firstPerson || scoped) ? nearClip.firstPerson : nearClip.thirdPerson;
+    if (sim.dino && sim.mode === 'foot') {
+      const { height, length } = dinoRules.species[sim.dino];
+      const yaw = w.yaw + (intro ? 2.32 : 0.16 + sim.lookYaw);
+      const focus = new Vec3(w.x, w.y + Math.max(0.7, height * 0.54), w.z);
+      const range = Math.max(3.4, length * (intro || sim.dino === 'brachio' ? 1.15 : 0.95) + 2);
+      const angle = intro ? 0.15 : Math.max(0.04, 0.32 - sim.lookPitch * 0.65);
+      const desired = new Vec3(w.x + Math.sin(yaw) * range * Math.cos(angle), focus.y + range * Math.sin(angle), w.z + Math.cos(yaw) * range * Math.cos(angle));
+      this.footReach = easeReach(footPrior, clearReach(this.world, focus, desired), dt);
+      cam.setPosition(new Vec3().lerp(focus, desired, this.footReach));
+      cam.lookAt(focus);
+      this.pivot = focus;
+      return;
+    }
     if (intro) {
       // An establishing shot of your car at the curb, or of you, starting somewhere else.
       const maluch = sim.entry(sim.layout.yours);

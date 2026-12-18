@@ -10,6 +10,8 @@
 
 ## Completed
 
+- [Play as a dinosaur](specs/76-play-as-a-dinosaur.md) — Pick one of seven dinosaurs in **You → Play as**. Roar, chomp dropped sandwiches, stomp and try each species’ [special move](docs/how-to-play.md#play-as-a-dinosaur).
+
 - [Formula driver gear](specs/75-formula-driver-gear.md) — Match helmets and racing suits to all six liveries, mix pieces, and change them mid-race. The [character creator](specs/16-character.md#creator-navigation) groups controls into five categories and You has a Human / Superhero switch.
 
 - [Exhaust heat shimmer](specs/74-exhaust-heat-shimmer.md) — On Medium, High and Ultra, watch the scenery ripple behind the F-16, Iskra, Apache, MD500 and all four C-130 engines. The effect grows stronger in afterburner.

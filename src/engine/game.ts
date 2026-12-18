@@ -1,3 +1,4 @@
+import { PlayerDino, DinoSnacks } from './player-dino';
 import { outsideGear, racingGear } from '../gameplay/formula-gear';
 import { dressDriver } from './formula-actors';
 import { installFormula } from './game-formula';
@@ -15,7 +16,7 @@ import { AirfieldLights } from './airfield-lights';
 import { parkedCars } from '../gameplay/parked';
 import { JailRenderer, OfficerRenderer } from './police-actors';
 import { Wanted, jailCell, roadsFrom } from '../gameplay/wanted';
-import { streetlightSpots } from '../world/street';
+import { roadPoles } from '../world/street';
 import {
   AppBase,
   Quat,
@@ -199,6 +200,18 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     layout.places.push({ name: vehicleLabRules.place, place: vehicleLab.place });
   }
   const game = new Simulation(world, layout);
+  const tables = parks.pieces.filter((p) => p.kind === 'picnicTable');
+  game.tableTop = (x, z) => {
+    for (const t of tables) {
+      const dx = x - t.x,
+        dz = z - t.z;
+      if (Math.abs(dx) > 1.4 || Math.abs(dz) > 1.4) continue;
+      const c = Math.cos(t.yaw),
+        s = Math.sin(t.yaw);
+      if (Math.abs(dx * c - dz * s) <= 0.95 && Math.abs(dx * s + dz * c) <= 0.86) return world.terrain.heightAt(t.x, t.z) + 0.8;
+    }
+    return undefined;
+  };
   game.drivingAids = settings.drivingAids;
   // Your car, as the browser remembers it, waits at the start.
   const savedCar = loadCar(storage);
@@ -226,11 +239,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   const garageList = garageSpots(world);
   const furniture = new Furniture(
     [
-      ...streetlightSpots(world).map((l) => ({ kind: 'streetlight' as const, ...l })),
-      ...control.approaches.map((a) => {
-        const p = control.post(a);
-        return { kind: a.kind === 'stop' ? ('stopSign' as const) : ('signal' as const), x: p.x, z: p.z, yaw: Math.atan2(p.dx, p.dz) };
-      }),
+      ...roadPoles(world, control),
       ...shops.map((s) => ({ kind: s.kind === 'barber' ? ('barberPole' as const) : ('clothesRack' as const), x: s.x, z: s.z, yaw: s.yaw })),
       ...garageList.map((g) => ({ kind: 'garageSign' as const, x: g.sign.x, z: g.sign.z, yaw: g.yaw })),
       ...(vehicleLab?.cones ?? []).map((c) => ({ kind: 'cone' as const, ...c })),
@@ -473,6 +482,8 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   const nearShadows = () => (sun.light!.castShadows ? sun.light!.shadowDistance + 50 : Infinity);
   animals.shadowReach = nearShadows;
   // Each herd drawn by its own renderer: the park's and Bald Hill's.
+  const playerDino = new PlayerDino(app);
+  const snacks = new DinoSnacks(app);
   const dinoActors = [town.dinos, town.baldHill].flatMap((herd) => (herd ? [new DinoRenderer(app, herd, (x, z) => world.terrain.heightAt(x, z))] : []));
   const lighthouseLight = lighthouse ? new LighthouseLight(app, lighthouse) : null;
   const airfieldLights = new AirfieldLights(app, world);
@@ -520,10 +531,11 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   const walker = new WalkerActor(app, world, hero.look);
   // Playing as a superhero, picked in the menu (specs/37-superheroes.md).
   game.hero = hero.look.suit ?? null;
+  if (hero.dino && game.changeDino(hero.dino)) hero = { ...hero, dino: undefined };
   /** Goggles come with your clothes, which a superhero's suit replaces. */
-  const goggled = () => hero.look.nvg === 'goggles' && !hero.look.suit && outsideGear(hero.look).helmet === undefined;
+  const goggled = () => !hero.dino && hero.look.nvg === 'goggles' && !hero.look.suit && outsideGear(hero.look).helmet === undefined;
   game.wearGoggles(goggled());
-  game.wearSnowshoes(hero.look.boots === 'snowshoes' && !hero.look.suit && outsideGear(hero.look).suit === undefined);
+  game.wearSnowshoes(!hero.dino && hero.look.boots === 'snowshoes' && !hero.look.suit && outsideGear(hero.look).suit === undefined);
   // The story: missions from the town's people, pickups and discoveries, saved as you go.
   const story = new Story(storyMap(world, layout, game.garages, monsters.options.safe), { storage, monsters });
   story.heroName = hero.name;
@@ -878,6 +890,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     const name = activities.runningName();
     return firstRunning([formula.running(),name ? { name, end: () => activities.quit(game, `Ended ${name}`) } : null, rescues.running(), park?.running(), winter.running(), autumn.running(), dipsea.day.running(game)]);
   };
+  game.dinoBusy = () => !!running();
   /** Ends it, saying so. */
   const endRunning = (r: Running) => {
     r.end();
@@ -1300,6 +1313,9 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     else walker.update(dt, game.walker, creator.open || (game.mode === 'foot' && ((!game.firstPerson && !game.lift && !game.binoculars) || tumbling || !played)), weapons.hold(), weapons.punch(), weapons.slash());
     // Inside a hut, or bitten in half, there's nobody to draw.
     if (!creator.open && (game.shelter?.kind === 'hut' || (game.halved && game.knockedOut > 0))) walker.person.visible = false;
+    if (game.dino && !creator.open) walker.person.visible = false;
+    playerDino.draw(game.walker, creator.open ? undefined : game.dinoFrame, game.time, richScale > 0);
+    snacks.update(game.paused ? 0 : dt, game.dinoTown, playerDino, game.walker, audio, rig.shake);
     walker.detail(richScale, viewer);
     // An emote plays while you stand there, hands free.
     const w0 = game.walker;

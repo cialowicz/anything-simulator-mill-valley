@@ -14,6 +14,7 @@ A player's guide to the game: getting around, the missions, the jobs, the monste
 - [Boats](#boats)
 - [Mesozoic Mountain](#mesozoic-mountain)
 - [Weapons](#weapons)
+- [Play as a dinosaur](#play-as-a-dinosaur)
 - [Superheroes](#superheroes)
 - [Monsters](#monsters)
 - [The story: The Night Things](#the-story-the-night-things)
@@ -319,9 +320,35 @@ Ammo never runs out, but magazines do. Every hit is a cartoon knockout with no g
 
 Cars can carry weapons too. See [Garages](#garages).
 
+## Play as a dinosaur
+
+Pick **You → Play as → Dinosaur** and choose a species. Try Lytton Square first.
+Press **R** to roar. Watch where people drop their sandwiches as they scatter.
+Walk toward one until you see **Chomp**, then **left click**. Plant eaters can
+also munch on bushes. **Right click** to stomp. A big enough stomp can knock
+down stop signs and streetlights.
+
+Move with **WASD**, turn with the mouse and hold **Shift** to sprint. On touch,
+drag to look around, push the stick all the way forward to sprint and tap the
+buttons for each move. **Space** does something different for each dinosaur.
+
+| Dinosaur | Space |
+| --- | --- |
+| T. rex | Take a short hop and land with a boom. |
+| Raptor | Sprint and leap over a car or onto its roof. |
+| Compy | Spring onto a picnic table. |
+| Parasaurolophus | Run forward and jump over low obstacles. |
+| Triceratops | Charge straight ahead, horns down. |
+| Stegosaurus | Swing your spiked tail at what's behind you. |
+| Brachiosaurus | Rear up and crash down with the biggest stomp of all. |
+
+There’s no score or time limit. Play alone or with friends in LAN free roam.
+Your choice is saved. To drive or start a mission, choose **Human** or a
+**Superhero** from the same menu.
+
 ## Superheroes
 
-In the menu's **You** tab, **Play as** picks **Human** (yourself, the default) or **Superhero**. Pick Superhero, then one of six heroes. The game remembers your choice, and you can change it any time from the pause menu. Heroes don't carry guns. Each starts with his first power ready; **1**, **2**… pick his powers, **Q** puts them away, and with nothing picked a click throws a hero's punch. Every hero is tougher, faster and jumps higher than a regular person, and lands safely from his own jumps.
+Pick **You → Play as → Superhero**, then one of six heroes. The game remembers your choice, and you can change it any time from the pause menu. Heroes don't carry guns. Each starts with his first power ready; **1**, **2**… pick his powers, **Q** puts them away, and with nothing picked a click throws a hero's punch. Every hero is tougher, faster and jumps higher than a regular person, and lands safely from his own jumps.
 
 | Hero | Powers |
 | --- | --- |
@@ -648,7 +675,7 @@ Look for a snowflake on winter activities. You can pick **Stories → Santa's re
 
 Run `npm run lan` on the computer, and the game is served over your home Wi-Fi. Open the setup page it prints on each iPad or phone once to trust it.
 
-- **Changing characters** works while paused. Tap **You** between **Locations** and **Settings** to change your character or pick a superhero. If the buttons need more room, **Resume** and **Join game** appear at the bottom of the menu.
+- **Changing characters** works while paused. Tap **You** between **Locations** and **Settings** to change your character, pick a superhero or play as a dinosaur. If the buttons need more room, **Resume** and **Join game** appear at the bottom of the menu.
 - **Touch controls** work like Minecraft on the iPad. A stick at the bottom left moves you, dragging anywhere else looks around, and the buttons at the bottom right change with what you're doing. **☰** opens the options (map, journal, chat, sound, pause) and **⋯** the actions (view, reset, horn, siren, ramp, photo, weapons).
 ![The game on an iPad, with a move stick at the bottom left and Jump, Punch and Use buttons at the bottom right](screenshots/ipad-touch-controls.jpg)
 
@@ -681,6 +708,7 @@ Run `npm run lan` on the computer, and the game is served over your home Wi-Fi. 
 | Helicopter | **W/S** raise and lower the collective, which holds its setting. The mouse is the cyclic: forward to fly forward, back to slow, sideways to slide. **A/D** turn it, and holding **Space** hovers. On Mouse aim, look down to fly forward and up to slow, the mouse turns it and **A/D** sidestep. |
 | Boats | **W** ahead, **S** astern, **A/D** steer. In the sailboat, **W/S** haul the sail in and let it out, and **Space** runs the outboard. **R** turns a capsized boat upright, or starts a challenge again. |
 | Armed vehicles | In a Humvee, tank, Apache or the fire engine, the gun follows your look: click to fire. In the F-16, click fires the Vulcan. **Q** fires the Apache's rockets or the F-16's Sidewinder. |
+| [Dinosaurs](#play-as-a-dinosaur) | **R** roar, **left click** chomp, **right click** stomp, **Space** species move, **Shift** sprint. |
 | Superheroes | **1**, **2**, **3** pick the hero's powers and click uses them; with none picked, click punches. Webshot swings when you look up and hold, Steelsuit flies on a second **Space** in the air, Brooding Benevolent Billionaire glides on **Space** in the air, and Mr. Hangreen leaps when you hold **Space**. **F** calls the Nightcar or the Webcar. |
 | Anywhere | **V** first or third person, **Tab** big map, **J** journal, **P** take a photo, **X** quit an activity or job, **Delete** (Backspace) reset, **M** mute, **N** night vision goggles (if you're wearing them), **Enter** or **T** chat with friends, **Esc** pause. |
 

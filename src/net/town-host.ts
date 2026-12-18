@@ -1,3 +1,6 @@
+import { DinoTown } from '../gameplay/play-dino';
+import { Furniture } from '../gameplay/furniture';
+import { roadPoles } from '../world/street';
 // The shared town on the server: the townspeople, traffic, wildlife, monsters and police,
 // stepped for everyone in the lobby from their poses, with a snapshot of the NPCs near each
 // player and the events their devices send applied for all. Loaded by `npm run lan` through
@@ -69,6 +72,8 @@ export const townHostRules = {
 };
 
 interface Seat {
+  dinoSince?: number;
+  lastDino?: number;
   pose: NetPose;
   time: number;
   effects: TownEffect[];
@@ -100,6 +105,10 @@ export class TownHost {
   /** The town clock's season, for when night falls. */
   season: Season = 'summer';
   private readonly forest: Forest;
+  private readonly dinoTown = new DinoTown();
+  private poles?: Furniture;
+  private readonly fallen = new Set<number>();
+  private readonly dinoTimes = new Map<number,number>();
   /** The ski and autumn MTB runs, traced once per season, and which glades are cut. */
   private skiRuns: { x: number; z: number }[][] | null = null;
   private mtbRuns: { x: number; z: number }[][] | null = null;
@@ -223,7 +232,7 @@ export class TownHost {
   pose(id: string, pose: NetPose, time: number) {
     const seat = this.seats.get(id);
     if (seat) Object.assign(seat, { pose, time });
-    else this.seats.set(id, { pose, time, effects: [] });
+    else this.seats.set(id, { pose, time, effects: [], dinoSince: this.dinoTown.effects.at(-1)?.id ?? 0 });
   }
 
   leave(id: string) {
@@ -361,6 +370,13 @@ export class TownHost {
     }
     if (!town.players.length) return;
     this.time += dt;
+    this.dinoTown.step(dt);
+    for (const [id, t] of this.dinoTimes) if (this.time - t > 0.6) this.dinoTimes.delete(id);
+    if (this.poles && this.fallen.size) {
+      this.poles.step(dt, (x, z) => town.players.every((p) => Math.hypot(x - p.x, z - p.z) > 60));
+      for (const id of this.fallen) if (this.poles.poles[id].state === 'up') this.fallen.delete(id);
+      this.poles.changed.clear();
+    }
     // The woods thinned down the runs in winter (ski) and autumn (downhill MTB), so client and server agree.
     const gladeMode = this.season === 'winter' ? 'winter' : this.season === 'autumn' ? 'autumn' : 'none';
     if (gladeMode !== this.gladesMode) {
@@ -473,6 +489,16 @@ export class TownHost {
       t: r3(s.traffic.time),
       planes: (s.traffic.air?.planes ?? []).map((p) => ({ x: r2(p.x), y: r2(p.y), z: r2(p.z), h: r3(p.yaw), pi: r3(p.pitch), bk: r3(p.bank), pr: r2(p.propeller), ...(p.state === 'down' ? { st: 1 as const } : p.state === 'gone' ? { st: 2 as const } : {}) })),
     };
+    const effects = this.dinoTown.effects.filter((e) => e.id > (seat.dinoSince ?? 0) && this.dinoTimes.has(e.id) && Math.hypot(e.x - x, e.z - z) < 420);
+    if (effects.length || this.fallen.size || this.dinoTown.food.length)
+      out.dino = {
+        food: this.dinoTown.food.map((f) => ({ ...f })),
+        effects,
+        fallen: [...this.fallen].map((id) => {
+          const p = this.poles!.poles[id];
+          return [id, p.fallX, p.fallZ, p.angle];
+        }),
+      };
     for (const k of this.kinds) out[k.name] = k.pack((a) => Math.hypot(a.x - x, a.z - z) <= k.range);
     const ev = this.events.recent(this.now).filter((e) => e.x === undefined || e.z === undefined || Math.hypot(e.x - x, e.z - z) <= townNetRules.ranges.cars);
     if (ev.length) out.ev = ev;
@@ -517,6 +543,18 @@ export class TownHost {
         // A player's tank drove over it.
         const car = s.traffic.cars.find((c) => c.id === e.id);
         if (car && close(car)) s.traffic.crushCar(car);
+        return;
+      }
+      case 'dino': {
+        const p = seat.pose;
+        if (p.k !== 'foot' || p.dino?.species !== e.species || !close(e, 5) || Math.abs(e.y - p.y) > 3 || this.time - (seat.lastDino ?? -Infinity) < 0.06) return;
+        seat.lastDino = this.time;
+        this.poles ??= new Furniture(roadPoles(this.world, s.control));
+        const effect = this.dinoTown.act(e, s.traffic.people, this.world, this.forest, this.poles);
+        this.dinoTimes.set(effect.id, this.time);
+        for (const pole of this.poles.changed) this.fallen.add(pole.id);
+        this.poles.changed.clear();
+        this.poles.events.length = 0;
         return;
       }
       case 'alarm':

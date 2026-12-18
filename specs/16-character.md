@@ -75,7 +75,7 @@ Gear and Costume. Open on Body. Switching categories preserves edits and
 keeps Done and Surprise me available. On a phone in portrait orientation,
 dock the panel below the preview and let the rows scroll independently. A new costume starts on First.
 Shop filters and the Suit Station keep their existing scope. In You, show
-Human and Superhero as a single segmented Play as control like Season.
-Selecting Superhero reveals the hero list. Choosing Human restores the
+Human, Superhero and [Dinosaur](76-play-as-a-dinosaur.md) as a single segmented Play as control like Season.
+Selecting Superhero reveals the hero list. Dinosaur reveals the species list. Choosing Human restores the
 ordinary character. See [Formula driver gear](75-formula-driver-gear.md)
 for the separate helmet and racing suit picker.

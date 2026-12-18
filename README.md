@@ -12,12 +12,13 @@ It's free, with nothing to install. Play on a computer with a keyboard and mouse
 
 **[Player's guide →](docs/how-to-play.md)** · [Quick start](#quick-start) · [Developing](docs/development.md) · [Roadmap](ROADMAP.md) · [Specs](specs/)
 
-### Five things to try first
+### Six things to try first
 
 | Do this | How to get there |
 | --- | --- |
 | **Steal a car.** Any car. | Walk up to it and press **E**. |
 | **Be a superhero.** | Menu → **You** → **Play as** Superhero, then pick one of six. |
+| **[Be a dinosaur.](docs/how-to-play.md#play-as-a-dinosaur)** | Menu → **You → Play as → Dinosaur**. Pick one of seven and roar with **R**. |
 | **Meet a T. rex.** | Menu → **Locations** → **Mesozoic Mountain Landing**, and take a tour car through the gate. |
 | **Bomb a wildfire.** | Menu → **Activities** → **Air attack**, on a clear, dry day. |
 | **Ski down Mt. Tam.** | Set the **Season** beside **Play** to ❄ Winter, then menu → **Activities**. |

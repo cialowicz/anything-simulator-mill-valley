@@ -1,3 +1,6 @@
+import { DinoControls, DinoTown, type PlayDino, type DinoMove, type DinoAction, type DinoFrame } from './play-dino';
+import { dinoRules } from './dinosaurs';
+import { dinoModel, gaitAdvance } from './dino-motion';
 // Game rules: walking, entering and leaving vehicles (at any speed in a car), carjacking,
 // driving and flying controls, health, tumbles, the time trial, landings, resets and pause.
 // Physics lives in src/physics; this file decides what the player's keys and mouse do and
@@ -539,6 +542,8 @@ export type TrafficBox = KinematicBox & {
 
 /** NPC systems the simulation steps and collides with. */
 export interface Npcs {
+  readonly people?: Parameters<DinoTown['act']>[1];
+  dinoAction?(action: DinoAction): void;
   step(dt: number, town: Town): void;
   /** Obstacles near (x, z) that player vehicles and the walker collide with. */
   obstacles(x: number, z: number, radius: number): TrafficBox[];
@@ -746,7 +751,16 @@ export class Simulation {
   /** Whether that was out on Bald Hill, far from the park: you come to at Phoenix Landing. */
   private bitOnBaldHill = false;
   /** In a deathmatch or capture the flag: no offenses, and knockouts come back at a spawn. */
-  inMatch = false;
+  private competing = false;
+  get inMatch() { return this.competing; }
+  set inMatch(value: boolean) {
+    this.competing = value;
+    if (this.selectedDino) {
+      this.dinoControls.reset();
+      this.armory.select(null);
+      this.firstPerson = false;
+    }
+  }
   /** Where to come back after a knockout, if not downtown. */
   respawn?: () => { x: number; z: number; yaw: number } | null;
   /** In co-op: staying down for a friend, and helping friends up (src/gameplay/help-up.ts). */
@@ -1606,7 +1620,7 @@ export class Simulation {
     this.nightVision = !this.nightVision;
   }
   toggleView() {
-    if (this.paused) return;
+    if (this.dino || this.paused) return;
     this.firstPerson = !this.firstPerson;
     this.center();
   }
@@ -1705,8 +1719,11 @@ export class Simulation {
       dy /= this.binoculars;
     }
     // On a zip line you hang along the cable, so the mouse turns only the view (specs/55-muir-woods.md#riding).
-    if (this.mode === 'foot' && !this.walker.tumble && !this.walker.zip) this.walker.yaw -= dx * lookSpeed;
-    else this.lookYaw -= dx * lookSpeed;
+    if (this.mode === 'foot' && !this.walker.tumble && !this.walker.zip) {
+      if (this.dino) {
+        if (this.dinoControls.move !== 'charge') this.lookYaw = clamp(this.lookYaw - dx * lookSpeed, -Math.PI, Math.PI);
+      } else this.walker.yaw -= dx * lookSpeed;
+    } else this.lookYaw -= dx * lookSpeed;
     // From a gunner's chase view, only as far as the view goes (specs/39-military-vehicles.md).
     const c = this.current;
     const [low, high] = c && c.spec.kind !== 'plane' && c.spec.turret && this.mode === c.id && !this.firstPerson ? gunnerPitch : [-1.05, 1.05];
@@ -1727,6 +1744,7 @@ export class Simulation {
    * (specs/08-player-and-carjacking.md#what-e-does): null if nothing.
    */
   eAction(): EAction | null {
+    if (this.dino) return null;
     if (this.mode !== 'foot') return null;
     const w = this.walker;
     // On a rescue's arc, Mr. Hangreen has no parachute and a flyer takes over with Space.
@@ -1805,6 +1823,7 @@ export class Simulation {
   }
 
   interact(scripted = false) {
+    if (this.dino) return this.message('Choose Human or Superhero in You → Play as first');
     if (this.paused || this.wanted?.jailed || (this.ejection && !this.ejection.separation)) return;
     if (this.mode === 'passenger') {
       // Riding along through Mesozoic Mountain: a flare out of the window, if there's one to throw.
@@ -3285,6 +3304,7 @@ export class Simulation {
 
   /** A weapon key: a weapon, or for a hero the power on that key. */
   selectWeapon(id: WeaponId | null) {
+    if (this.dino) return;
     if (id && this.horses?.struggle) return this.message('Hang on with both hands!', 1.5);
     if (id && this.footRace) return this.message('Not in a race!', 1.5);
     if (this.tool) return;
@@ -4327,6 +4347,7 @@ export class Simulation {
    * `keepHeld`. The one way the game moves you about.
    */
   placeWalker(at: { x: number; z: number; y?: number; yaw?: number }, state: Partial<Walker> = {}, keepHeld = false) {
+    this.dinoControls.cancel();
     const y = at.y ?? this.world.ground(at.x, at.z, 1e4).y;
     Object.assign(this.walker, walkerAtRest(), { x: at.x, y, z: at.z }, at.yaw === undefined ? {} : { yaw: at.yaw }, state);
     this.diving = false;
@@ -5788,7 +5809,8 @@ export class Simulation {
       } else this.park(physics);
       this.mode = 'foot';
     }
-    this.placeWalker({ x: p.x, z: p.z, yaw: p.yaw });
+    const space = this.dino && this.dinoSpace(this.dino, { ...p, y: this.world.ground(p.x, p.z, 1e4).y });
+    this.placeWalker({ x: p.x, z: p.z, yaw: p.yaw, ...space });
     this.center();
   }
 
@@ -6531,7 +6553,9 @@ export class Simulation {
     if (this.mode !== 'foot' && this.mode !== 'passenger') this.lastDrove = this.mode;
     this.time += dt;
     if (this.pendingExit && !this.confirmingExit) this.pendingExit = null;
-    this.glancing = keys.has('Mouse2') && this.glanceFree;
+    if (!this.shared && this.dinoTown.food.length) this.dinoTown.step(dt);
+    if (this.dino && this.helpless) this.dinoControls.cancel();
+    this.glancing = !this.dino && keys.has('Mouse2') && this.glanceFree;
     if (!this.glancing) this.glanceYaw = this.glancePitch = 0;
     this.packHome();
     this.gearHome();
@@ -6647,7 +6671,7 @@ export class Simulation {
     else if (this.walker.fall) this.skydive(dt, keys);
     else this.walk(dt, keys);
     this.breathe(dt);
-    const onFoot = this.mode === 'foot' && !this.helpless && !this.horses?.riding && !this.walker.hold;
+    const onFoot = !this.dino && this.mode === 'foot' && !this.helpless && !this.horses?.riding && !this.walker.hold;
     const rider = this.rider;
     this.toolOn = false;
     if ((onFoot && !this.helpUp?.helping && this.shelter?.kind !== 'hut') || (rider && this.armory.current)) this.useWeapon(dt, keys);
@@ -7616,6 +7640,167 @@ export class Simulation {
     return true;
   }
 
+  // Free roam as one of the park's land species (spec 76).
+  private selectedDino: PlayDino | null = null;
+  get dino() {
+    return this.inMatch || this.mode !== 'foot' ? null : this.selectedDino;
+  }
+  readonly dinoControls = new DinoControls();
+  readonly dinoTown = new DinoTown();
+  dinoBusy?: () => boolean;
+  tableTop?: (x: number, z: number) => number | undefined;
+
+  changeDino(species: PlayDino | null): string {
+    if (species === this.selectedDino && !this.inMatch) return '';
+    const w = this.walker;
+    if (species) {
+      if (this.inMatch || this.dinoBusy?.() || this.footRace || this.tool) return 'Finish the activity or match first.';
+      if (
+        this.mode !== 'foot' ||
+        this.horses?.riding ||
+        this.jetpack?.worn ||
+        this.gear ||
+        this.shelter ||
+        this.lift ||
+        w.deck ||
+        w.zip ||
+        w.ladder ||
+        this.wanted?.jailed
+      )
+        return 'Get back on foot in free roam first.';
+      if (this.helpless || w.swimming || w.airborne || w.flight || w.fall || w.swing || w.hold || w.launch) return 'Stand on dry ground first.';
+      const at = this.dinoSpace(species, w);
+      if (!at) return 'Find more open ground.';
+      this.hero = null;
+      this.armory.select(null);
+      this.binoculars = 0;
+      this.firstPerson = false;
+      this.center();
+      this.placeWalker(at);
+    }
+    this.lookYaw = 0;
+    this.dinoControls.reset();
+    this.selectedDino = species;
+    return '';
+  }
+
+  private dinoSpace(species: PlayDino, at: { x: number; z: number; y: number }) {
+    const { radius, height } = dinoRules.species[species];
+    const b = this.layout.bounds;
+    for (let r = 0; r <= 20; r += 0.5) {
+      const n = Math.max(1, Math.ceil((2 * Math.PI * r) / 0.75));
+      for (let i = 0; i < n; i++) {
+        const x = at.x + r * Math.sin((2 * Math.PI * i) / n),
+          z = at.z + r * Math.cos((2 * Math.PI * i) / n);
+        if (x < b.minX || x > b.maxX || z < b.minZ || z > b.maxZ) continue;
+        const y = this.onFoot.ground(x, z, at.y + 0.5).y;
+        if (y < this.surfaceAt(x, z) - 1.25 || Math.abs(y - at.y) > 2 + r * 0.5 || this.world.solid(x, z, radius, y + 0.15, y + height)) continue;
+        if (this.movingCircles(x, z).some((c) => c.y1 > y + 0.15 && c.y0 < y + height && Math.hypot(x - c.x, z - c.z) < radius + c.radius)) continue;
+        return { x, y, z };
+      }
+    }
+    return null;
+  }
+
+  get dinoFrame(): DinoFrame | undefined {
+    if (!this.dino || this.mode !== 'foot') return;
+    const { move, since, distance } = this.dinoControls;
+    return { species: this.dino, move, since, distance, speed: this.walker.speed };
+  }
+
+  get dinoBite() {
+    if (!this.dino || this.walker.airborne || this.dinoControls.move) return null;
+    const { x, y, z, yaw } = this.walker;
+    return this.dinoTown.bite({ x, y, z, yaw, species: this.dino }, this.world, this.bushes);
+  }
+
+  private walkDino(dt: number, keys: ReadonlySet<string>, species: PlayDino) {
+    const w = this.walker,
+      controls = this.dinoControls;
+    const { walk, run, radius, height, turn } = dinoRules.species[species];
+    const turning = clamp(this.lookYaw, -turn * dt, turn * dt);
+    w.yaw += turning;
+    this.lookYaw -= turning;
+    const impact = (move: DinoMove) => {
+      const { x, y, z, yaw } = w;
+      const a = { x, y, z, yaw, species, move };
+      if (this.npcs?.dinoAction) this.npcs.dinoAction(a);
+      else this.dinoTown.act(a, this.npcs?.people ?? [], this.world, this.bushes, this.furniture);
+    };
+    controls.input(dt, keys, species, !w.airborne, impact, (h) => {
+      if (species === 'parasaur' && !keys.has('KeyW')) return this.message('Run forward to jump');
+      w.vy = Math.sqrt(2 * gravity * h);
+      w.airborne = true;
+    });
+    const charging = controls.move === 'charge';
+    if (charging) this.lookYaw = 0;
+    const f = charging ? 1 : axis(keys, 'KeyW', 'KeyS'),
+      side = charging ? 0 : axis(keys, 'KeyD', 'KeyA');
+    const pace = (charging ? 15 : keys.has('ShiftLeft') || keys.has('ShiftRight') ? run : walk) / Math.max(1, Math.hypot(f, side));
+    const s = Math.sin(w.yaw),
+      c = Math.cos(w.yaw);
+    const b = this.layout.bounds;
+    let x = clamp(w.x + (side * c - f * s) * pace * dt, b.minX, b.maxX);
+    let z = clamp(w.z + (-side * s - f * c) * pace * dt, b.minZ, b.maxZ);
+    const y = w.y + w.vy * dt - (gravity * dt * dt) / 2;
+    // Resolve sides below the top. A jumper coming down from above gets a
+    // floor instead, including on a parked car or picnic table.
+    let support = -Infinity;
+    for (let pass = 0; pass < 3; pass++) {
+      support = -Infinity;
+      const table = this.tableTop?.(x, z);
+      if (table !== undefined && w.y >= table - 0.05) support = table;
+      const hit = this.world.solid(x, z, radius, w.y + 0.1, w.y + height);
+      if (hit) {
+        x += hit.nx * hit.depth;
+        z += hit.nz * hit.depth;
+        if (charging) controls.cancel();
+      }
+      for (const k of this.movingCircles(x, z)) {
+        const dx = x - k.x,
+          dz = z - k.z,
+          d = Math.hypot(dx, dz);
+        if (d >= radius + k.radius || k.y0 > w.y + height) continue;
+        if (w.y >= k.y1 - 0.05) {
+          if (d < k.radius + radius * 0.4) support = Math.max(support, k.y1);
+        } else if (d > 1e-6) {
+          if (charging) controls.cancel();
+          x += (dx * (radius + k.radius - d)) / d;
+          z += (dz * (radius + k.radius - d)) / d;
+        }
+      }
+    }
+    let floor = Math.max(support, this.onFoot.ground(x, z, w.y + 0.1).y);
+    if (floor < this.surfaceAt(x, z) - 1.25 || floor > w.y + 0.6) {
+      x = w.x;
+      z = w.z;
+      floor = this.onFoot.ground(x, z, w.y + 0.1).y;
+      if (charging) controls.cancel();
+    }
+    const dx = x - w.x,
+      dz = z - w.z;
+    w.speed = Math.hypot(dx, dz) / dt;
+    w.forward = (-dx * s - dz * c) / dt;
+    w.side = (dx * c - dz * s) / dt;
+    w.x = x;
+    w.z = z;
+    const model = dinoModel(species);
+    if (!w.airborne) controls.distance = (controls.distance + gaitAdvance(model, w.speed, w.speed * dt)) % (8 * model.stride);
+    if (y <= floor || (!w.airborne && y - floor < 0.35)) {
+      w.y = floor;
+      w.vy = 0;
+      w.airborne = false;
+      if (controls.hopping) {
+        controls.hopping = false;
+        impact('stomp');
+      }
+    } else {
+      w.y = y;
+      w.vy -= gravity * dt;
+      w.airborne = true;
+    }
+  }
+
   private walk(dt: number, keys: ReadonlySet<string>) {
     const w = this.walker;
     if (w.tumble) return this.stepTumble(dt, keys);
@@ -7659,6 +7844,7 @@ export class Simulation {
       w.airborne = w.y > floor + 0.05;
       return;
     }
+    if (this.dino) return this.walkDino(dt, keys, this.dino);
     w.sneaking = false;
     // On horseback, the horse does the walking.
     if (this.horses?.riding) return this.horses.ride(dt, keys, this.rideEnv());

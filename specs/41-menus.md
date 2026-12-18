@@ -8,7 +8,7 @@ The start menu, the pause menu, and the screen you see while the game loads.
 
 - **The title** is **Anything Simulator**, with **Mill Valley, CA** under it, sized so that the intro, Play and the choices beside it all fit on a laptop's screen without scrolling. Where the menu does scroll (a long tab, a short screen), it scrolls by wheel, trackpad or touch without a scrollbar of its own, which would stand in the middle of the screen. Above it, the eyebrow says **Free roam**. The pause menu leaves the eyebrow, title and intro out ([the pause menu](#the-pause-menu)).
 - **The intro** pitches the whole map: driving, flying, sailing and swimming the real Mill Valley and the Marin coast, from Mt. Tam to Bolinas and Sausalito, alone or with friends. When the mouse can't be captured it says so, and asks you to press Play or Resume again: then it shows in the pause menu too, under the strip (see [the prototype](01-browser-prototype.md)).
-- **Controls** is grouped by what you're doing: On foot, Superheroes, Driving, Flying, Helicopters, Boats, and Everywhere. Every key the game binds is listed: 1–5 (bat, pistol, shotgun, rifle, RPG), Q, R, B (binoculars, or the cargo ramp), C (dive, or center the yoke), E, F (a hero's car, a fighter's missile, the Apache's rockets), G (gear), H, J, L, M, P, T or Enter (chat), V, X, Z (emotes), K (the AC-130's gunner), Tab, Delete and Esc. The in-game key strip under the HUD stays as it is: it already follows what you're doing.
+- **Controls** is grouped by what you're doing: On foot, Dinosaurs, Superheroes, Driving, Flying, Helicopters, Boats, and Everywhere. Every key the game binds is listed: 1–5 (bat, pistol, shotgun, rifle, RPG), Q, R, B (binoculars, or the cargo ramp), C (dive, or center the yoke), E, F (a hero's car, a fighter's missile, the Apache's rockets), G (gear), H, J, L, M, P, T or Enter (chat), V, X, Z (emotes), K (the AC-130's gunner), Tab, Delete and Esc. The in-game key strip under the HUD stays as it is: it already follows what you're doing.
 
 ## Next to Play
 
@@ -32,7 +32,7 @@ On a phone held upright the menu takes the screen's width, less a margin each si
   - **Stories**: [the stories](#stories), each on its own card.
   - **Activities**: [what else there is to do](46-activities-tab.md), each with a button that takes you there, laid out like the places.
   - **Locations**: [the place picker](13-navigation.md#the-place-picker), with **Directions** under it. Before playing it picks where you start; paused, it jumps you there.
-  - **You**: **Character**, and playing as a Human or a Superhero (and which hero).
+  - **You**: **Character**, and playing as a Human, a Superhero or a [Dinosaur](76-play-as-a-dinosaur.md). Pick the hero or species here too.
 - **Settings** is a button at the end of the tabs' line, looking like one of them. It opens Settings where the tab's page goes, and lights; pressing a tab, or the gear again, brings back the tabs. Settings is one page that scrolls, in three parts under their headings:
   - **Settings**: traffic, blood and gore, the mouse, flying, volume and full screen ([settings](09-settings.md)); the season, time of day, weather and graphics stay beside Play.
   - **Your save** ([below](#your-save)).

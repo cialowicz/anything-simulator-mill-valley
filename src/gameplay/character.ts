@@ -1,3 +1,4 @@
+import { isPlayDino, type PlayDino } from './play-dino';
 // The player's character: a name and a look, chosen in the creator or at shops in town,
 // saved in local storage.
 import { heroLook, suitPaintNames, type PersonLook } from '../world/models';
@@ -34,8 +35,10 @@ export const palettes = {
 };
 
 export interface Hero {
+  dino?: PlayDino;
   name: string;
-  look: PersonLook & Required<Pick<PersonLook, 'beard' | 'glasses' | 'cap' | 'top' | 'bottom' | 'bag' | 'jacket' | 'camo' | 'boots' | 'belt' | 'helmet' | 'nvg' | 'costume' | 'candyBag'>>;
+  look: PersonLook &
+    Required<Pick<PersonLook, 'beard' | 'glasses' | 'cap' | 'top' | 'bottom' | 'bag' | 'jacket' | 'camo' | 'boots' | 'belt' | 'helmet' | 'nvg' | 'costume' | 'candyBag'>>;
   /**
    * Each hero's suit colors from the Suit Station (specs/56-suit-station.md#saving-and-multiplayer),
    * as `look.paint` carries them: 'red,navy,classic'. A hero left out is in Classic.
@@ -92,16 +95,18 @@ export function cleanName(v: unknown) {
 }
 
 export function sanitizeHero(raw: unknown): Hero {
-  const r = (raw && typeof raw === 'object' ? raw : {}) as { name?: unknown; look?: Record<string, unknown>; paints?: unknown };
+  const r = (raw && typeof raw === 'object' ? raw : {}) as { dino?: unknown; name?: unknown; look?: Record<string, unknown>; paints?: unknown };
   const l = r.look && typeof r.look === 'object' ? r.look : {};
   const d = defaultHero.look;
   const paints = cleanPaints(r.paints);
   // The hero you play wears his paints: from your own per-hero colors, or (a friend's look, which
   // carries only the one) from the look itself.
-  const suit = isHero(l.suit) ? l.suit : null;
+  const dino = isPlayDino(r.dino) ? r.dino : null;
+  const suit = !dino && isHero(l.suit) ? l.suit : null;
   const paint = suit ? ('paints' in r ? (paints?.[suit] ?? null) : cleanPaint(l.paint)) : null;
   return {
     name: cleanName(r.name),
+    ...(dino ? { dino } : {}),
     ...(paints ? { paints } : {}),
     look: {
       ...savedGear(l),

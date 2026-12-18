@@ -161,7 +161,7 @@ export class Furniture {
     }
   }
 
-  private knock(p: Pole, dx: number, dz: number, speed: number) {
+  knock(p: Pole, dx: number, dz: number, speed: number) {
     p.state = 'falling';
     p.fallX = dx;
     p.fallZ = dz;

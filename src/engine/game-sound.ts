@@ -1,3 +1,4 @@
+import { dinoModel } from '../gameplay/dino-motion';
 // What you hear each frame (specs/10-sound.md): getting in and out, the town's honks, cries and
 // calls, other players' steps and engines, the nearest traffic engine and aircraft, sirens and
 // fires, the echo, the ambience, winter's sounds, your own vehicle's engine or your footsteps,
@@ -544,10 +545,11 @@ export function installListening(setting: ListeningSetting) {
       // A tap per step; on skis or skates the glide plays instead (below).
       if (!ridden && !game.paused && !w.airborne && !w.tumble && !w.swimming && w.speed > 0.5 && !w.stance) {
         stepDistance += w.speed * dt;
-        const stride = w.speed > 5 ? 1.15 : 0.75;
+        const stride = game.dino ? dinoModel(game.dino).stride / 2 : w.speed > 5 ? 1.15 : 0.75;
         if (stepDistance >= stride) {
           stepDistance = 0;
-          audio.step(w.speed > 5, game.surface, null, game.snow, game.gear?.kind === 'snowshoes' || game.snowshoes, leavesUnderfoot(w.x, w.z));
+          if (game.dino === 'rex' || game.dino === 'brachio') audio.dino('step', w);
+          else audio.step(w.speed > 5, game.surface, null, game.snow, game.gear?.kind === 'snowshoes' || game.snowshoes, leavesUnderfoot(w.x, w.z));
         }
       }
       // Winter's cues (specs/48-seasons.md#sound): a hard carve's spray, a skate's push and stop.

@@ -252,6 +252,15 @@ export function installMenus(setting: MenusSetting) {
   const goToRow = async (row: ActivityRow, button: HTMLButtonElement) => {
     const { label, target } = action(row);
     if (!label || menu.inert || busy) return;
+    if (row.id === 'play-dino' || game.dino) {
+      document.getElementById('tab-you')!.click();
+      if (row.id === 'play-dino') {
+        const button = document.querySelector<HTMLButtonElement>('#play-as [data-mode=dino]')!;
+        button.click();
+        button.focus();
+      } else document.getElementById('form-status')!.textContent = 'Choose Human or Superhero before starting an activity.';
+      return;
+    }
     const no = game.travelBlocked();
     if (no !== null) return void (no && game.message(no));
     const to = row.start ? null : row.go(game.active);

@@ -1,3 +1,4 @@
+import { isPlayDino, validMove, type DinoFrame } from '../gameplay/play-dino.ts';
 // Where the other players are: the pose each device sends 15 times a second, the server's
 // check of it, blending between updates for smooth drawing, the server's clock, and each
 // player's color. Shared by the browser and the server: no runtime imports and only
@@ -48,6 +49,7 @@ export type NetWeapon = (typeof weapons)[number] | (typeof powers)[number];
 export type Quaternion = [number, number, number, number];
 
 export interface FootPose {
+  dino?: DinoFrame;
   k: 'foot';
   /** What they're up to, for their name tag. */
   st?: PlayerStatus;
@@ -270,6 +272,11 @@ function parseKind(v: unknown): NetPose | null {
   if (!within(o.x, -e, e) || !within(o.z, -e, e) || !within(o.y, -1000, 20_000) || !finite(o.yaw)) return null;
   const yaw = heading(o.yaw);
   if (o.k === 'foot') {
+    const d = o.dino as Record<string, unknown> | undefined;
+    const dino =
+      d && isPlayDino(d.species) && within(d.speed, 0, 100) && within(d.since, 0, 2) && within(d.distance, 0, 100) && (d.move === undefined || validMove(d.species, d.move))
+        ? { species: d.species, speed: d.speed, since: d.since, distance: d.distance, move: d.move }
+        : undefined;
     const tq = o.tq === null ? null : quaternion(o.tq);
     if (o.tq !== null && !tq) return null;
     if (!finite(o.fw) || !finite(o.sd) || !finite(o.vy)) return null;
@@ -287,6 +294,7 @@ function parseKind(v: unknown): NetPose | null {
         : undefined;
     return {
       k: 'foot',
+      ...(dino ? { dino } : {}),
       x: o.x,
       y: o.y,
       z: o.z,

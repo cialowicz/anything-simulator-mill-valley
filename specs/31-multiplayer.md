@@ -88,6 +88,8 @@ The lobby has a chat. A message is up to 200 characters, and longer text is cut.
 
 ## In the town together
 
+In free roam, [player dinosaurs](76-play-as-a-dinosaur.md) send their species, move, gait and animation time with the on-foot pose. The host resolves panic, sandwiches and toppled signs. New arrivals see current food and fallen signs without replaying past calls.
+
 Once you've joined the lobby, everyone else who has joined appears in your town, and you in theirs. This holds whether or not a game has started.
 
 ### What each device sends

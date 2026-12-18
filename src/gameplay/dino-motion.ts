@@ -320,6 +320,32 @@ export function dinoPose(model: DinoModel, m: DinoMotion, out: DinoPose = { heig
   const [n1, n2, h] = model.graze;
   const ease = (seconds: number) => smooth(Math.max(0, Math.min(1, since / seconds)));
   switch (m.state) {
+    case 'stomp':
+    case 'rear': {
+      const rear = m.state === 'rear';
+      const phase = Math.min(1, since / (rear ? 0.9 : 0.36));
+      const lift = Math.sin(Math.PI * phase ** 1.6);
+      pitch += (rear ? 24 : 4) * lift;
+      height += (rear ? 0.86 : 0.04) * lift;
+      set('neck1', (rear ? -16 : 9) * lift);
+      model.legs.forEach((leg, i) => {
+        if (i > (rear ? 1 : 0)) return;
+        set(leg.upper, 48 * lift);
+        set(leg.lower, -70 * lift);
+        planted[i] = !lift;
+      });
+      break;
+    }
+    case 'chomp': {
+      const down = Math.sin(Math.PI * Math.min(1, since / 0.82));
+      const long = model.species === 'brachio';
+      set('neck1', (long ? -63 : n1 - 9) * down);
+      set('neck2', (long ? -23 : n2) * down);
+      set('head', (long ? 45 : h - 8) * down);
+      set('jaw', -37 * Math.sin(Math.PI * Math.min(1, since / 0.38)));
+      pitch -= (long ? 8 : 6) * down;
+      break;
+    }
     case 'graze': {
       // Down to eat, with a little tearing at it; now and then up to look round.
       const down = smooth(Math.max(0, Math.min(1, 0.5 + 1.6 * Math.sin(t * 0.35))));

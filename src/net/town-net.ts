@@ -1,3 +1,4 @@
+import { isPlayDino, validMove, type DinoAction, type DinoTown } from '../gameplay/play-dino.ts';
 // The shared town on the wire: the snapshots the server sends each player of the NPCs near
 // them, blending between snapshots for smooth drawing, and the events a device sends about
 // what its player did to the town. Shared by the browser and the server: no runtime imports
@@ -166,6 +167,11 @@ export interface PlaneNet {
 export type DogNet = [number, number, number, number, number, number, number, number?];
 
 export interface TownSnapshot {
+  dino?: {
+    food: DinoTown['food'];
+    effects: DinoTown['effects'];
+    fallen: [number, number, number, number][];
+  };
   formula?: import('../gameplay/formula').Grid;
   /** The town's own clock, s: the traffic signals cycle by it. */
   t: number;
@@ -186,6 +192,7 @@ const listsOf = (s: TownSnapshot) => Object.keys(s).filter((k) => k !== 'planes'
 const listIn = (s: TownSnapshot, kind: string) => (s[kind] ?? []) as EntityNet[];
 
 export type TownEvent =
+  | ({ k: 'dino' } & DinoAction)
   | { k: 'formula'; do: 'join'; paint: number }
   | { k: 'formula'; do: 'start'; fill: boolean }
   | { k: 'formula'; do: 'quit' | 'reset' }
@@ -287,6 +294,15 @@ export function parseTownEvent(v: unknown): TownEvent | null {
       return id(o.id) ? { k: 'bump', id: o.id } : null;
     case 'crush':
       return id(o.id) ? { k: 'crush', id: o.id } : null;
+    case 'dino':
+      return isPlayDino(o.species) &&
+        validMove(o.species, o.move) &&
+        within(o.x, -extent, extent) &&
+        within(o.z, -extent, extent) &&
+        within(o.y, -extent, extent) &&
+        within(o.yaw, -extent, extent)
+        ? { k: 'dino', species: o.species, move: o.move, x: o.x, y: o.y, z: o.z, yaw: o.yaw }
+        : null;
     case 'alarm':
       return within(o.x, -extent, extent) && within(o.z, -extent, extent) && within(o.r, 0, 200) ? { k: 'alarm', x: o.x, z: o.z, r: o.r } : null;
     case 'menace':
@@ -402,6 +418,7 @@ export class TownFeed {
     const a = i > 0 ? this.list[i - 1] : b;
     const t = b.time > a.time ? Math.max(0, Math.min(1, (time - a.time) / (b.time - a.time))) : 1;
     const out = emptySnapshot();
+    if (b.s.dino) out.dino = b.s.dino;
     out.t = lerp(a.s.t, b.s.t, t);
     for (const kind of listsOf(b.s)) {
       const older = new Map(listIn(a.s, kind).map((e) => [e.i, e]));

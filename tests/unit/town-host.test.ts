@@ -488,3 +488,28 @@ it('releases a Formula lobby when the organizer stops sending poses but retains 
   }
   expect(h.snapshot('b')!.formula?.host).toBe('b');
 });
+
+it('shares a dinosaur roar and lunch with a late joiner without replaying the sound', () => {
+  const h = host();
+  const at = h.world.edges.find((e) => e.kind === Kind.Residential)!.points[0];
+  run(h, { a: foot(at.x, at.z, h.world.ground(at.x, at.z, 500).y) }, 8);
+  const p = h.systems.traffic.people.find((q) => !q.down && !q.panic)!;
+  const pose = foot(p.x, p.z, p.y);
+  pose.dino = { species: 'compy', speed: 0, distance: 0, since: 0 };
+  h.pose('a', pose, 0);
+  const roar = { k: 'dino', x: p.x, y: p.y, z: p.z, yaw: 0, move: 'roar', species: 'compy' } as const;
+  h.event('a', { ...roar, x: p.x + 50 });
+  expect(p.panic).toBe(0);
+  h.event('a', roar);
+  expect(p.panic).toBe(8);
+  const s = h.snapshot('a')!;
+  expect(s.dino?.effects).toHaveLength(1);
+  expect(s.dino!.food.length).toBeGreaterThan(0);
+  h.pose('b', pose, 0.1);
+  const other = h.snapshot('b')!;
+  expect(other.dino?.food).toEqual(s.dino?.food);
+  expect(other.dino?.effects).toHaveLength(0);
+  const feed = new TownFeed();
+  feed.add(0, other);
+  expect(feed.at(0.5)?.dino?.food).toEqual(s.dino?.food);
+});

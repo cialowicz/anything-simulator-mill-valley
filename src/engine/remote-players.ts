@@ -1,3 +1,5 @@
+import { PlayerDino } from './player-dino';
+import { dinoRules } from '../gameplay/dinosaurs';
 // Other players in the town: their characters walking (or tumbling, swimming, under a
 // parachute), their vehicles, name tags over their heads, and markers for the map. Drawn
 // from the lobby client's pose tracks, a little in the past so motion is smooth. Also builds
@@ -102,6 +104,7 @@ export function localPose(game: Simulation, drawn: (id: string) => { position: V
   const at = t ? t.center : (lay ?? w);
   return {
     k: 'foot',
+    ...(game.dino ? { dino: game.dinoFrame } : {}),
     x: at.x,
     y: at.y,
     z: at.z,
@@ -494,6 +497,7 @@ interface Acts {
 }
 
 interface Remote {
+  dino?: PlayerDino;
   acts: Acts;
   walker: WalkerActor;
   look: string;
@@ -659,7 +663,15 @@ export class RemotePlayers implements Rides {
       }
       r.walker.lifting = kit?.won ?? false;
       r.pose = pose;
-      this.place(dt, r, pose, eye, time, player.look ?? {});
+      if (pose.k === 'foot' && pose.dino) {
+        this.dropVehicle(r);
+        r.walker.person.visible = false;
+        (r.dino ??= new PlayerDino(this.app)).draw(pose, pose.dino, time);
+      } else {
+        r.dino?.destroy();
+        r.dino = undefined;
+        this.place(dt, r, pose, eye, time, player.look ?? {});
+      }
       // A predator's bite shows once; halved or in a hut, there's nobody to draw.
       if (pose.k === 'foot' && pose.bt) {
         if (!this.bitten.has(player.id)) this.onBitten?.(pose, worn());
@@ -669,7 +681,8 @@ export class RemotePlayers implements Rides {
       // The name tag, in the player's color, within range and in front of the camera.
       const color = playerColor(client.view, player.id);
       // Just above the head, or the roof of the vehicle.
-      const head = pose.y + (pose.k === 'ride' ? (specs[pose.model as ModelId]?.height ?? 2) + 0.5 : pose.k === 'seat' ? 0.6 : 2.0);
+      const head =
+        pose.y + (pose.k === 'ride' ? (specs[pose.model as ModelId]?.height ?? 2) + 0.5 : pose.k === 'seat' ? 0.6 : pose.dino ? dinoRules.species[pose.dino.species].height + 0.4 : 2.0);
       const near = Math.hypot(pose.x - eye.x, pose.y - eye.y, pose.z - eye.z) < presenceRules.tagRange;
       const screen = near ? this.project(pose.x, head, pose.z) : null;
       r.tag.hidden = !screen;
@@ -859,6 +872,7 @@ export class RemotePlayers implements Rides {
   private remove(id: string, r: Remote) {
     this.dropVehicle(r);
     r.heldCar?.destroy();
+    r.dino?.destroy();
     r.walker.person.root.destroy();
     r.tag.remove();
     this.remotes.delete(id);

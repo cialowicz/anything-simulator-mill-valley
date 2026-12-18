@@ -63,7 +63,7 @@ export function installCharacter(setting: CharacterSetting) {
     story.heroName = hero.name;
     if (!setting.costume()) game.hero = hero.look.suit ?? null;
     game.wearGoggles(goggled());
-    game.wearSnowshoes(hero.look.boots === 'snowshoes' && !hero.look.suit && outsideGear(hero.look).suit === undefined);
+    game.wearSnowshoes(!hero.dino && hero.look.boots === 'snowshoes' && !hero.look.suit && outsideGear(hero.look).suit === undefined);
     dress();
     saveHero(storage, hero);
     setting.lobby().lookChanged();
@@ -79,7 +79,7 @@ export function installCharacter(setting: CharacterSetting) {
   const creator = new Creator(
     setting.hero(),
     // The creator edits your own look; your hero choice stays.
-    (changed) => heroChanged({ ...changed, look: { ...changed.look, ...(game.hero ? { suit: game.hero } : {}) } }),
+    (changed) => heroChanged({ ...changed, dino: setting.hero().dino, look: { ...changed.look, ...(game.hero ? { suit: game.hero } : {}) } }),
     (resume) => {
       dress();
       if (game.goggles && !hadGoggles) game.message('Press N for night vision', 6);
@@ -88,14 +88,18 @@ export function installCharacter(setting: CharacterSetting) {
     },
     // At the Suit Station: who you play and his colors, kept as the menu's Play as row would.
     (changed) => {
-      heroChanged(changed);
+      game.changeDino(null);
+      heroChanged({ ...changed, dino: undefined });
       picker.set(game.hero);
     },
   );
-  const picker = new HeroPicker(game.hero, (suit) => {
+  const picker = new HeroPicker(game.hero, game.dino, (suit, dino) => {
+    const error = game.changeDino(dino);
+    if (error) return error;
     const hero = setting.hero();
     const { suit: _old, ...look } = hero.look;
-    heroChanged({ ...hero, look: suit ? { ...look, suit } : look });
+    heroChanged({ ...hero, dino: dino ?? undefined, look: suit ? { ...look, suit } : look });
+    return '';
   });
   document.getElementById('character')!.addEventListener('click', () => {
     // In a vehicle, show your character standing at the driver's door.

@@ -1,3 +1,4 @@
+import { playDinos } from '../gameplay/play-dino';
 import { boatMapScale } from '../gameplay/dot';
 import type { ObjectiveTarget } from '../gameplay/activities';
 import { horseRules } from '../gameplay/horses';
@@ -478,7 +479,7 @@ export function createHud(
     const zip = !c ? (game.walker.zip ?? null) : null;
     const name = game.vehicle?.name ?? (zip ? 'Zip line' : game.walker.ladder && !c ? 'Rope ladder' : game.hold ? 'Tanker 122 · In the hold' : sky ? (sky.opened ? 'Parachute' : sky.seat ? 'Ejection seat' : 'Free fall') : jet ? 'Jet pack' : ride ? 'On horseback' : 'On foot');
     set('view', game.gunner ? 'Gunner' : game.firstPerson ? 'First person' : 'Third person');
-    set('mode', name);
+    set('mode', game.dino ? playDinos[game.dino].name : name);
     const boat = game.boat;
     labels.activity.classList.toggle('boating', !!boat);
     set('activity', ride ? 'Riding' : jet ? 'Jet pack' : plane ? (plane.airborne ? 'Flying' : plane.spec.feet ? 'Hang gliding' : 'Airfield') : boat ? (boat.spec.drive === 'sail' ? 'Sailing' : 'Boating') : c ? 'Driving' : game.footRace && !game.footRace.over ? 'Racing' : 'Free roam');
@@ -530,6 +531,17 @@ export function createHud(
         goalHeadings = job.headings ?? [];
         goalLine = job.line ?? null;
       }
+    } else if (game.dino) {
+      objective = 'Roar to make people drop sandwiches';
+      const w = game.walker;
+      let nearest = 45;
+      for (const f of game.dinoTown.food) {
+        const distance = Math.hypot(w.x - f.x, w.z - f.z);
+        if (distance >= nearest) continue;
+        nearest = distance;
+        target = { x: f.x, z: f.z, label: 'Sandwich' };
+      }
+      if (target) objective = 'Face a sandwich and chomp';
     } else if (self.objective()) {
       const o = self.objective()!;
       objective = o.text;
@@ -779,6 +791,7 @@ export function createHud(
       if (self.touch()) prompt = touchPrompt(prompt, game.yoking);
       if (exit && (confirm || prompt.includes('On fire!'))) prompt = prompt.replace('Get out · E', '') + ' · ' + exitHint;
     }
+    if (game.dino && game.dinoBite) prompt = self.touch() ? 'Tap Chomp to eat' : 'Left click · Chomp';
     set('prompt', prompt);
     // What's said names buttons on a touch screen, as the story's lines do (specs/30-touch-controls.md#what-people-say).
     const said = self.speech();
@@ -788,7 +801,7 @@ export function createHud(
     const goggleKey = (keys: string) => (game.goggles ? keys.replace('Esc pause', 'N night vision · Esc pause') : keys);
     set(
       'keys',
-      goggleKey(game.gunner
+      game.dino ? `WASD walk · Shift sprint · Space ${playDinos[game.dino].special} · R roar · Left click chomp · Right click stomp · Tab map · Esc pause` : goggleKey(game.gunner
         ? 'Mouse aims the howitzer · Click fire · K back to flying · Tab map · Esc pause'
         : plane instanceof Helicopter
         ? `${game.yoking ? `Mouse cyclic (${game.heliFlight === 'arcade' ? 'tilts it' : 'turns it'}) · ${keyLabel('center')} center · ${keyLabel('throttleUp')}/${keyLabel('throttleDown')} collective · ${keyLabel('pedalLeft')}/${keyLabel('pedalRight')} pedals · ${keyLabel('hover')} hover · ${keyLabel('look')} look · ` : `Look down to fly forward, up to slow · Mouse turns · ${keyLabel('throttleUp')}/${keyLabel('throttleDown')} collective · ${keyLabel('pedalLeft')}/${keyLabel('pedalRight')} sidestep, or turn at speed · ${keyLabel('hover')} hover · `}${c?.spec.kind === 'plane' && c.spec.gun ? `${keyLabel('primary')} gun · ${keyLabel('secondary')} rockets · ${game.yoking ? '' : `${keyLabel('look')} look · `}` : ''}Tab map · V view · Delete reset · Esc pause`

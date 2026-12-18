@@ -2,13 +2,13 @@
 
 **Status** — All five phases implemented
 
-Play as a superhero instead of a regular person. You're a regular person unless you choose otherwise. The menu asks whether you play as a **Human** or a **Superhero**, and a superhero is one of six: Webshot, Wolfclaw, Eyeblast, Steelsuit, Brooding Benevolent Billionaire and Mr. Hangreen. All six are original characters, named for their powers. Each has his own suit, built in code like everyone else (see [the low-poly look](07-low-poly-look.md)), and his own powers. Heroes work in multiplayer: other players see your suit, and your powers hit their townspeople and them in a match.
+Play as a superhero instead of a regular person. You're a regular person unless you choose otherwise. The menu asks whether you play as a **Human**, **Superhero** or [**Dinosaur**](76-play-as-a-dinosaur.md), and a superhero is one of six: Webshot, Wolfclaw, Eyeblast, Steelsuit, Brooding Benevolent Billionaire and Mr. Hangreen. All six are original characters, named for their powers. Each has his own suit, built in code like everyone else (see [the low-poly look](07-low-poly-look.md)), and his own powers. Heroes work in multiplayer: other players see your suit, and your powers hit their townspeople and them in a match.
 
 Hits stay cartoon knockouts, as with [weapons](18-weapons.md): people fall over and get up, monsters and dangerous animals fade away, and cars stall, burn and blow up.
 
 ## Picking a hero
 
-- The menu's **You** tab has a **Play as** row with **Human** and **Superhero**. Human is the default. Picking **Superhero** shows the six heroes, each with his name and one line on his powers, and picking one makes you that hero at once.
+- The menu's **You** tab has a **Play as** row with **Human**, **Superhero** and **Dinosaur**. Human is the default. Picking **Superhero** shows the six heroes, each with his name and one line on his powers, and picking one makes you that hero at once.
 - The choice works from the start menu and from the pause menu, which is the same menu. **Human** turns you back into your own character.
 - The choice is saved in the browser with your character and loads at startup. An unknown hero falls back to Human.
 - The **Character** creator still edits your own human look. While it's open you see yourself out of costume.

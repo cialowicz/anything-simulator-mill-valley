@@ -2,6 +2,7 @@
 // street wherever the town is dense (Mill Valley's neighborhoods and the other towns) every
 // 40 m, alternating sides on the sidewalk, each lamp facing the street. Trails, fire roads and
 // empty country roads stay dark. See specs/12-day-and-night.md#streetlights.
+import type { TrafficControl } from '../gameplay/traffic-control';
 import { Kind, roadLift, type MillValley } from './map';
 
 /** A pool triangle can span from verge to pavement. Drape both ends at
@@ -74,4 +75,15 @@ export function streetlightSpots(world: MillValley): { x: number; z: number; yaw
     }
   }
   return out;
+}
+
+/** Ordered identically for the LAN host and browsers so pole IDs agree. */
+export function roadPoles(world: MillValley, control: TrafficControl) {
+  return [
+    ...streetlightSpots(world).map((l) => ({ kind: 'streetlight' as const, ...l })),
+    ...control.approaches.map((a) => {
+      const p = control.post(a);
+      return { kind: a.kind === 'stop' ? ('stopSign' as const) : ('signal' as const), x: p.x, z: p.z, yaw: Math.atan2(p.dx, p.dz) };
+    }),
+  ];
 }

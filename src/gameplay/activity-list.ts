@@ -464,7 +464,7 @@ export function activityList({ world, layout, activities, story, objective, plan
 
   // Mesozoic Mountain (specs/45-mesozoic-mountain.md): from the landing, where the ranger post stands.
   const landingPlace = layout.places.find((p) => p.name === 'Mesozoic Mountain Landing')?.place;
-  const parkRows: ActivityRow[] = [];
+  const parkRows: ActivityRow[] = [{ id: 'play-dino', name: 'Play as a dinosaur', status: () => 'Roar, chomp and stomp anywhere', button: () => 'Choose', go: () => null }];
   /** The stories after the main two, as the map has them: Blackout, The Last Clutch and Santa's rescue. */
   const storyRows: ActivityRow[] = [];
   if (landingPlace) {

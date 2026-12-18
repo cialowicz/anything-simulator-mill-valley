@@ -55,6 +55,8 @@ Statuses are up to date whenever the menu opens.
 
 **No button where there's nothing to do yet.** A row that's locked keeps its status, which says why, and has no button until it opens: the delivery round before Santa's rescue is done.
 
+**Play as a dinosaur** in Mesozoic Mountain opens the [species picker](76-play-as-a-dinosaur.md#pick-a-dinosaur) on You. It leaves the player in place.
+
 ## Going there
 
 - A button does what a [fast-travel button](13-navigation.md#places) does: you're put there on foot, the town fills in around you, and the game resumes. From the start menu it starts the game. It leaves **Start at** as it was.

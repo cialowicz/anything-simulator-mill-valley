@@ -1,3 +1,4 @@
+import { playDinos, type PlayDino } from '../gameplay/play-dino';
 // What the touch controls show and which keys they press, laid out like Minecraft on the iPad:
 // a movement stick bottom left, drag anywhere else to look, buttons bottom right, and two small
 // menus. Pure, so it's tested without a page; touch.ts draws it. See specs/30-touch-controls.md.
@@ -259,6 +260,7 @@ export interface TouchSituation {
   /** Brooding Benevolent Billionaire or Webshot, whose F calls his car (specs/37-superheroes.md). */
   heroCar?: 'nightcar' | 'webcar';
   /** Playing as a superhero. */
+  dino?: PlayDino;
   hero?: TouchHero;
   /** Wearing the jet pack, and up on it (specs/43-flight-challenges.md#the-jet-pack). */
   jetpack?: { flying: boolean };
@@ -309,6 +311,13 @@ function aircraftActions(s: TouchSituation): TouchButton[] {
 }
 
 export function touchButtons(s: TouchSituation): TouchButton[] {
+  if (s.dino)
+    return [
+      { id: 'jump', label: playDinos[s.dino].special, key: 'Space', press: 'tap' },
+      { id: 'use', label: 'Roar', key: 'KeyR', press: 'tap' },
+      { id: 'fire', label: 'Chomp', key: 'Mouse0', press: 'tap' },
+      { id: 'aim', label: 'Stomp', key: 'Mouse2', press: 'tap' },
+    ];
   // A passenger can only get out (Use), or change the view from the actions menu; in a gunner's
   // seat they fire the gun too.
   if (s.mode === 'passenger')
@@ -427,6 +436,7 @@ export interface MenuItem {
 
 /** The ⋯ actions menu. */
 export function touchActions(s: TouchSituation): MenuItem[] {
+  if (s.dino) return [];
   const goggles: MenuItem[] = s.goggles ? [{ id: 'nightvision', label: 'Night vision', key: 'KeyN' }] : [];
   if (s.mode === 'passenger') return [{ id: 'view', label: 'View', key: 'KeyV' }, ...goggles];
   const list: MenuItem[] = [

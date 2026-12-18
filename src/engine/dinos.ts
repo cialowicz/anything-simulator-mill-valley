@@ -107,7 +107,7 @@ export class DinoActor {
   }
 
   /** Posed from its walked distance and time in its state as its owner keeps them, and the shared clock `now`: the same on every device. */
-  update(d: Pick<Dino, 'id' | 'x' | 'y' | 'z' | 'yaw' | 'speed' | 'state' | 'distance' | 'since'>, now: number, biteAge?: number, distance = Infinity,
+  update(d: Pick<Dino, 'id' | 'x' | 'y' | 'z' | 'yaw' | 'speed' | 'distance' | 'since'> & {state:string}, now: number, biteAge?: number, distance = Infinity,
     ground?: (x: number, z: number) => number) {
     const model = this.drawn;
     const motion = dinoPoseInputs(d, now, this.motion);
@@ -198,6 +198,10 @@ export class DinoActor {
         root.setLocalEulerAngles(pitch - near * lift, yaw, roll);
       }
     }
+  }
+
+  mouthPoint() {
+    return this.parts.get('head')!.getWorldTransform().transformPoint(new Vec3(...this.drawn.mouth));
   }
 
   /** Sample the actual bones after this frame's pose, including scale and body pitch.

@@ -1506,7 +1506,13 @@ button.secondary:hover {
 #end-running:hover {
   background: rgba(243, 234, 210, 0.12);
 }
-/* Play as Human or a superhero (specs/37-superheroes.md). */
+/* Play as (specs 37 and 76). */
+#form-status:not(:empty) { margin-top: .65rem; color: #ffdb80; }
+@media (max-width: 480px) {
+  #play-as { flex-wrap: wrap; }
+  #play-as .season-toggle { width: 100%; }
+  #play-as .season-toggle button { padding-inline: .4em; }
+}
 #play-as {
   display: flex;
   align-items: center;
@@ -1534,13 +1540,13 @@ button.secondary:hover {
   color: #1b2b20;
 }
 #play-as button:focus-visible, #creator-categories button:focus-visible { outline-offset: -3px; }
-#hero-list {
+:is(#hero-list, #dino-list) {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
   gap: 0.5rem;
   margin-top: 0.7rem;
 }
-#hero-list[hidden] {
+:is(#hero-list, #dino-list)[hidden] {
   display: none;
 }
 #suit-note {
@@ -1575,7 +1581,7 @@ button.secondary:hover {
   color: #ffd23a;
   font-weight: 600;
 }
-#hero-list button {
+:is(#hero-list, #dino-list) button {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -1587,18 +1593,18 @@ button.secondary:hover {
   color: #f9fde3;
   border: 2px solid transparent;
 }
-#hero-list button:hover {
+:is(#hero-list, #dino-list) button:hover {
   background: rgba(243, 234, 210, 0.28);
 }
-#hero-list button[aria-pressed='true'] {
+:is(#hero-list, #dino-list) button[aria-pressed='true'] {
   border-color: #c5e78a;
   background: rgba(197, 231, 138, 0.22);
 }
-#hero-list .hero-name {
+:is(#hero-list, #dino-list) .hero-name {
   font-size: 0.98rem;
   font-weight: 800;
 }
-#hero-list .hero-blurb {
+:is(#hero-list, #dino-list) .hero-blurb {
   font-size: 0.78rem;
   font-weight: 500;
   line-height: 1.25;
