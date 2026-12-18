@@ -1,6 +1,6 @@
 // The flight HUD's layout (specs/05-flight.md): the yoke gauge keeps clear of the prompt and the keys.
 import { describe, expect, it } from 'vitest';
-import { clearBelow, gaugeTop, gaugeRules, panelGap, powerGauge } from '../../src/gameplay/hud-layout';
+import { controlHints, clearBelow, gaugeTop, gaugeRules, panelGap, powerGauge } from '../../src/gameplay/hud-layout';
 
 describe('the yoke gauge', () => {
   it('sits at its usual place with nothing below it, and rises above a prompt or a tall key list', () => {
@@ -63,4 +63,10 @@ describe('the throttle gauge', () => {
   it('is not there without an engine', () => {
     expect(powerGauge({ ...plane, feet: true })).toBeNull();
   });
+});
+
+it('keeps each shortcut with its description and leaves instructions without shortcuts intact', () => {
+  expect(controlHints('WASD walk · Shift+W boost · Right button look · 1–5 weapons · ↓/↑ pitch · Look up and hold to swing')).toEqual([
+    ['WASD', 'walk'], ['Shift+W', 'boost'], ['Right button', 'look'], ['1–5', 'weapons'], ['↓/↑', 'pitch'], ['', 'Look up and hold to swing'],
+  ]);
 });

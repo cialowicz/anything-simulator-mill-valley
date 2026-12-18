@@ -1,3 +1,7 @@
+import { mkdtempSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { snapshotBuild } from '../../server/lan-build';
 import { describe, expect, it } from 'vitest';
 import { buildOf, servedBuild, staleBuild } from '../../src/net/build';
 
@@ -15,4 +19,26 @@ describe('which build a page runs', () => {
     expect(staleBuild(null, 'index-b.js')).toBe(false);
     expect(staleBuild('index-a.js', undefined)).toBe(false);
   });
+});
+
+it('keeps the LAN welcome, HTML and script together when dist is rebuilt during play', () => {
+  const dist = mkdtempSync(join(tmpdir(), 'lan-test-'));
+  const html = (id: string) => `<script type="module" src="index-${id}.js"></script>`;
+  try {
+    writeFileSync(join(dist, 'index.html'), html('a'));
+    writeFileSync(join(dist, 'index-a.js'), 'original');
+    const session = snapshotBuild(dist);
+    try {
+      writeFileSync(join(dist, 'index.html'), html('b'));
+      rmSync(join(dist, 'index-a.js'));
+      expect(session.build).toBe('index-a.js');
+      expect(servedBuild(readFileSync(join(session.dir, 'index.html'), 'utf8'))).toBe(session.build);
+      expect(readFileSync(join(session.dir, 'index-a.js'), 'utf8')).toBe('original');
+    } finally {
+      session.dispose();
+    }
+    expect(readFileSync(join(dist, 'index.html'), 'utf8')).toBe(html('b'));
+  } finally {
+    rmSync(dist, { recursive: true });
+  }
 });

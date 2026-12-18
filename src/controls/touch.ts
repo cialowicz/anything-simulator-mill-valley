@@ -5,6 +5,7 @@
 import { heroCars, powerStats } from '../gameplay/heroes';
 import type { Simulation } from '../gameplay/simulation';
 import {
+  canEmote,
   isMapTap,
   knobOffset,
   leverAt,
@@ -17,6 +18,8 @@ import {
   stickSchemeOf,
   stickStart,
   touchActions,
+  touchChoices,
+  touchEmotes,
   touchButtons,
   touchRules,
   type MenuItem,
@@ -64,7 +67,7 @@ export function situationOf(game: Simulation, lobby: boolean, retry = false, dro
     ramp: spec?.kind === 'plane' && Boolean(spec.ramp),
     gear: spec?.kind === 'plane' && Boolean(spec.retract),
     flaps: spec?.kind === 'plane' && Boolean(spec.flaps),
-    lever: spec?.kind === 'plane' && game.mode !== 'passenger' && game.yoking,
+    lever: spec?.kind === 'plane' && !spec.feet && game.mode !== 'passenger' && game.yoking,
     helicopter: spec?.kind === 'plane' && Boolean(spec.rotor),
     sleigh: spec?.kind === 'plane' && spec.style === 'sleigh' ? (game.plane?.airborne ? 'flying' : 'ground') : undefined,
     burner: spec?.style === 'f16' && game.plane?.controls.throttle === 1,
@@ -83,6 +86,7 @@ export function situationOf(game: Simulation, lobby: boolean, retry = false, dro
     goggles: game.goggles,
     drop,
     lobby,
+    busy: game.helpless || Boolean(game.walker.airborne || game.binoculars),
     dino: game.dino ?? undefined,
     heroCar: game.hero ? heroCars[game.hero] : undefined,
     jetpack: game.mode === 'foot' && game.jetpack?.worn ? { flying: Boolean(game.walker.jet) } : undefined,
@@ -110,6 +114,8 @@ function element<K extends keyof HTMLElementTagNameMap>(tag: K, className: strin
   return e;
 }
 
+type Panel = 'Options' | 'Actions' | 'Weapons' | 'Powers' | 'Emotes';
+
 export class TouchControls {
   readonly layer: HTMLElement;
   private readonly stick: HTMLElement;
@@ -126,8 +132,10 @@ export class TouchControls {
   /** The finger on the lever and where it landed. */
   private leverFinger: { id: number; x: number } | null = null;
   private readonly buttons: HTMLElement;
-  private readonly actions: HTMLElement;
-  private readonly options: HTMLElement;
+  private readonly panel: HTMLElement;
+  private openPanel: Panel | null = null;
+  private readonly view: HTMLButtonElement;
+  private readonly hand: HTMLButtonElement;
   private readonly chat: HTMLButtonElement;
   /** The finger on the stick, where the stick's center is, and the keys it holds. */
   private stickFinger: { id: number; x: number; y: number } | null = null;
@@ -152,8 +160,7 @@ export class TouchControls {
    */
   private readonly pressed = new Set<string>();
   private shown = '';
-  private shownActions = '';
-  private shownOptions = '';
+  private shownMenu = '';
   private situation: TouchSituation | null = null;
 
   constructor(
@@ -188,19 +195,28 @@ export class TouchControls {
     menu.type = 'button';
     menu.textContent = '☰';
     menu.setAttribute('aria-label', 'Menu');
-    menu.addEventListener('click', () => this.toggle(this.options));
+    menu.addEventListener('click', () => this.toggle('Options'));
+    this.view = element('button', 'touch-view', top);
+    this.view.type = 'button';
+    this.view.setAttribute('aria-label', 'View');
+    this.view.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12Q12 -3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3.5"/></svg>';
+    this.view.addEventListener('click', () => {
+      this.showPanel(null);
+      this.tap('KeyV');
+    });
     this.chat = element('button', 'touch-chat', top);
     this.chat.type = 'button';
     this.chat.textContent = 'Chat';
     this.chat.addEventListener('click', () => this.openChat());
-    this.options = element('div', 'touch-pop touch-options', this.layer);
-    this.options.setAttribute('role', 'menu');
-    this.options.setAttribute('aria-label', 'Options');
-    this.options.hidden = true;
-    this.actions = element('div', 'touch-pop touch-actions', this.layer);
-    this.actions.setAttribute('role', 'menu');
-    this.actions.setAttribute('aria-label', 'Actions');
-    this.actions.hidden = true;
+    this.hand = element('button', 'touch-hand', top);
+    this.hand.type = 'button';
+    this.hand.setAttribute('aria-label', 'Emotes');
+    this.hand.setAttribute('aria-haspopup', 'menu');
+    this.hand.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 13 4 7q-1-2 1.5-2l4 5L6 4q-.6-2 1.8-1.7L12 9 9 3q0-2 2-1l4 7-1-4q.3-2 2-1l3 8c2 8-7 13-12 8l-5-6q0-2 2-1l4 3M20 3q2 2 2 5M2 19l3 3"/></svg>';
+    this.hand.addEventListener('click', () => this.toggle('Emotes'));
+    this.panel = element('div', 'touch-pop', this.layer);
+    this.panel.setAttribute('role', 'menu');
+    this.panel.hidden = true;
 
     this.layer.addEventListener('pointerdown', (e) => this.down(e));
     this.layer.addEventListener('pointermove', (e) => this.move(e));
@@ -224,14 +240,16 @@ export class TouchControls {
     }
     const s = situationOf(this.game, this.hooks.lobby(), this.hooks.retry?.() ?? false, this.hooks.drop?.() ?? false, this.hooks.cannon?.() ?? false);
     s.nextLeg = this.hooks.nextLeg?.();
+    if (this.situation?.mode !== s.mode) this.showPanel(null);
     this.situation = s;
+    this.view.hidden = Boolean(s.dino);
+    this.hand.hidden = !canEmote(s);
     this.chat.hidden = !s.lobby;
     this.showLever(Boolean(s.lever), Boolean(s.helicopter));
     // A button is never swapped out from under a finger.
     if (!this.held.size) this.showButtons(touchButtons(s));
     this.buttons.querySelector('.tb-use')?.classList.toggle('ready', this.hooks.usable());
-    if (!this.actions.hidden) this.showMenu(this.actions, touchActions(s));
-    if (!this.options.hidden) this.showMenu(this.options, menuItems(s));
+    if (this.openPanel) this.showPanel(this.openPanel);
   }
 
   /** Lets go of everything: play stopped. */
@@ -251,7 +269,7 @@ export class TouchControls {
     for (const key of this.toggled) this.keys.lift(key);
     this.toggled.clear();
     this.buttons.querySelectorAll('.on').forEach((b) => b.classList.remove('on'));
-    this.actions.hidden = this.options.hidden = true;
+    if (this.openPanel) this.showPanel(null);
   }
 
   private showButtons(list: TouchButton[]) {
@@ -269,7 +287,15 @@ export class TouchControls {
         button.type = 'button';
         button.className = 'tb tb-' + b.id;
         button.textContent = b.label;
-        if (b.id === 'actions') button.setAttribute('aria-label', 'Actions');
+        if (b.label === 'Handbrake') button.classList.add('handbrake');
+        if (b.id === 'actions') {
+          // A native tap opens the panel after lift. Cancelling pointerdown can suppress
+          // the click in WebKit, and opening earlier can tap a newly revealed item.
+          button.setAttribute('aria-label', 'Actions');
+          button.setAttribute('aria-haspopup', 'menu');
+          button.addEventListener('click', () => this.toggle('Actions'));
+          return button;
+        }
         if (b.press === 'toggle') {
           button.setAttribute('aria-pressed', String(this.toggled.has(b.key!)));
           button.classList.toggle('on', this.toggled.has(b.key!));
@@ -296,9 +322,6 @@ export class TouchControls {
     button.setPointerCapture?.(e.pointerId);
     button.classList.add('down');
     this.held.set(button, b.press === 'hold' ? b.key! : null);
-    // The actions menu opens on the click, once the finger is up: opened on the press, the
-    // tap's click would land on whichever menu item appeared under the finger.
-    if (b.id === 'actions') return;
     this.pressed.add(b.id);
     this.run(b);
   }
@@ -307,7 +330,6 @@ export class TouchControls {
   private run(b: TouchButton) {
     // Through binoculars it zooms, going round from 12× back to 3×.
     if (b.id === 'weapon') this.game.cycleWeapon(1, true);
-    else if (b.id === 'actions') this.toggle(this.actions);
     else if (b.press === 'hold') this.keys.press(b.key!);
     else if (b.press === 'tap') this.tap(b.key!);
     else if (b.press === 'toggle') {
@@ -341,33 +363,57 @@ export class TouchControls {
 
   /** T opens the chat line; focus it now, within the tap, so the iPad brings up its keyboard. */
   private openChat() {
+    this.showPanel(null);
     this.tap('KeyT');
     document.getElementById('chat-line')?.focus();
   }
 
-  private toggle(menu: HTMLElement) {
-    const other = menu === this.actions ? this.options : this.actions;
-    other.hidden = true;
-    menu.hidden = !menu.hidden;
-    if (!menu.hidden && this.situation) {
-      if (menu === this.actions) this.showMenu(menu, touchActions(this.situation));
-      else this.showMenu(menu, menuItems(this.situation));
-    }
+  private toggle(panel: Panel) {
+    const current = this.openPanel;
+    const close = panel === current || (panel === 'Actions' && (current === 'Weapons' || current === 'Powers'));
+    this.showPanel(close ? null : panel);
   }
 
-  private showMenu(menu: HTMLElement, items: MenuItem[]) {
-    const signature = items.map((i) => i.id).join(',');
-    const field = menu === this.actions ? 'shownActions' : 'shownOptions';
-    if (this[field] === signature) return;
-    this[field] = signature;
+  private showPanel(panel: Panel | null) {
+    const s = this.situation;
+    if (!panel || !s) {
+      this.openPanel = null;
+      this.panel.hidden = true;
+      this.hand.setAttribute('aria-expanded', 'false');
+      return;
+    }
+    const items: MenuItem[] = panel === 'Options' ? menuItems(s)
+      : panel === 'Actions' ? touchActions(s)
+      : panel === 'Emotes' ? touchEmotes(s)
+      : touchChoices(s);
+    if (!items.length) {
+      this.showPanel(null);
+      return;
+    }
+    const menu = this.panel;
+    if (this.openPanel !== panel) {
+      this.openPanel = panel;
+      menu.className = 'touch-pop ' + (panel === 'Options' ? 'touch-options' : panel === 'Emotes' ? 'touch-emotes' : 'touch-actions');
+      menu.setAttribute('aria-label', panel);
+      this.hand.setAttribute('aria-expanded', String(panel === 'Emotes'));
+      menu.hidden = false;
+      menu.scrollTop = 0;
+    }
+    const signature = items.map((i) => i.id + ':' + i.label).join(',');
+    if (this.shownMenu === signature) return;
+    this.shownMenu = signature;
     menu.replaceChildren(
       ...items.map((item) => {
         const button = document.createElement('button');
         button.type = 'button';
         button.setAttribute('role', 'menuitem');
         button.textContent = item.label;
+        if (item.key === 'choices') button.setAttribute('aria-haspopup', 'menu');
+        if (item.key === 'back') button.className = 'touch-back';
         button.addEventListener('click', () => {
-          menu.hidden = true;
+          if (item.key === 'choices') return this.showPanel(item.id === 'powers' ? 'Powers' : 'Weapons');
+          if (item.key === 'back') return this.showPanel('Actions');
+          this.showPanel(null);
           if (item.key === 'pause') this.keys.pause();
           else if (item.id === 'chat') this.openChat();
           else this.tap(item.key);
@@ -381,10 +427,10 @@ export class TouchControls {
     if (!this.playing) return;
     const target = e.target as HTMLElement;
     // Buttons and menu items handle their own presses.
-    if (target.closest('button')) return;
+    if (target.closest('button, .touch-pop')) return;
     e.preventDefault();
-    if (!this.actions.hidden || !this.options.hidden) {
-      this.actions.hidden = this.options.hidden = true;
+    if (this.openPanel) {
+      this.showPanel(null);
       return;
     }
     this.layer.setPointerCapture?.(e.pointerId);

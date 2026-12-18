@@ -1,5 +1,5 @@
 // Emotes for playing together (specs/31-multiplayer.md#emotes): wave, point, cheer and hands
-// up. Z opens a picker for a few seconds and 1–4 picks one (on a touch screen, the ⋯ menu has
+// up. Z opens a picker for a few seconds and 1–4 picks one (on a touch screen, the hand menu has
 // each); it plays for a moment, or until you walk off, get in something or are knocked down.
 
 export const emotes = ['wave', 'point', 'cheer', 'handsUp'] as const;

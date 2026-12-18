@@ -61,7 +61,7 @@ Settings' **Airplanes** and **Helicopters** each pick how those fly, on every de
 - **Hard pulls in Arcade.** Both jets use normal path control through half stick. From there to full back the stick blends toward a 6.5 g command in the Iskra and 9 g in the F-16. The extra pull fades between 37° and 50° of climb to let path control settle at 57°. The 172, Super Cub and Beaver blend only halfway toward their 3.8 g limit. As indicated airspeed drops from twice the current stall speed to 1.2 times it, their climb target is capped progressively from 57° down to 11.5°, with the extra pull fading earlier. This helps the nose come down while the elevator still has authority. Arcade remembers the held path and keeps the usual 2° stall margin.
 - **Mouse aim** points an autopilot where you look ([flight](05-flight.md#mouse-aim-assisted)). On touch the stick is the throttle and nose wheel, as it always was there ([taxiing by touch](05-flight.md#taxiing-by-touch)).
 
-The hang glider is flown by mouse aim on touch whatever the setting (its run off the launch is the stick), and helicopters as before until step 5.
+The hang glider follows **Airplanes** on touch. On foot the stick runs and steers. In Arcade and Pro the airborne stick rolls and pitches, and a separate drag looks around. Holding forward through launch keeps pitch neutral until the stick comes back to center or the pilot pulls back. In Mouse aim a drag steers. The glider has no throttle lever.
 
 ### On touch
 

@@ -235,14 +235,14 @@ describe('riding along in another player’s vehicle', () => {
     expect(game.walker.tumble).not.toBeNull();
   });
 
-  it('shows only Use and the actions menu on a touch screen', () => {
+  it('hides an empty actions menu from a passenger', () => {
     const { game, ride } = setup();
     stand(game, door(ride, 1));
     game.interact();
     const s = situationOf(game, false);
     expect(s.mode).toBe('passenger');
-    expect(touchButtons(s).map((b) => b.id)).toEqual(['use', 'actions']);
-    expect(touchActions(s).map((a) => a.id)).toEqual(['view']);
+    expect(touchButtons(s).map((b) => b.id)).toEqual(['use']);
+    expect(touchActions(s).map((a) => a.id)).toEqual([]);
   });
 });
 

@@ -5,7 +5,7 @@ import { openSettings, openYou, skipDrawing } from './controls';
 test.describe.configure({ timeout: 120_000 });
 
 async function waitForPlay(page: Page) {
-  await expect(page.getByRole('button', { name: 'Play' })).toBeEnabled({ timeout: 30_000 });
+  await expect(page.getByRole('button', { name: 'Play' })).toBeEnabled({ timeout: 60_000 });
 }
 
 const paused = (page: Page) =>
@@ -155,6 +155,7 @@ test.describe('the touch controls', () => {
     await page.getByRole('button', { name: /Brooding Benevolent Billionaire/ }).tap();
     await page.getByRole('button', { name: 'Play' }).tap();
     await expect(page.locator('#hud')).toBeVisible();
+    await skipDrawing(page);
     // Wingblades are ready: Throw, not Punch; Power, not Weapon; no gun buttons.
     await expect(page.getByRole('button', { name: 'Throw' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Punch' })).toHaveCount(0);
@@ -164,7 +165,8 @@ test.describe('the touch controls', () => {
     await expect(page.getByRole('button', { name: 'Grapple' })).toBeVisible();
     // The actions menu lists his powers, not the guns.
     await page.getByRole('button', { name: 'Actions' }).tap();
-    const actions = page.getByRole('menu', { name: 'Actions' });
+    await page.getByRole('menuitem', { name: 'Powers' }).tap();
+    const actions = page.getByRole('menu', { name: 'Powers' });
     await expect(actions.getByRole('menuitem', { name: 'Wingblades' })).toBeVisible();
     await expect(actions.getByRole('menuitem', { name: 'Pistol' })).toHaveCount(0);
     await actions.getByRole('menuitem', { name: 'Wingblades' }).tap();
@@ -174,23 +176,28 @@ test.describe('the touch controls', () => {
     await expect(page.getByRole('button', { name: 'Webcar' })).toHaveCount(0);
   });
 
-  test('the actions menu changes the view, and the options menu opens the map', async ({ page }) => {
+  test('the eye changes the view, Weapons picks a gun, and Options opens the map', async ({ page }) => {
     await playWithTouch(page);
     // Menus and the big map only: drawn in software, the game took 10–20 s to take each tap, and
     // a dozen of them ran out the test's time.
     await skipDrawing(page);
+    await page.locator('#touch-tip-ok').tap();
     const view = await firstPerson(page);
     await page.getByRole('button', { name: 'Actions' }).tap();
     const actions = page.getByRole('menu', { name: 'Actions' });
     await expect(actions).toBeVisible();
-    await expect(actions.getByRole('menuitem', { name: 'Pistol' })).toBeVisible();
-    await actions.getByRole('menuitem', { name: 'View' }).tap();
+    await expect(actions.getByRole('menuitem', { name: 'Pistol' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Emotes' })).toBeHidden();
+    await page.getByRole('button', { name: 'View', exact: true }).tap();
     await expect(actions).toBeHidden();
     expect(await firstPerson(page)).toBe(!view);
 
     // Picking a gun brings Fire, Aim and Reload.
     await page.getByRole('button', { name: 'Actions' }).tap();
-    await actions.getByRole('menuitem', { name: 'Pistol' }).tap();
+    await actions.getByRole('menuitem', { name: 'Weapons' }).tap();
+    await page.getByRole('menuitem', { name: 'Back' }).tap();
+    await actions.getByRole('menuitem', { name: 'Weapons' }).tap();
+    await page.getByRole('menuitem', { name: 'Pistol' }).tap();
     await expect(page.getByRole('button', { name: 'Fire' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Aim' })).toBeVisible();
     await page.getByRole('button', { name: 'Aim' }).tap();

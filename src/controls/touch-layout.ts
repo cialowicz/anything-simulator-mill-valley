@@ -257,6 +257,8 @@ export interface TouchSituation {
   gunnerSeat?: boolean;
   /** Seated in the multiplayer lobby. */
   lobby: boolean;
+  /** Unable to gesture while airborne, incapacitated or using binoculars. */
+  busy?: boolean;
   /** Brooding Benevolent Billionaire or Webshot, whose F calls his car (specs/37-superheroes.md). */
   heroCar?: 'nightcar' | 'webcar';
   /** Playing as a superhero. */
@@ -286,7 +288,7 @@ export interface TouchSituation {
 export type Press = 'hold' | 'tap' | 'toggle';
 
 export interface TouchButton {
-  id: 'burner' | 'jump' | 'use' | 'fire' | 'aim' | 'reload' | 'weapon' | 'dive' | 'horn' | 'next-leg' | 'retry' | 'car' | 'actions';
+  id: 'gear' | 'flaps' | 'burner' | 'jump' | 'use' | 'fire' | 'aim' | 'reload' | 'weapon' | 'dive' | 'horn' | 'next-leg' | 'retry' | 'car' | 'actions';
   label: string;
   key?: string;
   press?: Press;
@@ -303,6 +305,8 @@ const retry: TouchButton = { id: 'retry', label: 'Retry', key: 'Backspace', pres
  */
 function aircraftActions(s: TouchSituation): TouchButton[] {
   const list: TouchButton[] = [];
+  if (s.flaps) list.push({ id: 'flaps', label: 'Flaps', key: keyOf('flaps'), press: 'tap' });
+  if (s.gear) list.push({ id: 'gear', label: 'Gear', key: keyOf('gear'), press: 'tap' });
   const primary = s.armed || s.gunship ? 'Fire' : s.retardant ? 'Retardant' : null;
   if (primary) list.push({ id: 'fire', label: primary, key: keyOf('primary'), press: 'hold' });
   if (s.armed) list.push({ id: 'aim', label: s.armed === 'rockets' ? 'Rockets' : 'Missile', key: keyOf('secondary'), press: 'hold' });
@@ -318,13 +322,12 @@ export function touchButtons(s: TouchSituation): TouchButton[] {
       { id: 'fire', label: 'Chomp', key: 'Mouse0', press: 'tap' },
       { id: 'aim', label: 'Stomp', key: 'Mouse2', press: 'tap' },
     ];
-  // A passenger can only get out (Use), or change the view from the actions menu; in a gunner's
-  // seat they fire the gun too.
+  // Passengers have the eye button too. Only goggles need an actions menu.
   if (s.mode === 'passenger')
     return [
       { id: 'use', label: 'Use', key: 'KeyE', press: 'tap' },
       ...(s.gunnerSeat ? [{ id: 'fire', label: 'Fire', key: 'Mouse0', press: 'hold' } as TouchButton] : []),
-      { id: 'actions', label: '⋯' },
+      ...(s.goggles ? [{ id: 'actions' as const, label: '⋯' }] : []),
     ];
   // On horseback (specs/44-horses.md#riding): Jump (Soothe while taming) and Use to get off; the stick rides.
   // Riding with a hand free: Weapon draws the pistol, and with it out there's Fire, Aim and Reload.
@@ -359,7 +362,7 @@ export function touchButtons(s: TouchSituation): TouchButton[] {
               ? s.airborne
                 ? 'Trick'
                 : 'Hop'
-              : 'Brake'
+              : s.mode === 'car' && !s.bicycle && !s.oneHanded ? 'Handbrake' : 'Brake'
       : s.freeFall
         ? 'Chute'
         : s.swimming
@@ -438,32 +441,46 @@ export interface MenuItem {
 export function touchActions(s: TouchSituation): MenuItem[] {
   if (s.dino) return [];
   const goggles: MenuItem[] = s.goggles ? [{ id: 'nightvision', label: 'Night vision', key: 'KeyN' }] : [];
-  if (s.mode === 'passenger') return [{ id: 'view', label: 'View', key: 'KeyV' }, ...goggles];
-  const list: MenuItem[] = [
-    { id: 'view', label: 'View', key: 'KeyV' },
-    ...goggles,
-    { id: 'reset', label: 'Reset', key: 'Backspace' },
-  ];
+  if (s.mode === 'passenger') return goggles;
+  const list: MenuItem[] = [...goggles];
   if (s.mode === 'car' && (s.mounted || (s.oneHanded && s.weapon))) list.push({ id: 'horn', label: s.bicycle ? 'Bell' : 'Horn', key: 'KeyH' });
   if (s.mode === 'car' && s.police) list.push({ id: 'siren', label: 'Lights & siren', key: 'KeyL' });
-  if (s.mode === 'plane' && s.gear) list.push({ id: 'gear', label: 'Gear', key: keyOf('gear') });
-  if (s.mode === 'plane' && s.flaps) list.push({ id: 'flaps', label: 'Flaps', key: keyOf('flaps') });
   if (s.mode === 'foot' && s.jetpack && !s.jetpack.flying) list.push({ id: 'pack', label: 'Take off the jet pack', key: keyOf('gear') });
   if (s.mode === 'foot' && s.wearing) list.push({ id: 'gearOff', label: `Take off the ${s.wearing}`, key: keyOf('gear') });
   if (s.mode === 'plane' && s.ramp) list.push({ id: 'ramp', label: 'Ramp', key: keyOf('ramp') });
   if (s.mode === 'plane' && s.gunship) list.push({ id: 'gunner', label: s.gunner ? 'Fly' : 'Gunner', key: keyOf('gunner') });
   if (s.mode === 'foot') list.push({ id: 'photo', label: 'Photo', key: 'KeyP' }, { id: 'binoculars', label: 'Binoculars', key: keyOf('binoculars') });
-  // Playing together: wave, point, cheer or put your hands up (specs/31-multiplayer.md#emotes).
-  if (s.mode === 'foot' && s.lobby) for (const e of emotes) list.push({ id: 'emote-' + e, label: emoteRules.names[e], key: 'Emote:' + e });
-  list.push({ id: 'quit', label: 'End activity', key: 'KeyX' });
+  const group = choiceGroup(s);
+  if (group) list.push({ id: group, label: group === 'powers' ? 'Powers' : 'Weapons', key: 'choices' });
+  list.push({ id: 'reset', label: 'Reset', key: 'Backspace' }, { id: 'quit', label: 'End activity', key: 'KeyX' });
+  return list;
+}
+
+export function canEmote(s: TouchSituation) {
+  return s.lobby && s.mode === 'foot' && !s.dino && !s.busy && !s.swimming;
+}
+
+export function touchEmotes(s: TouchSituation): MenuItem[] {
+  if (!canEmote(s)) return [];
+  return emotes.map((e) => ({ id: 'emote-' + e, label: emoteRules.names[e], key: 'Emote:' + e }));
+}
+
+function choiceGroup(s: TouchSituation) {
+  if (s.dino || s.mode === 'passenger' || s.racing || s.cannon) return null;
+  if (s.mode === 'foot' && s.hero) return 'powers';
+  return s.oneHanded || (s.mode === 'foot' && !s.horse) ? 'weapons' : null;
+}
+
+export function touchChoices(s: TouchSituation): MenuItem[] {
+  if (!choiceGroup(s)) return [];
+  const list: MenuItem[] = [{ id: 'back', label: 'Back', key: 'back' }, { id: 'holster', label: 'Put away', key: 'Digit0' }];
   // A hero's number keys pick his powers (specs/37-superheroes.md).
   if (s.mode === 'foot' && s.hero)
-    list.push({ id: 'holster', label: 'Put away', key: 'Digit0' }, ...s.hero.powers.map((label, i) => ({ id: 'power-' + (i + 1), label, key: 'Digit' + (i + 1) })));
+    list.push(...s.hero.powers.map((label, i) => ({ id: 'power-' + (i + 1), label, key: 'Digit' + (i + 1) })));
   // A rider has one hand: only the pistol.
-  else if (s.oneHanded) list.push({ id: 'holster', label: 'Put away', key: 'Digit0' }, { id: 'pistol', label: 'Pistol', key: 'Digit2' });
+  else if (s.oneHanded) list.push({ id: 'pistol', label: 'Pistol', key: 'Digit2' });
   else if (s.mode === 'foot' && !s.horse)
     list.push(
-      { id: 'holster', label: 'Put away', key: 'Digit0' },
       { id: 'bat', label: 'Bat', key: 'Digit1' },
       { id: 'pistol', label: 'Pistol', key: 'Digit2' },
       { id: 'shotgun', label: 'Shotgun', key: 'Digit3' },
@@ -500,7 +517,7 @@ const promptWords: [RegExp, string][] = [
   [/ B raises it$/, ' Ramp in ⋯ raises it'],
   // The air attack's objective (specs/42-jobs.md#air-attack).
   [new RegExp(` Hold ${literal(keyWord('primary'))} to drop retardant$`), ' Hold Retardant to drop'],
-  [new RegExp(`^⚠ Gear up! · ${literal(keyLabel('gear'))}$`), '⚠ Gear up! · Gear in ⋯'],
+  [new RegExp(`^⚠ Gear up! · ${literal(keyLabel('gear'))}$`), '⚠ Gear up! · Tap Gear'],
   [/^A\/D turn · W dive · S flare$/, 'Stick: turn, dive, flare'],
   [/ · Space to wake up downtown$/, ' · Jump to wake up downtown'],
   [/^Space · Climb out$/, 'Jump · Climb out'],

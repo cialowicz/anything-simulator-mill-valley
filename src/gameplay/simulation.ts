@@ -984,6 +984,8 @@ export class Simulation {
   /** The airplane on take-off power by touch, and how long the stick has been held at the rim. */
   private takeoffFor: VehicleEntry | null = null;
   private rimTime = 0;
+  /** A forward push that began on the launch still means run until the thumb comes back. */
+  private runningGlider = false;
   /** The yoke's deflection, -1…1: roll left…right and nose down…up. It stays where it's left. */
   yokeRoll = 0;
   yokePitch = 0;
@@ -1658,9 +1660,7 @@ export class Simulation {
    * or a helicopter's cyclic (specs/59-flight-controls.md#helicopters-pro-and-arcade).
    */
   get yoking() {
-    const p = this.plane;
-    // On touch the hang glider runs on the stick, so it flies by mouse aim there.
-    return this.flownBy !== 'aim' && p !== undefined && !(this.touch && p.spec.feet);
+    return this.flownBy !== 'aim' && this.plane !== undefined;
   }
   centerYoke() {
     this.yokeRoll = 0;
@@ -6600,6 +6600,7 @@ export class Simulation {
       } else this.control(c, dt, keys);
       this.weatherGrounds(c, dt);
     }
+    if (!this.touch || !this.yoking || !this.plane?.spec.feet) this.runningGlider = false;
     if (!this.yoking) {
       this.yokeFor = null;
       // A gunship keeps its own free look (see flyHelicopter).
@@ -6957,14 +6958,12 @@ export class Simulation {
     if (p instanceof Boat) return this.steerBoat(e, p, keys, dt);
     if (p instanceof Helicopter) return this.flyHelicopter(p, keys, dt);
     if (e.orbit) return this.flyOrbit(e, p);
-    if (p.spec.feet) return this.flyGlider(e, p, keys);
+    if (p.spec.feet) return this.flyGlider(e, p, keys, dt);
     // On touch by the yoke (Pro and Arcade), the stick is the yoke and the lever the throttle,
     // brakes and rudder (specs/59-flight-controls.md#steps).
     const touchYoke = this.touch && this.yoking;
     if (touchYoke) {
-      const s = this.stick;
-      this.yokeRoll = s ? s.x : 0;
-      this.yokePitch = s ? (this.yoke ? -s.y : s.y) : 0;
+      this.touchYoke(this.stick);
       if (this.leverFor !== e) {
         this.leverFor = e;
         this.lever = { power: p.controls.throttle, rudder: 0 };
@@ -7012,6 +7011,11 @@ export class Simulation {
     // A or D (the stick to the side) while braking brakes that side's main wheel alone; pivoting
     // too fast, the other one too.
     p.controls.brakeSide = p.onGround ? input.pedals * this.pivotSide : 0;
+  }
+
+  private touchYoke(stick: StickPush | null) {
+    this.yokeRoll = stick?.x ?? 0;
+    this.yokePitch = stick?.y ? (this.yoke ? -stick.y : stick.y) : 0;
   }
 
   /** What the pilot is doing this step, whatever the device (specs/59-flight-controls.md#the-layers). */
@@ -7068,9 +7072,16 @@ export class Simulation {
    * the airplanes, but no engine and no rudder. On your feet, W runs while it's held, A and D
    * turn you, and S or Space stops you.
    */
-  private flyGlider(e: VehicleEntry, p: Plane, keys: ReadonlySet<string>) {
+  private flyGlider(e: VehicleEntry, p: Plane, keys: ReadonlySet<string>, dt: number) {
     const input = this.pilotInput(keys);
-    if (this.flight !== 'aim') this.flyYoke(e, p, input, 0, 0, 1 / 120);
+    if (this.touch && this.yoking) {
+      // Run and turn on foot. Holding the launch push through lift-off mustn't dive.
+      const stick = this.stick;
+      this.runningGlider = (stick?.y ?? 0) > 0 && (!p.airborne || this.runningGlider);
+      this.touchYoke(!p.airborne ? null : this.runningGlider && stick ? { x: stick.x, y: 0 } : stick);
+      input.looking ||= this.touchLooking;
+    }
+    if (this.yoking) this.flyYoke(e, p, input, 0, 0, dt);
     // No rudder: the pedals turn you on your feet (below), and never move the aim in the air.
     else p.controls = { ...aimLaw(p, this.aim, { ...input, pedals: 0 }).controls, throttle: 0, brake: 0 };
     // Turned on your feet with A and D, the aim turns with you, so you don't bank back to the old
@@ -7150,9 +7161,7 @@ export class Simulation {
     }
     let lever: number | null = null;
     if (this.touch) {
-      const s = this.stick;
-      this.yokeRoll = s ? s.x : 0;
-      this.yokePitch = s ? (this.yoke ? -s.y : s.y) : 0;
+      this.touchYoke(this.stick);
       if (this.leverFor !== e) {
         this.leverFor = e;
         this.lever = { power: p.command.collective, rudder: 0 };

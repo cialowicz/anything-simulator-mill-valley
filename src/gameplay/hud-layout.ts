@@ -45,3 +45,11 @@ export function powerGauge(p: { throttle: number; collective?: number; brake: nu
   const text = braking ? 'BRK' : share > 0 ? `${Math.round(share * 100)}%` : 'IDLE';
   return { label: p.collective === undefined ? 'Throttle' : 'Collective', share, text, braking };
 }
+
+/** The leading shortcut in each hint. Leave prose such as "Look up and hold to swing" alone. */
+export function controlHints(text: string): [string, string][] {
+  return text.split(' · ').map((hint) => {
+    const shortcut = /^(Wheel or \[ \]|Right button|(?:Left|Right|Hold) click|Shift\+W|Shift|Space|Tab|Esc|Delete|Click|Wheel|Mouse|Arcade yoke|WASD|[A-Z]\/([A-Z]|mouse)|[A-Z]|↓\/↑|1–5|\d)(?= |:)/.exec(hint);
+    return shortcut ? [shortcut[0], hint.slice(shortcut[0].length).trimStart()] : ['', hint];
+  });
+}

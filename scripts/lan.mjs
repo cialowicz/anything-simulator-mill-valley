@@ -8,14 +8,15 @@ import { fileURLToPath } from 'node:url';
 import { gunzipSync } from 'node:zlib';
 import { createServer as createVite, preview } from 'vite';
 import { attachLobby } from '../server/lobby-server.ts';
-import { servedBuild } from '../src/net/build.ts';
+import { snapshotBuild } from '../server/lan-build.ts';
 import { terrainLayout, unpackTerrain } from '../src/world/map-pack.ts';
 import { altNames, bonjourName, ensureCert, lanAddresses } from './lan-cert.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const gamePort = Number(process.env.LAN_PORT ?? 8443);
 const setupPort = Number(process.env.LAN_SETUP_PORT ?? 8080);
-const outDir = process.env.LAN_OUT_DIR ?? 'dist';
+const session = snapshotBuild(root + (process.env.LAN_OUT_DIR ?? 'dist'));
+process.once('exit', session.dispose);
 
 const host = bonjourName();
 const addresses = lanAddresses();
@@ -66,7 +67,7 @@ const server = await preview({
   root,
   configFile: root + 'vite.config.ts',
   plugins: [netCheck],
-  build: { outDir },
+  build: { outDir: session.dir },
   preview: {
     host: '0.0.0.0',
     port: gamePort,
@@ -81,13 +82,13 @@ const server = await preview({
 const loader = await createVite({ root, configFile: root + 'vite.config.ts', server: { middlewareMode: true, hmr: false, watch: null }, appType: 'custom', logLevel: 'error' });
 const { TownHost, arenaBases, mapFrom } = await loader.ssrLoadModule('/src/net/town-host.ts');
 await loader.close();
-const data = root + outDir + '/data/mill-valley';
+const data = session.dir + '/data/mill-valley';
 const json = JSON.parse(readFileSync(data + '.json', 'utf8'));
 const binary = unpackTerrain(gunzipSync(readFileSync(data + '.pack.bin')), terrainLayout(json));
 const world = mapFrom(json, binary.buffer.slice(binary.byteOffset, binary.byteOffset + binary.byteLength));
 const town = process.env.LAN_TOWN !== 'off' ? new TownHost(world) : undefined;
 // The build served, so a page left open from before an update knows to reload.
-const build = servedBuild(readFileSync(root + outDir + '/index.html', 'utf8'));
+const build = session.build;
 const hub = attachLobby(server.httpServer, { town, arenas: arenaBases(world), partyFile: process.env.LAN_PARTY_FILE ?? root + '.cache/party-save.json', build });
 // Ctrl+C: the party save, if it's waiting to be written, is written first.
 for (const signal of ['SIGINT', 'SIGTERM'])

@@ -34,6 +34,8 @@ The start menu shows **Join game** next to Play when the server answers. Join ga
 
 A browser tab remembers its seat with a random token kept in the tab's session storage. Two tabs on one device are two players. A duplicated tab copies that storage, token and all; so a tab with a token from storage asks the other tabs whether it's theirs, and if it is, takes a fresh one before joining, rather than the two taking each other's seat in turn. The server never sends anyone's token to other players.
 
+**A stable LAN session.** At startup the host copies the built game to a temporary directory and serves that copy. The welcome message, page, scripts and shared town map use the same build even if a test or another build replaces `dist`. A normal exit removes the copy. Restart the host to switch versions.
+
 **An out-of-date page.** The server tells each page which build of the game it serves (the built entry script's name, which carries a content hash). A page running an older build, left open while the Mac's game was updated, shows "The game on the Mac was updated. Reload to play together." with a **Reload** button, over the lobby and the game alike. Until it reloads it can't share the town properly, since it runs the old code. Pages from before this check can't show it; reload them by hand once.
 
 ## Names
@@ -120,7 +122,7 @@ Each player has a color, from a palette of 12 in seating order. In capture the f
 
 ### Emotes
 
-- **Z** opens a picker for 3 seconds, shown in the prompt: **1 Wave · 2 Point · 3 Cheer · 4 Hands up**. While it's open, 1–4 pick an emote instead of a weapon. On a touch screen, the ⋯ actions menu has each of them while you play together.
+- **Z** opens a picker for 3 seconds, shown in the prompt: **1 Wave · 2 Point · 3 Cheer · 4 Hands up**. While it's open, 1–4 pick an emote instead of a weapon. On a touch screen, tap the waving hand beside Chat to choose one while playing together on foot.
 - Picking one puts away what's in your hand and plays it: a wave (2.5 s), pointing straight ahead (2 s), both fists pumping overhead (3 s) or hands up (4 s). It stops early if you walk off, get in something, jump, swim or are knocked down, and can't start then.
 - Each update on foot carries the emote playing, and others see your character do it ([animation](33-animation.md)). You see it too, in third person.
 
@@ -316,7 +318,7 @@ Each update a device sends carries what its player did since the last one. The s
 | --- | --- |
 | Batching town events (`outbox.test.ts`) | A gun held up for a second at 60 frames a second sends at most 4 aims, the newest. Alarms within 30 m merge, keeping the biggest radius; far apart they don't; a batch has at most 4. Other events keep their order. A batch has at most 20 events, and the rest wait. |
 | Sending effects (`outbox.test.ts`) | At most 4 shots per weapon in an update, the newest. Blasts, horns and swings are kept. An update with many shots and rockets stays under 4 KB. A swing's move, hand and landing point are checked; an unknown move or hand, or a point off the map, is refused. |
-| Emotes (`emotes.test.ts`, `touch-layout.test.ts`, `presence.test.ts`) | Z opens the picker, and only then does 1–4 pick (5 doesn't); it closes after 3 s. Each emote plays for its time; walking, or no longer being free on foot, stops it, and it can't open then. Playing together, the touch actions on foot list each emote; alone, or in a car, they don't. An update carries an emote, and an unknown one is left out. |
+| Emotes (`emotes.test.ts`, `touch-layout.test.ts`, `presence.test.ts`) | Z opens the picker, and only then does 1–4 pick (5 doesn't); it closes after 3 s. Each emote plays for its time; walking, or no longer being free on foot, stops it, and it can't open then. Playing together, the hand menu on foot lists each emote; alone, or in a car, they don't. An update carries an emote, and an unknown one is left out. |
 | Dents in step (`early-dents.test.ts`) | A friend's dents are held until the pose drawn counts them, then pressed in once, oldest first; held more than 2 s they're dropped, and at most the last dozen are held. |
 | Damage (`presence.test.ts`, `outbox.test.ts`) | A vehicle's condition, fire, burnt shell and dent count are carried; out of range or the wrong type, they're left out. A dent's point, direction and depth are sent in the vehicle's frame, kept over shots, and one off the car, not a direction or deeper than 30 cm is refused. |
 | Status (`presence.test.ts`) | Jail shows over knocked out, over wanted, over an activity, over typing; each has an icon. Any kind of update carries it, an unknown one is left out (not the whole update), and a blend keeps the nearer update's. |

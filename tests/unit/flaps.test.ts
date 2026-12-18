@@ -9,7 +9,7 @@ import { planeModel } from '../../src/world/models/vehicles';
 import { blendPose, parsePose, type RidePose } from '../../src/net/presence';
 import { gearRules } from '../../src/gameplay/gear';
 import { bindings, pressHandlers } from '../../src/controls/bindings';
-import { touchActions, type TouchSituation } from '../../src/controls/touch-layout';
+import { touchButtons, type TouchSituation } from '../../src/controls/touch-layout';
 import { Quat, V3 } from '../../src/physics/math';
 import { hold, testGame } from './helpers';
 
@@ -413,10 +413,10 @@ describe('in the game', () => {
     expect(calls).toEqual(['flaps', 'car']);
   });
 
-  it('touch screens get Flaps in the ⋯ menu in an airplane with flaps', () => {
+  it('touch screens get a direct Flaps button in an airplane with flaps', () => {
     const base: TouchSituation = { mode: 'plane', swimming: false, freeFall: false, weapon: null, mounted: false, police: false, ramp: false, bicycle: false, lobby: false, flaps: true };
-    expect(touchActions(base)).toContainEqual({ id: 'flaps', label: 'Flaps', key: 'KeyF' });
-    expect(touchActions({ ...base, flaps: false }).some((b) => b.id === 'flaps')).toBe(false);
+    expect(touchButtons(base)).toContainEqual({ id: 'flaps', label: 'Flaps', key: 'KeyF', press: 'tap' });
+    expect(touchButtons({ ...base, flaps: false }).some((b) => b.id === 'flaps')).toBe(false);
   });
 
   it('the flap rules', () => {

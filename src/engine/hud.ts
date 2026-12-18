@@ -17,7 +17,7 @@ import { inMuirWoods } from '../world/muir-woods';
 import { airspeedText, climbText, distanceText, feetPerMeter, heightText, knotsText, speedText } from '../gameplay/units';
 import { jetpackRules } from '../gameplay/jetpack';
 import type { EAction, Simulation, Walker } from '../gameplay/simulation';
-import { clearBelow, gaugeRules, gaugeTop, powerGauge } from '../gameplay/hud-layout';
+import { clearBelow, controlHints, gaugeRules, gaugeTop, powerGauge } from '../gameplay/hud-layout';
 import { closestOnSegment, type Edge, type MillValley } from '../world/map';
 import { MapEdgeTags, type EdgeFriend } from './edge-tags';
 import { MAP_METERS_PER_PIXEL as METERS_PER_PIXEL, MapPictures } from './map-tiles';
@@ -339,6 +339,29 @@ export function createHud(
   const set = (id: string, text: string) => {
     if (labels[id].textContent !== text) labels[id].textContent = text;
   };
+  let lastKeys = '';
+  const showKeys = (text: string) => {
+    if (text === lastKeys) return;
+    lastKeys = text;
+    const hints = controlHints(text).map(([shortcut, action], i) => {
+      const hint = document.createElement('span');
+      if (i) {
+        const separator = document.createElement('span');
+        separator.hidden = true;
+        separator.textContent = ' · ';
+        hint.append(separator);
+      }
+      if (shortcut) {
+        const key = document.createElement('kbd');
+        key.textContent = shortcut;
+        hint.append(key);
+        if (!action.startsWith(':')) hint.append(' ');
+      }
+      hint.append(action);
+      return hint;
+    });
+    labels.keys.replaceChildren(...hints);
+  };
   // The wind dial beside a sailboat's speed (specs/40-watercraft.md#sailing): the arrow points
   // the way the wind blows, the bow up, and stretches with the wind.
   const dial = document.getElementById('wind-dial') as unknown as SVGSVGElement;
@@ -614,7 +637,7 @@ export function createHud(
       const climb = plane.body.velocity.y;
       set('speed', airspeedText(plane.indicatedAirspeed));
       // The gauge shows the power, unless the touch lever does, or you're a passenger.
-      const lever = game.mode !== 'passenger' && self.touch() && game.yoking;
+      const lever = game.mode !== 'passenger' && self.touch() && game.yoking && !plane.spec.feet;
       const g =
         game.mode === 'passenger' || lever
           ? null
@@ -799,8 +822,7 @@ export function createHud(
     roster(self.aboard());
     // Wearing night vision goggles, every set of keys names theirs.
     const goggleKey = (keys: string) => (game.goggles ? keys.replace('Esc pause', 'N night vision · Esc pause') : keys);
-    set(
-      'keys',
+    showKeys(
       game.dino ? `WASD walk · Shift sprint · Space ${playDinos[game.dino].special} · R roar · Left click chomp · Right click stomp · Tab map · Esc pause` : goggleKey(game.gunner
         ? 'Mouse aims the howitzer · Click fire · K back to flying · Tab map · Esc pause'
         : plane instanceof Helicopter

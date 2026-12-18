@@ -96,8 +96,7 @@ test.describe('on a touch screen', () => {
     await use.tap();
     await expect.poll(async () => (await rig(page)).mode).toBe('transporter');
     const before = await rig(page);
-    await page.getByRole('button', { name: 'Actions' }).tap();
-    await page.getByRole('menuitem', { name: 'View' }).tap();
+    await page.getByRole('button', { name: 'View', exact: true }).tap();
     await expect.poll(async () => (await rig(page)).first).toBe(!before.first);
     await use.tap();
     await expect.poll(async () => (await rig(page)).mode).toBe('foot');

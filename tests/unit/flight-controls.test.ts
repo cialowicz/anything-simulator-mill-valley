@@ -601,17 +601,64 @@ describe('touch, Pro and Arcade (specs/59-flight-controls.md#steps)', () => {
     expect(situationOf(game, false).lever).toBe(false);
   });
 
-  it('the hang glider still flies by mouse aim on touch, its run on the stick', () => {
+  function glider(flight: 'arcade' | 'pro' | 'aim', airborne = true) {
     const game = testGame({}, [{ id: 'glider', model: 'glider', x: 0, z: -20, yaw: 0 }]);
-    game.flight = game.heliFlight = 'pro';
-    game.resume();
-    const door = game.entryPoint('glider', -1);
-    Object.assign(game.walker, { x: door.x, z: door.z });
-    game.interact();
-    expect(game.mode).toBe('glider');
-    expect(game.yoking).toBe(true);
+    game.flight = flight;
     game.touch = true;
+    game.resume();
+    game.startFlight('glider', { x: 0, z: -20, yaw: 0, ...(airborne ? { y: 200, speed: 18 } : {}) });
+    hold(game, [], 0.1);
+    expect(situationOf(game, false).lever).toBe(false);
+    return game;
+  }
+
+  it.each(['arcade', 'pro'] as const)('touch glider in %s banks and pitches on the stick even while looking', (flight) => {
+    const game = glider(flight);
+    const level = game.plane!.controls.pitch;
+    game.stick = { x: 0.6, y: -0.8 };
+    game.touchLooking = true;
+    game.look(-80, -40);
+    hold(game, ['KeyD', 'KeyS'], 0.1);
+    expect(game.plane!.controls.roll).toBeGreaterThan(0.3);
+    expect(game.plane!.controls.pitch).toBeGreaterThan(level);
+    expect(game.yokePitch).toBe(0.8);
+    expect(game.plane!.controls.yaw).toBe(0);
+    game.stick = null;
+    game.touchLooking = false;
+    hold(game, [], 0.05);
+    expect([game.yokeRoll, game.yokePitch]).toEqual([0, 0]);
+    game.yoke = false;
+    game.stick = { x: -0.5, y: 0.6 };
+    hold(game, [], 0.05);
+    expect(game.yokePitch).toBe(0.6);
+    expect(game.plane!.controls.roll).toBeLessThan(0);
+  });
+
+  it('runs and turns on the launch without pushing the nose down at lift-off', () => {
+    const game = glider('arcade', false);
+    game.stick = { x: 0.4, y: 1 };
+    hold(game, ['KeyW', 'KeyD'], 0.1);
+    expect(game.plane!.controls).toMatchObject({ throttle: 1, steer: 0.4 });
+    game.plane!.body.position.y += 100;
+    hold(game, ['KeyW', 'KeyD'], 0.4);
+    expect(game.plane!.airborne).toBe(true);
+    expect(game.yokePitch).toBe(0);
+    game.stick = null;
+    hold(game, [], 0.05);
+    game.stick = { x: 0, y: 1 };
+    hold(game, ['KeyW'], 0.05);
+    expect(game.yokePitch).toBe(-1);
+  });
+
+  it('a drag steers the touch glider in Mouse aim', () => {
+    const game = glider('aim');
+    const level = game.plane!.controls.pitch;
+    game.touchLooking = true;
+    game.look(150, 100);
+    hold(game, [], 0.1);
     expect(game.yoking).toBe(false);
+    expect(game.plane!.controls.roll).toBeGreaterThan(0);
+    expect(game.plane!.controls.pitch).toBeGreaterThan(level);
   });
 });
 
@@ -947,7 +994,7 @@ describe('wired through', () => {
     expect(touchButtons({ ...flying, drop: true }).find((b) => b.id === 'aim')).toMatchObject({ label: 'Drop', key: keyOf('drop') });
     expect(touchButtons({ ...flying, gunship: true, drop: true }).map((b) => b.id)).toEqual(expect.arrayContaining(['fire', 'aim']));
     const menu = touchActions({ ...flying, gear: true, ramp: true, gunship: true });
-    expect(menu.find((m) => m.id === 'gear')?.key).toBe(keyOf('gear'));
+    expect(touchButtons({ ...flying, gear: true }).find((m) => m.id === 'gear')?.key).toBe(keyOf('gear'));
     expect(menu.find((m) => m.id === 'ramp')?.key).toBe(keyOf('ramp'));
     expect(menu.find((m) => m.id === 'gunner')?.key).toBe(keyOf('gunner'));
   });

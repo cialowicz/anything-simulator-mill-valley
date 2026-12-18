@@ -581,7 +581,8 @@ test("what one player fires shows on the other's screen, and a gun held up doesn
   // Ann draws her pistol and holds it up a while (it used to drop her out of the shared town).
   await ann.bringToFront();
   await ann.getByRole('button', { name: 'Actions' }).click();
-  await ann.getByRole('menu', { name: 'Actions' }).getByRole('menuitem', { name: 'Pistol' }).click();
+  await ann.getByRole('menuitem', { name: 'Weapons' }).click();
+  await ann.getByRole('menuitem', { name: 'Pistol' }).click();
   const fire = ann.getByRole('button', { name: 'Fire' });
   await expect(fire).toBeVisible();
   await ann.waitForTimeout(3000);
@@ -624,7 +625,8 @@ test("one player's bat swings, punches, recoil, reloads, aim and binoculars show
   await ann.bringToFront();
   const pick = async (weapon: string) => {
     await ann.getByRole('button', { name: 'Actions' }).click();
-    await ann.getByRole('menu', { name: 'Actions' }).getByRole('menuitem', { name: weapon }).click();
+    await ann.getByRole('menuitem', { name: 'Weapons' }).click();
+    await ann.getByRole('menuitem', { name: weapon }).click();
   };
   const tap = async (name: string, hold = 300) => {
     await ann.getByRole('button', { name, exact: true }).hover();
@@ -653,8 +655,9 @@ test("one player's bat swings, punches, recoil, reloads, aim and binoculars show
   await ann.evaluate(() => (window as unknown as { simulator: Sim }).simulator.game.toggleBinoculars());
   await expect.poll(async () => (await drew(cal)).binoculars, { timeout: 30_000 }).toBeGreaterThan(0);
   await ann.evaluate(() => (window as unknown as { simulator: Sim }).simulator.game.toggleBinoculars());
-  // She cheers from the actions menu, and Cal sees it.
-  await pick('Cheer');
+  // She cheers from the hand menu, and Cal sees it.
+  await ann.getByRole('button', { name: 'Emotes' }).click();
+  await ann.getByRole('menuitem', { name: 'Cheer' }).click();
   await expect.poll(async () => ((await drew(cal)) as unknown as { emotes: Record<string, number> }).emotes.cheer ?? 0, { timeout: 30_000 }).toBeGreaterThan(0);
   // What she's up to shows before her name: typing in the chat, then knocked out. Her fighting
   // downtown may have had the police called on her or set them after her: call them off.
@@ -1495,4 +1498,38 @@ test("a friend sees a dented car travel through Shineology and leave repaired", 
     const car = await observed();
     return car && car.along > 9 && car.damage?.dents === 0 && !car.damage.smoke;
   }, { timeout: 60_000 }).toBe(true);
+});
+
+test('a stale touch page gets one reload warning and rejoins on the served build', async ({ browser }) => {
+  const page = await (await newContext(browser)).newPage();
+  // Simulate a host update on the first connection. Reload reconnects to the real build.
+  let first = true;
+  await page.routeWebSocket('**/ws', (socket) => {
+    const host = socket.connectToServer();
+    host.onMessage((message) => {
+      if (first && typeof message === 'string') {
+        const packet = JSON.parse(message);
+        if (packet.t === 'welcome') {
+          first = false;
+          socket.send(JSON.stringify({ ...packet, build: 'index-updated.js' }));
+          return;
+        }
+      }
+      socket.send(message);
+    });
+  });
+  const join = async () => {
+    await expect(page.getByRole('button', { name: 'Play' })).toBeEnabled({ timeout: 90_000 });
+    await page.getByRole('button', { name: 'Join game' }).click();
+    await expect(page.locator('#lobby')).toBeVisible();
+    await skipDrawing(page);
+    await expect(players(page)).toHaveCount(1);
+  };
+  await page.goto(base + '/?quality=low&input=touch');
+  await join();
+  const warning = page.locator('#stale-build');
+  await expect(warning).toBeVisible();
+  await Promise.all([page.waitForEvent('domcontentloaded'), warning.getByRole('button').click()]);
+  await join();
+  await expect(warning).toBeHidden();
 });

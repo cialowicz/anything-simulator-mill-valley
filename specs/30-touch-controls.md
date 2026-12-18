@@ -37,8 +37,8 @@ Laid out like Minecraft on the iPad. The controls show only while playing with t
 | --- | --- | --- |
 | Bottom left | **Movement stick** | Touch anywhere in its corner and drag: the stick centers where your thumb lands ([how far you push](#how-far-you-push)). On foot it walks in 8 directions, and pushing it all the way forward runs (Shift), except wearing the jet pack, where Shift is **Hover** and has its own button. In a car it's gas, brake or reverse, and steering, each as far as it's pushed. In an airplane flown Pro or Arcade (Settings, **Flying**; Arcade at first) it's the yoke alone, rolling and pitching and centering when let go ([flight controls](59-flight-controls.md#on-touch)). By mouse aim it asks for a taxi speed on the ground ([taxiing by touch](05-flight.md#taxiing-by-touch)) and is the throttle in the air, and it steers on the ground and is the rudder in the air, as much as you push it sideways ([how far you push](#how-far-you-push)). Under a parachute it dives forward, brakes and flares back, and turns sideways, each as far as it's pushed ([spec 54](54-steerable-canopy.md)). The knob springs back when you let go. |
 | Anywhere else on the screen | **Look** | Drag to look around, at the same speed as the mouse, scaled by the mouse setting. In a plane flown by mouse aim, it moves the aim circle like the mouse does; flown Pro or Arcade, it looks around and the view springs back after. |
-| Left of the buttons (above them, held upright) | **Throttle and rudder** lever | Flying an aircraft Pro or Arcade only: the throttle, up from idle's dashed mark a quarter up; below it, the wheel brakes on the ground (it turns red and reads BRK); pushed sideways, toward the arrows either side of its knob, the rudder, springing back. The power stays where it's left ([flight controls](59-flight-controls.md#on-touch)). |
-| Bottom right, big | **Jump** | Space while held. Its label follows what it does: **Jump** on foot, **Up** while swimming, **Chute** in free fall, **Brake** in a car or plane. |
+| Left of the buttons (above them, held upright) | **Throttle and rudder** lever | Flying a powered aircraft Pro or Arcade only: the throttle, up from idle's dashed mark a quarter up; below it, the wheel brakes on the ground (it turns red and reads BRK); pushed sideways, toward the arrows either side of its knob, the rudder, springing back. The power stays where it's left ([flight controls](59-flight-controls.md#on-touch)). |
+| Bottom right, big | **Jump** | Space while held. Its label follows what it does: **Jump** on foot, **Up** while swimming, **Chute** in free fall, **Handbrake** in a car, **Brake** in a plane. |
 | Bottom right | **Use** | E: talk, enter or take a vehicle, shop, get out. Glows while there's something to use. |
 | Bottom right | **Fire** (**Swing** with the bat, **Punch** with nothing in hand) | The left mouse button while held. At the [chunkin' cannon](52-autumn.md) it's **Fire** whatever is in hand, and builds the pressure, with no Aim, Reload or Weapon. Shown on foot (not while swimming or falling), in a car with a mounted weapon, at the helm of a boat with a gun (the *Sea Pickle*), in a friend's gunner's seat, or [riding](18-weapons.md#while-riding) with the pistol out. |
 | Bottom right | **Aim** | Toggles the right mouse button. Shown with a gun in hand, riding too. |
@@ -50,7 +50,10 @@ Laid out like Minecraft on the iPad. The controls show only while playing with t
 | Bottom right | **Down** | C while held: Steelsuit descends. Shown while he flies. |
 | Bottom right | **Horn** (**Bell** on a bicycle) | H. Shown in a car without a mounted weapon, and on a bike without the pistol out. |
 | Bottom right | **Retry** | Delete, as ⋯'s Reset. Shown while a time trial or challenge can be started again ([racing again](24-activities.md#time-trials)): driving, in a boat or aircraft, and on foot (unclipped from the glider, wearing the jet pack, on the Canopy Line). With a car or boat on its side or roof it reads **Upright** instead, presses R, and turns it back onto its wheels (specs/04-driving-physics.md). |
-| Bottom right | **⋯ Actions** | Opens the actions menu. |
+| Bottom right | **⋯ Actions** | Opens [contextual actions](78-touch-actions.md). Hidden when empty. |
+| Beside ⋯ | **Flaps**, **Gear** | F and G while piloting an airplane with flaps or retractable gear, respectively. |
+| Top | **View** | The eye changes view (V), including for passengers. |
+| Top | **Emotes** | The hand opens Wave, Point, Cheer and Hands up on foot in multiplayer. |
 | Top center | **❚❚ Pause** | Pauses, as Esc does. |
 | Left of Pause | **☰ Menu** | Opens the options menu. |
 | Right of Pause | **Chat** | Opens the chat line. Shown only while in the lobby. |
@@ -90,6 +93,7 @@ The stick presses keys (W, A, S, D and Shift) for everything, and in a vehicle i
 | An airplane, the gyrocopter or the sleigh on its wheels | Steers the nose wheel that far, and eases the taxi speed toward a walking pace to turn in | A taxi speed ([taxiing by touch](05-flight.md#taxiing-by-touch)) |
 | An airplane in the air | Rudder that far | Raises or lowers the throttle, as before |
 | The hang glider on your feet | Turns you that fast | Runs, as before |
+| Hang gliding in Arcade or Pro | Banks | Pitches after centering the launch push |
 | A helicopter | Sidesteps that fast in a hover; flying forward, swings the nose that fast ([the pedals](05-flight.md#the-helicopter)) | Raises or lowers the collective, as before |
 
 ### Steering by speed
@@ -151,7 +155,7 @@ It keeps the newest 20 minutes.
 
 Phones get a smaller version of the same controls, so the panels leave more of the view. A phone here is a screen up to 520 px wide held upright, or up to 500 px tall held sideways. iPads and wider screens don't change.
 
-On a phone, the panels' words are smaller and their padding tighter, the minimap is narrower, and the stick and buttons are smaller and closer to the edges. The buttons stay at least 56 px across and **⋯** 44 px (Apple asks for 44), and **Jump** stays the biggest.
+On a phone, the panels' words are smaller and their padding tighter, the minimap is narrower, and the stick and buttons are smaller and closer to the edges. The main buttons stay at least 56 px across and the flight switches and **⋯** at least 44 px, and **Jump** stays the biggest.
 
 The panels, the prompt and the controls never overlap, even with long texts in all of them, and the panels (the minimap, status, mission, speed and ammo panels, the directions and the prompt) cover at most a fifth of the screen held upright and a quarter held sideways. Before this, they covered about a quarter held upright and 40–54 % held sideways, where they piled on top of each other and on the stick.
 
@@ -161,7 +165,7 @@ The status panel grows in a vehicle, with the labeled **Vehicle** bar above **He
 
 | Where | What |
 | --- | --- |
-| Top right | **❚❚**, **☰** and **Chat**, then the mission, the speed panel and the directions under them |
+| Top right | **View**, **❚❚**, **☰**, **Chat** and **Emotes**, then the mission, the speed panel and the directions under them |
 | Top left | A narrow minimap, the [forecast](20-water.md#the-forecast) and the place and time under it, then the status panel and the ammo |
 | Bottom | The stick and buttons, with **Weapon** and **Reload** clear of the stick |
 | Above the stick | The prompt, on the left, wrapping to stay clear of the buttons, so the middle of the view stays clear |
@@ -202,7 +206,7 @@ The web app's manifest names the game, gives it an icon and opens it full screen
 
 ## The first time
 
-The first time you play by touch on a device, a tip over the middle of the screen says where the controls are: the stick moves you, dragging anywhere else looks, **Use**, **Jump** and **Fire**, and **⋯** and **☰ Menu** for more. Looking around works through it. **Got it** dismisses it for good, and it goes by itself after 15 s of play.
+The first time you play by touch on a device, a tip over the middle of the screen says where the controls are: the stick moves you, dragging anywhere else looks, **Use**, the eye for View, and **⋯** and **☰ Menu** for more. Looking around works through it. **Got it** dismisses it for good, and it goes by itself after 15 s of play.
 
 On a touch screen the menu's **Controls** tab shows the touch controls (the stick, looking, the buttons, **⋯**, **☰ Menu** and **❚❚**) instead of the keys.
 
@@ -220,18 +224,17 @@ Tapping a menu item does the action and closes the menu. Tapping anywhere outsid
 
 | Item | Key | When |
 | --- | --- | --- |
-| View | V | Always |
-| Reset | Backspace | Always |
+| Night vision | N | Wearing goggles |
 | Horn | H | In a car with a mounted weapon, or on a bike with the pistol out, where Horn has no button |
 | Lights & siren | L | In a police car |
-| Gear | G | In an airplane with retractable gear |
 | Ramp | B | In a plane with a ramp |
 | Photo | P | On foot |
 | Binoculars | B | On foot |
-| End activity | X | Always |
-| Put away, Bat, Pistol, Shotgun, Rifle, RPG | 0–5 | On foot |
-| Put away, Pistol | 0, 2 | On a bike or horse |
-| Put away, then each of his powers by name | 0, then 1 on | On foot as a hero, in place of the weapons |
+| Weapons → Put away, Bat, Pistol, Shotgun, Rifle, RPG | 0–5 | On foot |
+| Weapons → Put away, Pistol | 0, 2 | On a bike or horse |
+| Powers → Put away, then each power by name | 0, then 1 on | On foot as a hero |
+| Reset | Backspace | Except passengers |
+| End activity | X | Except passengers |
 
 ## Prompts
 

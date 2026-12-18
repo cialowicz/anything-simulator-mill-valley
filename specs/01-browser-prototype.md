@@ -36,7 +36,7 @@ The prototype supports one player on a desktop browser with a keyboard and mouse
 | Any mode | `Delete` / `Backspace` | Return to the starting sidewalk on foot or to the active vehicle's original parking spot. Clear motion and throttle. Pickup reset cancels the current race and preserves the session best. Plane reset clears flight and landing messages. |
 | Any mode | `Esc` | Release the cursor and pause. Losing browser focus or mouse capture also pauses and clears held controls. The simulation and race timer stay frozen during pause. Pausing lowers the binoculars, so they never cover the menu, however the pause comes. The big map is itself a pause, drawn over the menu ([spec 13](13-navigation.md#the-big-map)). |
 
-A line at the bottom of the screen lists the keys for what you're doing. A long one, such as the F-16's or the C-130's, wraps onto a second line of about the same length instead of running off the screen.
+A compact bar at the bottom lists the keys for what you're doing. Pale green shortcuts stand out from mixed-case descriptions, and each shortcut wraps with its action. A long one, such as the F-16's or the C-130's, wraps onto a second line of about the same length instead of running off the screen.
 
 ### Camera and mouse
 

@@ -15,6 +15,8 @@ import {
   steerEase,
   steerEaseAt,
   touchActions,
+  touchChoices,
+  touchEmotes,
   touchButtons,
   touchPrompt,
   touchRules,
@@ -262,9 +264,9 @@ describe('the buttons', () => {
     expect(label(touchButtons({ ...onFoot, freeFall: true }), 'jump')).toBe('Chute');
   });
 
-  it('in a car: Brake, Horn and Use, no weapons', () => {
+  it('in a car: Handbrake, Horn and Use, no weapons', () => {
     const b = touchButtons({ ...onFoot, mode: 'car' });
-    expect(label(b, 'jump')).toBe('Brake');
+    expect(b.find((x) => x.id === 'jump')).toMatchObject({ label: 'Handbrake', key: 'Space', press: 'hold' });
     expect(ids(b).sort()).toEqual(['actions', 'horn', 'jump', 'use']);
     expect(label(touchButtons({ ...onFoot, mode: 'car', bicycle: true }), 'horn')).toBe('Bell');
   });
@@ -306,7 +308,7 @@ describe('the buttons', () => {
     expect(ids(touchButtons({ ...onFoot, mode: 'passenger' }))).not.toContain('fire');
     const gunner = touchButtons({ ...onFoot, mode: 'passenger', gunnerSeat: true });
     expect(gunner.find((b) => b.id === 'fire')).toMatchObject({ label: 'Fire', key: 'Mouse0', press: 'hold' });
-    expect(ids(gunner)).toEqual(expect.arrayContaining(['use', 'actions']));
+    expect(ids(gunner)).toEqual(['use', 'fire']);
   });
 
   it('in a car on its side or roof: Upright, in place of Retry', () => {
@@ -409,9 +411,13 @@ describe('the AC-130', () => {
 });
 
 describe('the menus', () => {
-  it('actions on foot: view, reset, photo, end activity and the weapons', () => {
+  it('keeps named choices one level down and reset and end activity last', () => {
     const a = ids(touchActions(onFoot));
-    expect(a).toEqual(expect.arrayContaining(['view', 'reset', 'photo', 'binoculars', 'quit', 'holster', 'bat', 'pistol', 'shotgun', 'rifle', 'rpg']));
+    expect(a).toEqual(['photo', 'binoculars', 'weapons', 'reset', 'quit']);
+    expect(ids(touchActions({ ...onFoot, lobby: true }))).toEqual(a);
+    expect(ids(touchChoices(onFoot))).toEqual(['back', 'holster', 'bat', 'pistol', 'shotgun', 'rifle', 'rpg']);
+    expect(touchChoices({ ...onFoot, racing: true })).toEqual([]);
+    expect(touchChoices({ ...onFoot, mode: 'car', mounted: true })).toEqual([]);
     expect(touchActions(onFoot).find((x) => x.id === 'binoculars')!.key).toBe('KeyB');
     expect(a).not.toContain('siren');
     expect(a).not.toContain('horn');
@@ -419,7 +425,7 @@ describe('the menus', () => {
   });
 
   it('as a hero, actions offer his powers by name in place of the weapons', () => {
-    const items = touchActions(hero('hangreen', 'smash'));
+    const items = touchChoices(hero('hangreen', 'smash'));
     const a = ids(items);
     for (const gun of ['bat', 'pistol', 'shotgun', 'rifle', 'rpg']) expect(a).not.toContain(gun);
     expect(items.find((x) => x.id === 'holster')).toMatchObject({ label: 'Put away', key: 'Digit0' });
@@ -428,22 +434,31 @@ describe('the menus', () => {
       { id: 'power-2', label: 'Ground pound', key: 'Digit2' },
       { id: 'power-3', label: 'Throw', key: 'Digit3' },
     ]);
-    expect(a).toEqual(expect.arrayContaining(['view', 'reset', 'photo', 'binoculars', 'quit']));
+    expect(ids(touchActions(hero('hangreen', 'smash')))).toContain('powers');
     expect(ids(touchActions({ ...hero('hangreen', 'smash'), mode: 'car' })).some((id) => id.startsWith('power-'))).toBe(false);
   });
 
-  it('playing together, actions on foot offer the emotes', () => {
-    const items = touchActions({ ...onFoot, lobby: true });
+  it('the hand offers emotes only on foot in multiplayer', () => {
+    const items = touchEmotes({ ...onFoot, lobby: true });
     for (const [id, label] of [['wave', 'Wave'], ['point', 'Point'], ['cheer', 'Cheer'], ['handsUp', 'Hands up']])
       expect(items.find((x) => x.id === 'emote-' + id)).toMatchObject({ label, key: 'Emote:' + id });
-    expect(ids(touchActions(onFoot)).some((id) => id.startsWith('emote-'))).toBe(false);
-    expect(ids(touchActions({ ...onFoot, mode: 'car', lobby: true })).some((id) => id.startsWith('emote-'))).toBe(false);
+    expect(touchEmotes(onFoot)).toEqual([]);
+    expect(touchEmotes({ ...onFoot, lobby: true, swimming: true })).toEqual([]);
+    expect(touchEmotes({ ...onFoot, lobby: true, busy: true })).toEqual([]);
+    expect(touchEmotes({ ...onFoot, mode: 'car', lobby: true })).toEqual([]);
   });
 
   it('actions in vehicles follow the vehicle', () => {
     expect(ids(touchActions({ ...onFoot, mode: 'car', police: true }))).toContain('siren');
     expect(ids(touchActions({ ...onFoot, mode: 'plane', ramp: true }))).toContain('ramp');
-    expect(ids(touchActions({ ...onFoot, mode: 'plane', gear: true }))).toContain('gear');
+    const plane = { ...onFoot, mode: 'plane' as const, gear: true, flaps: true };
+    expect(ids(touchActions(plane))).toEqual(['reset', 'quit']);
+    expect(touchButtons(plane)).toEqual(expect.arrayContaining([
+      { id: 'gear', label: 'Gear', key: 'KeyG', press: 'tap' },
+      { id: 'flaps', label: 'Flaps', key: 'KeyF', press: 'tap' },
+    ]));
+    expect(ids(touchButtons({ ...plane, gear: false }))).not.toContain('gear');
+    expect(ids(touchButtons({ ...plane, mode: 'passenger' }))).toEqual(['use']);
     expect(ids(touchActions({ ...onFoot, mode: 'plane' }))).not.toContain('gear');
     expect(ids(touchActions({ ...onFoot, mode: 'car', mounted: true }))).toContain('horn');
     expect(ids(touchActions({ ...onFoot, mode: 'car' }))).not.toContain('bat');
@@ -463,7 +478,7 @@ describe('the menus', () => {
 
   it('every action and item presses a key', () => {
     for (const s of [onFoot, hero('billionaire', 'grapple'), { ...onFoot, mode: 'car' as const, police: true, mounted: true }, { ...onFoot, mode: 'plane' as const, ramp: true, gear: true, lobby: true }])
-      for (const item of [...touchActions(s), ...menuItems(s)]) expect(item.key).toMatch(/^(Key[A-Z]|Digit\d|Tab|Backspace)$|^pause$/);
+      for (const item of [...touchActions(s), ...menuItems(s)]) expect(item.key).toMatch(/^(Key[A-Z]|Digit\d|Tab|Backspace)$|^(pause|choices)$/);
   });
 });
 
@@ -475,7 +490,7 @@ describe('prompts name buttons, not keys', () => {
     ['E · Open the parachute', 'Use · Open the parachute'],
     ['Engine wrecked · Delete to tow', 'Engine wrecked · Reset to tow'],
     ['Ramp open · B raises it', 'Ramp open · Ramp in ⋯ raises it'],
-    ['⚠ Gear up! · G', '⚠ Gear up! · Gear in ⋯'],
+    ['⚠ Gear up! · G', '⚠ Gear up! · Tap Gear'],
     ['A/D turn · W dive · S flare', 'Stick: turn, dive, flare'],
     ['Delete · Race again', 'Retry · Race again'],
     ['Air attack · 9 burning · 0 / 60 burned · Hold click to drop retardant', 'Air attack · 9 burning · 0 / 60 burned · Hold Retardant to drop'],
@@ -569,9 +584,8 @@ describe('shooting while riding', () => {
     expect(items(bike)).not.toContain('horn');
     expect(items({ ...bike, weapon: 'pistol' })).toContain('horn');
     for (const s of [bike, horse]) {
-      expect(items(s)).toContain('pistol');
-      expect(items(s)).toContain('holster');
-      expect(items(s)).not.toContain('rifle');
+      expect(items(s)).toContain('weapons');
+      expect(touchChoices(s).map((i) => i.id)).toEqual(['back', 'holster', 'pistol']);
     }
   });
 });

@@ -10,6 +10,8 @@
 
 ## Completed
 
+- [Touch actions](specs/78-touch-actions.md) — Switch views with the eye, emote with the hand, and pick weapons and powers in submenus. Flaps and Gear stay in reach. Cars show Handbrake. The [glider](specs/59-flight-controls.md#on-touch) follows the Airplanes setting on touch. Desktop shortcuts stand out from their descriptions. [LAN sessions](specs/31-multiplayer.md#joining) keep their build through local rebuilds.
+
 - [Car washes](specs/77-car-washes.md) — Follow the bubbles to Shineology or Mill Valley Car Wash. Stop anywhere on the belt before the brushes for a free ride through the suds, spinning brushes, rinse and dryers. Leave with full condition and your ammo unchanged.
 
 - [Play as a dinosaur](specs/76-play-as-a-dinosaur.md) — Pick one of seven dinosaurs in **You → Play as**. Roar, chomp dropped sandwiches, stomp and try each species’ [special move](docs/how-to-play.md#play-as-a-dinosaur).

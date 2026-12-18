@@ -445,3 +445,34 @@ test('Arcade: in the Apache, the right button looks around and the gun follows, 
   expect(back.look).toBe(0);
   expect(Math.abs(back.yaw)).toBeLessThan(0.1);
 });
+
+test('the airborne touch glider responds to the stick without a throttle lever', async ({ page, browserName }) => {
+  test.setTimeout(120_000);
+  await startPlaying(page, browserName, '?quality=low&traffic=off&input=touch');
+  await page.setViewportSize({ width: 1232, height: 720 });
+  await page.locator('#touch-tip-ok').click();
+  await skipDrawing(page);
+  await page.evaluate(() => {
+    const { game } = (window as unknown as { simulator: Sim }).simulator;
+    game.startFlight('glider', { x: 100, y: 1500, z: 0, yaw: 0, speed: 18 });
+  });
+  await advanceTime(page, 200);
+  await expect(page.locator('#mode')).toHaveText(/Hang glider/);
+  await expect(page.locator('#details')).toContainText('no engine');
+  await expect(page.getByRole('slider', { name: 'Throttle' })).toBeHidden();
+  const state = () => page.evaluate(() => {
+    const { game } = (window as unknown as { simulator: Sim }).simulator;
+    return { roll: game.yokeRoll, pitch: game.yokePitch, bank: game.plane!.body.right.y };
+  });
+  await page.mouse.move(160, 540);
+  await page.mouse.down();
+  await page.mouse.move(220, 590, { steps: 4 });
+  await advanceTime(page, 500);
+  const turn = await state();
+  expect(turn.roll).toBeGreaterThan(0.4);
+  expect(turn.pitch).toBeGreaterThan(0.4);
+  expect(turn.bank).toBeLessThan(-0.05);
+  await page.mouse.up();
+  await advanceTime(page, 100);
+  expect(await state()).toMatchObject({ roll: 0, pitch: 0 });
+});

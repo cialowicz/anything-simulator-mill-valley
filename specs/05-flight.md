@@ -134,7 +134,7 @@ The Iskra, the F-16 and the C-130 raise and lower their landing gear with **G**,
 - **Gear warning.** In the air with the gear not down, either below 60 m above the ground and sinking faster than 1 m/s, or with the flaps at their landing notch (the last), the HUD flashes **Gear up! · G**, a buzzer sounds and a voice says "gear up" twice ([cockpit warnings](#cockpit-warnings)).
 - The HUD's flight panel reads **Gear down**, **Gear up**, or **Gear moving** in airplanes with retractable gear.
 - The gear is down whenever an airplane is parked, reset with **Delete**, or towed back. A bail-out leaves the gear as it was.
-- **Touch screens:** **Gear** in the ⋯ actions menu, in airplanes with retractable gear.
+- **Touch screens:** The **Gear** button stays beside ⋯ in airplanes with retractable gear.
 - **Multiplayer:** other players see your gear up, down or moving.
 
 ## Flaps
@@ -157,7 +157,7 @@ The notches and limit speeds are approximations, from the real airplanes where w
 - **Ballooning and trim.** The yoke trims the wing to an angle of attack across the flapped wing's range, so full back still stalls it. Lowering flaps at a held yoke adds lift at once: it balloons and slows, and you trim it down.
 - **What reads the stall speed.** The HUD and the tests read the stall speed for the flaps as they are (`flapStallSpeed`). The controls' authority, the floats' and the reindeer's numbers keep the clean wing's stall speed, so flaps don't change how the controls feel.
 - **The HUD** reads **Flaps up**, **Flaps 20°**, **Flaps take-off** and so on, and **Flaps → 20°** while they move. **F** shows **Flaps 20°** as they set off. The key hints add **F flaps**.
-- **Touch screens:** **Flaps** in the ⋯ actions menu.
+- **Touch screens:** The **Flaps** button stays beside ⋯ in airplanes with flaps.
 - **Parked, reset or towed**, the flaps are up and mended. A bail-out leaves them as they were.
 - **You see them move.** Each flapped airplane has a panel under each wing's trailing edge, inboard of the ailerons, that turns down about its hinge as the flaps lower: 30° on the Cessna, 40° on the Cub and Beaver, 35° on the C-130, 45° on the Iskra, 20° on the F-16's flaperons. The Cessna's and C-130's are Fowler flaps, which also run back on their tracks (0.3 m and 0.9 m at full). Stowed, a panel tucks just under the wing, 1.5 cm clear of it, so it never flickers against it. The high wings' flaps show from the cockpit too. The model gallery takes `&flaps=0–1`.
 - **Too fast with them down.** Each notch has its limit speed (the table's VFE). Once the flaps have left a notch, the next one's limit holds. Faster than the limit, the HUD shows **⚠ Too fast for flaps · 85 kt** (the limit) and a soft caution beeps every second. More than **20 kt** past it for **8 s**, the time to raise them, the flaps **jam** where they are (while they're on their way up the 8 s stop counting, and dropping back within 20 kt starts them over): the HUD's flight panel reads **Flaps jammed**, **F** shows **Flaps jammed**, and you land with what you have (they still give their lift and drag). Reset, park or tow the airplane to mend them.

@@ -65,7 +65,6 @@ button.quiet-focus:focus-visible {
 .eyebrow,
 small,
 #startup-status,
-#keys,
 .map small {
   font-size: 0.76rem;
   letter-spacing: 0.11em;
@@ -607,9 +606,21 @@ body.touch-play .wind-dial {
   width: max-content;
   max-width: min(96vw, 58rem);
   text-wrap: balance;
-  padding: 0.4rem 0.8rem;
-  font-size: clamp(0.55rem, 1vw, 0.72rem);
-  letter-spacing: 0.035em;
+  padding: 0.28rem 0.55rem;
+  font-size: clamp(0.68rem, 1vw, 0.76rem);
+  line-height: 1.5;
+  font-weight: 500;
+  background: rgba(16, 29, 25, 0.95);
+  text-shadow: none;
+}
+#keys > span {
+  display: inline-block;
+  margin-inline: 0.44em;
+}
+#keys kbd {
+  font: inherit;
+  font-weight: 750;
+  color: #c5e78a;
 }
 #prompt {
   bottom: 4rem;
@@ -3150,11 +3161,27 @@ body.touch-play {
   height: 5.6rem;
   font-size: 1rem;
 }
-#touch .tb-burner {
-  right: calc(var(--right) + 5rem);
-  bottom: calc(var(--bottom) + 10.3rem);
-  width: 3rem;
+#touch .handbrake {
+  font-size: 0.8rem;
+}
+/* Flight switches stay in one row next to ⋯ even when the afterburner becomes available. */
+#touch :is(.tb-flaps, .tb-gear, .tb-burner) {
+  bottom: calc(var(--bottom) + 12rem);
+  width: 3.65rem;
   height: 3rem;
+  border-radius: 0.9rem;
+  font-size: 0.8rem;
+  background: rgba(21, 34, 30, 0.75);
+}
+#touch .tb-gear {
+  right: calc(var(--right) + 3.5rem);
+}
+#touch .tb-flaps {
+  right: calc(var(--right) + 7.6rem);
+}
+#touch .tb-burner {
+  right: calc(var(--right) + 11.7rem);
+  width: 3rem;
   border-color: #ffd180;
 }
 #touch .tb-use {
@@ -3200,7 +3227,15 @@ body.touch-play {
   height: 3rem;
   font-size: 1.3rem;
 }
-/* ☰ and Chat on either side of Pause (#pause, top center). */
+/* Camera and Menu to the left of Pause, multiplayer actions to the right. */
+body.touch-play #pause,
+#touch .touch-top button {
+  min-height: 44px;
+  min-width: 44px;
+}
+body.touch-play .mission {
+  top: 3.6rem;
+}
 #touch .touch-top button {
   position: absolute;
   top: 0.55rem;
@@ -3212,6 +3247,25 @@ body.touch-play {
   color: #fff;
   font-size: 1.1rem;
 }
+#touch .touch-view {
+  right: calc(50% + 5.5rem);
+}
+#touch .touch-hand {
+  left: calc(50% + 6.2rem);
+}
+#touch .touch-top :is(.touch-hand, .touch-view) {
+  padding: 0;
+  width: 3rem;
+}
+#touch .touch-top svg {
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.8;
+}
 #touch .touch-menu {
   right: calc(50% + 2rem);
   width: 3rem;
@@ -3219,6 +3273,8 @@ body.touch-play {
 }
 #touch .touch-chat {
   left: calc(50% + 2rem);
+  padding: 0 0.5rem;
+  width: 3.7rem;
   font-size: 0.9rem;
 }
 #touch .touch-chat[hidden] {
@@ -3241,7 +3297,7 @@ body.touch-play {
 #touch .touch-pop button {
   min-width: 8rem;
   justify-content: flex-start;
-  min-height: 2.6rem;
+  min-height: 44px;
   padding: 0.3rem 0.9rem;
   border: 1px solid #fff3;
   border-radius: 0.4rem;
@@ -3250,8 +3306,28 @@ body.touch-play {
   font-size: 0.95rem;
   text-align: left;
 }
+#touch .touch-pop,
+#touch .touch-pop button {
+  touch-action: pan-y;
+  overscroll-behavior: contain;
+}
+#touch .touch-pop button[aria-haspopup]::after {
+  content: '›';
+  margin-left: auto;
+  color: #c5e78a;
+}
+#touch .touch-pop .touch-back::before {
+  content: '‹';
+  margin-right: 0.5rem;
+  color: #c5e78a;
+}
+#touch .touch-emotes {
+  top: calc(var(--top, 0.55rem) + 3.1rem);
+  left: 50%;
+  grid-template-columns: repeat(2, auto);
+}
 #touch .touch-options {
-  top: 3.4rem;
+  top: 3.6rem;
   right: calc(50% + 2rem);
 }
 #touch .touch-actions {
@@ -3732,7 +3808,9 @@ body.touch-play :is(#scoreboard, #dipsea) {
     width: 2.6rem;
   }
   #touch .touch-pop button {
-    min-height: 2.3rem;
+    min-width: 0;
+    min-height: 44px;
+    padding: 0.3rem 0.6rem;
     font-size: 0.85rem;
   }
   #touch .touch-pop {
@@ -3760,6 +3838,29 @@ body.touch-play :is(#scoreboard, #dipsea) {
     width: 4.6rem;
     height: 4.6rem;
     font-size: 0.88rem;
+  }
+  #touch .handbrake {
+    font-size: 0.66rem;
+  }
+  #touch .touch-top :is(.touch-hand, .touch-view, .touch-chat) {
+    width: 44px;
+    padding: 0;
+    font-size: 0.8rem;
+  }
+  #touch :is(.tb-flaps, .tb-gear, .tb-burner) {
+    bottom: calc(var(--bottom) + 9.4rem);
+    width: 3rem;
+    height: 2.8rem;
+    font-size: 0.7rem;
+  }
+  #touch .tb-gear {
+    right: calc(var(--right) + 3.1rem);
+  }
+  #touch .tb-flaps {
+    right: calc(var(--right) + 6.4rem);
+  }
+  #touch .tb-burner {
+    right: calc(var(--right) + 9.7rem);
   }
   #touch .tb-use {
     right: calc(var(--right) + 5.05rem);
@@ -3804,6 +3905,8 @@ body.touch-play :is(#scoreboard, #dipsea) {
   }
   #touch .touch-actions {
     right: calc(var(--right) + 3.3rem);
+    width: min(18rem, 100vw - var(--right) - 4rem);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     bottom: calc(var(--bottom) + 5rem);
     max-height: calc(100dvh - var(--bottom) - 5rem - var(--top));
   }
@@ -3830,16 +3933,32 @@ body.touch-play :is(#scoreboard, #dipsea) {
     top: var(--top);
   }
   #touch .touch-menu {
-    right: calc(var(--hud-right) + 3rem + var(--corner));
+    right: calc(var(--hud-right) + 46px + var(--corner));
+  }
+  #touch .touch-view {
+    right: calc(var(--hud-right) + 92px + var(--corner));
   }
   #touch .touch-chat {
     left: auto;
-    right: calc(var(--hud-right) + 6rem + var(--corner));
+    right: calc(var(--hud-right) + 138px + var(--corner));
+  }
+  #touch .touch-hand {
+    left: auto;
+    right: calc(var(--hud-right) + 184px + var(--corner));
+  }
+  #touch .touch-emotes {
+    left: auto;
+    right: var(--hud-right);
+    width: min(18rem, 96vw);
   }
   #touch .touch-options {
-    top: calc(var(--top) + 2.8rem);
+    top: calc(var(--top) + 3rem);
     right: var(--hud-right);
     max-height: calc(100dvh - var(--top) - 3rem);
+  }
+  #touch .touch-actions {
+    bottom: calc(var(--bottom) + 12.6rem);
+    max-height: calc(100dvh - var(--bottom) - 16rem - var(--top));
   }
   /* Left column: the minimap, the status panel, the ammo. */
   body.touch-play .mode,
@@ -3860,7 +3979,7 @@ body.touch-play :is(#scoreboard, #dipsea) {
     right: var(--hud-right);
   }
   body.touch-play .mission {
-    top: calc(var(--top) + 2.8rem);
+    top: calc(var(--top) + 3rem);
     max-width: calc(100vw - var(--map-panel) - 1.5rem);
     padding: 0.25rem 0.45rem;
   }
@@ -3948,8 +4067,14 @@ body.touch-play :is(#scoreboard, #dipsea) {
   #touch .touch-chat {
     left: calc(50% + 1.65rem);
   }
+  #touch .touch-view {
+    right: calc(50% + 4.65rem);
+  }
+  #touch .touch-hand {
+    left: calc(50% + 4.65rem);
+  }
   #touch .touch-options {
-    top: calc(var(--top) + 2.8rem);
+    top: calc(var(--top) + 3rem);
     right: calc(50% + 1.65rem);
     max-height: calc(100dvh - var(--top) - 3.2rem);
   }
@@ -4019,8 +4144,13 @@ body.touch-play :is(#scoreboard, #dipsea) {
     max-width: min(40vw, 100vw - 2 * (var(--hud-right) + 14.9rem));
   }
   body.touch-lever #touch .tb-retry {
-    right: calc(var(--right) + 4.1rem);
-    bottom: calc(var(--bottom) + 9rem);
+    right: calc(var(--right) + 9.7rem);
+    bottom: calc(var(--bottom) + 9.4rem);
+    width: 3rem;
+    height: 2.8rem;
+  }
+  #touch:has(.tb-gear, .tb-flaps, .tb-retry) .lever {
+    height: 6.4rem;
   }
   body.touch-play #chat-feed {
     left: var(--column-2);
@@ -4030,6 +4160,20 @@ body.touch-play :is(#scoreboard, #dipsea) {
   #touch .touch-actions {
     bottom: var(--bottom);
     max-height: calc(100dvh - var(--bottom) - var(--top));
+  }
+}
+
+@media (max-width: 387px) and (orientation: portrait) {
+  body.touch-play:has(.touch-hand:not([hidden])) :is(.map, .mode, .weapon, #compass) {
+    margin-top: 3rem;
+  }
+}
+@media (max-height: 500px) and (orientation: landscape) and (max-width: 710px) {
+  body.touch-play:has(.touch-hand:not([hidden])) .mission {
+    max-width: calc(50vw - 8rem - var(--corner));
+  }
+  body.touch-play :is(.telemetry, .mode, .weapon) {
+    width: calc(50vw - var(--column-2) - 7.6rem);
   }
 }
 

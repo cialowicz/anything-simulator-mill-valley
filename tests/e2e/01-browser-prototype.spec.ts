@@ -105,3 +105,23 @@ test('holding the right button glances around on foot and driving, and lets go b
   }
   expect(errors).toEqual([]);
 });
+
+test('desktop hints keep shortcuts with their actions and refresh when driving', async ({ page, browserName }) => {
+  test.setTimeout(120_000);
+  await startPlaying(page, browserName);
+  await skipDrawing(page);
+  await advanceTime(page, 200);
+  const bar = page.locator('#keys');
+  await expect(bar.locator('kbd').first()).toHaveText('WASD');
+  await expect(bar.locator('> span').filter({ hasText: 'Space jump' })).toHaveCount(1);
+  expect(await bar.evaluate((el) => {
+    const bounds = el.getBoundingClientRect();
+    const hints = Array.from(el.children, (hint) => hint.getBoundingClientRect());
+    return bounds.left >= 0 && bounds.right <= innerWidth && bounds.bottom <= innerHeight &&
+      new Set(hints.map((h) => h.top)).size <= 2 && hints.every((h) => h.height === hints[0].height);
+  })).toBe(true);
+  await page.keyboard.press('e');
+  await advanceTime(page, 200);
+  await expect(bar.locator('kbd').first()).toHaveText('W');
+  await expect(bar).toContainText('Space handbrake');
+});
