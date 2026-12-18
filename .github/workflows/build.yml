@@ -14,7 +14,8 @@ jobs:
   build:
     # Pinned: ubuntu-latest is 26.04, which Playwright 1.60 can't install browsers on.
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    # Run #210 hit 20 minutes during unit tests, before typechecking and bundling.
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
         with:
