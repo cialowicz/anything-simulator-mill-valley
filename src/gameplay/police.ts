@@ -1,5 +1,6 @@
 // The police: the Mill Valley Police Department with its cruisers and the officers on duty at
 // its door, and the light bar's flashing. Patrol cars and officers on foot live in traffic.
+import { visibleDino } from './dino-encounters';
 import type { MillValley, Place } from '../world/map';
 import type { Carriable, Target } from './simulation';
 import { nearestPlayer, type Town, type TownPlayer } from './town';
@@ -420,6 +421,14 @@ export class PoliceForce {
       if (o.webbed) {
         // Tied up at their post: stand there until they work free.
         o.webbed = Math.max(0, o.webbed - dt);
+        continue;
+      }
+      const danger = o.down <= 0 && !o.riding && visibleDino(town, o);
+      if (danger) {
+        const dx = o.x - danger.x, dz = o.z - danger.z;
+        o.yaw = Math.atan2(-dx, -dz);
+        o.speed = policeRules.run;
+        this.stepToward(o, { x: o.x + dx, z: o.z + dz }, o.speed * dt, town);
         continue;
       }
       if (o.recruit !== null && leader && o.down <= 0) {

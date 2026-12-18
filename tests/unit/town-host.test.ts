@@ -500,6 +500,9 @@ it('shares a dinosaur roar and lunch with a late joiner without replaying the so
   const roar = { k: 'dino', x: p.x, y: p.y, z: p.z, yaw: 0, move: 'roar', species: 'compy' } as const;
   h.event('a', { ...roar, x: p.x + 50 });
   expect(p.panic).toBe(0);
+  run(h, { a: pose }, 1 / 30, 8);
+  expect(p.panic).toBeGreaterThan(0);
+  expect(h.snapshot('a')!.dino?.food ?? []).toHaveLength(0);
   h.event('a', roar);
   expect(p.panic).toBe(8);
   const s = h.snapshot('a')!;
@@ -512,4 +515,9 @@ it('shares a dinosaur roar and lunch with a late joiner without replaying the so
   const feed = new TownFeed();
   feed.add(0, other);
   expect(feed.at(0.5)?.dino?.food).toEqual(s.dino?.food);
+  run(h, { a: pose }, 0.1, 8.1);
+  const [zombie] = h.systems.monsters.addGroup('zombie', pose.x, pose.z, 1);
+  Object.assign(zombie, { x: pose.x, z: pose.z, y: pose.y });
+  h.event('a', { ...roar, move: 'stomp' });
+  expect(zombie.health).toBe(48);
 });

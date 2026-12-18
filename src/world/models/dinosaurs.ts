@@ -32,7 +32,7 @@ function brachio(): DinoModel {
   ];
   const legs: DinoLeg[] = [];
   fourLegs(parts, legs, { x: 1.35, front: [0, 0.5, -2.3], back: [0, -0.1, 2.0], hip, radius: 0.52, color: legColor, foot: 1.1, bend: 0.12 });
-  return { species: 'brachio', parts, legs, hip, girth: 1.9, stride: 3.6, graze: [-8, -14, -10], mouth: [0, -0.1, -1.4] };
+  return { species: 'brachio', parts, legs, hip, girth: 1.9, stride: 3.6, bound: { steps: [56, 78], full: 3, reach: 3 }, graze: [-8, -14, -10], mouth: [0, -0.1, -1.4] };
 }
 
 function parasaur(): DinoModel {
@@ -59,7 +59,7 @@ function parasaur(): DinoModel {
   ];
   const legs: DinoLeg[] = [];
   fourLegs(parts, legs, { x: 0.62, front: [0, -0.45, -1.25], back: [0, 0, 1.05], hip, radius: 0.22, color: legColor, foot: 0.6, bend: 0.18 });
-  return { species: 'parasaur', parts, legs, hip, girth: 0.95, stride: 2.2, graze: [-55, 0, -20], mouth: [0, -0.2, -1.15] };
+  return { species: 'parasaur', parts, legs, hip, girth: 0.95, stride: 2.2, bound: { steps: [110, 136], full: 7, reach: 2.05 }, graze: [-55, 0, -20], mouth: [0, -0.2, -1.15] };
 }
 
 function trike(): DinoModel {
@@ -100,7 +100,7 @@ function trike(): DinoModel {
   ];
   const legs: DinoLeg[] = [];
   fourLegs(parts, legs, { x: 0.82, front: [0, -0.25, -1.3], back: [0, 0, 1.15], hip, radius: 0.32, color: legColor, foot: 0.68, bend: 0.12 });
-  return { species: 'trike', parts, legs, hip, girth: 1.1, stride: 1.8, graze: [-14, 0, -12], mouth: [0, -0.55, -1.35] };
+  return { species: 'trike', parts, legs, hip, girth: 1.1, stride: 1.8, bound: { steps: [94, 140], full: 15, reach: 1.65 }, graze: [-14, 0, -12], mouth: [0, -0.55, -1.35] };
 }
 
 function stego(): DinoModel {
@@ -151,7 +151,7 @@ function stego(): DinoModel {
   ];
   const legs: DinoLeg[] = [];
   fourLegs(parts, legs, { x: 0.7, front: [0, -0.9, -1.55], back: [0, 0, 1.0], hip, radius: 0.27, color: legColor, foot: 0.62, bend: 0.1 });
-  return { species: 'stego', parts, legs, hip, girth: 1.0, stride: 1.7, graze: [-22, 0, -10], mouth: [0, -0.12, -0.85] };
+  return { species: 'stego', parts, legs, hip, girth: 1.0, stride: 1.7, bound: { steps: [86, 106], full: 4, reach: 1.55 }, graze: [-22, 0, -10], mouth: [0, -0.12, -0.85] };
 }
 
 const builders: Record<DinoSpecies, () => DinoModel> = { brachio, parasaur, trike, stego, rex, raptor, ptero, compy, mosa };

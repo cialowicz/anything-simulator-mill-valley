@@ -2,6 +2,7 @@
 // junctions, keep their distance, stop for the player and for people in the road, and
 // untangle gridlocks. People stroll sidewalks and trails and hop out of the way of
 // vehicles. Both populations circulate around the player so the town stays busy.
+import { visibleDino } from './dino-encounters';
 import { parkedStyles } from './parked';
 import { crushable } from './crush';
 import { V3 } from '../physics/math';
@@ -291,6 +292,8 @@ export interface Honk {
 }
 
 export interface Person {
+  /** Fled on sight, still carrying lunch until the first roar. */
+  startledByDino?: boolean;
   id: number;
   edge: Edge;
   forward: boolean;
@@ -1981,6 +1984,16 @@ export class Traffic implements Npcs {
     this.burn(dt);
     const players = town.players;
     if (!players.length) return;
+    if (town.dinoThreats?.length) for (const p of this.people) {
+      if (p.down > 0 || p.carried) continue;
+      const danger = visibleDino(town, p);
+      if (!danger) continue;
+      if (p.panic <= 0) p.startledByDino = true;
+      p.panic = Math.max(3, p.panic);
+      p.held = 0;
+      p.threat = danger;
+      if (p.bench) p.bench.phase = 'back';
+    }
     // Halloween night's crowd, blockades and their officers (specs/52-autumn.md#r4--halloween-night)
     // come and go by their own rules; the town's numbers count everyone else.
     const evening = this.evening;

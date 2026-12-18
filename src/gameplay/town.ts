@@ -46,6 +46,7 @@ export interface TownVehicle {
 }
 
 export interface TownPlayer {
+  dino?: import('./play-dino').PlayDino;
   id: string;
   /** Whatever the player controls: their vehicle's ground point, or their feet. */
   x: number;
@@ -84,6 +85,7 @@ export interface TownPlayer {
 }
 
 export interface Town {
+  dinoThreats?: import('./dino-encounters').DinoThreat[];
   /** Seconds since the town started. */
   time: number;
   world: PhysicsWorld;

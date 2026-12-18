@@ -153,7 +153,7 @@ export interface Herd {
   canReach(d: Dino, x: number, z: number): boolean;
   /** Somewhere to wander to. */
   roam(d: Dino): Point;
-  call(d: Dino, what: 'roar' | 'screech' | 'shriek' | 'chirp' | 'snarl'): void;
+  call(d: Dino, what: 'roar' | 'growl' | 'shriek' | 'chirp' | 'snarl'): void;
 }
 
 const forward = (yaw: number) => ({ x: -Math.sin(yaw), z: -Math.cos(yaw) });

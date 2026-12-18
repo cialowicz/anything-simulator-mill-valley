@@ -93,8 +93,17 @@ function dinoVoiceOf(what: DinoCall['what'], species: DinoSpecies): Voice[] | nu
   const one = (sample: Voice['sample'], level: number, pitch: number, range: number): Voice[] => [{ sample, level, pitch, range }];
   switch (what) {
     case 'roar':
+      // Keep the sharp call out front, with a lower rumble underneath.
+      if (species === 'rex') return [
+        { sample: 'dinoScreech', level: 1, pitch: 1.1, range: 500 },
+        { sample: 'dinoRoar', level: 0.4, pitch: 0.92, range: 500 },
+      ];
       return one('dinoRoar', 1, 0.92, 500);
     case 'growl':
+      if (species === 'raptor') return [
+        { sample: 'dinoGrowl', level: 0.7, pitch: 1.12, range: 200 },
+        { sample: 'dinoSnarl', level: 0.55, pitch: 0.96, range: 200 },
+      ];
       return one('dinoGrowl', 0.6, 1, 150);
     case 'honk':
       // A parasaur's trumpet through its crest, deep and carrying.
@@ -140,8 +149,6 @@ function dinoVoiceOf(what: DinoCall['what'], species: DinoSpecies): Voice[] | nu
         { sample: 'dinoSnarl', level: 1, pitch: 0.6, range: 400 },
         { sample: 'dinoGrowl', level: 0.7, pitch: 0.8, range: 400 },
       ];
-    case 'screech':
-      return one('dinoScreech', 0.7, 1.1, 200);
     case 'shriek':
       return one('dinoShriek', 0.85, 1, 300);
     case 'chirp':

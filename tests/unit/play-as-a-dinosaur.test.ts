@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { sanitizeHero } from '../../src/gameplay/character';
 import { Furniture } from '../../src/gameplay/furniture';
+import { dinoStrike, visibleDino } from '../../src/gameplay/dino-encounters';
+import { Monsters } from '../../src/gameplay/monsters';
+import type { Target } from '../../src/gameplay/simulation';
 import { DinoTown, playDinos, type PlayDino } from '../../src/gameplay/play-dino';
 import { parseTownEvent } from '../../src/net/town-net';
 import { dt, hold, testGame } from './helpers';
@@ -13,6 +16,57 @@ function start(kind: PlayDino) {
 }
 
 describe('Play as a dinosaur', () => {
+  it('notices a dinosaur on sight unless a wall intervenes', () => {
+    const g = start('rex');
+    const town = g.town();
+    expect(visibleDino(town, { x: 5, y: 0, z: -12 })).toMatchObject({ x: 5, z: 0 });
+    g.world.solid = () => ({ nx: 1, nz: 0, depth: 1 });
+    expect(visibleDino(town, { x: 5, y: 0, z: -12 })).toBeUndefined();
+  });
+
+  it('breaks a zombie chase immediately, even within striking distance', () => {
+    const g = start('compy');
+    const monsters = new Monsters(g.world, () => 'open', { seed: 1, night: () => false, groupsDay: 0, groupsNight: 0, safe: [] });
+    g.monsters = monsters;
+    const [z] = monsters.addGroup('zombie', 5, 0, 1);
+    Object.assign(z, { x: 5, z: -0.8, state: 'chase', cooldown: 0 });
+    const hp = g.health;
+    hold(g, [], 0.5);
+    expect(g.health).toBe(hp);
+    expect(z.z).toBeLessThan(-1.4);
+    expect(z.state).not.toBe('chase');
+  });
+
+  it('a T. rex stomp defeats nearby zombies only on impact', () => {
+    const g = start('rex');
+    const monsters = new Monsters(g.world, () => 'open', { seed: 1, night: () => false, groupsDay: 0, groupsNight: 0, safe: [] });
+    g.monsters = monsters;
+    const [near, far] = monsters.addGroup('zombie', 5, 0, 2);
+    Object.assign(near, { x: 5, z: -3 });
+    Object.assign(far, { x: 5, z: 8 });
+    hold(g, ['Mouse2'], 0.3);
+    expect(near.health).toBe(60);
+    hold(g, ['Mouse2'], 0.15);
+    expect(near.state).toBe('defeated');
+    expect(far.health).toBe(60);
+  });
+
+  it('bites one target in front and stomps all within reach, never through walls or floors', () => {
+    const rex = { x: 0, y: 0, z: 0, yaw: 0, species: 'rex' as const };
+    const hits: string[] = [];
+    const target = (kind: Target['kind'], z: number, y = 0): Target => ({
+      kind, x: 0, y0: y, y1: y + 1, z, radius: 0.3, hit: damage => { if (damage > 0) hits.push(kind); },
+    });
+    const targets = [target('animal', 3), target('monster', -4), target('person', -5), target('person', -5, 8)];
+    const wall = testGame({ obstacles: () => [{ x: 0, z: -2, height: 2, radius: 0.7 }] }, []).world;
+    dinoStrike({ ...rex, move: 'chomp' }, [{ targets: () => targets }], wall);
+    expect(hits).toEqual([]);
+    dinoStrike({ ...rex, move: 'chomp' }, [{ targets: () => targets }]);
+    expect(hits).toEqual(['person']);
+    dinoStrike({ ...rex, move: 'stomp' }, [{ targets: () => targets }]);
+    expect(hits).toEqual(['person', 'animal', 'monster', 'person']);
+  });
+
   it('saves only land species and never combines a hero with a dinosaur', () => {
     expect(Object.keys(playDinos)).toHaveLength(7);
     for (const dino of Object.keys(playDinos)) {

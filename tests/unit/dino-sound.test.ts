@@ -2,10 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { callRepeat, dinoAmbient, voiceOf } from '../../src/gameplay/dino-voice';
 import { dinoVoice, fallbackVoice, rexLoud, stompMix } from '../../src/audio/events';
 import { samples, winterSamples } from '../../src/audio/samples';
+import { playDinos } from '../../src/gameplay/play-dino';
 import type { DinoCall } from '../../src/gameplay/dinosaurs';
 import type { DinoSpecies } from '../../src/world/models/dinosaurs';
 
-const calls: DinoCall['what'][] = ['honk', 'bellow', 'grunt', 'stamp', 'swish', 'roar', 'growl', 'screech', 'shriek', 'chirp', 'snarl', 'cry', 'step', 'bite'];
+const calls: DinoCall['what'][] = ['honk', 'bellow', 'grunt', 'stamp', 'swish', 'roar', 'growl', 'shriek', 'chirp', 'snarl', 'cry', 'step', 'bite'];
 const species: DinoSpecies[] = ['brachio', 'parasaur', 'trike', 'stego', 'rex', 'raptor', 'ptero', 'compy', 'mosa'];
 const plantEaters: DinoSpecies[] = ['brachio', 'parasaur', 'trike', 'stego'];
 /** Recordings a dinosaur may borrow: summer's own, and outside winter the reindeer's, loaded with the island's. */
@@ -19,12 +20,25 @@ describe('dinosaur calls (specs/45-mesozoic-mountain.md#calls)', () => {
     expect(voiceOf({ species: 'rex', state: 'roar' })).toBe('roar');
     expect(voiceOf({ species: 'rex', state: 'graze' })).toBe('growl');
     expect(voiceOf({ species: 'trike', state: 'graze' })).toBeNull();
-    expect(voiceOf({ species: 'raptor', state: 'hunt' })).toBe('screech');
+    expect(voiceOf({ species: 'raptor', state: 'hunt' })).toBe('growl');
     expect(voiceOf({ species: 'raptor', state: 'stalk' })).toBe('snarl');
-    expect(voiceOf({ species: 'raptor', state: 'lunge' })).toBe('screech');
+    expect(voiceOf({ species: 'raptor', state: 'lunge' })).toBe('growl');
     for (const state of ['circle', 'dive', 'flee'] as const) expect(voiceOf({ species: 'ptero', state })).toBe('shriek');
     expect(voiceOf({ species: 'compy', state: 'flee' })).toBe('chirp');
     expect(voiceOf({ species: 'brachio', state: 'flee' })).toBe('bellow');
+  });
+
+  it('gives players and both herds the same T. rex roar and rough raptor growl', () => {
+    expect(playDinos.rex.call).toBe(voiceOf({ species: 'rex', state: 'chase' }));
+    expect(playDinos.raptor.call).toBe(voiceOf({ species: 'raptor', state: 'hunt' }));
+    const rex = dinoVoice(playDinos.rex.call, 'rex')!;
+    expect(rex[0]).toMatchObject({ sample: 'dinoScreech', pitch: 1.1 });
+    expect(rex[1]).toMatchObject({ sample: 'dinoRoar', range: 500 });
+    expect(rex[1].level).toBeLessThan(rex[0].level);
+    const raptor = dinoVoice(playDinos.raptor.call, 'raptor')!;
+    expect(raptor.map(v => v.sample)).toEqual(['dinoGrowl', 'dinoSnarl']);
+    expect(raptor[0].level).toBeGreaterThan(raptor[1].level);
+    expect(dinoVoice('roar', 'mosa')!.map(v => v.sample)).toEqual(['dinoRoar']);
   });
 
   it('keep coming from a circling pteranodon, a hunting T. rex and a chasing one', () => {
@@ -65,7 +79,7 @@ describe('dinosaur calls (specs/45-mesozoic-mountain.md#calls)', () => {
     expect(dinoVoice('roar', 'rex')![0].level).toBeCloseTo(rexLoud, 5);
     expect(dinoVoice('snarl', 'rex')![0].level).toBeCloseTo(0.9 * rexLoud, 5);
     expect(dinoVoice('snarl', 'raptor')![0].level).toBe(0.75);
-    expect(dinoVoice('screech', 'raptor')![0].level).toBe(0.7);
+    expect(dinoVoice('growl', 'raptor')![0].level).toBe(0.7);
     // The stomp is the T. rex's alone: its recording itself plays 3 dB up.
     expect(samples.dinoStep.loudness).toBeCloseTo(-5.5, 1);
   });

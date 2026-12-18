@@ -1,3 +1,4 @@
+import { dinosaurThreats, dinoStrike } from '../gameplay/dino-encounters';
 import { DinoTown } from '../gameplay/play-dino';
 import { Furniture } from '../gameplay/furniture';
 import { roadPoles } from '../world/street';
@@ -283,6 +284,7 @@ export class TownHost {
         if (seat.effects.length < 32) seat.effects.push(e);
       };
       const player: TownPlayer = {
+        dino: p.k === 'foot' ? p.dino?.species : undefined,
         id,
         x: p.x,
         y: p.y,
@@ -339,6 +341,7 @@ export class TownHost {
       time: this.time,
       world: this.world,
       players,
+      dinoThreats: dinosaurThreats(players, this.systems.dinos, this.systems.baldHill),
       vehicles,
       onRunway: (x, z) => this.world.onRunway(x, z),
       alarm: (x, z, r) => traffic.alarm(x, z, r),
@@ -551,6 +554,7 @@ export class TownHost {
         seat.lastDino = this.time;
         this.poles ??= new Furniture(roadPoles(this.world, s.control));
         const effect = this.dinoTown.act(e, s.traffic.people, this.world, this.forest, this.poles);
+        dinoStrike(e, [s.traffic, s.wildlife, s.monsters, s.police, s.horses, s.sealife, s.dinos, s.baldHill], this.world);
         this.dinoTimes.set(effect.id, this.time);
         for (const pole of this.poles.changed) this.fallen.add(pole.id);
         this.poles.changed.clear();

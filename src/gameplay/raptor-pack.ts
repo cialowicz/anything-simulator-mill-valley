@@ -111,7 +111,7 @@ function strike(herd: Herd, members: Dino[], pack: Pack, prey: TownPlayer, down:
   if (!ready.length) return;
   const d = ready.reduce((a, b) => (watched(b) < watched(a) ? b : a));
   d.prey = prey.id;
-  herd.call(d, 'screech');
+  herd.call(d, 'growl');
   herd.enter(d, 'lunge', 3);
 }
 

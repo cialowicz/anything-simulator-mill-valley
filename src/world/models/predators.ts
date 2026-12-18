@@ -192,8 +192,14 @@ export const rex = () => ({
   ...biped({ species: 'rex', hip: 3.5, k: 1, hide: { bottom: 0x9a8a66, top: 0x5b5236 }, legColor: 0x55492f, belly: 0xb6a57c, stripe: 0x3f3826 }),
   bound: { steps: [68, 88] as [number, number], full: 20, reach: 4 },
 });
-export const raptor = () => biped({ species: 'raptor', hip: 1.15, k: 0.33, hide: { bottom: 0xd3b27a, top: 0x8f6436 }, legColor: 0x8a6034, belly: 0xe2cb97, stripe: 0x4d3420, sickle: true, crest: 0xb33a24 });
-export const compy = () => biped({ species: 'compy', hip: 0.36, k: 0.1, hide: { bottom: 0xb7c26a, top: 0x4f7a32 }, legColor: 0x55702c, belly: 0xd8d98e, stripe: 0x2f4a20 });
+export const raptor = (): DinoModel => ({
+  ...biped({ species: 'raptor', hip: 1.15, k: 0.33, hide: { bottom: 0xd3b27a, top: 0x8f6436 }, legColor: 0x8a6034, belly: 0xe2cb97, stripe: 0x4d3420, sickle: true, crest: 0xb33a24 }),
+  bound: { steps: [142, 220], full: 10, reach: 1.28 },
+});
+export const compy = (): DinoModel => ({
+  ...biped({ species: 'compy', hip: 0.36, k: 0.1, hide: { bottom: 0xb7c26a, top: 0x4f7a32 }, legColor: 0x55702c, belly: 0xd8d98e, stripe: 0x2f4a20 }),
+  bound: { steps: [190, 312], full: 6, reach: 0.4 },
+});
 
 /** A pteranodon: wings hinged at its sides, a long toothless beak and a swept-back crest. */
 export function ptero(): DinoModel {

@@ -73,7 +73,7 @@ They're the park's own, the same ones in the same paddocks every time. They move
 - **They're solid.** Cars and people bump into them; you can walk under a brachiosaurus between its legs.
 - **Buildings stop them, and so do the others.** One that meets a building slides along its wall, as animals do; head on into it (within about 6°), it's blocked as at a fence and thinks again. Two on the ground closer than their sizes allow are each pushed half the overlap apart, unless that would take one through a fence, into water or into a building; one that's asleep or holding someone stays put and the other moves the whole way. Pteranodons and mosasaurs aren't pushed.
 - **Putting one to sleep.** Every weapon and superpower takes its toll, and a dinosaur that has taken enough lies down asleep for 30 seconds, then gets up as good as new. Big ones take far more. A dinosaur that's hit is annoyed: a gentle one moves away, a triceratops charges.
-- **Motion** is made in code: each walks with a gait that keeps pace with its speed. The young brachiosaur counts its shorter steps before the shared gait wraps every eight strides. Over the same wrap the swimming mosasaur adds seven tail cycles and five paddle cycles to its continuous time-based motion, keeping both smooth at the seam.
+- **Motion** is made in code. Land dinosaurs take [longer strides](76-play-as-a-dinosaur.md#running-strides) as they accelerate, with the same cadence as their playable counterparts. The young brachiosaur counts its shorter steps before the shared gait wraps every eight strides. Over the same wrap the swimming mosasaur adds seven tail cycles and five paddle cycles to its continuous time-based motion, keeping both smooth at the seam.
 - **Calls are [recorded](10-sound.md#recorded-sounds):** see [calls](#calls). A triceratops' stamp is synthesized, as are all of them until the recordings load.
 
 ### Calls
@@ -83,15 +83,17 @@ They're the park's own, the same ones in the same paddocks every time. They move
 | T. rex | First seen (each [sighting](#sightings), [the fork](#the-fork)), and heard from far off while it's out | A **cry**: a screech and a growl together, deep, carrying 700 m. Out of its paddock with nobody within 150 m, now and then (about once a minute, the same moment for everyone), it cries from wherever it is. |
 | T. rex | Prowling | A growl |
 | T. rex | Hunting someone it has noticed | A deep **snarl**, again every 4 s while it hunts |
-| T. rex | [Chasing your car](#the-chase), ramming, at a fence, biting | A **roar**, loud; chasing, again every 7 s. The scariest moments (the chase's first burst, [the gate](#the-chase)) are its cry instead |
-| Raptors | Stalking, hunting, lunging | Snarls and screeches |
+| T. rex | [Chasing your car](#the-chase), ramming, at a fence, biting | A sharp screech over a lower **roar**, repeated every 7 s in a chase. The scariest moments (the chase's first burst, [the gate](#the-chase)) are its cry instead |
+| Raptors | Stalking, hunting, lunging | A snarl when stalking and a rough growl when hunting or lunging |
 | Pteranodon | Circling, diving | Shrieks |
 | Brachiosaurus | Fed; hit and moving off | A very low bellow (the bellow pitched down); grazing, now and then a deep rumble |
 | Triceratops | Warning you off; hit | A deep snort (a horse's snort pitched well down) with its stamp; a low bellow when hit |
 | Stegosaurus | Grazing, fed; hit | A grunting snort (a reindeer's, pitched down); a bellow when hit |
 | Parasaurolophus | A predator near; hit | Its **honk**, a deep trumpeting call through its crest (slugzilla's grazer call, Freesound, CC0); the same call quicker and higher when hit; grazing, now and then a low mewing call (a reindeer's, pitched down) |
 
-Every call of a T. rex plays 3 dB louder than its level in the table of voices, and its footfall's recording 3 dB louder too, set by ear in the [sound lab](10-sound.md#sound-lab); a raptor's snarl and screech, from the same recordings, don't.
+Every call of a T. rex plays 3 dB louder than its level in the table of voices, and its footfall's recording 3 dB louder too, set by ear in the [sound lab](10-sound.md#sound-lab); a raptor’s snarl and growl stay at their usual levels.
+
+The T. rex roar and raptor growl use the same recordings in the park, on Bald Hill and in [Play as a dinosaur](76-play-as-a-dinosaur.md).
 
 Grazing plant eaters call now and then, each about every half minute, within 150 m of you, the same moments for everyone.
 

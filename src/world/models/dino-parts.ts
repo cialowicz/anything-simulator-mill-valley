@@ -34,14 +34,11 @@ export interface DinoModel {
   girth: number;
   /** A walking stride's length, m. */
   stride: number;
-  /**
-   * A running stride over a walking one (1.6 unless given). It must divide 8, so the walked
-   * distance's wrap at 8 walking strides ends a running stride too.
-   */
+  /** Fallback running stride multiplier when no cadence is specified. */
   run?: number;
   /**
-   * A heavy runner's bounding gait (specs/45-mesozoic-mountain.md#footfalls), in place of `run`:
-   * past a walk it lengthens its stride rather than quickening it, from `steps[0]` steps a minute
+   * A land dinosaur's gait (specs/76-play-as-a-dinosaur.md). Cadence is measured
+   * in half-strides per minute, even for quadrupeds. It rises from `steps[0]`
    * to `steps[1]` at `full` m/s; each foot down for at most `reach` m of ground, the rest of the
    * stride in the air.
    */

@@ -2,6 +2,7 @@
 // each with its own strengths and weaknesses. They never enter the safe areas, chase a
 // player they notice, claw at vehicles, and tip over and fade away when defeated.
 import { V3 } from '../physics/math';
+import { visibleDino } from './dino-encounters';
 import type { KinematicBox } from '../physics/vehicle';
 import type { PhysicsWorld } from '../physics/world';
 import type { Habitat } from './animals';
@@ -555,6 +556,25 @@ export class Monsters {
         m.doll = null;
       }
       return;
+    }
+    const danger = visibleDino(town, m);
+    if (danger) {
+      m.state = 'wander';
+      m.lost = 0;
+      const dx = m.x - danger.x, dz = m.z - danger.z;
+      const d = Math.hypot(dx, dz);
+      this.move(m, d ? { x: dx / d, z: dz / d } : { x: 1, z: 0 }, Math.max(3, r.run), dt);
+      return;
+    }
+    if (player.dino) {
+      // Losing sight of a dinosaur must never turn it back into prey.
+      const other = town.players.filter(p => !p.dino);
+      if (!other.length) {
+        m.state = 'wander';
+        m.speed = 0;
+        return;
+      }
+      player = nearestPlayer({ ...town, players: other }, m.x, m.z)!.player;
     }
     if (m.hold) {
       if (Math.hypot(player.x - m.hold.x, player.z - m.hold.z) > m.hold.radius) {

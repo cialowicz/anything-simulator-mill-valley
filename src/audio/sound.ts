@@ -2437,7 +2437,7 @@ export class SoundSystem {
       voice('sawtooth', [95, 70, 82, 48], 2.4, 0.4, 600);
       voice('square', [61, 47, 54, 33], 2.4, 0.18, 400);
       this.burst(0.3 * level, 900, 1.8, 'bandpass', at);
-    } else if (what === 'screech' || what === 'shriek') {
+    } else if (what === 'shriek') {
       voice('sawtooth', [900, 1500, 1100, 700], 0.8, 0.16, 3200);
       this.burst(0.12 * level, 2600, 0.6, 'bandpass', at);
     } else if (what === 'snarl' || what === 'growl') {

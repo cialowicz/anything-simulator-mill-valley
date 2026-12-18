@@ -96,7 +96,7 @@ export const killRules = { bites: 3, every: 0.8 };
 /** A dinosaur's call, for sound (and, for a T. rex's step, a shake of the camera). */
 export interface DinoCall {
   species: DinoSpecies;
-  what: 'honk' | 'bellow' | 'grunt' | 'stamp' | 'swish' | 'roar' | 'growl' | 'screech' | 'shriek' | 'chirp' | 'snarl' | 'cry' | 'step' | 'bite';
+  what: 'honk' | 'bellow' | 'grunt' | 'stamp' | 'swish' | 'roar' | 'growl' | 'shriek' | 'chirp' | 'snarl' | 'cry' | 'step' | 'bite';
   x: number;
   z: number;
   /** The dinosaur's number, for the shared town's events. */

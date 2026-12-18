@@ -1,6 +1,7 @@
 // Wild animals around the player: grazing deer herds with fawns, coyote packs that go for a
 // player on foot, and the odd mountain lion that stalks and pounces. Vehicles knock them
 // over. Groups appear in their habitat in a ring around the player and leave when far.
+import { visibleDino } from './dino-encounters';
 import type { PhysicsWorld } from '../physics/world';
 import type { Carriable, Target } from './simulation';
 import type { V3 } from '../physics/math';
@@ -469,6 +470,11 @@ export class Wildlife {
         a.heading = away(player);
       }
       return;
+    }
+    const danger = visibleDino(town, a);
+    if (danger) {
+      a.state = g.type === 'lion' ? 'retreat' : 'flee';
+      return this.move(a, away(danger), a.species === 'fawn' ? r.fawnRun : 9, dt);
     }
     if (g.type === 'deer') {
       if (g.state === 'alarmed') {

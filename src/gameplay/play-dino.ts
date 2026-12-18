@@ -5,7 +5,7 @@ import type { DinoCall } from './dinosaurs';
 
 export const playDinos = {
   rex: { name: 'T. rex', special: 'Hop', hint: 'Hop and land with a boom', roar: 40, stomp: 6, height: 0.65, snout: 5, call: 'roar' },
-  raptor: { name: 'Raptor', special: 'Leap', hint: 'Leap over cars and fences', roar: 20, stomp: 2, height: 3, snout: 1.8, call: 'screech' },
+  raptor: { name: 'Raptor', special: 'Leap', hint: 'Leap over cars and fences', roar: 20, stomp: 2, height: 3, snout: 1.8, call: 'growl' },
   trike: { name: 'Triceratops', special: 'Charge', hint: 'Charge through stop signs', roar: 25, stomp: 5, height: 0, snout: 3.8, call: 'stamp' },
   stego: { name: 'Stegosaurus', special: 'Tail swing', hint: 'Sweep the street behind you', roar: 20, stomp: 5, height: 0, snout: 3.5, call: 'grunt' },
   brachio: { name: 'Brachiosaurus', special: 'Rear up', hint: 'Rear up for a giant stomp', roar: 35, stomp: 8, height: 0, snout: 10, call: 'bellow' },
@@ -42,7 +42,7 @@ export type DinoAt = Point & { yaw: number; species: PlayDino };
 export type DinoAction = DinoAt & { move: DinoMove };
 export type DinoEffect = DinoAction & { food?: 'sandwich' | 'leaves'; id: number };
 export type DinoFrame = { species: PlayDino; move?: DinoMove; since: number; distance: number; speed: number };
-type Pedestrian = Point & { panic: number; down: number; held: number; threat?: { x: number; z: number }; bench?: { phase: string } | null };
+type Pedestrian = Point & { startledByDino?: boolean; panic: number; down: number; held: number; threat?: { x: number; z: number }; bench?: { phase: string } | null };
 type Bushes = { brush(x: number, z: number, r: number): number };
 export const snout = (a: DinoAt) => ({
   x: a.x - Math.sin(a.yaw) * playDinos[a.species].snout,
@@ -134,7 +134,10 @@ export class DinoTown {
       const drops: Pedestrian[] = [];
       for (const p of people) {
         if (p.down > 0 || !affected(a, p)) continue;
-        if (a.move === 'roar' && p.panic <= 0) drops.push(p);
+        if (a.move === 'roar' && (p.panic <= 0 || p.startledByDino)) {
+          drops.push(p);
+          p.startledByDino = false;
+        }
         p.panic = 8;
         p.held = 0;
         p.threat = { x: a.x, z: a.z };

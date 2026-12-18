@@ -827,7 +827,7 @@ export class ParkScene {
     });
     this.shapesAt = this.time;
     strike(at.x + u.x * 40, at.z + u.z * 40);
-    this.dinos.calls.push({ species: 'raptor', what: 'screech', x: at.x, z: at.z, id: -1 });
+    this.dinos.calls.push({ species: 'raptor', what: 'growl', x: at.x, z: at.z, id: -1 });
   }
 
   /** The T. rex silhouette standing at `spot`, side on to `eye`. */

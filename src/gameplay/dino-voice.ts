@@ -22,8 +22,8 @@ export function voiceOf(d: Pick<Dino, 'species' | 'state'>): DinoCall['what'] | 
     case 'flee':
       return d.species === 'compy' ? 'chirp' : d.species === 'raptor' ? 'snarl' : 'bellow';
     case 'hunt':
-      // A raptor running someone down shrieks; a T. rex snarls as it comes for you.
-      return d.species === 'raptor' ? 'screech' : d.species === 'rex' ? 'snarl' : 'roar';
+      // A raptor running someone down growls; a T. rex snarls as it comes for you.
+      return d.species === 'raptor' ? 'growl' : d.species === 'rex' ? 'snarl' : 'roar';
     case 'chase':
       // After your car, it roars.
       return 'roar';
@@ -32,7 +32,7 @@ export function voiceOf(d: Pick<Dino, 'species' | 'state'>): DinoCall['what'] | 
     case 'stalk':
       return d.species === 'compy' ? 'chirp' : 'snarl';
     case 'lunge':
-      return 'screech';
+      return 'growl';
     case 'graze':
       // Prowling, a T. rex gives itself away.
       return d.species === 'rex' ? 'growl' : null;

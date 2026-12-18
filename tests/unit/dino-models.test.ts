@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { dinoModel, dinoSpecies, type DinoModel } from '../../src/world/models/dinosaurs';
 import { dinoPose, footAt, footfalls, gaitAdvance, gaitStride, stepsPerMinute } from '../../src/gameplay/dino-motion';
+import { dinoRules } from '../../src/gameplay/dinosaurs';
 import { V3, Quat } from '../../src/physics/math';
 import type { MeshData } from '../../src/world/lowpoly';
 import { expectWellFormed } from './well-formed';
@@ -81,6 +82,20 @@ describe('dinosaur models', () => {
       }
       expect(world.length).toBeGreaterThan(4);
       expect(Math.max(...world) - Math.min(...world), `${species} leg ${k}`).toBeLessThan(0.15);
+    }
+  });
+
+  it.each([
+    ['brachio', 39], ['stego', 53], ['trike', 60], ['parasaur', 68], ['raptor', 110], ['compy', 156],
+  ] as const)('%s covers more ground per stride without shuffling at full speed', (species, cadence) => {
+    const model = dinoModel(species);
+    const { walk, run } = dinoRules.species[species];
+    const stridesPerMinute = (speed: number) => gaitAdvance(model, speed, speed * 60) / model.stride;
+    expect(stridesPerMinute(run)).toBeCloseTo(cadence, 0);
+    expect(gaitStride(model, run)).toBeGreaterThan(gaitStride(model, walk) * 1.2);
+    if (species === 'trike') expect(stridesPerMinute(15)).toBeCloseTo(70);
+    for (let speed = walk; speed < run; speed += 0.1) {
+      expect(stridesPerMinute(speed + 0.1)).toBeGreaterThanOrEqual(stridesPerMinute(speed) - 1e-8);
     }
   });
 

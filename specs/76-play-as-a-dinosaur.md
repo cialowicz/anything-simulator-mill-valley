@@ -36,13 +36,23 @@ this land-based selection.
 
 | Dinosaur | Run speed | Roar sound | Roar radius | Stomp radius |
 | --- | ---: | --- | ---: | ---: |
-| T. rex | 11 m/s | Roar | 40 m | 6 m |
-| Raptor | 10 m/s | Screech | 20 m | 2 m |
+| T. rex | 11 m/s | Sharp call over a low roar | 40 m | 6 m |
+| Raptor | 10 m/s | Growl with a snarl | 20 m | 2 m |
 | Triceratops | 9 m/s | Snort | 25 m | 5 m |
 | Stegosaurus | 4 m/s | Grunt | 20 m | 5 m |
 | Brachiosaurus | 3 m/s | Deep bellow | 35 m | 8 m |
 | Parasaurolophus | 7 m/s | Honk | 30 m | 4 m |
 | Compy | 6 m/s | Chirp | 6 m | 1 m |
+
+### Running strides
+
+Count a stride from one foot planting to that same foot planting again. At
+full speed, use about 39 strides per minute for Brachiosaurus, 53 for
+Stegosaurus, 60 for Triceratops (70 during a charge), 68 for Parasaurolophus,
+110 for Raptor and 156 for Compy. Preserve the existing T. rex gait.
+Use the same motion for players and herds. Lengthen the stride smoothly
+as speed increases and lift each foot before it exceeds the leg’s reach.
+At 10 m/s, a Raptor covers about 5.45 m per stride.
 
 ## Space and sprint
 
@@ -71,15 +81,29 @@ footfall shake as the upper limit for a stomp.
 
 | Input | What happens |
 | --- | --- |
-| **R · Roar** | Lift the head, open the jaws and play the species' call once. Upright nearby townspeople flee for 8 seconds using the town's panic behavior. Up to three newly frightened pedestrians, nearest first, each drop a sandwich where they stood. A repeat can refresh panic but can't make someone already fleeing drop another. |
+| **R · Roar** | Lift the head, open the jaws and play the species' call once. Upright nearby townspeople flee for 8 seconds. Up to three pedestrians, nearest first, drop a sandwich each. Someone who fled on sight can drop food on the first roar, once per scare. |
 | **Left click · Chomp** | Dip the head and snap the jaws. Take the nearest visible sandwich within 2 m horizontally of the lowered snout, ahead of the body. Show it at the mouth, crunch and scatter crumbs, then remove it. With no sandwich, a plant eater can pull a mouthful of leaves from a bush in the same reach. Rustle the bush and scatter leaves, leaving it intact. Otherwise just snap at the air. |
 | **Right click · Stomp** | Raise a foot and slam it down. At contact, kick up dust, play a thud and briefly shake the view in proportion to size. Nearby townspeople scatter. Triceratops, Stegosaurus, Brachiosaurus and T. rex also topple standing stop signs and streetlights in range, away from the impact. Use [normal recovery](26-street-furniture.md#what-stands-on-the-street). A Compy makes a little puff and a tap. |
 
 Triceratops, Stegosaurus, Brachiosaurus and Parasaurolophus eat leaves.
 Every species eats sandwiches. Show a bite hint when food is in reach.
 Uneaten sandwiches vanish after 30 seconds. Keep at most 24 in town, removing
-the oldest first. People run away unharmed. No eating people, damage to
-players, wanted stars or rewards from these actions.
+the oldest first.
+
+### Fear and damage
+
+- On sight of a player dinosaur or an awake land dinosaur in either herd,
+  pedestrians, officers on foot, wildlife and mobile monsters flee. Sight
+  range is the roar radius with a 15 m minimum. Walls block sight. Zombies
+  never target a dinosaur, even if it was human a moment ago.
+- Chomp hits one reachable creature ahead at the snap, even if there’s food
+  nearby. Stomp hits every creature in range once at impact, including
+  a T. rex landing and Brachiosaurus crashing down. Walls and floors protect
+  targets. Roaring alone deals no damage.
+- Use existing hit reactions for people, monsters, animals and wild dinosaurs.
+  A T. rex can defeat a 60-health zombie in one hit. A Compy needs several.
+  No eating people, damage to other players, wanted stars or scoring.
+  The LAN host applies the same hits once.
 
 ## Switching and playing together
 
@@ -124,3 +148,6 @@ players, wanted stars or rewards from these actions.
 - [x] Check camera framing for the smallest and largest species. Run unit,
       type, lint, build and end-to-end checks. Update the player guide,
       related specs, Activities list and roadmap.
+- [x] Check sprint cadence and supporting foot contact for all six adjusted species.
+- [x] Check the T. rex roar and Raptor growl for the player and both herds.
+- [x] Check sight, escape, bite and stomp damage, and LAN host authority.

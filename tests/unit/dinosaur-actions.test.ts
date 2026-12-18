@@ -11,6 +11,8 @@ it.each([
   ['raptor', 'stalk', 0], ['raptor', 'stalk', 1], ['raptor', 'hunt', 8], ['raptor', 'lunge', 10],
   ['compy', 'walk', 0.45], ['compy', 'hunt', 4], ['trike', 'charge', 7], ['stego', 'walk', 1],
   ['parasaur', 'flee', 7], ['brachio', 'walk', 1.4], ['ptero', 'walk', 1.5],
+  ['raptor', 'walk', 10], ['compy', 'walk', 6], ['trike', 'walk', 9],
+  ['trike', 'charge', 15], ['stego', 'walk', 4], ['brachio', 'walk', 3],
 ] as const)('%s %s at %s m/s keeps supporting feet at ground level', (species, state, speed) => {
   const model = dinoModel(species);
   const rad = Math.PI / 180;

@@ -325,7 +325,7 @@ function startHunt(herd: Dinosaurs, d: Dino, quarry: Dino, time: number) {
   d.quarry = quarry.id;
   d.prey = null;
   herd.enter(d, 'hunt', time);
-  herd.call(d, d.species === 'rex' ? 'roar' : 'screech');
+  herd.call(d, d.species === 'rex' ? 'roar' : 'growl');
 }
 
 /** Off its hunt: fed, beaten or given up. */

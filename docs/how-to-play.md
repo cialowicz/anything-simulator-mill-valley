@@ -323,10 +323,13 @@ Cars can carry weapons too. See [Garages](#garages).
 ## Play as a dinosaur
 
 Pick **You → Play as → Dinosaur** and choose a species. Try Lytton Square first.
-Press **R** to roar. Watch where people drop their sandwiches as they scatter.
+People and even zombies run when they see you. Press **R** to roar and watch
+where people drop their sandwiches. Raptors growl and T. rexes roar.
 Walk toward one until you see **Chomp**, then **left click**. Plant eaters can
 also munch on bushes. **Right click** to stomp. A big enough stomp can knock
-down stop signs and streetlights.
+down stop signs and streetlights. Bite to hit one creature in front of you or
+stomp to hit everyone nearby. People get knocked down and monsters lose health.
+Friends in LAN free roam are safe.
 
 Move with **WASD**, turn with the mouse and hold **Shift** to sprint. On touch,
 drag to look around, push the stick all the way forward to sprint and tap the

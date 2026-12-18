@@ -1,3 +1,4 @@
+import { dinosaurThreats, dinoStrike } from './dino-encounters';
 import { DinoControls, DinoTown, type PlayDino, type DinoMove, type DinoAction, type DinoFrame } from './play-dino';
 import { dinoRules } from './dinosaurs';
 import { dinoModel, gaitAdvance } from './dino-motion';
@@ -1304,6 +1305,7 @@ export class Simulation {
     };
     const a = this.active;
     const me: TownPlayer = {
+      dino: this.dino ?? undefined,
       id: 'me',
       x: a.x,
       y: a.y,
@@ -1348,6 +1350,7 @@ export class Simulation {
       time: this.time,
       world: this.world,
       players: [me],
+      dinoThreats: dinosaurThreats([me], this.dinos, this.baldHill),
       vehicles,
       onRunway: (x, z) => this.layout.onRunway(x, z),
       alarm: (x, z, r) => this.npcs?.alarm?.(x, z, r),
@@ -7725,7 +7728,10 @@ export class Simulation {
       const { x, y, z, yaw } = w;
       const a = { x, y, z, yaw, species, move };
       if (this.npcs?.dinoAction) this.npcs.dinoAction(a);
-      else this.dinoTown.act(a, this.npcs?.people ?? [], this.world, this.bushes, this.furniture);
+      else {
+        this.dinoTown.act(a, this.npcs?.people ?? [], this.world, this.bushes, this.furniture);
+        dinoStrike(a, [this.npcs, this.wildlife, this.monsters, this.police, this.horses, this.sealife, this.dinos, this.baldHill], this.world);
+      }
     };
     controls.input(dt, keys, species, !w.airborne, impact, (h) => {
       if (species === 'parasaur' && !keys.has('KeyW')) return this.message('Run forward to jump');

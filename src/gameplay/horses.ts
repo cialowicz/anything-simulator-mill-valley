@@ -1,6 +1,7 @@
 // Horse Hill's herd (specs/44-horses.md): ten named horses wandering the hill in small groups,
 // grazing as they go; the three wild ones that shy from anyone moving fast and have to be crept
 // up on and calmed; riding them; and which ones you've tamed, kept by the browser.
+import { visibleDino } from './dino-encounters';
 import { axisOf } from '../controls/bindings';
 import { V3 } from '../physics/math';
 import { gravity } from '../physics/rigid-body';
@@ -318,6 +319,8 @@ export class Horses {
         } else h.left = was;
       }
       if (farFromAll(town, h.x, h.z, r.awake)) continue;
+      const danger = visibleDino(town, h);
+      if (danger && h.state !== 'down' && h.state !== 'bolt') this.boltFrom(h, danger);
       this.act(h, dt, town);
     }
     this.separate();

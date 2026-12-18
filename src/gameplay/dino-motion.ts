@@ -65,8 +65,8 @@ export function running(model: DinoModel, speed: number) {
 }
 
 /**
- * Its stride at `speed`, m: walking, or a longer running one past `runStrides` a second. A heavy
- * runner (`bound`) lengthens it smoothly instead, so its steps quicken only a little as it speeds up.
+ * Land dinosaurs lengthen their strides smoothly, so their feet speed up only
+ * a little as they accelerate. Each species has its own cadence and reach.
  */
 export function gaitStride(model: DinoModel, speed: number) {
   const b = model.bound;
@@ -119,11 +119,11 @@ export function footAt(model: DinoModel, leg: DinoLeg, pose: DinoPose) {
 }
 
 /**
- * A bounding biped's rise and fall (its two feet half a stride apart): up through the air between
- * footfalls as far as it would fly (never past 0.6 m), and down onto each foot as it lands, heavily.
+ * Feet plant at equal intervals, half a stride apart for bipeds and a quarter
+ * for quadrupeds. Only lift the body if every foot is off the ground.
  */
 function bounce(model: DinoModel, m: DinoMotion, stride: number, duty: number) {
-  const flight = 0.5 - duty;
+  const flight = 1 / model.legs.length - duty;
   if (flight <= 0) return 0;
   const T = (flight * stride) / m.speed;
   const rise = Math.min(0.6, (9.8 * T * T) / 8);
@@ -265,18 +265,18 @@ export function dinoPose(model: DinoModel, m: DinoMotion, out: DinoPose = { heig
   const duty = Math.min(run ? dinoGait.run : dinoGait.walk, model.bound ? model.bound.reach / stride : 1);
   const rex = model.species === 'rex';
   const start = smooth(Math.min(1, Math.max(0, (m.speed - 0.1) / Math.min(0.7, model.hip * 0.6))));
-  const bound = rex ? smooth(Math.min(1, Math.max(0, (m.speed / model.stride - dinoGait.runStrides) * 2))) : 0;
+  const bound = smooth(Math.min(1, Math.max(0, (m.speed / model.stride - dinoGait.runStrides) * 2)));
   if (m.state === 'hunt' || m.state === 'chase') pitch = -3;
   if (m.state === 'charge') pitch = -4;
   const spring = m.state === 'lunge' ? smooth(Math.min(1, since / 0.14)) : 0;
   if (m.state === 'lunge') pitch = 6 * spring * (1 - smooth(Math.min(1, Math.max(0, (since - 0.14) / 0.22))));
   if (m.state === 'stalk') height -= model.hip * (0.18 - 0.06 * start);
-  else if (m.state === 'lunge') height -= model.hip * (0.14 - 0.075 * spring);
-  else if (!rex) height -= start * model.hip * 0.065;
+  else if (m.state === 'lunge') height -= model.hip * (0.14 - 0.035 * spring);
+  else if (!rex) height -= start * model.hip * (0.065 + bound * 0.04);
   // Lower the hips as the stride lengthens, including in flight. Previously the
   // reach correction vanished on toe-off, lifting the body up to 87 cm in one frame.
   if (moving && rex && model.bound) height -= start * 0.36 * (duty * stride / model.bound.reach) ** 2;
-  const rise = moving && run && model.bound && model.legs.length === 2 ? bound * bounce(model, m, stride, duty) : 0;
+  const rise = moving && run && model.bound ? bound * bounce(model, m, stride, duty) : 0;
   // Solve from the final torso height, including its breath and the pitch of a charge.
   height += Math.sin(t * 1.4) * Math.min(model.hip * 0.01, 0.015);
   const stamp = m.state === 'warn' ? Math.max(0, Math.sin(t * 9)) ** 2 : 0;
