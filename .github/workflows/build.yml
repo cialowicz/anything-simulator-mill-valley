@@ -40,8 +40,8 @@ jobs:
     name: e2e (${{ matrix.browser }} ${{ matrix.shard }})
     needs: build
     runs-on: ubuntu-24.04
-    # The multiplayer file runs as one serial group (one shared LAN server) of about 18–34 minutes,
-    # so it gets a job of its own, with room for its retry; the rest split into shards by test, not
+    # Multiplayer tests share one LAN server and run in order, retrying only a failed test.
+    # The file gets a job of its own. The rest split into shards by test, not
     # by file, so the long flight and town files don't load one shard. Chromium takes about 1.75
     # times as long per test on llvmpipe (six shards each: Chromium 23–37 minutes, Firefox 17–27 on
     # 8 December), so it gets eight shards and Firefox five.

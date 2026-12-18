@@ -9,7 +9,9 @@ import { expect as baseExpect, test, type Browser, type BrowserContext, type Pag
 // built game from LAN_OUT_DIR (dist by default), and seat players from separate browser
 // contexts, as separate iPads would be.
 // Chromium on macOS draws each page in software, so two players at once take minutes.
-test.describe.configure({ mode: 'serial', timeout: 360_000 });
+// Keep a single worker and LAN server, but retry only the failed test on a fresh server.
+// Replaying the entire file on a late failure can exceed the CI step's 50 minutes.
+test.describe.configure({ mode: 'default', timeout: 360_000 });
 // Under load (another session's browsers, or CI's few cores) a page drawn in software can go
 // several seconds without answering, so a check waits up to 30 s here, not the usual 5.
 const expect = baseExpect.configure({ timeout: 30_000 });
@@ -306,6 +308,7 @@ type Game = {
   walker: { x: number; y: number; z: number };
   mode: string;
   notice: string;
+  movingExit: string | null;
   passenger: { driver: string; seat: number; eye: { x: number; z: number } } | null;
   current?: { physics: { speed: number } };
   entryPoint(id: string, side: number): { x: number; y: number; z: number };
@@ -382,12 +385,15 @@ test('two players ride in one car: the second gets in beside the driver, rides a
   await gus.keyboard.up('KeyW');
   await gus.keyboard.down('Space');
   await expect.poll(() => gus.evaluate(() => Math.abs((window as unknown as { simulator: { game: Game } }).simulator.game.current!.physics.speed)), { timeout: 60_000 }).toBeLessThan(0.5);
-  await gus.keyboard.up('Space');
+  // Keep the brake on until the stop reaches Kim. A moving exit needs two presses.
+  const movingExit = (page: Page) => page.evaluate(() => (window as unknown as { simulator: { game: Game } }).simulator.game.movingExit);
+  await kim.bringToFront();
+  await expect.poll(() => movingExit(kim)).toBeNull();
+  expect((await game(kim)).mode).toBe('passenger');
   const car = (await seen(kim, 'Gus'))!;
   expect(Math.hypot((await game(kim)).walker.x - car.x, (await game(kim)).walker.z - car.z)).toBeLessThan(4);
 
   // Kim gets out beside the car, on foot.
-  await kim.bringToFront();
   await kim.keyboard.press('KeyE');
   await expect.poll(async () => (await game(kim)).mode).toBe('foot');
   const out = (await game(kim)).walker;
@@ -396,6 +402,8 @@ test('two players ride in one car: the second gets in beside the driver, rides a
 
   // Gus gets out: the Audi is back on Kim's screen, where Gus left it.
   await gus.bringToFront();
+  await gus.keyboard.up('Space');
+  await expect.poll(() => movingExit(gus)).toBeNull();
   await gus.keyboard.press('KeyE');
   await expect.poll(async () => (await game(gus)).mode).toBe('foot');
   await kim.bringToFront();
@@ -510,28 +518,32 @@ test('one town for everyone: two players see the same townspeople, and one knock
   // Both mirror the server's town.
   for (const page of [una, vic])
     await expect.poll(() => page.evaluate(() => !!(window as unknown as { simulator: Town }).simulator.game.shared), { timeout: 60_000 }).toBe(true);
-  // The townsperson nearest Una is the same one, in the same place, on Vic's screen (once the
-  // server's first snapshot has brought them: mirroring starts before it arrives).
-  await expect
-    .poll(() => una.evaluate(() => (window as unknown as { simulator: Town }).simulator.traffic.people.some((q) => !q.doll && !q.cycle && !q.bench)), { timeout: 30_000 })
-    .toBe(true);
-  const person = await una.evaluate(() => {
+  // A pedestrian can leave the snapshot while the second player loads. Pick the nearest
+  // eligible walker from the current shared town each time, then keep that ID for the hit.
+  const nearest = () => una.evaluate(() => {
     const { game, traffic } = (window as unknown as { simulator: Town }).simulator;
+    if (!game.shared) return null;
     const w = game.walker;
     const p = traffic.people
       .filter((q) => !q.doll && !q.cycle && !q.bench)
       .sort((a, b) => Math.hypot(a.x - w.x, a.z - w.z) - Math.hypot(b.x - w.x, b.z - w.z))[0];
-    return { id: p.id, x: p.x, z: p.z };
+    return p ? { id: p.id, x: p.x, z: p.z } : null;
   });
   const where = (page: Page, id: number) =>
     page.evaluate((id) => {
-      const p = (window as unknown as { simulator: Town }).simulator.traffic.people.find((q) => q.id === id);
+      const { game, traffic } = (window as unknown as { simulator: Town }).simulator;
+      if (!game.shared) return null;
+      const p = traffic.people.find((q) => q.id === id);
       return p ? { x: p.x, z: p.z, down: !!p.doll } : null;
     }, id);
+  let personId!: number;
   await expect
     .poll(async () => {
-      const [a, b] = [await where(una, person.id), await where(vic, person.id)];
-      return a && b ? Math.hypot(a.x - b.x, a.z - b.z) : Infinity;
+      const a = await nearest();
+      if (!a) return Infinity;
+      personId = a.id;
+      const b = await where(vic, personId);
+      return b && !b.down ? Math.hypot(a.x - b.x, a.z - b.z) : Infinity;
     }, { timeout: 30_000 })
     .toBeLessThan(2);
   // Una's car hits them (as her device reports it): they fall on Vic's screen too.
@@ -540,8 +552,8 @@ test('one town for everyone: two players see the same townspeople, and one knock
     const p = traffic.people.find((q) => q.id === id)!;
     Object.assign(game.walker, { x: p.x + 3, z: p.z });
     setTimeout(() => lobby.client.send({ t: 'town', e: { k: 'struck', on: 'person', id, v: [12, 0, 0] } }), 400);
-  }, person.id);
-  await expect.poll(async () => (await where(vic, person.id))?.down, { timeout: 30_000 }).toBe(true);
+  }, personId);
+  await expect.poll(async () => (await where(vic, personId))?.down, { timeout: 30_000 }).toBe(true);
 });
 
 test("what one player fires shows on the other's screen, and a gun held up doesn't cost the shared town", async ({ browser, browserName }) => {
