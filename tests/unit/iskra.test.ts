@@ -36,7 +36,7 @@ describe('the TS-11 Iskra', () => {
     expect(jet.thrust).toBe(19000);
     expect(jet.retract).toBe(5);
     expect(jet.rollRate).toBe(2);
-    expect(loadLimits.iskra).toBe(6);
+    expect(loadLimits.iskra).toBe(6.5);
     expect(autopilotRules.maxBank.iskra).toBeCloseTo((60 * Math.PI) / 180);
   });
 

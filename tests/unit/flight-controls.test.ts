@@ -189,6 +189,43 @@ describe('the arcade law', () => {
     return Math.atan2(local.x, -local.z);
   };
 
+  it.each(['pro', 'arcade'] as const)('the Iskra reaches 6.5 g at speed but stays lift-limited when slow in %s', (mode) => {
+    const world = flatWorld();
+    const input = pilot(keysOf('ArrowDown'));
+    for (const speed of [90, 150, 190]) {
+      const plane = new Plane(specs.jet);
+      plane.place(world, 0, 0, 0);
+      plane.body.wake();
+      plane.body.position = new V3(0, 800, 0);
+      plane.body.velocity = new V3(0, 0, -speed);
+      plane.body.orientation = Quat.fromYawPitchRoll(0, plane.angleFor(plane.spec.mass * 9.81 / (plane.dynamicPressure(speed) * plane.spec.wingArea)));
+      plane.airborne = true;
+      plane.gearDown = false;
+      plane.gear = 0;
+      plane.engine = 1;
+      let hold = freshHold();
+      let peak = 0,
+        stalled = false,
+        maxPath = 0;
+      const seconds = mode === 'arcade' ? 6 : 2;
+      for (let i = 0; i < seconds * 120; i++) {
+        const out = mode === 'arcade' ? arcadeLaw(plane, input, hold, 1 / 120) : { controls: yokeLaw(input, false), hold };
+        hold = out.hold;
+        plane.controls = { ...out.controls, throttle: 1, brake: 0 };
+        plane.step(1 / 120, world);
+        maxPath = Math.max(maxPath, path(plane));
+        if (i < 2 * 120) peak = Math.max(peak, plane.normalG);
+        stalled ||= plane.stalled;
+      }
+      if (mode === 'arcade') {
+        expect(stalled).toBe(false);
+        expect(maxPath).toBeLessThan(arcadeRules.maxPath + deg);
+      }
+      if (speed === 90) expect(peak).toBeLessThan(4.5);
+      else expect.soft(Math.abs(peak - 6.5), `${speed} m/s reached ${peak} g`).toBeLessThan(0.1);
+    }
+  });
+
   it('holds level flight hands off', () => {
     const plane = cruising(50);
     arcade(plane, 20, () => ({ roll: 0, pitch: 0 }));

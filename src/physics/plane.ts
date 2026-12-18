@@ -174,7 +174,7 @@ export const loadLimits: Record<PlaneSpec['style'], number> = {
   cessna: 3.8,
   cub: 3.8,
   beaver: 3.8,
-  iskra: 6,
+  iskra: 6.5,
   f16: 9,
   cargo: 3,
   glider: 4,
@@ -833,6 +833,7 @@ export class Plane extends Vehicle {
     // Tail-strike protection: near the ground the wing never trims to an angle of attack that
     // would raise the nose more than 10° above the horizon, however hard the pull.
     if (this.onGround || this.clearance < 3) target = Math.min(target, maxGroundAttitude - (speed > 3 ? Math.asin(clamp(v.y / speed, -1, 1)) : 0));
+    let pullShare = 0;
     // The airframe's g limit: never trimmed to more lift than it's built to carry.
     if (!this.onGround && q > 0 && this.liftShare > 0) {
       const most = ((loadLimit(spec) - magic) * spec.mass * gravity) / (q * spec.wingArea * this.liftShare);
@@ -840,10 +841,14 @@ export class Plane extends Vehicle {
       // And pushed, never more than its share of that the other way.
       const least = ((-negativeLoadShare * loadLimit(spec) - magic) * spec.mass * gravity) / (q * spec.wingArea * this.liftShare);
       target = Math.max(target, this.angleFor(least));
+      // Above 70% of the Iskra's limit, stiffen the elevator response and ease
+      // off pitch-rate damping. Otherwise it fights the turn and the jet loses
+      // speed before reaching the commanded load. Keep angle-of-attack damping.
+      if (spec.style === 'iskra') pullShare = clamp((this.liftCoefficient(target) / most - 0.7) / 0.3, 0, 1);
     }
     let pitchAccel =
-      authority * pitchRules.stiffness * (target - alpha) -
-      Math.sqrt(authority) * (pitchRules.damping * alphaRate + pitchRules.rateDamping * rates.x) -
+      authority * pitchRules.stiffness * (1 + 0.4 * pullShare) * (target - alpha) -
+      Math.sqrt(authority) * (pitchRules.damping * alphaRate + pitchRules.rateDamping * (1 - pullShare) * rates.x) -
       (this.stalled ? authority * pitchRules.stiffness * ((alpha - this.stallAngle) * 0.5 + pitchRules.stallBreak) : 0);
     // Running on your feet you hold the wing's nose up at the launch angle above the way you're
     // going (more or less with the bar), so it lifts you once you're fast enough.

@@ -4,7 +4,7 @@
 import { axisOf, held, type KeysDown } from '../controls/bindings';
 import { touchRules, type StickPush } from '../controls/touch-layout';
 import { V3, clamp, degrees } from '../physics/math';
-import { mouseAim, type Plane, type PlaneControls } from '../physics/plane';
+import { loadLimit, mouseAim, type Plane, type PlaneControls } from '../physics/plane';
 import { heliRules, type HeliCommand, type Helicopter } from '../physics/helicopter';
 import { gravity } from '../physics/rigid-body';
 
@@ -155,8 +155,14 @@ export function arcadeLaw(plane: Plane, input: PilotInput, hold: ArcadeHold, dt:
   if (pull) path = clamp(path + pull * r.pathRate * dt, gamma - r.pathLead, gamma + r.pathLead);
   path = clamp(path, -r.maxPath, r.maxPath);
   const turning = speed * r.pathGain * clamp(path - gamma, -r.pathLead, r.pathLead);
+  let load = (gravity * Math.cos(gamma) + turning) / Math.max(0.3, Math.cos(bank));
+  // Blend the last half of the Iskra's pull into a load command. Ease back
+  // into path hold at the climb limit and keep the usual stall margin below.
+  if (plane.spec.style === 'iskra' && pull > 0.5) {
+    const share = (2 * pull - 1) * clamp((r.maxPath - gamma - r.pathLead) / (2 * r.pathLead), 0, 1);
+    load += share * (loadLimit(plane.spec) * gravity - load);
+  }
   // What the sleigh's magic doesn't carry, the wing has to.
-  const load = (gravity * Math.cos(gamma) + turning) / Math.max(0.3, Math.cos(bank));
   const lift = plane.spec.mass * (load - plane.magicShare(speed) * gravity);
   const q = plane.dynamicPressure(speed);
   const alpha = Math.min(plane.angleFor(lift / (q * plane.spec.wingArea)), plane.criticalAngle - r.stallMargin);

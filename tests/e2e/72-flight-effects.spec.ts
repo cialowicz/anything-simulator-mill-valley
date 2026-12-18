@@ -29,6 +29,18 @@ const visible = (page: Page, name: string) =>
     return !!app.root.findByName(name)?.enabled;
   }, name);
 
+test('the Iskra reaches 6.5 g on a full Arcade pull and unloads when released', async ({ page, browserName }) => {
+  await startPlaying(page, browserName, '?quality=low&traffic=off&flight=arcade&weather=clear');
+  await skipDrawing(page);
+  await fly(page, 'jet', 150);
+  await page.keyboard.down('ArrowDown');
+  await advanceTime(page, 1080);
+  await expect(page.locator('#g-load')).toHaveText('6.5 g');
+  await page.keyboard.up('ArrowDown');
+  await advanceTime(page, 1600);
+  expect(parseFloat(await page.locator('#g-load').innerText())).toBeLessThan(2);
+});
+
 test('F-16 dry stop, afterburner, high-g pull, unload and eject', async ({ page, browserName }) => {
   await startPlaying(page, browserName, '?quality=low&traffic=off&flight=pro&weather=clear');
   await skipDrawing(page);

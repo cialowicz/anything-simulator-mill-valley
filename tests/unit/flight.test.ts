@@ -438,7 +438,7 @@ describe('flying by hand', () => {
 
   it.each([
     ['Cessna', specs.plane, 55, 3.8],
-    ['Iskra', specs.jet, 150, 6],
+    ['Iskra', specs.jet, 150, 6.5],
     ['F-16', specs.f16, 200, 9],
     ['C-130', specs.spooky, 130, 3],
     ['Beaver', specs.beaver, 60, 3.8],
