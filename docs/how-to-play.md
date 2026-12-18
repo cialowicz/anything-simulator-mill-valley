@@ -164,6 +164,7 @@ The **AC-130 Spooky**, a dark gray gunship version of the C-130, is parked on th
 **Flying at the limit**
 
 - **F-16 afterburner.** Hold **W** to 100%, release it, then press **W** again. Watch **AB** light up as the exhaust flares. Tap **S** to return to dry power in flight or hold it to throttle back. On the runway **S** still brakes. On touch tap **AB** at full power.
+- **Heat shimmer.** On Medium, High or Ultra, look across a running engine toward a hangar or a tree line. The view ripples behind the F-16 and Iskra, both Apache side vents, the MD500 tailpipe and each C-130 engine. Try lighting the F-16’s afterburner to see the ripple reach farther.
 - **G-meter.** Level flight reads about 1 g. Pull past 4 g and the edges of your view darken. Even at 9 g you can still see ahead and use your instruments. Ease off to clear the view.
 - **Buffet.** Try a power-on stall in the 172 in Pro. The elevator starts shaking as the wing approaches the stall. In wet air, look back at the twin trails in a tight turn. In the F-16, pull hard as you slow to see mist spread over the wings and tail.
 - **Ejection.** In a moving F-16 or Iskra, double-tap **E** or **Use**. At high speed, a small drogue slows you and the seat together. The seat falls away as your main parachute opens automatically. Near the ground or at low speed, the main chute opens sooner. Watch your bank and height. You can eject during the takeoff roll too. A stopped jet lets you step out normally.

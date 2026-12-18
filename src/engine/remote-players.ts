@@ -2,6 +2,7 @@
 // parachute), their vehicles, name tags over their heads, and markers for the map. Drawn
 // from the lobby client's pose tracks, a little in the past so motion is smooth. Also builds
 // the pose this device sends.
+import type { ExhaustHeat } from './exhaust-heat';
 import { Burner } from './flight-effects';
 import { vehicleState } from '../gameplay/vehicle-state';
 import { type AppBase, type Entity, Quat, Vec3 } from 'playcanvas';
@@ -904,6 +905,14 @@ export class RemotePlayers implements Rides {
       out.push({ driver: id, name, model: r.vehicle.model, position, orientation, velocity, airborne, ramp: p.ramp, aboard });
     }
     return out;
+  }
+
+  addHeat(heat: ExhaustHeat) {
+    for (const r of this.remotes.values()) {
+      if (!r.vehicle || r.pose?.k !== 'ride') continue;
+      const spec = specs[r.vehicle.model];
+      if (spec.kind === 'plane') heat.add(r.vehicle.rig.root, spec, r.pose.th ?? 0, r.pose.ab ?? 0);
+    }
   }
 
   ejected(driver: string) {

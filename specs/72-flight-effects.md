@@ -6,6 +6,8 @@ In a Cessna, feel the elevator start to tremble before the stall horn. In an F-1
 
 Extends [flight](05-flight.md), [flight controls](59-flight-controls.md), [military aircraft](39-military-vehicles.md), [sound](10-sound.md) and the [steerable canopy](54-steerable-canopy.md). The numbers below describe in-game tuning.
 
+[Exhaust heat shimmer](74-exhaust-heat-shimmer.md) follows engine output on both jets, both helicopters and the Hercules. Afterburner lengthens and strengthens the F-16’s shimmer.
+
 ## 1. Light the F-16 afterburner
 
 **Hold W to 100%, release it, then press W again for afterburner.** The regular throttle stops at 100% dry power. Afterburner is a separate setting beyond that stop, available on the runway and in flight. Use the same rule in Pro, Arcade and Mouse aim.
@@ -107,7 +109,6 @@ Emit a narrow translucent ribbon from each physical wingtip, clear of the F-16's
 
 ## Other ideas for later
 
-- **Exhaust heat shimmer.** Prototype one shared distortion pass on High and Ultra for nearby, visible jet exhausts, Apache side vents, the four Hercules engines and the MD500 exhaust. Measure the extra GPU time at 1080p with the effect off and on, especially behind the Hercules. Target at most 0.5 ms per frame. Skip the pass when no exhaust is visible.
 - **Peak g marker.** Hold the highest reading beside the live meter for three seconds after a pull so the pilot can look outside during the turn.
 - **Flyby camera.** Watch a pass from the runway fence, with the jet sound catching up after the airplane passes at supersonic speed.
 - **An energy challenge over the bay.** Enter and exit through the same gate in opposite directions. Score the tightest level turn that keeps enough speed to get home. A vapor arc shows where speed was spent.

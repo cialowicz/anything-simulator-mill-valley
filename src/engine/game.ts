@@ -107,6 +107,7 @@ import { arrowsAhead, findRoute, routeArrows, type Route, type RouteArrow } from
 import { RouteArrows } from './plow-arrows';
 import { ActivityRenderer } from './activity-actors';
 import { ChallengeRenderer } from './challenge-actors';
+import { ExhaustHeat } from './exhaust-heat';
 import { FlightEffects } from './flight-effects';
 import { JetpackRenderer } from './jetpack-actors';
 import { jetpackRules } from '../gameplay/jetpack';
@@ -673,6 +674,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   const challengeActors = new ChallengeRenderer(app, world, activities);
   // The jet pack's rack, and the pack on it or set down (specs/43-flight-challenges.md#the-jet-pack).
   const flightEffects = new FlightEffects(app);
+  const exhaustHeat = new ExhaustHeat(app, camera);
   const jetpackActors = new JetpackRenderer(app, game);
   wanted.onBusted = () => {
     activities.quit(game, 'Busted!');
@@ -1453,6 +1455,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
       doubleGamma: post.active,
     });
     const focalPixels = device.height / (2 * Math.tan(((camera.camera!.fov ?? 60) * Math.PI) / 360));
+    exhaustHeat.update(settings.quality, game.time, vehicles.values(), remotes);
     const detailedSea = settings.quality === 'high' || settings.quality === 'ultra';
     sea.update(game.paused ? 0 : dt, eye, 150, detailedSea ? focalPixels : 0);
     snowfall.update({
@@ -1570,5 +1573,5 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   if (new URLSearchParams(location.search).has('stats')) showFrameStats(app);
   app.start();
   if (import.meta.env.MODE === 'render-lab') Object.assign(window, { dinoActors });
-  Object.assign(window, { simulator: { formula, airfieldLights, dipsea, santa, santaPresents: winter.presents, santaRound: winter.round, santaFarewell: winter.farewell, plowed: winter.plowed, skiRuns: winter.skiRuns, autumn, park, horseActors, groundShadows, fires, fireActors, dangerActors, plume, plumes, clouds: cloudsNow, fog: fogNow, weatherClock, windshield, cameraRig: rig, post, nightSky, surfaceEffects, headlightShadows, matchPlay, game, walker, effects, animals, npcs, world, forest, furniture, traffic, control, scenery, app, settings, clock, ocean, wakes, swell: () => swell, sky: () => sky, nav: hud.nav, mapPictures: hud.pictures, remotes, othersFx, lobby, vehicles, audio, wildlife, monsters, sealife, weather, story, activities, hero: () => hero, creator, driveLog, labPanel, rescues: rescues.rescues } });
+  Object.assign(window, { simulator: { formula, airfieldLights, dipsea, santa, santaPresents: winter.presents, santaRound: winter.round, santaFarewell: winter.farewell, plowed: winter.plowed, skiRuns: winter.skiRuns, autumn, park, horseActors, groundShadows, fires, fireActors, dangerActors, plume, plumes, clouds: cloudsNow, fog: fogNow, weatherClock, windshield, cameraRig: rig, exhaustHeat, post, nightSky, surfaceEffects, headlightShadows, matchPlay, game, walker, effects, animals, npcs, world, forest, furniture, traffic, control, scenery, app, settings, clock, ocean, wakes, swell: () => swell, sky: () => sky, nav: hud.nav, mapPictures: hud.pictures, remotes, othersFx, lobby, vehicles, audio, wildlife, monsters, sealife, weather, story, activities, hero: () => hero, creator, driveLog, labPanel, rescues: rescues.rescues } });
 }

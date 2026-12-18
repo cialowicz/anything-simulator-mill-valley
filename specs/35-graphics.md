@@ -25,6 +25,12 @@ The [visual review](62-models-and-motion.md#review-log) tracks current changes. 
 - **Ambient occlusion (High).** Corners, the bases of walls and the ground under cars and trees darken softly.
 - **Halos (all levels).** Lamps and signals also wear simple halos drawn in geometry, so they glow on Low and Medium too.
 
+## Exhaust heat shimmer
+
+On Medium, High and Ultra, up to eight nearby turbine exhausts share one depth-tested draw. On WebGL 2 the renderer copies the bounding rectangle from the opaque scene just before the transparent world layer. Medium keeps its normal canvas path and limits the wobble to one pixel at 1080p. High and Ultra allow two pixels. Low skips the effect.
+
+The first visible exhaust allocates a texture matching the scene format and dimensions so multisampled buffers can resolve at identical coordinates. Only the area around the plumes is copied. At 1080p the texture takes about 8 MiB for RGBA8 or 16 MiB for RGBA16F. With no qualifying outlets, the copy and draw stop immediately. The renderer frees the texture after two seconds out of view or on a quality change. See the [aircraft and GPU timings](74-exhaust-heat-shimmer.md).
+
 ## Surface detail
 
 On High and Ultra the shader works fine detail into the painted colors of the ground, the roads and the buildings close by, so they read as grass, asphalt, siding and shingles rather than flat paint. It is drawn from each spot's place in the world, not from pictures: there are still no image textures and nothing is added to the models. Low and Medium draw exactly as before.
