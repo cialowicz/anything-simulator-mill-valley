@@ -73,6 +73,35 @@ const headlights = (page: import('@playwright/test').Page) =>
     return { beams: beams.map((b) => ({ shadows: b.light.castShadows, size: b.light.shadowResolution })), pools: pools.length };
   });
 
+test('the Viewtower glass stays out of the Low race view until the haze clears or the camera approaches', async ({ page, browserName }) => {
+  test.setTimeout(120_000);
+  await startPlaying(page, browserName, '?quality=low&traffic=off&at=Lagunitas-Ridge');
+  await skipDrawing(page);
+  await advanceTime(page, 300);
+  const visible = await page.evaluate(() => {
+    const { app, world } = (window as unknown as { simulator: Sim & { app: import('playcanvas').AppBase } }).simulator;
+    const camera = app.root.findByName('Camera') as import('playcanvas').Entity;
+    const glass = app.root.findByName('Hero Headquarters glass') as import('playcanvas').Entity;
+    const pane = glass.render!.meshInstances[0];
+    const layer = app.scene.layers.getLayerByName('World')!;
+    const eye = world.lagunitas!.lap.at(1670);
+    const target = pane.aabb.center.clone();
+    camera.setPosition(eye.x, eye.y + 3, eye.z);
+    camera.lookAt(target);
+    camera.camera!.farClip = 8000;
+    function draws(end: number) {
+      app.scene.fog.end = end;
+      app.render();
+      return layer.getCulledInstances(camera.camera!.camera).transparent.includes(pane);
+    }
+    const race = draws(900), clear = draws(6400), hazy = draws(900);
+    camera.setPosition(target.x, target.y, target.z + 100);
+    camera.lookAt(target);
+    return { race, clear, hazy, close: draws(900) };
+  });
+  expect(visible).toEqual({ race: false, clear: true, hazy: false, close: true });
+});
+
 test('the parking ramps at both airfields use the textured taxiway material', async ({ page, browserName }) => {
   test.setTimeout(240_000);
   await startPlaying(page, browserName, '?quality=high&traffic=off&at=Richardson-Bay-Airfield');

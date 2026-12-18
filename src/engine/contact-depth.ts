@@ -1,4 +1,13 @@
-import type { GraphNode, MeshInstance, RenderPass } from 'playcanvas';
+import type { GraphNode, MeshInstance, RenderPass, Vec3 } from 'playcanvas';
+
+/** Test the nearest corner along the view axis, including off-axis boxes. */
+export function beyondDepth(draw: MeshInstance, eye: Vec3, f: Vec3, reach: number) {
+  // Uncullable draws and custom visibility need not have reliable boxes.
+  if (!draw.cull || draw.isVisibleFunc) return false;
+  const { center: c, halfExtents: r } = draw.aabb;
+  const depth = (c.x - eye.x) * f.x + (c.y - eye.y) * f.y + (c.z - eye.z) * f.z;
+  return depth - r.x * Math.abs(f.x) - r.y * Math.abs(f.y) - r.z * Math.abs(f.z) > reach;
+}
 
 /**
  * Ultra's extra depth pass feeds only SSAO. In PlayCanvas 2.24.2 (ssao-ps.js
@@ -20,16 +29,9 @@ export function limitContactDepth(
     const list = visible();
     const full = list.opaque;
     const eye = camera.getPosition(), f = camera.forward;
-    const ax = Math.abs(f.x), ay = Math.abs(f.y), az = Math.abs(f.z);
     try {
       for (const draw of full) {
-        // An uncullable draw (e.g. a moving instance buffer) or one with
-        // custom visibility need not have a reliable world-space box.
-        if (draw.cull && !draw.isVisibleFunc) {
-          const { center: c, halfExtents: r } = draw.aabb;
-          const depth = (c.x - eye.x) * f.x + (c.y - eye.y) * f.y + (c.z - eye.z) * f.z;
-          if (depth - r.x * ax - r.y * ay - r.z * az > reach) continue;
-        }
+        if (beyondDepth(draw, eye, f, reach)) continue;
         nearby.push(draw);
       }
       // The forward pass shares this result of camera culling. Never

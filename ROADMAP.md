@@ -10,6 +10,8 @@
 
 ## Completed
 
+- [Distance haze](specs/35-graphics.md#distance-haze) — Skip drawing distant vehicles’ bodywork and Viewtower glass past the haze. Looking toward town from the circuit on Low no longer prepares the glass shader.
+
 - [Formula race map](specs/64-formula-racing.md#race-map-and-frame-rate) — Race sessions skip the hidden town map. In free driving and on the [big map](specs/13-navigation.md#map-pictures), new terrain tiles fill in over several frames to avoid a pause at tile boundaries.
 
 - [Touch actions](specs/78-touch-actions.md) — Switch views with the eye, emote with the hand, and pick weapons and powers in submenus. Flaps and Gear stay in reach. Cars show Handbrake. The [glider](specs/59-flight-controls.md#on-touch) follows the Airplanes setting on touch. Desktop shortcuts stand out from their descriptions. [LAN sessions](specs/31-multiplayer.md#joining) keep their build through local rebuilds.

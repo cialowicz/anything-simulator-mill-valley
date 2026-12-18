@@ -3,6 +3,7 @@
 import { BLEND_NORMAL, CULLFACE_NONE, Color, Entity, StandardMaterial, type GraphicsDevice } from 'playcanvas';
 import { heroHQCabin, heroHQModel, heroHQRules, toSite } from '../world/hero-hq';
 import type { HeroHQ } from '../world/hero-hq-place';
+import { hazeDetail } from './haze-culling';
 import { meshEntity } from './meshes';
 
 /** The panes: a pale blue tint that keeps the view out. */
@@ -16,7 +17,7 @@ export function paneMaterial() {
   pane.depthWrite = false;
   pane.cull = CULLFACE_NONE;
   pane.update();
-  return pane;
+  return hazeDetail(pane);
 }
 
 /** How near (m) the camera must be to the podium or the crown for the inside to be drawn. */

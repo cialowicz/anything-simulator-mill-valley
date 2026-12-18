@@ -75,6 +75,7 @@ import { PostEffects } from './post';
 import { Wetness, flightHazeStart, hazeColor, postFor, rainInWind, smokySky, windDrift } from '../gameplay/graphics';
 import { mistColor, nightRules, ParkNight, stormMist } from '../gameplay/park-night';
 import { SurfaceEffects } from './surface-effects';
+import { useHazeCulling } from './haze-culling';
 import { setNightGlow, useCameraRelativeProjection, useCloudShadows, useRoadSnow, useSnow } from './meshes';
 import { CloudDrift, cloudRules, cloudShade, cloudShadows, cloudsShowing, cloudTint } from '../gameplay/cloud-shadows';
 import { cloudCover, deckShare, rainVisibility, starsSeen, stormDarkness } from '../gameplay/sky-cover';
@@ -293,6 +294,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   camera.addComponent('camera', { clearColor: horizon, nearClip: nearClip.thirdPerson, farClip: gfx.quality.view, fov: 60 });
   app.root.addChild(camera);
   useCameraRelativeProjection(app, camera);
+  useHazeCulling(app, camera);
   const shadeClouds = useCloudShadows(app);
   const ellipses: number[] = [], shadowDistances: number[] = [];
   const setSnow = useSnow(app);

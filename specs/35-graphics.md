@@ -70,6 +70,8 @@ On Low, vehicle footprints at least 1.2 m wide and longer than wide use rounded 
 
 ## Distance haze
 
+In the main camera, skip vehicle bodywork and Viewtower glazing once their entire bounding box lies more than 20 m past the end of the linear haze, measured along the viewing direction. Keep boxes crossing that line, lights, shadow casters, the terrain silhouette and the tower structure. Recheck the cutoff on turns, climbs and changes of weather or graphics level. On Low, looking toward the tower at Lagunitas Ridge should require no glass shader. Close to the tower the windows and elevator glass must still show.
+
 - In clear daylight the existing linear haze begins earlier in flight. From 24 to 150 m above terrain, ease from the old start toward 320 m plus 0.6 times altitude, capped at 680 m. Keep the old far limit and fade the adjustment out with darkness and precipitation. The view on the ground is unchanged.
 
 - Far terrain and buildings fade toward a hazy sky blue, more the farther away, so ridges stand in layers. By day the haze is bluer than the horizon color; at dusk and night it matches the sky. Storms close it in. [Fog](12-day-and-night.md#fog) is separate: a layer lying on the low ground, with the haze over it only for the air outside it.

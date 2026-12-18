@@ -42,6 +42,7 @@ import { decalLayer, type MeshData, type PackedMesh } from '../world/lowpoly';
 import { displayOffset } from '../world/lit-windows';
 import { addedFogPS, darkenFogPS, lampFogPS } from './fog-layer';
 import { relativeViewProjection } from './relative-view';
+import { hazeDetail } from './haze-culling';
 
 // PlayCanvas's GLSL validation table specifies 1.57 for both diffusePS
 // (getAlbedo → dAlbedo) and emissivePS (getEmission → dEmission).
@@ -684,7 +685,7 @@ let vehicles: StandardMaterial | undefined;
  */
 export function vehicleMaterial() {
   if (!vehicles) {
-    vehicles = lowPolyMaterial().clone() as StandardMaterial;
+    vehicles = hazeDetail(lowPolyMaterial().clone() as StandardMaterial);
     vehicles.gloss = 0.39;
     vehicles.getShaderChunks('glsl').set('diffusePS', snowAlbedoPS('vehicle', vehicleAlbedo));
     vehicles.update();
