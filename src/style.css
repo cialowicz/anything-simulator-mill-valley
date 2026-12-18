@@ -1708,6 +1708,17 @@ body.creating #hud {
     max-height: calc(50dvh - max(10px, env(safe-area-inset-bottom)));
   }
 }
+.outside-gear {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem;
+  font-size: .88rem;
+  color: #d4efab;
+  font-weight: 600;
+}
+#human-options .outside-gear { max-width: 26rem; margin-top: .8rem; }
+.outside-gear button { flex-shrink: 0; min-width: 0; min-height: 36px; padding: .5em .7em; font-size: inherit; }
 #creator > :not(#creator-rows) { flex-shrink: 0; }
 #creator-categories button { padding: .72em .3em; font-size: clamp(12px, 3.4vw, 14px); }
 #creator-rows { overflow-y: auto; min-height: 0; overscroll-behavior: contain; }

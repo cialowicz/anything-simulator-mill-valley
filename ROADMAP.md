@@ -16,7 +16,7 @@
 
 - [Formula 88](specs/64-formula-racing.md#rear-rain-light) — The car reaches about 215 mph on level pavement. Its red rear light flashes at night and in wet conditions.
 
-- [Formula driver gear](specs/75-formula-driver-gear.md) — Match helmets and racing suits to all six liveries, mix pieces, and change them mid-race. The [character creator](specs/16-character.md#creator-navigation) groups controls into five categories and You has a Human / Superhero switch.
+- [Formula driver gear](specs/75-formula-driver-gear.md) — Match helmets and racing suits to all six liveries, mix pieces, and change them mid-race. The [character creator](specs/16-character.md#creator-navigation) and Racing gear appear under Human. Preview and remove on-foot gear without losing your in-car choices.
 
 - [Exhaust heat shimmer](specs/74-exhaust-heat-shimmer.md) — On Medium, High and Ultra, watch the scenery ripple behind the F-16, Iskra, Apache, MD500 and all four C-130 engines. The effect grows stronger in afterburner.
 

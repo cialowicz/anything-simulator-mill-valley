@@ -15,6 +15,11 @@ export function gearChoice(look: GearInput) {
   };
 }
 
+/** Keep the driver's designs and restore the clothes underneath on foot. */
+export function carOnly<T extends GearInput>(look: T) {
+  return { ...look, wearHelmet: false, wearSuit: false };
+}
+
 export function savedGear(look: GearInput) {
   const gear = gearChoice(look);
   if (gear.raceHelmet < 0 && gear.raceSuit < 0 && !gear.wearHelmet && !gear.wearSuit) return {};
@@ -25,6 +30,16 @@ export function racingGear(look: GearInput, paint = Math.max(0, choice(look.race
   const h = choice(look.raceHelmet),
     s = choice(look.raceSuit);
   return { helmet: h < 0 ? paint : h, suit: s < 0 ? paint : s };
+}
+
+const helmetCovers = new Set<keyof PersonLook>(['hairStyle', 'hair', 'beard', 'cap', 'glasses', 'helmet', 'nvg']);
+const suitCovers = new Set<keyof PersonLook>(['top', 'shirt', 'jacket', 'bottom', 'pants', 'shoes', 'bag', 'camo', 'belt', 'boots']);
+
+export function gearCover(look: PersonLook, key: keyof PersonLook) {
+  const gear = outsideGear(look);
+  if (gear.helmet !== undefined && helmetCovers.has(key)) return 'Race helmet';
+  if (gear.suit !== undefined && suitCovers.has(key)) return 'Racing suit';
+  return undefined;
 }
 
 export function outsideGear(look: PersonLook): { helmet?: number; suit?: number } {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { defaultHero, loadHero, sanitizeHero, saveHero } from '../../src/gameplay/character';
-import { gearChoice, outsideGear, racingGear } from '../../src/gameplay/formula-gear';
+import { carOnly, gearChoice, gearCover, outsideGear, racingGear } from '../../src/gameplay/formula-gear';
 import { formulaPaints } from '../../src/gameplay/vehicles';
 import { parseLook } from '../../src/net/presence';
 import { racingHelmet, seatedDriver } from '../../src/world/models/racing-gear';
@@ -45,6 +45,34 @@ describe('Formula driver gear', () => {
       expect(racingGear(raw)).toEqual({ helmet: 0, suit: 4 });
       expect(gearChoice(sanitizeHero({ look: raw }).look)).toEqual({ raceHelmet: -1, raceSuit: 4, wearHelmet: false, wearSuit: false });
     }
+  });
+
+  it('takes off both pieces on foot and preserves the car designs and everyday clothes', () => {
+    for (const wear of [{ wearHelmet: false }, { wearSuit: false }, {}]) {
+      const worn = { ...look, ...wear, raceSuit: 3, helmet: 'army' as const, top: 'hoodie' as const };
+      const changed = sanitizeHero({ look: carOnly(worn) }).look;
+      expect(outsideGear(changed)).toEqual({});
+      expect(racingGear(changed)).toEqual({ helmet: 5, suit: 3 });
+      expect(changed).toEqual({ ...worn, wearHelmet: false, wearSuit: false });
+      expect(outsideGear(worn)).not.toEqual({});
+    }
+  });
+
+  it('identifies only the controls covered by the visible racing pieces', () => {
+    const helmet = { ...look, wearSuit: false };
+    const suit = { ...look, wearHelmet: false };
+    for (const key of ['hairStyle', 'hair', 'beard', 'cap', 'glasses', 'helmet', 'nvg'] as const) {
+      expect(gearCover(helmet, key)).toBe('Race helmet');
+      expect(gearCover(suit, key)).toBeUndefined();
+    }
+    for (const key of ['top', 'shirt', 'jacket', 'bottom', 'pants', 'shoes', 'bag', 'camo', 'belt', 'boots'] as const) {
+      expect(gearCover(suit, key)).toBe('Racing suit');
+      expect(gearCover(helmet, key)).toBeUndefined();
+    }
+    expect(gearCover(look, 'height')).toBeUndefined();
+    expect(gearCover(look, 'costume')).toBeUndefined();
+    expect(gearCover({ ...look, costume: 'ghost' }, 'shirt')).toBeUndefined();
+    expect(gearCover(carOnly(look), 'hair')).toBeUndefined();
   });
 
   it('covers equipment independently and yields to costumes and uniforms', () => {

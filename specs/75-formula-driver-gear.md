@@ -5,7 +5,7 @@
 
 ## Choose your gear
 
-Open **You → Racing gear** from the main or pause menu, or **Racing gear**
+Open **You → Human → Racing gear** from the main or pause menu, or **Racing gear**
 in the Formula garage. Use the same picker everywhere. All six designs are
 available from the start, on keyboard and touch. No race, shop or unlock required.
 
@@ -50,6 +50,8 @@ Keep the graphics legible at game scale without lettering or advertising.
 | Choose Match car away from the garage | Use the current race livery, otherwise the last confirmed Formula livery, defaulting to White and vermilion. The free-drive Formula 88 uses its own base livery while driving. |
 | Drive in chase view, switch to the cockpit, then exit | The seated driver wears the selected helmet, shoulders and gloves. The helmet never blocks the driver's view. On foot, show only the pieces enabled for outside wear. No duplicate driver or floating helmet. |
 | Wear either piece on foot and then turn it off | Cover conflicting hair, hats, glasses or garments while worn. Restore the saved look and equipment when removed. Special costumes, superhero forms and required activity uniforms take priority outside the Formula car. |
+| Open Character with a helmet or racing suit enabled on foot | Preview the same gear as on foot. Identify the covered controls and disable only those covered by the equipped pieces. Opening and closing the creator preserves the outfit. |
+| Choose **Remove racing gear** in Human or Character | Clear both outside-wear switches immediately, restore everyday controls and show the saved clothes. Keep both in-car choices. The change persists on resume and reload. |
 | Apply new gear mid-lap | Update the driver in place. Preserve speed, pose, race number, lap, tire heat, ghost and standings. The change alone never advances the clock, resets a car or invalidates a lap. |
 | Two LAN drivers with identical paint choose different helmets | Both screens show the correct drivers, including after an edit or late join. AI matches its car. The Practice ghost remains translucent blue. |
 | Reload, import an older save or supply an invalid choice | Valid choices persist with the character. Missing or invalid pieces use Match car and missing switches default off. Blocked storage retains choices for the session. |

@@ -1,6 +1,6 @@
 // The character creator: pickers for each part of your look beside a turning view of your
 // character. Opened from the menu (everything) or at a shop (just that shop's section).
-import { savedGear } from '../gameplay/formula-gear';
+import { gearCover, savedGear } from '../gameplay/formula-gear';
 import { armyKinds, bags, beards, bootKinds, bottoms, camos, candyBags, costumes, glassesKinds, hairStyles, helmetKinds, nvgKinds, palettes, randomHero, sanitizeHero, tops, type Hero } from '../gameplay/character';
 import { heroIds, heroStats, type HeroId } from '../gameplay/heroes';
 import { suitClassicPaints, suitPaintChoices, suitPaintColors, suitPaintLabels, suitPaintNames, type SuitPaintName } from '../world/models';
@@ -171,7 +171,8 @@ export class Creator {
         element.appendChild(picker);
         refresh = () => {
           const v = this.hero.look[row.key] ?? 0;
-          const covered = row.covered?.(this.hero.look);
+          const racing = this.section === 'all' ? gearCover(this.hero.look, row.key) : undefined;
+          const covered = racing ?? row.covered?.(this.hero.look);
           back.disabled = next.disabled = Boolean(covered);
           value.replaceChildren();
           if (covered) value.textContent = covered;

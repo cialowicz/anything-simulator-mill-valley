@@ -4,6 +4,7 @@ import { playDinos, type PlayDino } from '../gameplay/play-dino';
 
 export class HeroPicker {
   private readonly modes = [...document.querySelectorAll<HTMLButtonElement>('#play-as button')];
+  private readonly human = document.getElementById('human-options')!;
   private readonly heroes = document.getElementById('hero-list')!;
   private readonly dinos = document.getElementById('dino-list')!;
   private readonly note = document.getElementById('suit-note')!;
@@ -69,6 +70,7 @@ export class HeroPicker {
   private render(mode = this.dino ? 'dino' : this.current ? 'hero' : 'human') {
     this.status.textContent = '';
     for (const b of this.modes) b.setAttribute('aria-pressed', String(b.dataset.mode === mode));
+    this.human.hidden = mode !== 'human';
     this.heroes.hidden = this.note.hidden = mode !== 'hero';
     this.dinos.hidden = mode !== 'dino';
     for (const b of this.heroes.querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.hero === this.current));

@@ -37,7 +37,7 @@ A player's guide to the game: getting around, the missions, the jobs, the monste
 
 The menu has four tabs: **Stories**, [**Activities**](#activities), **Locations** and **You**. **Settings**, at the end of their line, opens the settings, your save and the **Controls**. The first time you play, the menu opens on **Stories**.
 
-1. Open **You → Character**. Choose **Body** for name, skin, height and build, **Face** for hair, hats and glasses, **Clothes** for everyday outfits, **Gear** for [army gear](#army-gear) and snowshoes, or **Costume** for Halloween. Changes save as you go. **Surprise me** picks a random look. The **Play as** switch lets you choose **Human** or browse [superheroes](#superheroes).
+1. Open **You → Human → Character**. Choose **Body** for name, skin, height and build, **Face** for hair, hats and glasses, **Clothes** for everyday outfits, **Gear** for [army gear](#army-gear) and snowshoes, or **Costume** for Halloween. Changes save as you go. **Surprise me** picks a random look. The **Play as** switch lets you choose **Human** or browse [superheroes](#superheroes).
 2. Beside the **Play** button, press **Start at** to pick where to start (downtown, the trailhead, the airfield, the air base, Hawk Hill, the beach towns…), **Your car**, and the **Season**: ☀ Summer, Autumn or ❄ [Winter](#winter). Then click **Play** to just explore, or **Start** on **The Night Things** in the **Stories** tab to begin the story. The mouse is captured so you can look around. **Esc** lets it go and pauses.
 3. Downtown, you're standing on Lytton Square, next to a green Fiat 126p "Maluch". Walk up to it and press **E** to get in. Every other start has a car waiting nearby too.
 4. Mayor Rosa is just down the sidewalk with a yellow **!** over her head. Talk to her to start the story, or just go explore.
@@ -480,7 +480,9 @@ For a free drive, choose **Your car → Performance → Formula 88**. The white 
 
 Open **Activities → Racing & time trials → Formula racing → Garage**, or walk up to garage 01 at Lagunitas Ridge and press **E**. Preview six liveries from three angles. Starting a session saves your choice on this device. **V** switches between chase view and the cockpit. The Formula 88 reaches about 215 mph on a long, level straight. Look for the flashing red light under the rear wing at night, in the rain and while the pavement dries.
 
-Open **You → Racing gear** anytime or choose **Racing gear** in the Formula garage. Pick a helmet and suit separately, or use **Match both to car** to follow the car’s livery. Drag the preview to turn the driver. Each piece has a switch for wearing it outside the car. **Apply** saves the outfit and **Cancel** discards your edits. A superhero suit, costume or activity uniform takes priority on foot.
+Open **You → Human → Racing gear** or choose **Racing gear** in the Formula garage. Pick a helmet and suit separately, or use **Match both to car** to follow the car’s livery. Drag the preview to turn the driver. Each piece has a switch for wearing it outside the car. **Apply** saves the outfit and **Cancel** discards your edits. A superhero suit, costume or activity uniform takes priority on foot.
+
+To change back, choose **Remove racing gear** under **Human** or in **Character**. This restores your everyday clothes immediately and keeps both designs for driving. The creator shows which controls the helmet or suit covers.
 
 While driving a session, press **G** or tap **Racing gear** in the timing panel. Practice and solo races pause while you choose. In LAN the race keeps going, so pull over first.
 

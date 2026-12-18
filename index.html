@@ -198,9 +198,12 @@
             <div id="form-status" role="status"></div>
             <p id="vindicators-badge" hidden><span aria-hidden="true">★</span> Vindicators badge: all eighteen rescues won</p>
             <p id="suit-note" hidden>Change your suit's colors at the Suit Station, in Vindicators Viewtower's lobby. <button id="suit-note-go" type="button" class="secondary">Go</button></p>
-            <div class="menu-row">
-              <button id="character" type="button" class="secondary">Character</button>
-              <button id="racing-gear" type="button" class="secondary">Racing gear</button>
+            <div id="human-options">
+              <div class="menu-row">
+                <button id="character" type="button" class="secondary">Character</button>
+                <button id="racing-gear" type="button" class="secondary">Racing gear</button>
+              </div>
+              <div class="outside-gear" hidden></div>
             </div>
           </section>
           <section class="menu-panel settings-view" id="settings-view" aria-labelledby="settings-title" hidden>
@@ -296,6 +299,7 @@
       </section>
       <section id="creator" aria-label="Character creator" hidden>
         <h2 id="creator-title">Your character</h2>
+        <div class="outside-gear" hidden></div>
         <div id="creator-categories" role="group" aria-label="Character categories" class="season-toggle"></div>
         <label class="name-row" data-group="body">Name <input id="hero-name" maxlength="16" autocomplete="off" spellcheck="false" /></label>
         <div id="creator-rows"></div>

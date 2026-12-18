@@ -1,7 +1,7 @@
 // Your character (specs/16-character.md, specs/37-superheroes.md, specs/21-garage.md): the
 // creator and the shops, the hero picker, how you're dressed (suit, goggles), and the garage's
 // paint and fittings. Installed by `startGame` (src/engine/game.ts).
-import { outsideGear, type gearChoice } from '../gameplay/formula-gear';
+import { carOnly, outsideGear, type gearChoice } from '../gameplay/formula-gear';
 import type { Simulation } from '../gameplay/simulation';
 import type { Story } from '../gameplay/story';
 import type { millValleyLayout } from '../gameplay/fleet';
@@ -43,15 +43,26 @@ export interface CharacterSetting {
 
 export function installCharacter(setting: CharacterSetting) {
   const { game, world, layout, story, storage, walker, goggled, rememberCar } = setting;
-  /**
-   * In the creator you see yourself out of costume (at the Suit Station, in it); otherwise in your
-   * hero's suit, or with your night vision goggles where they are. Their view is off while the
-   * creator shows you.
-   */
+  const notices = [...document.querySelectorAll<HTMLElement>('.outside-gear')];
+  function showOutsideGear(look: PersonLook) {
+    for (const notice of notices) {
+      notice.hidden = !(look.wearHelmet || look.wearSuit) || (notice.closest('#creator') !== null && creator.shown !== 'all');
+      if (notice.hidden) continue;
+      const pieces = look.wearHelmet && look.wearSuit ? 'Helmet & suit' : look.wearHelmet ? 'Helmet' : 'Suit';
+      const when = look.costume && look.costume !== 'none' ? 'After costume' : 'On foot';
+      notice.querySelector('span')!.textContent = when + ' · ' + pieces;
+    }
+  }
+  // The full creator shows the saved on-foot outfit. Shops preview the clothes underneath.
   const dress = () => {
     const hero = setting.hero();
-    const { suit: _suit, paint: _paint, ...plain } = hero.look;
-    walker.setLook(creator.open ? (creator.shown === 'suit' ? hero.look : { ...plain, wearHelmet: false, wearSuit: false }) : (setting.costume() ?? (game.nightVision ? { ...hero.look, nvgDown: true } : hero.look)));
+    if (creator.open && (creator.shown === 'hair' || creator.shown === 'clothes')) {
+      const { suit: _suit, paint: _paint, ...plain } = hero.look;
+      walker.setLook(carOnly(plain));
+    } else {
+      walker.setLook(creator.open ? hero.look : (setting.costume() ?? (game.nightVision ? { ...hero.look, nvgDown: true } : hero.look)));
+    }
+    showOutsideGear(hero.look);
     setting.seeNight(game.nightVision && !creator.open);
   };
   /** Your character changed: kept, shown, saved and shared. */
@@ -93,6 +104,20 @@ export function installCharacter(setting: CharacterSetting) {
       picker.set(game.hero);
     },
   );
+  for (const notice of notices) {
+    const remove = document.createElement('button');
+    remove.type = 'button';
+    remove.className = 'secondary';
+    remove.textContent = 'Remove racing gear';
+    remove.onclick = () => {
+      const hero = setting.hero();
+      heroChanged({ ...hero, look: carOnly(hero.look) });
+      if (creator.open) creator.load(setting.hero());
+      document.getElementById(creator.open ? 'creator-done' : 'racing-gear')!.focus();
+    };
+    notice.append(document.createElement('span'), remove);
+  }
+  showOutsideGear(setting.hero().look);
   const picker = new HeroPicker(game.hero, game.dino, (suit, dino) => {
     const error = game.changeDino(dino);
     if (error) return error;

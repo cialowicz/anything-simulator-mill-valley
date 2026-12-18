@@ -1,8 +1,9 @@
 import { expect, test } from '@playwright/test';
-import { advanceTime, captureMouse, skipDrawing, startPlaying, waitForPlay } from './controls';
+import { advanceTime, captureMouse, drawNow, skipDrawing, startPlaying, waitForPlay } from './controls';
 
 type GameWindow = {
   simulator: {
+    walker: import('../../src/engine/actors').WalkerActor;
     hero(): import('../../src/gameplay/character').Hero;
     app: import('playcanvas').AppBase;
     game: import('../../src/gameplay/simulation').Simulation;
@@ -10,6 +11,65 @@ type GameWindow = {
     formula: { step(): void; grid(): import('../../src/gameplay/formula').Grid };
   };
 };
+
+test('only Human shows outfit controls and the creator can remove on-foot racing gear', async ({ page, browserName }) => {
+  test.setTimeout(180_000);
+  await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await skipDrawing(page);
+  await advanceTime(page, 160);
+  await page.keyboard.press('Escape');
+  await page.getByRole('tab', { name: 'You' }).click();
+  const character = page.locator('#character');
+  const gear = page.locator('#racing-gear');
+  const modes = page.locator('#play-as');
+  for (const name of ['Superhero', 'Dinosaur']) {
+    await modes.getByRole('button', { name }).click();
+    await expect(character).toBeHidden();
+    await expect(gear).toBeHidden();
+  }
+  await modes.getByRole('button', { name: 'Human' }).click();
+  await expect(character).toBeVisible();
+  await gear.click();
+  const picker = page.locator('#gear-picker');
+  await picker.getByRole('group', { name: 'Helmet' }).getByText('Golden yellow').click();
+  await picker.getByRole('group', { name: 'Racing suit' }).getByText('Scarlet').click();
+  await picker.getByLabel('Wear helmet outside the car').check();
+  await picker.getByLabel('Wear suit outside the car').check();
+  await picker.getByText('Apply').click();
+  const remove = page.getByRole('button', { name: 'Remove racing gear' });
+  await expect(remove).toBeVisible();
+  const avatar = () => page.evaluate(() => (window as unknown as GameWindow).simulator.walker.person.root.getGuid());
+  const suited = await avatar();
+  await character.click();
+  expect(await avatar()).toBe(suited);
+  const clothes = page.locator('#creator-categories').getByText('Clothes');
+  await clothes.click();
+  const next = page.getByRole('button', { name: 'Next top', exact: true });
+  await expect(next).toBeDisabled();
+  await advanceTime(page, 160);
+  await drawNow(page);
+  await page.screenshot({ path: test.info().outputPath('suited-creator.png') });
+  await remove.click();
+  expect(await avatar()).not.toBe(suited);
+  await expect(next).toBeEnabled();
+  await next.click();
+  const dressed = await avatar();
+  await page.locator('#creator-done').click();
+  await expect(remove).toBeHidden();
+  await captureMouse(page, 'Resume');
+  await advanceTime(page, 160);
+  expect(await avatar()).toBe(dressed);
+  await page.reload();
+  await waitForPlay(page);
+  const look = () => page.evaluate(() => (window as unknown as GameWindow).simulator.hero().look);
+  expect(await look()).toMatchObject({ top: 'long', wearHelmet: false, wearSuit: false, raceHelmet: 1, raceSuit: 3 });
+  await page.getByRole('tab', { name: 'You' }).click();
+  await gear.click();
+  await picker.getByLabel('Wear helmet outside the car').check();
+  await picker.getByText('Apply').click();
+  await remove.click();
+  expect(await look()).toMatchObject({ top: 'long', wearHelmet: false, wearSuit: false, raceHelmet: 1, raceSuit: 3 });
+});
 
 test('Formula driver gear follows the car, mixes pieces and changes during Practice', async ({ page, browserName }) => {
   test.setTimeout(180_000);
