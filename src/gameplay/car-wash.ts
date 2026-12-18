@@ -1,6 +1,6 @@
 import type { Simulation, VehicleEntry } from './simulation';
 import type { CarStyle, VehicleSpec } from './vehicles';
-import { washLocal, washPoint, type WashSite } from '../world/wash-sites';
+import { washLane, washLocal, washPoint, type WashSite } from '../world/wash-sites';
 import { Car } from '../physics/car';
 
 const styles = new Set<CarStyle>(['maluch', 'compact', 'coupe', 'hatchback', 'minivan', 'offroad', 'pickup',
@@ -11,7 +11,13 @@ export const washStage = (t: number) => t < 2 ? 'foam' : t < 5 ? 'brushes' : t <
 const eps = 1e-8;
 export function onWashPad(site: WashSite, p: { x: number; z: number }, yaw: number) {
   const { along, right } = washLocal(site, p);
-  return Math.abs(along + 10) <= 2 + eps && Math.abs(right) <= 1 + eps && Math.cos(yaw - site.yaw) >= Math.cos(Math.PI / 6) - eps;
+  return along >= washLane.stopLine - 2 - eps && along <= washLane.sideBrushes + eps &&
+    Math.abs(right) <= washLane.beltHalfWidth + eps && Math.cos(yaw - site.yaw) >= Math.cos(Math.PI / 6) - eps;
+}
+
+// Reach the center at four seconds so even a late start stays under the brushes.
+function beltPosition(start: number, t: number) {
+  return t < 4 ? start * (1 - t / 4) : (t - 4) * 2.5;
 }
 
 interface Ride {
@@ -90,18 +96,19 @@ export class CarWash {
     else ride.elapsed = Math.min(8, before + dt);
     const t = ride.elapsed;
     const align = Math.max(0, 1 - t / 1.4) ** 2;
-    const travel = (10 - start.along) / 8;
-    const next = washPoint(site, start.along + t * travel, start.right * align);
+    const along = beltPosition(start.along, t);
+    const distance = along - beltPosition(start.along, before);
+    const next = washPoint(site, along, start.right * align);
     car.place(game.world, next.x, next.z, site.yaw + ride.turn * align, p.y + 1);
     ride.x = b.position.x;
     ride.z = b.position.z;
     const done = t + eps >= 8;
     b.wake();
-    b.velocity = b.forward.scale(done || ride.blocked ? 0 : travel);
+    b.velocity = b.forward.scale(done || dt <= 0 ? 0 : distance / dt);
     for (const w of car.wheels) {
       w.steer = 0;
       w.rate = car.speed / w.radius;
-      w.spin += (t - before) * travel / w.radius;
+      w.spin += distance / w.radius;
     }
     if (done) {
       this.cancel();

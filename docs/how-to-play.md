@@ -441,7 +441,7 @@ Bikes can get repairs and paint, but no weapons or armor.
 
 Follow the **bubbles** on the map to **Shineology** or **Mill Valley Car Wash**. You can also find both under **Activities → Around town**. **Go** takes you there on foot. To repair the car you're driving, drive it there yourself.
 
-Line up with the white arrows and stop on the yellow stripe for a second. The conveyor takes over for eight seconds. Try **V** for a view through the soapy windshield. Once the dryers finish and the light turns green, drive away with **100% condition**, smooth bodywork and intact glass. Your ammo and fittings stay as they were.
+Follow the white arrows and stop for a second on the yellow stripe or anywhere on the belt before the brushes. The conveyor centers your car and pulls it forward through an eight-second wash. Try **V** for a view through the soapy windshield. Once the dryers finish and the light turns green, drive away with **100% condition**, smooth bodywork and intact glass. Your ammo and fittings stay as they were.
 
 The wash is free and works on cars, SUVs, minivans and pickups. You can take a clean car through as often as you like. If someone blocks the lane, the ride waits for them. Getting out early cancels the wash. While the conveyor is moving, press **E** twice or double-tap **Use** to get out.
 

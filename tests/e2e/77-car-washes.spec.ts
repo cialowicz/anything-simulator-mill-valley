@@ -12,7 +12,8 @@ async function approach(page: Page, i: number) {
     const { game, world } = (window as unknown as { simulator: Sim }).simulator;
     (window as unknown as { simulator: { clock: { setting: string } } }).simulator.clock.setting = i ? 'night' : 'noon';
     const s = game.wash.sites[i];
-    const x = s.x + Math.sin(s.yaw)*13, z = s.z + Math.cos(s.yaw)*13;
+    const distance = i === 1 ? 9.5 : 13;
+    const x = s.x + Math.sin(s.yaw)*distance, z = s.z + Math.cos(s.yaw)*distance;
     const entry = game.entry('pickup')!;
     game.travel({ x: x - 4, z, yaw: s.yaw });
     entry.physics.place(world, x, z, s.yaw);
@@ -26,12 +27,21 @@ async function approach(page: Page, i: number) {
   await advanceTime(page, 200);
   expect((await read(page)).mode).toBe('pickup');
   await page.keyboard.down('w');
-  await until(page, () => {
+  // At Mill Valley, drive well past the yellow stripe before braking.
+  await until(page, late => {
     const { game } = (window as unknown as { simulator: Sim }).simulator;
-    return !!game.wash.waiting;
-  }, 4, undefined, 80);
+    const site = game.wash.waiting;
+    const p = game.car!.body.position;
+    return !!site && (!late || Math.hypot(p.x - site.x, p.z - site.z) <= 7);
+  }, 4, i === 1, 80);
   await page.keyboard.up('w');
-  await driveFor(page, ['Space'], 1600);
+  await page.keyboard.down('Space');
+  await until(page, () => !!(window as unknown as { simulator: Sim }).simulator.game.wash.ride, 4, undefined, 100);
+  await page.keyboard.up('Space');
+  if (i === 1) {
+    const start = await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.game.wash.ride?.start.along);
+    expect(start).toBeGreaterThan(-8);
+  }
 }
 
 const read = (page: Page) => page.evaluate(() => {

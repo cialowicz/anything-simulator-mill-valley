@@ -1,7 +1,7 @@
 import { type AppBase, BLEND_NORMAL, Entity, Mesh, MeshInstance, PRIMITIVE_POINTS, SEMANTIC_ATTR8, SEMANTIC_POSITION, ShaderMaterial } from 'playcanvas';
 import { type CarWash, washStage } from '../gameplay/car-wash';
 import type { CarSpec } from '../gameplay/vehicles';
-import { washLift, washLocal, type WashSite } from '../world/wash-sites';
+import { washLane, washLift, washLocal, type WashSite } from '../world/wash-sites';
 import { washBrush, washPavement, washTunnel } from '../world/wash-tunnel';
 import { carModel, ceilingAbove } from '../world/models/vehicles';
 import { MeshData } from '../world/lowpoly';
@@ -199,7 +199,7 @@ function install(app: AppBase, site: WashSite, terrain: Terrain, roller: Mesh) {
     const lift = raised ? 1 : unit((t-4.75)*1.6);
     for (const { e, side } of brushes) {
       if (side) {
-        e.setLocalPosition(side * (2.04 - reach*(1.46 - (spec?.kind === 'car' ? spec.width : 2)*0.5)), 1.42, 1.85);
+        e.setLocalPosition(side * (2.04 - reach*(1.46 - (spec?.kind === 'car' ? spec.width : 2)*0.5)), 1.42, -washLane.sideBrushes);
         e.setLocalEulerAngles(0, side * t * 405, 0);
       } else {
         e.setLocalPosition(0, 3.02 - roof*(2.42 - height) + 1.42*lift, -0.55);

@@ -26,15 +26,39 @@ function setup() {
 }
 
 describe('car washes', () => {
-  it('limits entry to road cars, facing the arrows, within the marked line', () => {
+  it('accepts road cars facing the arrows across the whole belt up to the first brushes', () => {
     for (const spec of [specs.pickup, specs.minivan, specs.suv, specs.police, specs.nightcar]) expect(washable(spec)).toBe(true);
     for (const spec of [specs.bus, specs.tank, specs.bmx, specs.plane, specs.formula]) expect(washable(spec)).toBe(false);
     for (const s of carWashes) {
       expect(onWashPad(s, washPoint(s, -12, 1), s.yaw + Math.PI / 6)).toBe(true);
-      expect(onWashPad(s, washPoint(s, -10, 1.01), s.yaw)).toBe(false);
-      expect(onWashPad(s, washPoint(s, -7.99), s.yaw)).toBe(false);
+      for (const along of [-10, -9.5, -7.99, -5, -1.85]) {
+        for (const right of [-1.5, 0, 1.5]) expect(onWashPad(s, washPoint(s, along, right), s.yaw)).toBe(true);
+      }
+      expect(onWashPad(s, washPoint(s, -12.01), s.yaw)).toBe(false);
+      expect(onWashPad(s, washPoint(s, -5, 1.51), s.yaw)).toBe(false);
+      expect(onWashPad(s, washPoint(s, -1.84), s.yaw)).toBe(false);
       expect(onWashPad(s, washPoint(s, -10), s.yaw + Math.PI)).toBe(false);
     }
+  });
+  it('pulls forward from an off-center stop near the brushes and repairs at the exit', () => {
+    const { game, car, tick, e, wash } = setup();
+    game.damageVehicle(e, 50);
+    const p = washPoint(site, -2, -1.4);
+    car.place(game.world, p.x, p.z, site.yaw);
+    tick(60);
+    expect(wash.ride?.start.along).toBeCloseTo(-2);
+    tick(1);
+    expect(car.body.position.z).toBeLessThan(p.z);
+    tick(119);
+    expect(car.body.position.x).toBeCloseTo(0);
+    expect(car.body.position.z).toBeGreaterThan(site.z);
+    tick(120);
+    expect(car.body.position.z).toBeCloseTo(site.z);
+    tick(239);
+    expect(e.condition).toBe(50);
+    tick(1);
+    expect(car.body.position.z).toBeCloseTo(site.z - 10);
+    expect(e.condition).toBe(100);
   });
   it('needs one continuous second at rest and ignores a pass at speed', () => {
     const { tick, wash, car, game } = setup();

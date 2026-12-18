@@ -2,7 +2,7 @@
 
 **Status** — Approved and implemented.
 
-Pull up to the arrows and stop. A conveyor rolls your car through a curtain of
+Follow the arrows and stop anywhere on the belt before the brushes. A conveyor rolls your car through a curtain of
 foam, spinning brushes and a rinse. The blowers chase the last bubbles off the
 hood, the exit light turns green and you drive away fully repaired. A wash is
 free, even if you just want to take a spotless car through again.
@@ -35,8 +35,8 @@ condition and free of fire.
 
 | Input | Expected result |
 | --- | --- |
-| Drive an eligible car onto the entry pad facing in | Show “Stop for a free car wash”. The pad extends 2 m either side of the stop line along the lane. The car center must be within 1 m of the centerline and heading within 30° of the arrows. |
-| Stay on the pad at or below 1.5 m/s for one continuous second with a clear lane and exit | Start automatically on keyboard and touch. Ease the car into line, turn the entry light red and carry it forward through the tunnel. Keep the driver seated and let them look around. Ignore throttle, steering and brakes during the ride. |
+| Drive an eligible car onto the belt facing in | Show “Stop for a free car wash”. Accept the car's center from 2 m before the yellow line through the first pair of brushes (−12 m to −1.85 m along the tunnel), across the full belt width (±1.5 m). Keep the heading within 30° of the arrows. |
+| Stay in that area at or below 1.5 m/s for one continuous second with a clear lane and exit | Start automatically on keyboard and touch. Ease the car into line and pull forward from where it stopped. Reach the tunnel center at 4 s even after a late stop. Turn the entry light red, keep the driver seated and let them look around. Ignore throttle, steering and brakes during the ride. |
 | Pass by, enter backwards, leave early or exceed the speed limit while waiting | Clear the entry timer. No wash or repair. |
 | Approach on foot, on a bike, in a heavy or special vehicle such as a tank, bus, Formula car or tow rig, or in a wreck | No automatic movement or repair. |
 | Another vehicle or person blocks the lane or exit | Wait with a red light. If already moving, stop the conveyor and wash clock until clear. Never move the other occupant or push through them. |
@@ -67,13 +67,14 @@ same car. Restore full engine power, smooth all dents, replace broken glass
 and clear damage smoke and steam. Keep the car's paint, tires, fittings,
 ammunition and ownership. Leave player health and wanted status alone.
 No [garage panel or reload](21-garage.md), fee, reward or saved progress.
-A new ride requires leaving the pad and approaching the entrance again.
+A new ride requires approaching the entrance again.
 
 ## Browser checks
 
 In Chromium on Low, a damaged pickup passed through [Shineology at noon](../docs/car-washes/shineology.png)
 in chase view and [Mill Valley Car Wash at night](../docs/car-washes/mill-valley.png)
-from the seat. Both trips kept the three remaining rockets. Double-tapping **E**
+from the seat. At Mill Valley the pickup drove past the stripe and stopped
+more than 2 m down the belt. Both trips kept the three remaining rockets. Double-tapping **E**
 on the conveyor ended a third trip with the damage intact. In a separate
 [two-player test](../tests/e2e/31-multiplayer.spec.ts), the driver used the
 on-screen **Use** button. The other player saw the dent during the ride and
@@ -84,6 +85,8 @@ saw it disappear at the exit. These checks used desktop browsers.
 - [x] After approval, write failing unit tests for both sites on the real map,
   lane clearance, entry boundaries, vehicle eligibility, blocked lanes,
   stage timing, cancellation and repeat visits.
+- [x] Check both edges of the belt and a late, off-center stop near the brushes.
+  Verify the conveyor pulls forward from that spot and repairs only at the exit.
 - [x] Test a dented car at 25% with cracked glass and three rockets left.
   It stays damaged until completion, then has 100% condition, full power,
   intact glass, no dents and exactly three rockets. Check a pristine car too.

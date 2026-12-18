@@ -521,7 +521,7 @@ export function activityList({ world, layout, activities, story, objective, plan
   const townRows: ActivityRow[] = carWashes.map((s, i) => ({
     id: 'wash-' + i,
     name: s.name,
-    status: () => 'Car wash · Stop on the arrows for a free repair',
+    status: () => 'Car wash · Stop on the belt before the brushes for a free repair',
     button: go,
     go: () => ({ ...washPoint(s, -13, -3), yaw: s.yaw - 0.45 }),
   }));

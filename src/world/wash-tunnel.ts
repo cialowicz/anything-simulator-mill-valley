@@ -2,7 +2,7 @@ import { MeshData, turn, type Color } from './lowpoly';
 import { pixelText, textWidth } from './pixel-font';
 import { drapePolygon } from './drape';
 import type { Terrain } from './map';
-import { washLift, washPoint, type WashSite } from './wash-sites';
+import { washLane, washLift, washPoint, type WashSite } from './wash-sites';
 
 const navy = 0x123253, steel = 0x547083, white = 0xedfcff, aqua = 0x46f4e1;
 export function washPavement(site: WashSite, terrain: Terrain) {
@@ -13,13 +13,13 @@ export function washPavement(site: WashSite, terrain: Terrain) {
     paint([[x-w, d-l], [x+w, d-l], [x+w, d+l], [x-w, d+l]], color, layer);
   }
   strip(0, 0, 4, 18, 0x889697, 0);
-  strip(0, 0, 1.5, 9.5, 0x364b5a);
+  strip(0, 0, washLane.beltHalfWidth, 9.5, 0x364b5a);
   for (const sign of [-1, 1]) {
     strip(sign * 1.65, 0, 0.065, 17.8, white);
     strip(sign * 1.3, 0, 0.06, 9.5, 0xffce35, 2);
     for (let i = -9; i <= 9; i += 0.5) strip(sign * 0.82, i, 0.27, 0.085, steel, 2);
   }
-  strip(0, -10, 1.6, 0.16, 0xffce35);
+  strip(0, washLane.stopLine, 1.6, 0.16, 0xffce35);
   for (const d of [-16, -13, 12, 15]) {
     strip(0, d - 0.35, 0.2, 0.65, white);
     paint([[-0.96, d + 0.3], [0.96, d + 0.3], [0, d + 1.2]], white);
