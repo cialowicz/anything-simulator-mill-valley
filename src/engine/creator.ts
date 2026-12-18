@@ -1,5 +1,6 @@
 // The character creator: pickers for each part of your look beside a turning view of your
 // character. Opened from the menu (everything) or at a shop (just that shop's section).
+import { savedGear } from '../gameplay/formula-gear';
 import { armyKinds, bags, beards, bootKinds, bottoms, camos, candyBags, costumes, glassesKinds, hairStyles, helmetKinds, nvgKinds, palettes, randomHero, sanitizeHero, tops, type Hero } from '../gameplay/character';
 import { heroIds, heroStats, type HeroId } from '../gameplay/heroes';
 import { suitClassicPaints, suitPaintChoices, suitPaintColors, suitPaintLabels, suitPaintNames, type SuitPaintName } from '../world/models';
@@ -83,7 +84,16 @@ const rows: Row[] = [
   { group: 'clothes', label: 'Candy bag', key: 'candyBag', options: candyBags, names: { none: 'None', bucket: 'Pumpkin bucket', pillowcase: 'Pillowcase', paper: 'Paper bag' } },
 ];
 
+const categories = {
+  Body: ['skin', 'height', 'build'],
+  Face: ['hairStyle', 'hair', 'beard', 'glasses', 'cap'],
+  Clothes: ['top', 'shirt', 'jacket', 'bottom', 'pants', 'shoes', 'bag'],
+  Gear: ['camo', 'boots', 'belt', 'helmet', 'nvg'],
+  Costume: ['costume', 'colorway', 'candyBag'],
+} satisfies Record<string, Row['key'][]>;
+
 export class Creator {
+  private categories = document.getElementById('creator-categories')!;
   private panel = document.getElementById('creator')!;
   private title = document.getElementById('creator-title')!;
   private name = document.getElementById('hero-name') as HTMLInputElement;
@@ -109,6 +119,18 @@ export class Creator {
   ) {
     const holder = document.getElementById('creator-rows')!;
     this.suitBox = this.suitRows(holder);
+    for (const [label, fields] of Object.entries(categories)) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = label;
+      button.onclick = () => {
+        for (const b of this.categories.children) b.setAttribute('aria-pressed', String(b === button));
+        this.name.parentElement!.hidden = label !== 'Body';
+        for (const [row, view] of this.views) view.element.hidden = !(fields as readonly string[]).includes(row.key);
+        holder.scrollTop = 0;
+      };
+      this.categories.append(button);
+    }
     for (const row of rows) {
       const element = document.createElement('div');
       element.className = 'creator-row';
@@ -140,7 +162,7 @@ export class Creator {
         value.setAttribute('aria-live', 'polite');
         const step = (by: number) => {
           const list = row.options!.filter((o) => o !== 'crew' || this.crewHelmet());
-          const i = list.indexOf(this.hero.look[row.key] as never);
+          const i = list.indexOf((this.hero.look[row.key] ?? 0) as string | number);
           this.set(row.key, list[(i + by + list.length) % list.length]);
         };
         back.addEventListener('click', () => step(-1));
@@ -148,12 +170,12 @@ export class Creator {
         picker.append(back, value, next);
         element.appendChild(picker);
         refresh = () => {
-          const v = this.hero.look[row.key];
+          const v = this.hero.look[row.key] ?? 0;
           const covered = row.covered?.(this.hero.look);
           back.disabled = next.disabled = Boolean(covered);
           value.replaceChildren();
           if (covered) value.textContent = covered;
-          else if (typeof v === 'number') {
+          else if (typeof v === 'number' && !row.names) {
             const swatch = document.createElement('span');
             swatch.className = 'swatch';
             swatch.style.background = hex(v);
@@ -179,6 +201,7 @@ export class Creator {
         return !this.shows(row.group);
       };
       for (const key of Object.keys(next.look) as (keyof Hero['look'])[]) if (keep(key)) (next.look as unknown as Record<string, unknown>)[key] = this.hero.look[key];
+      Object.assign(next.look, savedGear(this.hero.look));
       this.hero = sanitizeHero(next);
       this.refresh();
       this.changed(this.hero);
@@ -337,7 +360,10 @@ export class Creator {
     this.resume = resume;
     this.title.textContent = title;
     for (const [row, view] of this.views) view.element.hidden = !this.shows(row.group);
-    (this.name.parentElement as HTMLElement).hidden = section !== 'all';
+    this.categories.hidden = section !== 'all';
+    this.name.parentElement!.hidden = true;
+    if (section === 'all') this.categories.querySelector('button')!.click();
+    document.getElementById('creator-rows')!.scrollTop = 0;
     this.suitBox.hidden = section !== 'suit';
     document.getElementById('surprise')!.hidden = section === 'suit';
     this.refresh();

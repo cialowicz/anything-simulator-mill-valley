@@ -19,7 +19,13 @@ test('make a character in the creator, keep it after a reload, and get a haircut
   await page.getByRole('button', { name: 'Character' }).click();
   await expect(page.locator('#creator')).toBeVisible();
   await page.getByLabel('Name', { exact: true }).fill('Max');
+  const categories = page.locator('#creator-categories');
+  await categories.getByText('Costume').click();
+  await expect(page.locator('#creator-rows')).toContainText('First');
+  await expect(page.locator('#creator-rows')).not.toContainText('undefined');
+  await categories.getByText('Face').click();
   await page.getByRole('button', { name: 'Next hair style' }).click();
+  await categories.getByText('Clothes').click();
   await page.getByRole('button', { name: 'Next shirt' }).click();
   // Long sleeves, then a hoodie, with shorts and a backpack.
   await page.getByRole('button', { name: 'Next top' }).click();
@@ -28,6 +34,7 @@ test('make a character in the creator, keep it after a reload, and get a haircut
   await expect(page.locator('#creator')).toContainText('Hoodie');
   await page.getByRole('button', { name: 'Next bottoms' }).click();
   await page.getByRole('button', { name: 'Next backpack' }).click();
+  await categories.getByText('Face').click();
   await page.getByRole('button', { name: 'Next glasses' }).click();
   const made = await hero(page);
   expect(made.name).toBe('Max');
@@ -69,8 +76,10 @@ test('put on army gear, and see the night through the goggles', async ({ page, b
   await page.getByLabel('Time of day').selectOption('night');
   await page.getByRole('tab', { name: 'You' }).click();
   await page.getByRole('button', { name: 'Character' }).click();
+  await page.locator('#creator-categories').getByText('Gear').click();
   for (const row of ['camouflage', 'boots', 'belt', 'helmet', 'night vision']) await page.getByRole('button', { name: `Next ${row}` }).click();
   expect((await hero(page)).look).toMatchObject({ camo: 'woodland', boots: 'army', belt: 'army', helmet: 'army', nvg: 'goggles' });
+  await page.locator('#creator-categories').getByText('Clothes').click();
   // Camouflage and boots cover the color rows.
   await expect(page.getByRole('button', { name: 'Next shirt' })).toBeDisabled();
   await expect(page.getByRole('button', { name: 'Next shoes' })).toBeDisabled();

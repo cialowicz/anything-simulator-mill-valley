@@ -1,5 +1,7 @@
 import { BLEND_NORMAL, Entity, type AppBase, type Mesh, type StandardMaterial } from 'playcanvas';
 import { formulaModel, formulaChassis, formulaMounts, formulaPanels, formulaRim, formulaWheel } from '../world/models/formula';
+import { seatedDriver } from '../world/models/racing-gear';
+import type { MeshData } from '../world/lowpoly';
 import type { Driver, Location } from '../gameplay/formula';
 import { widthAt, type Profile } from '../world/ridge-profile';
 import { RivalCues } from '../gameplay/formula-effects';
@@ -8,25 +10,27 @@ import type { Car } from '../physics/car';
 import { letGoOfCopy, lowPolyMaterial, meshEntity, toMesh } from './meshes';
 
 // The preview projects the very same triangles without opening another WebGL context.
-export function preview(canvas: HTMLCanvasElement, paint: number, view: number) {
+export function preview(canvas: HTMLCanvasElement, paint: number, view: number, gear = { helmet: paint, suit: paint }) {
   const { body, wheel, wheels } = formulaModel(paint);
   for (const w of wheels) body.append(wheel, ([x, y, z]) => [w.x + x * w.width, w.y + y, w.z + z]);
+  body.append(seatedDriver(gear.helmet, gear.suit));
+  projectPreview(canvas, body, [-0.72, 0, 1.29][view], [0.27, 0.085, 0.185][view], [0.174, 0.189, 0.23][view] * canvas.width, .47, -.235);
+}
+
+export function projectPreview(canvas: HTMLCanvasElement, body: MeshData, angle: number, tilt: number, scale: number, centerY: number, centerZ = 0) {
   const ctx = canvas.getContext('2d')!;
   const { width, height } = canvas;
   const image = ctx.createImageData(width, height),
     pixels = image.data;
   const depth = new Float32Array(width * height).fill(-Infinity);
-  const angle = [-0.72, 0, 1.29][view],
-    c = Math.cos(angle),
+  const c = Math.cos(angle),
     s = Math.sin(angle);
-  const tilt = [0.27, 0.085, 0.185][view],
-    ct = Math.cos(tilt),
+  const ct = Math.cos(tilt),
     st = Math.sin(tilt);
-  const scale = [0.174, 0.189, 0.23][view] * width;
   const project = (i: number) => {
     const x = body.positions[i],
-      y = body.positions[i + 1] - 0.47,
-      z = body.positions[i + 2] + 0.235;
+      y = body.positions[i + 1] - centerY,
+      z = body.positions[i + 2] - centerZ;
     const d = -c * x + s * z;
     return { x: width / 2 + (s * x + c * z) * scale, y: height / 2 - (ct * y - st * d) * scale, z: ct * d + st * y };
   };
@@ -79,6 +83,36 @@ export class FormulaMeshes {
   }
 }
 
+// One detachable driver per occupied seat. Changes leave the rig, physics,
+// wheels and car paint intact. At most six by six meshes per device.
+const drivers = new WeakMap<AppBase, Map<string, Mesh>>();
+const occupants = new WeakMap<Entity, Entity>();
+export function dressDriver(app: AppBase, root: Entity, gear: { helmet: number; suit: number } | null, cockpit = false, faded?: StandardMaterial) {
+  const current = occupants.get(root);
+  const name = gear && 'Driver ' + gear.helmet + '/' + gear.suit;
+  if (current && current.name !== name) {
+    current.destroy();
+    occupants.delete(root);
+  }
+  if (!gear || !name) return;
+  if (current?.name === name) {
+    current.enabled = !cockpit;
+    return;
+  }
+  let cache = drivers.get(app);
+  if (!cache) drivers.set(app, cache = new Map());
+  let mesh = cache.get(name);
+  if (!mesh?.refCount) {
+    mesh = toMesh(app.graphicsDevice, seatedDriver(gear.helmet, gear.suit));
+    letGoOfCopy(mesh);
+    cache.set(name, mesh);
+  }
+  const driver = meshEntity(app.graphicsDevice, name, mesh, { material: faded });
+  driver.enabled = !cockpit;
+  occupants.set(root, driver);
+  root.addChild(driver);
+}
+
 const deg = 180 / Math.PI;
 export class FormulaActor {
   root = new Entity('Formula 88');
@@ -92,7 +126,7 @@ export class FormulaActor {
   private grade = 0;
   private paved = false;
   constructor(
-    app: AppBase,
+    private readonly app: AppBase,
     readonly key: string,
     d: Driver,
     meshes: FormulaMeshes,
@@ -114,8 +148,12 @@ export class FormulaActor {
     this.root.destroy();
     this.faded?.destroy();
   }
+  dress(gear: { helmet: number; suit: number }, cockpit: boolean) {
+    dressDriver(this.app, this.root, gear, cockpit, this.ghost ? this.faded : undefined);
+  }
   drawGhost(p: Location, lap: Profile, car: Car) {
     if (!this.faded) {
+      this.dress({ helmet: 0, suit: 0 }, false);
       this.root.name = 'Formula practice ghost';
       this.faded = lowPolyMaterial().clone() as StandardMaterial;
       this.faded.blendType = BLEND_NORMAL;

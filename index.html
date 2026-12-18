@@ -187,14 +187,17 @@
           <section class="menu-panel" role="tabpanel" id="panel-you" data-tab="you" aria-labelledby="tab-you" hidden>
             <div id="play-as" role="group" aria-label="Play as">
               <span class="play-as-label">Play as</span>
-              <button type="button" class="secondary" data-mode="human" aria-pressed="true">Human</button>
-              <button type="button" class="secondary" data-mode="hero" aria-pressed="false">Superhero</button>
+              <div class="season-toggle">
+                <button type="button" data-mode="human" aria-pressed="true">Human</button>
+                <button type="button" data-mode="hero" aria-pressed="false">Superhero</button>
+              </div>
             </div>
             <div id="hero-list" role="group" aria-label="Pick a superhero" hidden></div>
             <p id="vindicators-badge" hidden><span aria-hidden="true">★</span> Vindicators badge: all eighteen rescues won</p>
             <p id="suit-note" hidden>Change your suit's colors at the Suit Station, in Vindicators Viewtower's lobby. <button id="suit-note-go" type="button" class="secondary">Go</button></p>
             <div class="menu-row">
               <button id="character" type="button" class="secondary">Character</button>
+              <button id="racing-gear" type="button" class="secondary">Racing gear</button>
             </div>
           </section>
           <section class="menu-panel settings-view" id="settings-view" aria-labelledby="settings-title" hidden>
@@ -288,6 +291,7 @@
       </section>
       <section id="creator" aria-label="Character creator" hidden>
         <h2 id="creator-title">Your character</h2>
+        <div id="creator-categories" role="group" aria-label="Character categories" class="season-toggle"></div>
         <label class="name-row" data-group="body">Name <input id="hero-name" maxlength="16" autocomplete="off" spellcheck="false" /></label>
         <div id="creator-rows"></div>
         <div class="creator-buttons">

@@ -1280,7 +1280,13 @@ test('two Formula drivers share duplicate paint, a countdown and six Club rivals
     await page.getByRole('tab', { name: 'Activities' }).click();
     await page.getByRole('button', { name: 'Garage: Formula racing' }).click();
     await expect(page.locator('#formula-garage [data-drive="lan"]')).toBeEnabled({ timeout: 60000 });
+    // Traveling to the garage re-enables rendering. Keep the two WebGL
+    // worlds idle while driving the HTML menus, as we do on the grid.
+    await skipDrawing(page);
   }
+  await b.locator('#formula-garage [data-gear]').click();
+  await b.locator('[data-piece=raceHelmet][value="5"]').click();
+  await b.locator('#gear-picker [data-apply]').click();
   // Both garages are open. Sam sees Adrian's new grid without reopening it.
   for (const page of [a, b]) {
     await page.bringToFront();
@@ -1292,6 +1298,17 @@ test('two Formula drivers share duplicate paint, a countdown and six Club rivals
     await expect(page.locator('#formula-timing')).toBeVisible();
   }
   await expect.poll(() => field(a)).toEqual([null, 12, 1]);
+  const drivers = (page: Page) => page.evaluate(() => {
+    const { app } = (window as unknown as { simulator: { app: import('playcanvas').AppBase } }).simulator;
+    return app.root.find(e => e.name.startsWith('Driver ')).map(e => e.name).sort();
+  });
+  for (const page of [a,b]) await expect.poll(() => drivers(page)).toEqual(['Driver 0/0','Driver 5/0']);
+  await b.locator('#formula-timing button').click();
+  await expect(b.locator('#gear-picker')).toContainText('Race continues');
+  expect(await b.evaluate(() => (window as unknown as { simulator: { game: { paused: boolean } } }).simulator.game.paused)).toBe(false);
+  await b.locator('[data-piece=raceSuit][value="2"]').click();
+  await b.locator('#gear-picker [data-apply]').click();
+  for (const page of [a,b]) await expect.poll(() => drivers(page)).toEqual(['Driver 0/0','Driver 5/2']);
   await a.bringToFront();
   await a.keyboard.press('e');
   await expect.poll(async () => (await field(a))?.length).toBe(9);

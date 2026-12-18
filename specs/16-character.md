@@ -18,7 +18,7 @@ Make the hero your own. A character creator in the menu sets your name, body, ha
 
 ## Army gear
 
-Five rows in the clothes section, so clothes shops have them too. All start off.
+Five rows under **Gear**, also available in clothes shops. All start off.
 
 | Row | Choices | Look |
 | --- | --- | --- |
@@ -67,3 +67,15 @@ These checks are unit tests in `tests/unit/character.test.ts`, `tests/unit/model
 | Army gear builds | Every gear choice builds a well-formed, deterministic model at the smallest and tallest sizes, soles on the ground and top within 8 cm of the height. Camouflage paints the clothes in several pattern colors and leaves skin alone; boots reach higher than shoes; the helmet, belt and goggles change the head or hips; goggles move down when in use. |
 | Night vision | Only goggles toggle it; taking them off turns it off. At night it raises the ambient light and sky; at noon it leaves them as they are, and the picture's brightness is at least double the night's. Touch play offers it in **⋯** only with goggles on. |
 | Army gear in the browser (e2e) | Put on camouflage, boots, belt, helmet and goggles in the creator, close it, press **N** and see the view turn green; press it again and it clears. |
+
+## Creator navigation
+
+In the full creator, group the existing controls under Body, Face, Clothes,
+Gear and Costume. Open on Body. Switching categories preserves edits and
+keeps Done and Surprise me available. On a phone in portrait orientation,
+dock the panel below the preview and let the rows scroll independently. A new costume starts on First.
+Shop filters and the Suit Station keep their existing scope. In You, show
+Human and Superhero as a single segmented Play as control like Season.
+Selecting Superhero reveals the hero list. Choosing Human restores the
+ordinary character. See [Formula driver gear](75-formula-driver-gear.md)
+for the separate helmet and racing suit picker.

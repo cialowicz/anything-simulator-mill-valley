@@ -534,6 +534,7 @@ test('The story: its card starts First Smoke, a win moves it on, Continue cuts t
     await page.keyboard.press('Escape');
     await page.getByRole('tab', { name: 'You' }).click();
     await page.getByRole('button', { name: 'Character' }).click();
+    await page.locator('#creator-categories').getByText('Gear').click();
     const seen: unknown[] = [];
     for (let i = 0; i < 3; i++) {
       await page.getByRole('button', { name: 'Next helmet' }).click();

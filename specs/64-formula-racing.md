@@ -147,6 +147,13 @@ Preview the actual model in the garage, including side, three-quarter and rear v
 
 Share one chassis mesh across visible cars and one wheel mesh per rim color. Paint and race numbers stay individual. Rain changes the circuit and access road shade and gloss together with town roads. Pavement receives shadows without casting them.
 
+### Driver gear
+
+The [driver gear picker](75-formula-driver-gear.md) opens from You, the garage
+or the timing panel (**G**). Each piece follows the car unless the player
+chooses a fixed design. A live LAN edit uses the existing lobby look message.
+The driver mesh changes independently of the chassis and timing data.
+
 ### Handling
 
 In [Physical](68-vehicle-calibration.md#fleet-calibration), Formula 88 blends the launch limit from 0.84 g on cold slicks to 1.12 g at full heat. The race and free-driving car share this setting. Grip, traction control and wheel load can reduce the actual acceleration.

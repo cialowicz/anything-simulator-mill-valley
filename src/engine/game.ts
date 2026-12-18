@@ -1,3 +1,5 @@
+import { outsideGear, racingGear } from '../gameplay/formula-gear';
+import { dressDriver } from './formula-actors';
 import { installFormula } from './game-formula';
 import { Furniture } from '../gameplay/furniture';
 import { ParkScene } from './park';
@@ -519,9 +521,9 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   // Playing as a superhero, picked in the menu (specs/37-superheroes.md).
   game.hero = hero.look.suit ?? null;
   /** Goggles come with your clothes, which a superhero's suit replaces. */
-  const goggled = () => hero.look.nvg === 'goggles' && !hero.look.suit;
+  const goggled = () => hero.look.nvg === 'goggles' && !hero.look.suit && outsideGear(hero.look).helmet === undefined;
   game.wearGoggles(goggled());
-  game.wearSnowshoes(hero.look.boots === 'snowshoes' && !hero.look.suit);
+  game.wearSnowshoes(hero.look.boots === 'snowshoes' && !hero.look.suit && outsideGear(hero.look).suit === undefined);
   // The story: missions from the town's people, pickups and discoveries, saved as you go.
   const story = new Story(storyMap(world, layout, game.garages, monsters.options.safe), { storage, monsters });
   story.heroName = hero.name;
@@ -732,7 +734,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   // Your character: the creator, the shops, the hero picker and the garage.
   /** What you're wearing over your own look: your runner's kit in the Dipsea (specs/60-dipsea.md). */
   let costume: PersonLook | null = null;
-  const { creator, dress } = installCharacter({
+  const { creator, dress, setGear } = installCharacter({
     game,
     world,
     layout,
@@ -957,7 +959,9 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   // players and what they fire, matches, co-op, and what you send them.
   const multiplayer = installMultiplayer({ app, world, game, storage, settings, clock, weatherClock, hero: () => hero, enterGame, audio, camera, rig, fromEye, hud, town, horses, horseActors, gore, story, santa: () => santa, vehicles, extraKeys, ticks, emoting, wanted, activities, parkOut, hold: () => weapons.hold() });
   const { lobby, remotes, effects, sentFx, othersFx, matchPlay } = multiplayer;
-  const formula=installFormula(app,game,world.lagunitas,storage,()=>lobby.client,pauseFor);
+  const formula = installFormula(app, game, world.lagunitas, storage, () => lobby.client, pauseFor, {
+    look: () => hero.look, creating: () => creator.open, setGear, liveDialog: controls.liveDialog,
+  });
   // Who rides with you, unseen inside (specs/08-player-and-carjacking.md#whos-aboard).
   hud.aboard = () =>
     game.mode === 'foot'
@@ -1239,7 +1243,13 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     const richScale = closeScale(settings.quality, camera.camera!.fov);
     for (const v of vehicles.values()) {
       v.update(dt, viewer, richScale);
+      // The creator orbits up to five metres out. Keep nearby cars from
+      // covering the outfit, including when standing beside a parked car.
+      const at = v.entry.physics.body.position;
+      v.root.enabled = !creator.open || (v.entry.id !== game.mode &&
+        Math.hypot(at.x - game.walker.x, at.z - game.walker.z) > 6);
       v.lights(v.entry.id === game.mode);
+      if (v.entry.model === 'formula') dressDriver(app, v.root, v.entry.id === game.mode ? racingGear(hero.look, 0) : null, game.firstPerson);
       // From your own seat, in first person, its glass isn't drawn (specs/58-seat-view.md#glass).
       v.seatView(!creator.open && game.firstPerson && v.entry.id === game.mode);
     }

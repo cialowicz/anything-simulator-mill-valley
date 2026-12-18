@@ -1,6 +1,7 @@
 // Your character (specs/16-character.md, specs/37-superheroes.md, specs/21-garage.md): the
 // creator and the shops, the hero picker, how you're dressed (suit, goggles), and the garage's
 // paint and fittings. Installed by `startGame` (src/engine/game.ts).
+import { outsideGear, type gearChoice } from '../gameplay/formula-gear';
 import type { Simulation } from '../gameplay/simulation';
 import type { Story } from '../gameplay/story';
 import type { millValleyLayout } from '../gameplay/fleet';
@@ -50,7 +51,7 @@ export function installCharacter(setting: CharacterSetting) {
   const dress = () => {
     const hero = setting.hero();
     const { suit: _suit, paint: _paint, ...plain } = hero.look;
-    walker.setLook(creator.open ? (creator.shown === 'suit' ? hero.look : plain) : (setting.costume() ?? (game.nightVision ? { ...hero.look, nvgDown: true } : hero.look)));
+    walker.setLook(creator.open ? (creator.shown === 'suit' ? hero.look : { ...plain, wearHelmet: false, wearSuit: false }) : (setting.costume() ?? (game.nightVision ? { ...hero.look, nvgDown: true } : hero.look)));
     setting.seeNight(game.nightVision && !creator.open);
   };
   /** Your character changed: kept, shown, saved and shared. */
@@ -60,9 +61,9 @@ export function installCharacter(setting: CharacterSetting) {
     setting.setHero(changed);
     const hero = changed;
     story.heroName = hero.name;
-    game.hero = hero.look.suit ?? null;
+    if (!setting.costume()) game.hero = hero.look.suit ?? null;
     game.wearGoggles(goggled());
-    game.wearSnowshoes(hero.look.boots === 'snowshoes' && !hero.look.suit);
+    game.wearSnowshoes(hero.look.boots === 'snowshoes' && !hero.look.suit && outsideGear(hero.look).suit === undefined);
     dress();
     saveHero(storage, hero);
     setting.lobby().lookChanged();
@@ -149,5 +150,9 @@ export function installCharacter(setting: CharacterSetting) {
     game.pause();
     setting.controls().release();
   };
-  return { creator, dress };
+  function setGear(choice: ReturnType<typeof gearChoice>, racePaint: number) {
+    const hero = setting.hero();
+    heroChanged({ ...hero, look: { ...hero.look, ...choice, racePaint } });
+  }
+  return { creator, dress, setGear };
 }

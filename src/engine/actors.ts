@@ -1,5 +1,6 @@
 // Moving things on screen: the player's vehicles (with suspension travel, steering and
 // spinning wheels), animated people, and the pools of NPC cars, pedestrians and airplanes.
+import { outsideGear } from '../gameplay/formula-gear';
 import { hitch } from '../physics/trailer';
 import { BikeDrive, bicycleMesh, type Bicycle } from './bike-drive';
 import { ankleHeight } from '../gameplay/bike-rider';
@@ -66,9 +67,9 @@ import { trolleyModel } from '../world/canopy-line-mesh';
 const meshes = new Map<string, Mesh>();
 
 /** A person's body as one skinned mesh, shared by everyone who looks the same. */
-function skinnedPerson(app: AppBase, key: string, source: PersonModel | PersonLook, cache = meshes) {
+function skinnedPerson(app: AppBase, key: string, source: PersonModel | PersonLook, cache: Map<string, Mesh> | null = meshes) {
   const cacheKey = `${key}:skin`;
-  let mesh = cache.get(cacheKey);
+  let mesh = cache?.get(cacheKey);
   if (!mesh) {
     const model = 'parts' in source ? source : closePersonModel(source);
     const rest = restOrigins(model);
@@ -83,7 +84,7 @@ function skinnedPerson(app: AppBase, key: string, source: PersonModel | PersonLo
     }
     mesh = toSkinnedMesh(app.graphicsDevice, bindPerson(model, true), origins, names);
     mesh.incRefCount();
-    cache.set(cacheKey, mesh);
+    cache?.set(cacheKey, mesh);
   }
   return mesh;
 }
@@ -1381,7 +1382,14 @@ export class PersonActor {
     }
     // One skinned mesh for the whole body (specs/07-low-poly-look.md#people).
     this.key = key;
-    this.baseSkin = skinnedPerson(app, key, model);
+    // Player outfits change freely. Keep their base skin alive while a
+    // close skin is on screen, then release it with the actor.
+    const personal = key.startsWith('hero-');
+    this.baseSkin = skinnedPerson(app, key, model, personal ? null : meshes);
+    if (personal) this.root.once('destroy', () => {
+      this.baseSkin.decRefCount();
+      if (!this.baseSkin.refCount) this.baseSkin.destroy();
+    });
     const instance = this.skinInstance = new MeshInstance(this.baseSkin, lowPolyMaterial());
     instance.skinInstance = new SkinInstance(this.baseSkin.skin!);
     instance.skinInstance.bones = [...personJoints.map((j) => this.parts.get(j)!), ...this.halves];
@@ -1554,7 +1562,10 @@ type Carried = 'cup' | 'songbook';
 export const crowdCup = (id: number) => hash01(`cup:${id}`, 3) < 0.4;
 
 /** A mesh cache key for a look. */
-const lookKey = (look: PersonLook) => 'hero-' + JSON.stringify(look);
+const lookKey = (look: PersonLook) => {
+  const { raceHelmet: _h, raceSuit: _s, wearHelmet: _wh, wearSuit: _ws, racePaint: _p, ...clothes } = look;
+  return 'hero-' + JSON.stringify([clothes, outsideGear(look)]);
+};
 
 const toQuat = (q: { x: number; y: number; z: number; w: number }) => new Quat(q.x, q.y, q.z, q.w);
 

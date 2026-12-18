@@ -62,13 +62,12 @@ export const formulaRim = (id: number) => id === 1 ? paints[id].body : id === 5 
 export const exhaustTip = { x: 0.264, y: 0.367, z: 1.753 };
 
 // Identical on every car, including the suspension and roll hoop.
-export function formulaChassis(seat = false) {
+export function formulaChassis() {
   const m = new MeshData();
   const rod = (a: Vec3, b: Vec3, r = 0.014, c = carbon) => m.cylinder(a, b, r, r, 6, c);
   // The tub sits behind the narrow nose, above a flat floor and rear diffuser.
   m.box(0, 0.105, 0.02, 1.47, 0.048, 1.94, carbon);
   m.box(0, 0.592, -0.32, 0.45, 0.046, 0.72, black);
-  if (!seat) m.blob(0, 0.754, -0.304, 0.162, 0.073, 0.129, 0x182636, 8);
   m.blob(0, 0.592, -0.714, 0.249, 0.1, 0.15, carbon, 7);
   m.box(0, 0.62, -0.604, 0.27, 0.042, 0.012, 0x424856);
   for (let i = -3; i <= 3; i++) m.box(i * 0.026, 0.636, -0.593, 0.017, 0.011, 0.01, i < 1 ? 0x87f460 : 0xff5730);
@@ -100,7 +99,7 @@ export function formulaChassis(seat = false) {
   return m;
 }
 
-export function formulaPanels(id: number, number = paints[id].number, seat = false, body = paints[id].body) {
+export function formulaPanels(id: number, number = paints[id].number, body = paints[id].body) {
   const { trim, ink } = paints[id],
     m = new MeshData();
   const wing = id === 0 || id === 1 ? body : carbon;
@@ -124,11 +123,6 @@ export function formulaPanels(id: number, number = paints[id].number, seat = fal
   const cover = id === 2 ? trim : body;
   shell([0.035, 0.237, 0.48, 0.801], [0.45, 0.246, 0.4, 0.74], cover);
   shell([0.45, 0.246, 0.4, 0.74], [1.36, 0.115, 0.26, 0.39], cover);
-  if (!seat) {
-    const helmet = id === 0 ? 0xffd32c : id === 2 ? 0x253156 : trim;
-    m.blob(0, 0.746, -0.228, 0.171, 0.189, 0.184, helmet, 8);
-    m.cylinder([0, 0.79, -0.228], [0, 0.822, -0.228], 0.174, 0.166, 14, id === 0 ? 0x00835a : body);
-  }
   for (const [z, y, w] of [
     [1.77, 0.842, 0.27],
     [1.955, 0.966, 0.146],
@@ -197,16 +191,16 @@ export function formulaWheel(rim: number) {
   return wheel;
 }
 
-export function formulaModel(id: number, number = paints[id].number, seat = false) {
-  const body = formulaChassis(seat);
-  body.append(formulaPanels(id, number, seat));
+export function formulaModel(id: number, number = paints[id].number) {
+  const body = formulaChassis();
+  body.append(formulaPanels(id, number));
   return { body, wheel: formulaWheel(formulaRim(id)), wheels: formulaMounts };
 }
 
 /** The race car in the normal vehicle rig, with the first livery and optional garage paint. */
 export function formulaCarModel(paint: number): VehicleModel {
   const body = formulaChassis();
-  body.append(formulaPanels(0, paints[0].number, false, paint));
+  body.append(formulaPanels(0, paints[0].number, paint));
   return {
     body,
     wheel: formulaWheel(formulaRim(0)),

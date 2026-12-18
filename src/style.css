@@ -1515,15 +1515,25 @@ button.secondary:hover {
   font-weight: 650;
   font-size: 0.9rem;
 }
-#play-as button {
-  padding: 0.45rem 0.9rem;
-  font-size: 0.95rem;
-  opacity: 0.7;
+#play-as button,
+#creator-categories button {
+  color: #f3ead2;
+  background: transparent;
+  border-radius: 0;
+  border: 0;
+  min-width: 0;
+  flex: auto;
+  justify-content: center;
+  padding: .55em .85em;
+  font-size: .93rem;
+  font-weight: 650;
 }
-#play-as button[aria-pressed='true'] {
-  background: #c5e78a;
-  opacity: 1;
+#play-as button:hover, #creator-categories button:hover { background: #ffffff1f; }
+#play-as button[aria-pressed='true'], #creator-categories button[aria-pressed='true'] {
+  background: #f3ead2;
+  color: #1b2b20;
 }
+#play-as button:focus-visible, #creator-categories button:focus-visible { outline-offset: -3px; }
 #hero-list {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
@@ -1676,6 +1686,32 @@ body.creating #hud {
   min-width: 0;
   padding: 0.6rem 1rem;
   font-size: 1rem;
+}
+#creator {
+  display: flex;
+  flex-direction: column;
+  width: min(420px, max(320px, 52vw), calc(100vw - 32px));
+}
+@media (max-width: 700px) and (orientation: portrait) {
+  #creator {
+    top: auto;
+    bottom: max(10px, env(safe-area-inset-bottom));
+    right: 50%;
+    transform: translateX(50%);
+    width: min(420px, calc(100vw - 20px));
+    max-height: calc(50dvh - max(10px, env(safe-area-inset-bottom)));
+  }
+}
+#creator > :not(#creator-rows) { flex-shrink: 0; }
+#creator-categories button { padding: .72em .3em; font-size: clamp(12px, 3.4vw, 14px); }
+#creator-rows { overflow-y: auto; min-height: 0; overscroll-behavior: contain; }
+#creator-rows .creator-row { padding: .32rem 0; border-bottom: 1px solid #ffffff14; }
+#creator-rows .picker button { min-height: 34px; }
+#creator input { min-width: 0; }
+@media (max-width: 460px), (max-height: 480px) {
+  #creator { padding: .65rem; gap: .35rem; }
+  #creator .creator-row, #creator label { grid-template-columns: 34% 1fr; font-size: .84rem; }
+  #creator .creator-buttons button { padding: .45rem .75rem; font-size: .9rem; }
 }
 #creator [hidden] {
   display: none !important;
@@ -4599,6 +4635,9 @@ body.touch-play :is(#scoreboard, #dipsea) {
 #formula-garage th {
   color: #c6e782;
 }
+/* The touch steering layer covers the viewport. Only the timing button
+   accepts taps, so steering still works through the rest of the HUD. */
+#hud.racing { z-index: 4; }
 #hud.racing :is(.mission, .map, .mode, #direction, #compass, #threat, #prompt:empty) {
   display: none;
 }
@@ -4682,4 +4721,91 @@ body.touch-play :is(#scoreboard, #dipsea) {
   #formula-lights {
     top: 25%;
   }
+}
+
+/* Formula 88 driver fitting room. */
+#gear-picker {
+  color: #fff9e8;
+  background: #172723;
+  border: 1px solid #ffffff38;
+  border-top: 5px solid #bddf79;
+  border-radius: 12px;
+  width: min(94vw, 800px);
+  max-height: 94dvh;
+  padding: clamp(12px, 2vw, 24px);
+  font-size: clamp(13px, 1.6vw, 16px);
+  overscroll-behavior: contain;
+}
+#gear-picker::backdrop { background: #081414cf; }
+#gear-picker header, #gear-picker footer, #gear-picker label, .gear-view {
+  display: flex;
+  align-items: center;
+  gap: .55em;
+}
+#gear-picker header, #gear-picker footer { justify-content: space-between; }
+#gear-picker small { color: #c3e88a; font-weight: 750; letter-spacing: .07em; }
+#gear-picker h2 { margin: 0; font-size: 1.8em; }
+#gear-picker footer > span { margin-right: auto; color: #dfdfcd; font-size: .9em; }
+#gear-picker button, #formula-timing button {
+  min-width: 0;
+  min-height: 2.55em;
+  padding: .46em .74em;
+  background: #293d36;
+  border: 1px solid #648173;
+  color: inherit;
+  font-size: inherit;
+  font-weight: 650;
+  justify-content: center;
+  border-radius: 7px;
+}
+#gear-picker button:hover { background: #405847; }
+#gear-picker [data-apply] { background: #c5e78a; color: #18261e; padding-inline: 1.5em; }
+.gear-content, .gear-pieces { display: grid; grid-template-columns: 2fr 3fr; gap: 1em; }
+.gear-content { margin-block: 1em; }
+.gear-pieces { grid-template-columns: repeat(2,minmax(0,1fr)); gap: .6em; }
+.gear-pieces fieldset { border: none; margin: 0; padding: 0; min-width: 0; }
+.gear-pieces legend { font-size: 1.08em; font-weight: 750; }
+#gear-picker [data-piece] {
+  display: flex;
+  align-items: center;
+  justify-content: start;
+  width: 100%;
+  text-align: left;
+  gap: .5em;
+  padding: .5em;
+  font-size: .92em;
+  min-height: 2.85em;
+  margin-top: .36em;
+}
+.gear-pieces i { width: 1.55em; height: 1.1em; flex-shrink: 0; border-radius: 3px; box-shadow: inset 0 0 0 1px #ffffff38; }
+.gear-pieces span { visibility: hidden; color: #c5e78a; margin-left: auto; }
+#gear-picker button[aria-pressed=true] { border-color: #c5e78a; background: #354c39; }
+.gear-pieces [aria-pressed=true] span { visibility: visible; }
+.gear-options label { padding-top: .8em; cursor: pointer; }
+#gear-picker input { accent-color: #c5e78a; margin: 0; }
+#gear-picker input[type=checkbox] { width: 1.25em; height: 1.25em; }
+.gear-studio {
+  border-radius: 8px;
+  padding: .7em;
+  background: radial-gradient(ellipse at 48% 44%, #556c61, #243832 75%);
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.gear-view { flex: 1; justify-content: center; touch-action: none; cursor: grab; gap: 0; }
+.gear-view canvas { width: 50%; }
+.gear-view canvas:first-child { filter: drop-shadow(0 6px 5px #09191677); }
+.gear-studio input { flex: 1; min-width: 0; }
+#formula-garage [data-gear] { margin-left: auto; }
+#formula-timing button { pointer-events: auto; font-size: .8em; margin-top: .35em; }
+@media (max-width: 680px) {
+  .gear-content { grid-template-columns: 1fr; gap: .6em; margin-block: .6em; }
+  .gear-studio { flex-direction: row; align-items: center; gap: 1em; padding: .35em; }
+  .gear-view { flex: none; }
+  .gear-view canvas:first-child { width: 58px; }
+  .gear-view canvas:last-child { width: 98px; }
+  .gear-studio label { flex-direction: column; min-width: 0; }
+  .gear-studio input { width: 100%; }
+  #gear-picker [data-piece] { padding: .35em; gap: .3em; min-height: 3.55em; }
+  #gear-picker header button { max-width: 40%; }
 }

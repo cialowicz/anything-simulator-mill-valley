@@ -2,6 +2,7 @@
 // saved in local storage.
 import { heroLook, suitPaintNames, type PersonLook } from '../world/models';
 import { heroIds, isHero, type HeroId } from './heroes';
+import { savedGear } from './formula-gear';
 import { saveKeys } from './saves';
 import { candyBags, costumes } from './halloween';
 export { candyBags, costumes };
@@ -103,6 +104,7 @@ export function sanitizeHero(raw: unknown): Hero {
     name: cleanName(r.name),
     ...(paints ? { paints } : {}),
     look: {
+      ...savedGear(l),
       skin: choice(l.skin, palettes.skin, d.skin),
       hair: choice(l.hair, palettes.hair, d.hair),
       shirt: choice(l.shirt, palettes.shirt, d.shirt),

@@ -47,7 +47,9 @@ export function bindControls(canvas: HTMLCanvasElement, game: Simulation, extra:
   let touchPlaying = false;
   let started = false;
   let wasPlaying = false;
+  let liveDialog: HTMLDialogElement | null = null;
   const sync = () => {
+    if (liveDialog?.open && !game.paused) return;
     const playing = touch ? touchPlaying : document.pointerLockElement === canvas;
     keys.clear();
     released.clear();
@@ -88,6 +90,7 @@ export function bindControls(canvas: HTMLCanvasElement, game: Simulation, extra:
   const release = () => {
     keys.clear();
     game.pause();
+    liveDialog?.close();
     touchPlaying = false;
     if (document.pointerLockElement === canvas) document.exitPointerLock();
     else sync();
@@ -191,6 +194,22 @@ export function bindControls(canvas: HTMLCanvasElement, game: Simulation, extra:
   canvas.addEventListener('contextmenu', (e) => e.preventDefault());
   return {
     keys,
+    /** Yield the pointer to a modal without suspending a shared race. A
+     * backgrounded tab still takes the normal pause and timeout path. */
+    liveDialog(dialog: HTMLDialogElement) {
+      keys.clear();
+      released.clear();
+      liveDialog = dialog;
+      if (document.pointerLockElement === canvas) document.exitPointerLock();
+      dialog.addEventListener('close', () => {
+        liveDialog = null;
+        if (game.paused || touch) return;
+        void capture().catch(() => {
+          release();
+          captureFailed();
+        });
+      }, { once: true });
+    },
     /** Touch controls rather than the mouse. */
     get touch() {
       return touch;

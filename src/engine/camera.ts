@@ -56,6 +56,8 @@ export class CameraRig {
   private carReach: number | null = null;
 
   private turn = 0;
+  // The creator panel docks below the preview on narrow portrait screens.
+  private readonly stacked = typeof matchMedia !== 'undefined' && matchMedia('(max-width: 700px) and (orientation: portrait)');
 
   /** A slow turntable around the walker, for the character creator. */
   showcase(dt: number, sim: Simulation) {
@@ -65,12 +67,17 @@ export class CameraRig {
     // A front three-quarter view that sways from side to side.
     const yaw = w.yaw + 0.35 + Math.sin(this.turn) * 0.75;
     const center = new Vec3(w.x, w.y + 0.95, w.z);
-    const range = 2.5;
+    const stacked = this.stacked && this.stacked.matches;
+    const halfAngle = this.camera.camera!.fov * Math.PI / 360;
+    const range = stacked ? 2.8 / Math.tan(halfAngle) : 2.5;
     const desired = new Vec3(center.x - Math.sin(yaw) * range, center.y + 0.35, center.z - Math.cos(yaw) * range);
     this.camera.setPosition(this.clear(center, desired));
     // Look a little to the right of the body so the panel doesn't cover it.
     const right = new Vec3(Math.cos(yaw), 0, -Math.sin(yaw));
-    this.camera.lookAt(center.clone().sub(right.mulScalar(0.6)));
+    if (stacked) {
+      this.camera.lookAt(center);
+      this.camera.rotateLocal(-Math.atan(.5 * Math.tan(halfAngle)) * 180 / Math.PI, 0, 0);
+    } else this.camera.lookAt(center.clone().sub(right.mulScalar(0.6)));
     this.smoothed = null;
   }
 

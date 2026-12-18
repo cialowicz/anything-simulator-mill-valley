@@ -10,6 +10,8 @@
 
 ## Completed
 
+- [Formula driver gear](specs/75-formula-driver-gear.md) — Match helmets and racing suits to all six liveries, mix pieces, and change them mid-race. The [character creator](specs/16-character.md#creator-navigation) groups controls into five categories and You has a Human / Superhero switch.
+
 - [Exhaust heat shimmer](specs/74-exhaust-heat-shimmer.md) — On Medium, High and Ultra, watch the scenery ripple behind the F-16, Iskra, Apache, MD500 and all four C-130 engines. The effect grows stronger in afterburner.
 
 - [Flying at the limit](specs/72-flight-effects.md) — Press **W** again at full throttle for F-16 afterburner. [Pull at speed](specs/05-flight.md#g-limit) for 9 g in the F-16 or 6.5 g in the Iskra. The 172, Cub and Beaver have a stronger full pull. Watch wingtip trails in moist air and feel the buffet near a stall. The g-meter and darkening edges show heavy loads. Double-tap **E** to exit while moving. In either jet a drogue slows high-speed ejections before the parachute opens.

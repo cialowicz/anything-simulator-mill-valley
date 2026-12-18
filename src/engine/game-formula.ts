@@ -1,4 +1,7 @@
 import type { AppBase } from 'playcanvas';
+import { gearChoice, racingGear } from '../gameplay/formula-gear';
+import type { PersonLook } from '../world/models/types';
+import { chooseGear } from './gear-picker';
 import { formulaRaceId as id } from '../gameplay/vehicles';
 import type { Simulation } from '../gameplay/simulation';
 import { FormulaRace, garage, gridOffer, gridSpot, order, paints, recovery, storedPaint, type Grid, type Pace } from '../gameplay/formula';
@@ -21,6 +24,12 @@ export function installFormula(
   storage: SettingsStorage | undefined,
   client: () => LobbyClient | null,
   pauseFor: (show: () => void) => void,
+  driver: {
+    look(): PersonLook;
+    creating(): boolean;
+    setGear(choice: ReturnType<typeof gearChoice>, paint: number): void;
+    liveDialog(dialog: HTMLDialogElement): void;
+  },
 ) {
   const dialog = document.createElement('dialog');
   dialog.id = 'formula-garage';
@@ -31,7 +40,7 @@ export function installFormula(
   panel.id = 'formula-timing';
   panel.hidden = true;
   panel.innerHTML =
-    '<canvas width="208" height="170" aria-label="Circuit"></canvas><div><strong></strong><small></small><label></label><progress max="1"></progress></div>';
+    '<canvas width="208" height="170" aria-label="Circuit"></canvas><div><strong></strong><small></small><label></label><progress max="1"></progress><button>Racing gear · G</button></div>';
   const lights = document.createElement('div');
   lights.id = 'formula-lights';
   lights.hidden = true;
@@ -65,6 +74,18 @@ export function installFormula(
   const self = () => (online ? client()?.id : 'you');
   const me = () => grid()?.drivers.find((d) => d.id === self());
   const now = () => (online ? (client()?.serverNow() ?? 0) : game.time);
+  function editGear() {
+    const carPaint = game.mode === id ? me()?.paint ?? confirmed : game.current?.model === 'formula' ? 0 : confirmed;
+    return chooseGear(driver.look(), carPaint, choice => driver.setGear(choice, confirmed), online && !game.paused);
+  }
+  document.getElementById('racing-gear')!.onclick = editGear;
+  function liveGear() {
+    if (game.mode !== id || game.paused) return;
+    if (online) driver.liveDialog(editGear());
+    else pauseFor(() => editGear().addEventListener('close', play, { once: true }));
+  }
+  panel.querySelector('button')!.onclick = liveGear;
+
   const destroy = () => {
     for (const actor of actors.values()) actor.destroy();
     actors.clear();
@@ -99,6 +120,8 @@ export function installFormula(
       return;
     }
     confirmed = paint;
+    const look = driver.look();
+    if ((look.wearHelmet || look.wearSuit) && look.racePaint !== paint) driver.setGear(gearChoice(look), paint);
     try {
       storage?.setItem(key, String(paint));
     } catch {
@@ -141,7 +164,7 @@ export function installFormula(
     if (!course || game.entry(id)) return;
     paint = confirmed;
     dialog.innerHTML = `
-      <header><div><small>LAGUNITAS RIDGE &nbsp; / &nbsp; GARAGE 01</small><h2>Formula racing</h2></div><button data-close>Cancel</button></header>
+      <header><div><small>LAGUNITAS RIDGE &nbsp; / &nbsp; GARAGE 01</small><h2>Formula racing</h2></div><button data-gear>Racing gear</button><button data-close>Cancel</button></header>
       <div class="f88-layout">
         <div class="f88-studio">
           <canvas width="960" height="424" aria-label="Formula 88 car preview"></canvas>
@@ -157,7 +180,7 @@ export function installFormula(
         <label><input type="checkbox"> Fill grid with AI</label></div>
       </footer>`;
     const redraw = () => {
-      preview(dialog.querySelector('canvas')!, paint, view);
+      preview(dialog.querySelector('canvas')!, paint, view, racingGear(driver.look(), paint));
       for (const [selector, n] of [
         ['.f88-paints', paint],
         ['.f88-angles', view],
@@ -170,6 +193,12 @@ export function installFormula(
             redraw();
           };
         });
+    };
+    dialog.querySelector<HTMLButtonElement>('[data-gear]')!.onclick = () => {
+      chooseGear(driver.look(), paint, choice => {
+        driver.setGear(choice, confirmed);
+        redraw();
+      });
     };
     redraw();
     const select = dialog.querySelector('select')!;
@@ -256,6 +285,10 @@ export function installFormula(
         return true;
       }
       return false;
+    }
+    if (code === 'KeyG') {
+      liveGear();
+      return true;
     }
     if (code === 'Delete' || code === 'Backspace') {
       resetCar();
@@ -431,8 +464,11 @@ export function installFormula(
         a = new FormulaActor(app, actorKey, d, meshes);
         actors.set(actorKey, a);
       }
+      a.root.enabled = !own || !driver.creating();
       const fade = !own && active && !!(d.protected || player?.protected) && dist < 6;
       const car = own ? (game.car ?? null) : null;
+      const look = own ? driver.look() : d.ai || local ? undefined : client()?.view?.players.find(p => p.id === d.id)?.look;
+      a.dress(racingGear(look ?? {}, d.paint), own && game.firstPerson);
       a.draw(d, course.lap, dt, car, fade, !local);
       if (!game.paused) a.effects(own || dist <= 120 ? effects : undefined, d, dt, car, compression);
     }

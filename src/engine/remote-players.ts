@@ -15,6 +15,8 @@ import { Plane } from '../physics/plane';
 import { Boat } from '../physics/boat';
 import { poseFootprint } from '../gameplay/town';
 import { Ragdoll } from '../gameplay/ragdoll';
+import { dressDriver } from './formula-actors';
+import { racingGear } from '../gameplay/formula-gear';
 import { formulaRaceId, pedalRate, ridesInView, specs, type ModelId } from '../gameplay/vehicles';
 import { Quat as BodyQuat, V3 } from '../physics/math';
 import type { PhysicsWorld } from '../physics/world';
@@ -657,7 +659,7 @@ export class RemotePlayers implements Rides {
       }
       r.walker.lifting = kit?.won ?? false;
       r.pose = pose;
-      this.place(dt, r, pose, eye, time);
+      this.place(dt, r, pose, eye, time, player.look ?? {});
       // A predator's bite shows once; halved or in a hut, there's nobody to draw.
       if (pose.k === 'foot' && pose.bt) {
         if (!this.bitten.has(player.id)) this.onBitten?.(pose, worn());
@@ -681,7 +683,7 @@ export class RemotePlayers implements Rides {
     }
   }
 
-  private place(dt: number, r: Remote, p: NetPose, eye: { x: number; y: number; z: number }, time: number) {
+  private place(dt: number, r: Remote, p: NetPose, eye: { x: number; y: number; z: number }, time: number, look: Record<string, unknown>) {
     if (p.k === 'foot') {
       this.dropVehicle(r);
       // On horseback: your copy of their horse goes where they have it, them in its saddle.
@@ -774,6 +776,7 @@ export class RemotePlayers implements Rides {
       r.vehicle = new RemoteVehicle(this.app, key, model, p.paint);
     }
     if (r.early) for (const d of r.early.take(this.elapsed, (p.dn ?? 0) - r.vehicle.dented)) r.vehicle.dent(d);
+    if (model === 'formula') dressDriver(this.app, r.vehicle.rig.root, racingGear(look, 0));
     r.vehicle.update(dt, p, this.world, eye, time);
     const spec = specs[model];
     const saddle = ridesInView(spec) ? r.vehicle.saddle : null;

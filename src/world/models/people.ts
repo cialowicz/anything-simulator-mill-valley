@@ -1,6 +1,8 @@
 // Townsfolk drawn from figure references (specs/07-low-poly-look.md#people): one skinned body on
 // the eleven joints the animation moves, with the head, hands, shoes, clothes' details and gear
 // riding their own joints.
+import { outsideGear } from '../../gameplay/formula-gear';
+import { racingHelmet, suitColors, suitPanels } from './racing-gear';
 import { gradient, MeshData, orientToward, shade, type Color, type Vec3 } from '../lowpoly';
 import { halfJoints, personJoints, type PersonLook, type PersonModel, type PersonPart } from './types';
 import { suitModel } from './suits';
@@ -107,7 +109,12 @@ export function closePersonModel(look: PersonLook) {
 
 function bodyModel(worn: PersonLook, suitFace = false, close = false): PersonModel {
   // A Halloween costume recolors the clothes underneath (specs/52-autumn.md#costumes).
-  const look = costumeLook(worn);
+  const gear = suitFace ? {} : outsideGear(worn);
+  const racing = gear.suit !== undefined ? suitColors(gear.suit) : undefined;
+  const look: PersonLook = racing ? {
+    ...worn, top: 'long', bottom: 'pants', bag: 'none', camo: 'none', belt: 'none',
+    boots: 'none', shirt: racing.base, pants: racing.legs, shoes: racing.glove,
+  } : costumeLook(worn);
   const b = measureBody(look);
   const { H, child, s, hipY, shoulderY, shoulderHalf, hipHalf, depth, hipW, waist, chestH, chin, face, rx, ry, rz, cy, neckR, armL, armR, upperArmL, armX, shoeH, legW, thighL, shinL } = b;
   const top = look.top ?? 'tee';
@@ -128,8 +135,8 @@ function bodyModel(worn: PersonLook, suitFace = false, close = false): PersonMod
   const rib = shade(body, -0.22);
   const hem = shade(body, -0.13);
   const seam = shade(look.pants, -0.16);
-  const skin = () => look.skin;
-  const dressed = costumeShellPaint(look, b);
+  const skin = () => racing?.glove ?? look.skin;
+  const dressed = gear.suit !== undefined ? suitPanels(gear.suit, b) : costumeShellPaint(look, b);
 
   // ---- The shell: torso and neck, then each arm and leg, one skinned surface ----
   const shell = new ShellBuilder();
@@ -296,6 +303,12 @@ function bodyModel(worn: PersonLook, suitFace = false, close = false): PersonMod
   // The chest: a jacket's open front, a hood, a backpack, a badge.
   const chest = new MeshData();
   const front = -D * 1.05;
+  if (racing) {
+    chest.cylinder([0,chestH,0],[0,chestH+.061*s,0],neckR*1.45,neckR*1.26,12,racing.stripe);
+    for (const side of [-1,1])
+      chest.box(side*shoulderHalf*.68,chestH-.004*s,0,.096*s,.022*s,D*1.15,racing.stripe);
+    chest.box(0,chestH*.38,front,.009*s,chestH*.73,.016*s,racing.belt);
+  }
   if (top === 'jacket' || top === 'hoodie') {
     // A thin strip with its back buried in the chest. Depth follows the sternum up to the collar.
     const panel = (h: number, halfWidth: number, z: number): Vec3[] => {
@@ -632,6 +645,7 @@ function bodyModel(worn: PersonLook, suitFace = false, close = false): PersonMod
     [false, true],
   );
   forearm.append(hand.mesh);
+  if (racing) forearm.cylinder([0,-armL*.36,0],[0,-armL*.31,0],armR*.84,armR*.9,8,racing.glove);
 
   // Shoes: a heel, the instep, the ball of the foot and the toe springing up, over a darker sole.
   const shin = new MeshData();
@@ -712,13 +726,19 @@ function bodyModel(worn: PersonLook, suitFace = false, close = false): PersonMod
 
   for (const m of [head, forearm, rightForearm, shin]) m.smooth();
   const shoulder = shoulderJ - hipY - waist;
+  const helmet = gear.helmet === undefined ? null : new MeshData().append(racingHelmet(gear.helmet),
+    ([x,y,z]) => [x*s, cy+y*s, z*s]);
+  if (racing) {
+    shin.cylinder([0,sole+shoeH*.7,0],[0,sole+.154*s,0],legW*.36,legW*.34,8,racing.glove);
+    shin.box(0,sole+.134*s,0,legW*.71,.018*s,legW*.73,racing.belt);
+  }
   // Left and right share their pieces (suits add to them once for both).
   const upperArm = new MeshData(),
     thigh = new MeshData();
   const parts: PersonModel['parts'] = {
     torso: { mesh: torso, pivot: [0, hipY, 0], parent: null },
     chest: { mesh: chest, pivot: [0, waist, 0], parent: 'torso' },
-    head: { mesh: head, pivot: [0, shoulderY - hipY - waist, 0], parent: 'chest' },
+    head: { mesh: helmet ?? head, pivot: [0, shoulderY - hipY - waist, 0], parent: 'chest' },
     leftUpperArm: { mesh: upperArm, pivot: [-armX, shoulder, 0], parent: 'chest' },
     rightUpperArm: { mesh: upperArm, pivot: [armX, shoulder, 0], parent: 'chest' },
     leftForearm: { mesh: hands, pivot: [0, -upperArmL, 0], parent: 'leftUpperArm' },
@@ -731,8 +751,8 @@ function bodyModel(worn: PersonLook, suitFace = false, close = false): PersonMod
   return {
     parts,
     shell: { mesh: shell.mesh, joints: shell.joints, weights: shell.weights, roots, rings, body: [torsoStart, torsoEnd] },
-    eyes: spans.length ? { y: yAt(0.56), spans, brows, lift: eye * 0.19 } : undefined,
-    skull: skullCount,
+    eyes: !helmet && spans.length ? { y: yAt(0.56), spans, brows, lift: eye * 0.19 } : undefined,
+    skull: helmet ? 0 : skullCount,
     height: H,
     arm: { upper: upperArmL, lower: armL * 0.45 },
     stoop: look.senior ? 9 : 0,

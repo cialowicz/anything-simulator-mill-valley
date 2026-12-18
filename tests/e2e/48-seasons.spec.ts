@@ -471,6 +471,7 @@ test("on skis from Gardner Lookout you steer down the snow with poles in hand, w
   await page.getByRole('tab', { name: 'You' }).click();
   await page.getByRole('button', { name: 'Character' }).click();
   await expect(page.locator('#creator')).toBeVisible();
+  await page.locator('#creator-categories').getByText('Gear').click();
   for (let i = 0; i < 2; i++) await page.getByRole('button', { name: 'Next boots' }).click();
   await expect(page.locator('#creator')).toContainText('Snowshoes');
   expect(await page.evaluate(() => (window as unknown as { simulator: Skier }).simulator.hero().look.boots)).toBe('snowshoes');

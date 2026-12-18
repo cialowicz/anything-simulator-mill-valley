@@ -190,6 +190,12 @@ export interface PersonModel {
 }
 
 export interface PersonLook {
+  /** Formula selections travel with the look, including the last livery for outside wear. */
+  raceHelmet?: number;
+  raceSuit?: number;
+  wearHelmet?: boolean;
+  wearSuit?: boolean;
+  racePaint?: number;
   skin: number;
   hair: number;
   shirt: number;
