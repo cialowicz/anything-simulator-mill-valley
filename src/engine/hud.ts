@@ -40,7 +40,7 @@ import { localityAt } from '../gameplay/localities';
 import { labelsThatFit } from '../gameplay/travel';
 import { centerOn, clampView, maxZoom, panBy, scaleOf, useTiles, viewRect, wholeView, zoomAt, type MapView } from './map-view';
 import { quietFocus } from './quiet-focus';
-import { boardVerbs, gunOf } from '../gameplay/vehicles';
+import { boardVerbs, formulaRaceId, gunOf } from '../gameplay/vehicles';
 import { monstersNearby } from '../gameplay/monsters';
 import type { Boat } from '../physics/boat';
 import type { FireMark } from '../gameplay/fire-run';
@@ -908,9 +908,11 @@ export function createHud(
     threat.hidden = !monstersNearby(p, threats);
     // Under a parachute there are no roads to follow either (specs/13-navigation.md#straight-there).
     const aloft = plane !== undefined || game.falling;
-    drawMinimap(p, aloft, c !== undefined, threats);
     bigPose = { p: { x: p.x, z: p.z, yaw: p.yaw }, flying: aloft };
     if (!bigmap.hidden) drawBigMap(p, aloft);
+    // The race panel has its own course map. Free driving in the same
+    // model still uses the town map.
+    else if (game.mode !== formulaRaceId) drawMinimap(p, aloft, c !== undefined, threats);
   }
 
   function nearestRide(p: { x: number; z: number }) {
@@ -1313,7 +1315,6 @@ export function createHud(
     ctx.rotate(p.yaw);
     ctx.scale(s, s);
     ctx.translate(-px(p.x), -pz(p.z));
-    pictures.nextFrame();
     // Turned, the minimap shows a circle's worth of the map round you.
     const reach = Math.hypot(W, H) / 2 / s;
     const half = { x: reach, z: reach };
@@ -1710,6 +1711,10 @@ export function createHud(
     },
     /** The maps' pictures. */
     pictures,
+    stepMap() {
+      if (game.mode === formulaRaceId && bigmap.hidden) pictures.hide();
+      else pictures.nextFrame();
+    },
     /** Set to report where monsters are, for the minimap and the warning. */
     set objective(fn: typeof self.objective) {
       self.objective = fn;

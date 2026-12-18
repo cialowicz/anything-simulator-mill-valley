@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { listedPlaces, travelGroups } from '../../src/gameplay/travel';
-import { advanceTime, captureMouse, skipDrawing, startPlaying, drawNow } from './controls';
+import { advanceTime, captureMouse, skipDrawing, startPlaying, drawNow, until } from './controls';
 
 test.use({ deviceScaleFactor: 0.5 });
 
@@ -247,6 +247,8 @@ test('the minimap shows the land around you from a few tiles, and the big map sh
   await advanceTime(page, 500);
   type Pictures = { kept: number; size: { width: number; height: number } };
   const kept = () => page.evaluate(() => (window as unknown as { simulator: { mapPictures: Pictures } }).simulator.mapPictures.kept);
+  // A miss paints rows over several frames before publishing a complete tile.
+  await until(page, () => (window as unknown as { simulator: { mapPictures: Pictures } }).simulator.mapPictures.kept > 0, 5);
   expect(await kept()).toBeGreaterThan(0);
   expect(await kept()).toBeLessThanOrEqual(16);
   // Downtown is land: most of the minimap is the ground's colors, not the water's blue.

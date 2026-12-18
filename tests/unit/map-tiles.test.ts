@@ -1,7 +1,8 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   CANVAS_LIMIT,
   KEPT_TILES,
+  MapPictures,
   TILE,
   TILE_CANVAS,
   TileCache,
@@ -14,6 +15,72 @@ import {
 
 // The minimap and big map's pictures (specs/13-navigation.md#map-pictures).
 const grid = { cols: 6105, rows: 3952, cell: 5 };
+
+describe('streaming the visible map', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  function fixture() {
+    // Two tiles of sea. Count samples independently of terrain shading or GPU speed.
+    let samples = 0;
+    const terrain = { cols: 840, rows: 421, cell: 5, minX: 0, minZ: 0, height: () => (++samples, -1) };
+    const context = {
+      createImageData: (w: number, h: number) => ({ data: new Uint8ClampedArray(w * h * 4) }),
+      drawImage: vi.fn(), putImageData: vi.fn(), scale() {}, setLineDash() {}, stroke() {}, beginPath() {},
+      setTransform() {}, translate() {}, clearRect() {}, save() {}, rect() {}, clip() {}, restore() {},
+    };
+    vi.stubGlobal('document', { createElement: () => ({ getContext: () => context }) });
+    const pictures = new MapPictures({ terrain, edges: [], race: [] } as unknown as import('../../src/world/map').MillValley);
+    samples = 0;
+    const view = (x = 1) => pictures.drawView(context as unknown as CanvasRenderingContext2D, { x0: x, x1: x + 10, z0: 1, z1: 10 }, 1);
+    return { pictures, view, samples: () => samples, context };
+  }
+
+  it('shows the overview immediately, bounds the rows per frame and publishes only the finished tile', () => {
+    const { pictures, view, samples, context } = fixture();
+    vi.spyOn(performance, 'now').mockReturnValue(0);
+    view();
+    expect(samples()).toBe(0);
+    for (let i = 0; i < 7; i++) {
+      const before = samples();
+      pictures.nextFrame();
+      expect(samples() - before).toBeGreaterThan(0);
+      expect(samples() - before).toBeLessThanOrEqual(64 * 416);
+      view();
+      expect(context.drawImage.mock.lastCall![0]).toBe(pictures.overview);
+      expect(pictures.kept).toBe(0);
+    }
+    expect(samples()).toBe(414 * 414);
+    pictures.nextFrame();
+    view();
+    expect(context.drawImage.mock.lastCall![0]).not.toBe(pictures.overview);
+    expect(pictures.kept).toBe(1);
+  });
+
+  it('yields on a slow frame and drops unfinished tiles on hiding, moving or changing palette', () => {
+    const { pictures, view, samples } = fixture();
+    let time = 0;
+    vi.spyOn(performance, 'now').mockImplementation(() => time += 2);
+    view();
+    pictures.nextFrame();
+    expect(samples()).toBe(4 * 414);
+    pictures.hide();
+    pictures.nextFrame();
+    expect(samples()).toBe(4 * 414);
+    view();
+    pictures.nextFrame();
+    view(600);
+    pictures.nextFrame();
+    expect(samples()).toBe(8 * 414 + 4 * 416);
+    pictures.setSeason('autumn');
+    const after = samples();
+    pictures.nextFrame();
+    expect(samples()).toBe(after);
+    expect(pictures.kept).toBe(0);
+  });
+});
 
 describe('map tiles', () => {
   it('picks exactly the tiles a view overlaps, none past the edge', () => {

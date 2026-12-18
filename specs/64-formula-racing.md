@@ -158,6 +158,10 @@ or the timing panel (**G**). Each piece follows the car unless the player
 chooses a fixed design. A live LAN edit uses the existing lobby look message.
 The driver mesh changes independently of the chassis and timing data.
 
+### Race map and frame rate
+
+In Practice, AI and LAN races, draw the circuit on the timing panel and skip the hidden town minimap, including work on pending tiles. Opening the big map still shows the current position. Leaving the session restores the town map. Free driving in a Formula 88 keeps the normal minimap. Verify on Low with touch controls, including the tile boundaries near stations 1,530 and 2,730 m.
+
 ### Handling
 
 In [Physical](68-vehicle-calibration.md#fleet-calibration), Formula 88 blends the launch limit from 0.84 g on cold slicks to 1.12 g at full heat. The race and free-driving car share this setting. Grip, traction control and wheel load can reduce the actual acceleration.

@@ -1605,6 +1605,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
       showStoryArrows();
       hudTime = 0;
     }
+    hud.stepMap();
   }
   frame(0);
   hud.text();

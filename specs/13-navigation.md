@@ -111,7 +111,7 @@ The **Locations** tab holds the places, laid out to find one quickly:
   - The buttons along the bottom do the same on any screen: **−**, **+**, **Me** (centers on you, zoomed all the way in), **Whole map** and **Close**.
   - It never zooms out past the whole map, nor in past 2 screen points for every 4 m (one minimap picture pixel), where the pictures would only blur. The map can't be dragged away: on a side where it's wider than the screen its edge stops at the screen's edge, and where it's narrower it stays centered.
   - Dots, arrows, stars and names stay the same size on the screen at any zoom, so zooming in makes room for names that were left off.
-- **Sharper up close.** Zoomed in so that the whole map's picture would be stretched to 2 screen points a pixel or more, and with no more than 9 tiles in view, the map draws the [minimap's tiles](#map-pictures) over that picture. Tiles not made yet show the picture until their turn, 2 a frame as on the minimap.
+- **Sharper up close.** Zoomed in so that the whole map's picture would be stretched to 2 screen points a pixel or more, and with no more than 9 tiles in view, the map draws the [minimap's tiles](#map-pictures) over that picture. The whole map stays visible underneath while each tile is built.
 - Its title at the top center, clear of the buttons, says how to use it: "MAP · Drag to move · Scroll to zoom · Tab to close", or on a touch screen "MAP · Drag to move · Pinch to zoom".
 
 ## Map pictures
@@ -119,7 +119,7 @@ The **Locations** tab holds the places, laid out to find one quickly:
 The minimap and the big map are drawn over pictures of the land, water, roads and the Old Railroad Grade. Their colors are the terrain's own. One picture of the whole map at the minimap's detail would be 7631 × 4939 pixels, about 150 MB. iOS Safari can't hold a canvas over about 16.7 million pixels, so it would come out blank on an iPad. Instead:
 
 - **The minimap draws tiles.** Each tile is 512 pixels (2 km) across at 4 m per pixel, made the first time the minimap needs it. Each also holds a 2-pixel border of its neighbors, so the enlarged tiles blend into each other with no seam, and only its own square is drawn. At most 16 tiles are kept, about 16 MB. When a 17th is needed, the one unused longest is redrawn as the new one.
-- **No more than 2 new tiles a frame.** A tile not made yet shows the big map's picture, enlarged, until its turn comes. Arriving somewhere new, the minimap is blurry for a frame or two rather than the game stalling.
+- **Spread the work across frames.** On a cache miss, draw the overview immediately. Color up to 64 terrain rows per game frame for one tile, checking a 1.5 ms target every four rows. Finish the canvas and its roads in a separate frame. Show only complete tiles. Keep progress on a tile still in view, discard work outside the new view or on a change of palette, and let the big map use the same budget when open.
 - **The big map draws one picture of the whole map at 16 m per pixel,** 1908 × 1235 pixels and about 9 MB, made at startup. Each pixel takes the color of the nearest grid point. Road and trail widths shrink to match, so it looks like the old picture shrunk to fit the screen.
 - Neither is ever built from a picture of the whole grid, so startup no longer needs about 190 MB for a moment to draw it.
 

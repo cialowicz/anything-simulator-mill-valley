@@ -1333,6 +1333,20 @@ test('two Formula drivers share duplicate paint, a countdown and six Club rivals
   expect(new Set(started!.slice(1)).size).toBe(8);
   await expect(a.locator('#formula-lights')).toBeHidden({ timeout: 30000 });
   await expect(b.locator('#formula-lights')).toBeHidden({ timeout: 30000 });
+  // The timing panel replaces the town map. Even requesting an already
+  // cached tile would paint into a hidden canvas every HUD update.
+  await expect(a.locator('#map')).toBeHidden();
+  await a.evaluate(() => {
+    const w = window as unknown as { simulator: { mapPictures: import('../../src/engine/map-tiles').MapPictures }; mapDraws: number };
+    const pictures = w.simulator.mapPictures;
+    const draw = pictures.drawView.bind(pictures);
+    w.mapDraws = 0;
+    pictures.drawView = (...args) => {
+      w.mapDraws++;
+      draw(...args);
+    };
+  });
+  const mapDraws = () => a.evaluate(() => (window as unknown as { mapDraws: number }).mapDraws);
   await a.keyboard.down('w');
   await expect.poll(() => b.evaluate(() => (window as unknown as RaceWindow).simulator.formula.grid()?.drivers[0].lap), { timeout: 30000 }).toBe(1);
   await a.keyboard.up('w');
@@ -1374,11 +1388,13 @@ test('two Formula drivers share duplicate paint, a countdown and six Club rivals
     return world.lagunitas!.lap.project(x, z)?.s;
   })).toBeGreaterThan(915.5);
   await a.keyboard.up('w');
+  expect(await mapDraws()).toBe(0);
   for (const page of [a, b]) {
     await page.keyboard.press('x');
     await page.keyboard.press('x');
     await expect(page.locator('#formula-timing')).toBeHidden();
   }
+  await expect.poll(mapDraws).toBeGreaterThan(0);
 });
 
 test('seasonal activities let only the host switch the shared season', async ({ browser }) => {
