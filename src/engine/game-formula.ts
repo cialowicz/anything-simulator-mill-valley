@@ -11,7 +11,7 @@ import type { SettingsStorage } from '../settings';
 import type { LobbyClient } from '../net/client';
 import type { Lagunitas } from '../world/lagunitas';
 import { FormulaEffects } from './formula-effects';
-import { FormulaActor, FormulaMeshes, preview } from './formula-actors';
+import { FormulaActor, FormulaMeshes, preview, setFormulaLight } from './formula-actors';
 
 const key = 'lagunitas-paint';
 const clock = (t: number) => (t > 0 ? Math.floor(t / 60) + ':' + (t % 60).toFixed(2).padStart(5, '0') : '–:––.––');
@@ -417,7 +417,7 @@ export function installFormula(
       }
   }
   let sinceTiming = 0;
-  function frame(dt: number) {
+  function frame(dt: number, rainLight = false) {
     if (!course) return;
     if (game.entry(id) && game.mode !== id) leave();
     const active = game.mode === id;
@@ -470,6 +470,7 @@ export function installFormula(
       const look = own ? driver.look() : d.ai || local ? undefined : client()?.view?.players.find(p => p.id === d.id)?.look;
       a.dress(racingGear(look ?? {}, d.paint), own && game.firstPerson);
       a.draw(d, course.lap, dt, car, fade, !local);
+      setFormulaLight(app, a.root, rainLight && !fade);
       if (!game.paused) a.effects(own || dist <= 120 ? effects : undefined, d, dt, car, compression);
     }
     if (!game.paused) effects?.draw(dt);

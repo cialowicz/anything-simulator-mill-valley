@@ -147,6 +147,10 @@ Preview the actual model in the garage, including side, three-quarter and rear v
 
 Share one chassis mesh across visible cars and one wheel mesh per rim color. Paint and race numbers stay individual. Rain changes the circuit and access road shade and gloss together with town roads. Pavement receives shadows without casting them.
 
+### Rear rain light
+
+Flash the central red lens below the rear wing twice per second whenever the town lights are on, rain is falling or the road is still wet. Show a dark lens in dry daylight and between flashes. Use the same timing for free driving, Practice, AI and LAN cars. Leave the translucent practice ghost unlit.
+
 ### Driver gear
 
 The [driver gear picker](75-formula-driver-gear.md) opens from You, the garage
@@ -162,7 +166,7 @@ Build on the [four sprung wheels](04-driving-physics.md) in `src/physics/car.ts`
 
 | Input in a dry, level test | Observable result |
 | --- | --- |
-| Full throttle from rest on warm tires | Reach 100 km/h in 2.5–3.5 s. Settle between 305 and 325 km/h on a long straight. |
+| Full throttle from rest on warm tires | Reach 100 km/h in 2.5–3.5 s. Settle at 215 ± 2 mph (about 346 km/h) on a long straight. |
 | Drive straight at 0, 100, 200 and 300 km/h in still air | Added downward force as a fraction of car weight is `min(1.6, 0.20 × (speedKmh / 100)²)`. Expect 0, 0.20, 0.80 and 1.60 respectively. Apply force through the chassis. Airborne wheels produce no tire force. |
 | Hold a steady turn with warm tires | On flat asphalt, maximum sustained lateral acceleration at 200 km/h exceeds that at 100 km/h by at least 25% with assistance enabled. Braking still consumes some of the same grip. |
 | Release the throttle at 70 mph and apply full steering, then repeat with braking for the first 0.5 s | Log actual lateral acceleration, speed, path and front slip at 0.1, 0.25, 0.5 and 1 s. Both runs must turn in the requested direction. On the same line into Turn 2, braking and steering together must allow a tighter exit than coasting. Test both directions on level pavement and replay Turn 2 on the circuit. |

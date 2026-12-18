@@ -1,6 +1,11 @@
 import { engineOf, Gearbox } from '../audio/mix';
 import { specs } from './vehicles';
 
+// Use the shared simulation clock so all drivers see the same two flashes per second.
+export function formulaRainLight(time: number, night: boolean, rain: number, wetness: number) {
+  return (night || rain > 0 || wetness > 0) && time % 0.5 < 0.25;
+}
+
 // Use the sound model's shift points even when audio is disabled.
 export class FormulaCues {
   private box = new Gearbox(specs.formula.topSpeed, engineOf(specs.formula));

@@ -1,6 +1,7 @@
 import { PlayerDino, DinoSnacks } from './player-dino';
 import { outsideGear, racingGear } from '../gameplay/formula-gear';
-import { dressDriver } from './formula-actors';
+import { formulaRainLight } from '../gameplay/formula-effects';
+import { dressDriver, setFormulaLight } from './formula-actors';
 import { installFormula } from './game-formula';
 import { Furniture } from '../gameplay/furniture';
 import { ParkScene } from './park';
@@ -1251,7 +1252,8 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
       scenery.setSky(sky);
     }
     syncVehicles();
-    formula.frame(dt);
+    const rainLight = formulaRainLight(sharedClock(), sky.lightsOn, weather.rain, world.wetness);
+    formula.frame(dt, rainLight);
     const viewer = camera.getPosition();
     const richScale = closeScale(settings.quality, camera.camera!.fov);
     for (const v of vehicles.values()) {
@@ -1262,14 +1264,18 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
       v.root.enabled = !creator.open || (v.entry.id !== game.mode &&
         Math.hypot(at.x - game.walker.x, at.z - game.walker.z) > 6);
       v.lights(v.entry.id === game.mode);
-      if (v.entry.model === 'formula') dressDriver(app, v.root, v.entry.id === game.mode ? racingGear(hero.look, 0) : null, game.firstPerson);
+      if (v.entry.model === 'formula') {
+        const driving = v.entry.id === game.mode;
+        dressDriver(app, v.root, driving ? racingGear(hero.look, 0) : null, game.firstPerson);
+        setFormulaLight(app, v.root, rainLight && driving && !v.entry.burnt);
+      }
       // From your own seat, in first person, its glass isn't drawn (specs/58-seat-view.md#glass).
       v.seatView(!creator.open && game.firstPerson && v.entry.id === game.mode);
     }
     // The herd first, so riders (you and others) sit on it as drawn.
     horseActors?.update(dt, camera.getPosition(), gfx.quality.detail > 1000 ? 500 : 280, richScale);
     // Others in the town, and where you are for them, 15 times a second.
-    remotes.update(dt, camera.getPosition());
+    remotes.update(dt, camera.getPosition(), rainLight);
     // A friend in your gunner's seat aims your gun (specs/49-the-tide-things.md#dees-boat).
     const gunner = game.current && game.mode === game.current.id ? gunOf(game.current.spec)?.gunner : undefined;
     const crew = gunner !== undefined ? remotes.crew.find((c) => c.seat === gunner) : undefined;

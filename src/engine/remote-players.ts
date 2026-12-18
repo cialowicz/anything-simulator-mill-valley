@@ -17,7 +17,7 @@ import { Plane } from '../physics/plane';
 import { Boat } from '../physics/boat';
 import { poseFootprint } from '../gameplay/town';
 import { Ragdoll } from '../gameplay/ragdoll';
-import { dressDriver } from './formula-actors';
+import { dressDriver, setFormulaLight } from './formula-actors';
 import { racingGear } from '../gameplay/formula-gear';
 import { formulaRaceId, pedalRate, ridesInView, specs, type ModelId } from '../gameplay/vehicles';
 import { Quat as BodyQuat, V3 } from '../physics/math';
@@ -611,7 +611,7 @@ export class RemotePlayers implements Rides {
   private elapsed = 0;
 
   /** Draws everyone present where they were a moment ago; `eye` is the camera. */
-  update(dt: number, eye: { x: number; y: number; z: number }) {
+  update(dt: number, eye: { x: number; y: number; z: number }, rainLight = false) {
     this.elapsed += dt;
     const client = this.client();
     const present = client?.present() ?? [];
@@ -672,6 +672,8 @@ export class RemotePlayers implements Rides {
         r.dino = undefined;
         this.place(dt, r, pose, eye, time, player.look ?? {});
       }
+      if (pose.k === 'ride' && pose.model === 'formula' && r.vehicle)
+        setFormulaLight(this.app, r.vehicle.rig.root, rainLight && !pose.bt);
       // A predator's bite shows once; halved or in a hut, there's nobody to draw.
       if (pose.k === 'foot' && pose.bt) {
         if (!this.bitten.has(player.id)) this.onBitten?.(pose, worn());

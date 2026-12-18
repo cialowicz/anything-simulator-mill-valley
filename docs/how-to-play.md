@@ -468,7 +468,7 @@ The Trail pickup still waits at the **Old Railroad Grade** trailhead, and its tr
 
 For a free drive, choose **Your car → Performance → Formula 88**. The white and vermilion number 12 will be waiting downtown. You can drive it anywhere without starting a race.
 
-Open **Activities → Racing & time trials → Formula racing → Garage**, or walk up to garage 01 at Lagunitas Ridge and press **E**. Preview six liveries from three angles. Starting a session saves your choice on this device. **V** switches between chase view and the cockpit.
+Open **Activities → Racing & time trials → Formula racing → Garage**, or walk up to garage 01 at Lagunitas Ridge and press **E**. Preview six liveries from three angles. Starting a session saves your choice on this device. **V** switches between chase view and the cockpit. The Formula 88 reaches about 215 mph on a long, level straight. Look for the flashing red light under the rear wing at night, in the rain and while the pavement dries.
 
 Open **You → Racing gear** anytime or choose **Racing gear** in the Formula garage. Pick a helmet and suit separately, or use **Match both to car** to follow the car’s livery. Drag the preview to turn the driver. Each piece has a switch for wearing it outside the car. **Apply** saves the outfit and **Cancel** discards your edits. A superhero suit, costume or activity uniform takes priority on foot.
 

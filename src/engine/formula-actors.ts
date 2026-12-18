@@ -1,13 +1,15 @@
 import { BLEND_NORMAL, Entity, type AppBase, type Mesh, type StandardMaterial } from 'playcanvas';
-import { formulaModel, formulaChassis, formulaMounts, formulaPanels, formulaRim, formulaWheel } from '../world/models/formula';
+import { formulaModel, formulaChassis, formulaMounts, formulaPanels, formulaRim, formulaWheel, rainLens } from '../world/models/formula';
 import { seatedDriver } from '../world/models/racing-gear';
-import type { MeshData } from '../world/lowpoly';
+import { cached } from './actors';
+import { lampHalo } from '../world/building-mesh';
+import { MeshData } from '../world/lowpoly';
 import type { Driver, Location } from '../gameplay/formula';
 import { widthAt, type Profile } from '../world/ridge-profile';
 import { RivalCues } from '../gameplay/formula-effects';
 import type { FormulaEffects } from './formula-effects';
 import type { Car } from '../physics/car';
-import { letGoOfCopy, lowPolyMaterial, meshEntity, toMesh } from './meshes';
+import { glowMaterial, haloMaterial, letGoOfCopy, lowPolyMaterial, meshEntity, toMesh } from './meshes';
 
 // The preview projects the very same triangles without opening another WebGL context.
 export function preview(canvas: HTMLCanvasElement, paint: number, view: number, gear = { helmet: paint, suit: paint }) {
@@ -81,6 +83,29 @@ export class FormulaMeshes {
     }
     return { chassis: this.chassis, wheel };
   }
+}
+
+// One shared lens and halo mesh for the whole field, including free-drive cars.
+// Only allocate an attachment the first time the lamp actually flashes.
+const lamps = new WeakMap<Entity, Entity>();
+export function setFormulaLight(app: AppBase, root: Entity, on: boolean) {
+  let lamp = lamps.get(root);
+  if (!lamp && on) {
+    const options = { castShadows: false, receiveShadows: false };
+    lamp = meshEntity(app.graphicsDevice, 'Formula rain light', cached(app, 'formula:rain', () =>
+      new MeshData().box(0, 0, 0, rainLens.width, rainLens.height, 0.006, 0xff2618)),
+      { ...options, material: glowMaterial() });
+    const halo = cached(app, 'formula:rain-halo', () => {
+      const m = new MeshData();
+      lampHalo(m, 0, 0, 0.022, 0.35, 0xff1808);
+      return m;
+    });
+    lamp.addChild(meshEntity(app.graphicsDevice, 'Rain light halo', halo, { ...options, material: haloMaterial() }));
+    lamp.setLocalPosition(0, rainLens.y, rainLens.z + 0.009);
+    root.addChild(lamp);
+    lamps.set(root, lamp);
+  }
+  if (lamp) lamp.enabled = on;
 }
 
 // One detachable driver per occupied seat. Changes leave the rig, physics,
@@ -204,7 +229,9 @@ export class FormulaActor {
         this.faded.depthWrite = false;
         this.faded.update();
       }
-      for (const e of this.root.children) (e as Entity).render!.meshInstances[0].material = overlap ? this.faded! : lowPolyMaterial();
+      for (const e of this.root.children) {
+        if (e !== lamps.get(this.root)) (e as Entity).render!.meshInstances[0].material = overlap ? this.faded! : lowPolyMaterial();
+      }
     }
     if (car) {
       const b = car.body,

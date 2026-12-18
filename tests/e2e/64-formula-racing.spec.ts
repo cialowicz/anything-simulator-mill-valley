@@ -306,6 +306,45 @@ test('the chase camera holds its distance on the main straight with uneven frame
   expect(result.spread).toBeLessThan(0.01);
 });
 
+test('Formula rain lights blink on the grid at night and in daytime rain', async ({ page, browserName }) => {
+  await startPlaying(page, browserName, '?quality=low&traffic=off&at=Lagunitas-Ridge&time=night&weather=clear');
+  await skipDrawing(page);
+  await advanceTime(page, 160);
+  await page.keyboard.press('Escape');
+  await page.getByRole('tab', { name: 'Activities' }).click();
+  await page.getByRole('button', { name: 'Garage: Formula racing', exact: true }).click();
+  await page.locator('#formula-garage').getByRole('button', { name: /AI race/ }).click();
+  await captureMouse(page, 'Resume');
+  await skipDrawing(page);
+  const lit = () => page.evaluate(() => {
+    const { app } = (window as unknown as { simulator: { app: import('playcanvas').AppBase } }).simulator;
+    return app.root.find(e => e.name === 'Formula rain light' && e.enabled).length;
+  });
+  const sample = async (shot?: string) => {
+    const counts = new Set<number>();
+    for (let i = 0; i < 8; i++) {
+      await advanceTime(page, 80);
+      const n = await lit();
+      if (shot && n === 8 && !counts.has(n)) {
+        await drawNow(page);
+        await page.screenshot({ path: test.info().outputPath(shot) });
+      }
+      counts.add(n);
+    }
+    return [...counts].sort();
+  };
+  expect(await sample('night.png')).toEqual([0, 8]);
+  await page.evaluate(() => {
+    (window as unknown as { simulator: { clock: { setting: string } } }).simulator.clock.setting = 'noon';
+  });
+  await advanceTime(page, 400);
+  expect(await sample()).toEqual([0]);
+  await page.evaluate(() => {
+    (window as unknown as { simulator: { weather: { setting: string } } }).simulator.weather.setting = 'stormy';
+  });
+  expect(await sample('rain.png')).toEqual([0, 8]);
+});
+
 test('Formula racing from Activities, garage preview, grid, recovery and practice', async ({ page, browserName }) => {
   await startPlaying(page, browserName, '?quality=low&traffic=off&at=Lagunitas-Ridge');
   await skipDrawing(page);

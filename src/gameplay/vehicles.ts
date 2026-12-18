@@ -713,7 +713,8 @@ const formula: CarSpec = {
   travel: 0.075,
   grip: 1.82,
   cornering: 1.36,
-  topSpeed: 88,
+  // Rolling resistance takes about 2 mph off the aerodynamic limit.
+  topSpeed: 217 * mph,
   seats: 1,
   eye: [0, 0.84, -0.55],
 };

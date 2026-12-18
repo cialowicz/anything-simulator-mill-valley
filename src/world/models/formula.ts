@@ -59,6 +59,7 @@ export const formulaMounts = [front, rear].flatMap((z) => [-1, 1].map((s) => ({ 
 
 export const formulaRim = (id: number) => id === 1 ? paints[id].body : id === 5 ? paints[id].trim : carbon;
 
+export const rainLens = { y: 0.34, z: 1.81, width: 0.146, height: 0.094 };
 export const exhaustTip = { x: 0.264, y: 0.367, z: 1.753 };
 
 // Identical on every car, including the suspension and roll hoop.
@@ -76,7 +77,8 @@ export function formulaChassis() {
   rod([0.045, 0.992, 0.1], [0.12, 0.693, 0.08], 0.021);
   // Gearbox, light, exhausts and free standing multi-element wing.
   m.box(0, 0.282, 1.491, 0.279, 0.303, 0.58, 0x36373b);
-  m.box(0, 0.34, 1.79, 0.087, 0.058, 0.025, 0xff2116);
+  m.box(0, rainLens.y, rainLens.z - 0.019, rainLens.width + 0.024, rainLens.height + 0.024, 0.036, black);
+  m.box(0, rainLens.y, rainLens.z, rainLens.width, rainLens.height, 0.01, 0x640e13);
   foil(m, 0, 0.148, 1.35, 1.02, 0.046, 0.91, carbon, -0.105);
   m.box(0, 0.654, 1.711, 0.07, 0.595, 0.116, carbon);
   for (const side of [-1, 1]) {

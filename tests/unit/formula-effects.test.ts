@@ -1,5 +1,16 @@
 import { expect, it } from 'vitest';
-import { FormulaCues, RivalCues } from '../../src/gameplay/formula-effects';
+import { FormulaCues, formulaRainLight, RivalCues } from '../../src/gameplay/formula-effects';
+
+it('flashes the rear light twice per second at night, in rain and while the road dries', () => {
+  const cycle = (night: boolean, rain: number, wetness: number) =>
+    [0, 0.24, 0.25, 0.49, 0.5, 0.75, 1].map(t => formulaRainLight(t, night, rain, wetness));
+  const flashes = [true, true, false, false, true, false, true];
+  expect(cycle(false, 0, 0)).toEqual(flashes.map(() => false));
+  expect(cycle(true, 0, 0)).toEqual(flashes);
+  expect(cycle(false, 0.1, 0)).toEqual(flashes);
+  expect(cycle(false, 0, 0.15)).toEqual(flashes);
+  expect(cycle(true, 1, 1)).toEqual(flashes);
+});
 
 it.each([30, 60])('triggers once per brake application or compression at %i fps', hz => {
   const cues = new FormulaCues();
@@ -35,12 +46,12 @@ it('uses the Formula sound gearing, fades a shift flash once and gives a smaller
     return cues.flame;
   };
   expect(tick(20)).toBe(0);
-  expect(tick(22, 0.49)).toBe(0);
-  expect(tick(35, 0.5)).toBeCloseTo(0.55);
-  expect(tick(35, 1, 0, 0)).toBeCloseTo(0.55);
-  expect(tick(35)).toBeLessThan(0.55);
-  expect(tick(35, 1, 0, 0.1)).toBe(0);
-  expect(tick(68)).toBeCloseTo(0.55);
+  expect(tick(25, 0.49)).toBe(0);
+  expect(tick(40, 0.5)).toBeCloseTo(0.55);
+  expect(tick(40, 1, 0, 0)).toBeCloseTo(0.55);
+  expect(tick(40)).toBeLessThan(0.55);
+  expect(tick(40, 1, 0, 0.1)).toBe(0);
+  expect(tick(75)).toBeCloseTo(0.55);
   expect(tick(33, 0, 1)).toBeCloseTo(0.3);
   expect(tick(30, 0, 1, 0.08)).toBe(0);
 });

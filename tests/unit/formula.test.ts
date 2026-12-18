@@ -1,5 +1,6 @@
 import { vehicleModel } from '../../src/world/models/vehicles';
 import { labVehicles } from '../../src/lab/vehicles';
+import { mph } from '../../src/gameplay/units';
 import { specs } from '../../src/gameplay/vehicles';
 import { expect, it } from 'vitest';
 import { Car, aeroLoad, tireHeat } from '../../src/physics/car';
@@ -65,8 +66,8 @@ it.each([30, 60])('meets warm acceleration and top speed at %i fps', (fps) => {
   }
   expect(launch).toBeGreaterThanOrEqual(2.5);
   expect(launch).toBeLessThanOrEqual(3.5);
-  expect(c.speed * 3.6).toBeGreaterThan(305);
-  expect(c.speed * 3.6).toBeLessThan(325);
+  if (process.env.FORMULA_TRACE) console.log({ fps, launch, mph: mph(c.speed) });
+  expect(Math.abs(mph(c.speed) - 215)).toBeLessThanOrEqual(2);
 });
 function turn(speed: number, steer: number, braking = false) {
   const c = new Car(formulaSpec),
