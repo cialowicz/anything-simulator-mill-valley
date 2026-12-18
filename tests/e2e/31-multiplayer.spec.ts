@@ -1303,8 +1303,25 @@ test('two Formula drivers share duplicate paint, a countdown and six Club rivals
   await a.keyboard.down('w');
   await expect.poll(() => b.evaluate(() => (window as unknown as RaceWindow).simulator.formula.grid()?.drivers[0].lap), { timeout: 30000 }).toBe(1);
   await a.keyboard.up('w');
-  // Station both cars beyond the starting pack. Only the rear car takes throttle.
   type RaceGame = { simulator: { game: import('../../src/gameplay/simulation').Simulation; world: import('../../src/world/map').MillValley } };
+  // Drive through the first gate in the left runoff. The second client
+  // should see the host advance the gate while excluding the best time.
+  await a.evaluate(async () => {
+    const { game, world } = (window as unknown as RaceGame).simulator;
+    const lap = world.lagunitas!.lap, car = game.car!;
+    const start = lap.project(car.body.position.x, car.body.position.z)!;
+    for (let i = 1; i <= 48; i++) {
+      const s = start.s + (738 - start.s) * i / 48;
+      const p = lap.at(s, start.d + (-12 - start.d) * Math.min(1, i / 12));
+      car.place(world, p.x, p.z, p.yaw, p.y + 1.5);
+      await new Promise(resolve => setTimeout(resolve, 50));
+    }
+  });
+  await expect.poll(() => b.evaluate(() => {
+    const d = (window as unknown as RaceWindow).simulator.formula.grid()!.drivers[0];
+    return [d.gate, d.missed, d.clean];
+  })).toEqual([1, false, false]);
+  // Station both cars beyond the starting pack. Only the rear car takes throttle.
   for (const [page, s] of [[b, 915], [a, 900]] as const) {
     await page.evaluate((station) => {
       const { game, world } = (window as unknown as RaceGame).simulator;

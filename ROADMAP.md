@@ -16,6 +16,8 @@
 
 - [Vehicle dynamics lab, phase 1](specs/67-dynamics-lab.md#baseline-findings-16-december-2026) — `npm run lab` puts every wheeled vehicle through ISO skidpad, step-steer, sine-with-dwell, lift-off, lane-change, downhill and real-trail tests, with the aids on and off. [Read the baseline report](docs/dynamics-lab/index.html).
 
+- [Formula runoff and effects](specs/73-formula-runoff-and-effects.md) — Recover from the gravel without losing race progress. See sparks under braking and over bumps, and brief exhaust flames on gear changes.
+
 - [Formula contact and practice ghost](specs/70-formula-contact-and-ghost.md) — Defend your line against AI and LAN drivers, then chase your fastest clean practice lap at Lagunitas Ridge.
 
 - [Lagunitas Ridge access and Fairfax–Bolinas arch](specs/66-race-access.md) — [Follow the new routes](docs/formula-racing/access-plan.svg) to drive a transporter to the garage apron or walk from the tents to the stands across two footbridges.

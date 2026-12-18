@@ -442,7 +442,11 @@ Open **Activities → Racing & time trials → Formula racing → Garage**, or w
 - **AI race** puts you fourth on an eight-car grid. Race three laps on Rookie, Club or Pro. Go when the five red lights go out. Rivals launch in their lanes on cold tires. Rookie gives you the most time to react, Club picks up the pace and Pro brakes later into corners.
 - **LAN race** requires a shared town. Each player joins through the garage. With 2–12 people ready, the organizer presses **E** or **Use** to start. Leave **Fill grid with AI** checked for Club rivals up to eight cars. A duplicate paint choice gets a different number.
 
-Cold slicks give less grip. Braking, accelerating and cornering warm them up. More speed adds downforce. In AI and LAN races, cars can bump each other. Leave space alongside and brake early in a crowd. A recovering car fades until it has room to rejoin safely. If you miss a gate, look for the orange circle on the course map. **Delete** recovers you at the last valid gate and invalidates the lap for best time. **X** twice retires you.
+Cold slicks give less grip. Braking, accelerating and cornering warm them up. More speed adds downforce. In AI and LAN races, cars can bump each other. Leave space alongside and brake early in a crowd. A recovering car fades until it has room to rejoin safely. In chase view, watch for sparks beneath the floor during hard braking and over bumps, and a flash from the twin exhausts as the car shifts.
+
+**Run wide in a race?** Keep going. The gates reach across the runoff, so you can steer back onto the circuit without losing a lap. The gravel costs you speed. **No best time this lap** means the lap still counts toward the finish. Practice keeps the tighter limits for timing and your ghost.
+
+If you cut across the infield or bypass the finish behind the pit wall and miss a gate, look for the orange circle on the course map. **Delete** recovers you at the last valid gate and invalidates the lap for best time. **X** twice retires you.
 
 ## Jobs
 

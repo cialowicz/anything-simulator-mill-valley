@@ -3,7 +3,7 @@ import { specs, formulaPaints as paints } from './vehicles';
 import { aeroLoad, tireHeat } from '../physics/car';
 import { contact, passingLane, type Impact, type Traffic } from './formula-contact';
 import type { PracticeGhost } from './formula-ghost';
-import { lineMarks, widthAt, type Profile } from '../world/ridge-profile';
+import { barrier, lineMarks, runoff, widthAt, type Profile } from '../world/ridge-profile';
 
 export const formulaSpec = specs.formula;
 export { paints };
@@ -133,7 +133,14 @@ export class FormulaRace {
     this.gates = Array.from({ length: count }, (_, i) => {
       const s = line + (i * lap.length) / count,
         p = lap.at(s);
-      return { ...p, dx: -Math.sin(p.yaw), dz: -Math.cos(p.yaw), width: widthAt(s % lap.length) };
+      const station = s % lap.length;
+      const width = widthAt(station);
+      const clean = width + edgeAllowance;
+      // The two sides can have very different gravel beds. At a pit opening
+      // extend only through the normal runoff, never across the pit lane.
+      const limit = (side: number) => pace === 'Practice' ? clean :
+        Math.max(clean, Math.abs(barrier(station, side) ?? (width + runoff(station, side))));
+      return { ...p, dx: -Math.sin(p.yaw), dz: -Math.cos(p.yaw), clean, left: limit(-1), right: limit(1) };
     });
     // Radius and grade at each survey sample. Shared by all seven drivers.
     this.curve = lap.points.map((p) => {
@@ -219,7 +226,8 @@ export class FormulaRace {
   private reanchor(d: Driver, t: Trace) {
     t.previous = { x: d.x, y: d.y, z: d.z, yaw: d.yaw };
     t.vx = t.vz = 0;
-    d.protected = true;
+    // Only races run the contact step that clears overlap protection.
+    if (this.state.pace !== 'Practice') d.protected = true;
     delete d.impacts;
   }
 
@@ -249,14 +257,10 @@ export class FormulaRace {
       const along = dx * g.dx + dz * g.dz;
       if (along <= 0) break;
       const f = ((g.x - d.x) * g.dx + (g.z - d.z) * g.dz) / along;
-      if (
-        f < 0 ||
-        f > 1 ||
-        f <= prev ||
-        Math.hypot(d.x + dx * f - g.x, d.z + dz * f - g.z) > g.width + edgeAllowance ||
-        Math.abs(d.y + (p.y - d.y) * f - g.y) > 3
-      )
-        break;
+      if (f < 0 || f > 1 || f <= prev || Math.abs(d.y + (p.y - d.y) * f - g.y) > 3) break;
+      const side = (d.z + dz * f - g.z) * g.dx - (d.x + dx * f - g.x) * g.dz;
+      if (side < -g.left || side > g.right) break;
+      if (d.lap && Math.abs(side) > g.clean) d.clean = false;
       prev = f;
       const crossing = t.at + dt * f;
       d.gate = next;

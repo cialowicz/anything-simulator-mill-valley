@@ -59,6 +59,8 @@ export const formulaMounts = [front, rear].flatMap((z) => [-1, 1].map((s) => ({ 
 
 export const formulaRim = (id: number) => id === 1 ? paints[id].body : id === 5 ? paints[id].trim : carbon;
 
+export const exhaustTip = { x: 0.264, y: 0.367, z: 1.753 };
+
 // Identical on every car, including the suspension and roll hoop.
 export function formulaChassis(seat = false) {
   const m = new MeshData();
@@ -88,7 +90,7 @@ export function formulaChassis(seat = false) {
       if (z > 0) rod([0, 0.33, z], [x(0.837), 0.33, z], 0.035);
     }
     rod([x(0.135), 0.286, 1.22], [x(0.26), 0.363, 1.722], 0.047, alloy);
-    rod([x(0.26), 0.363, 1.722], [x(0.264), 0.367, 1.753], 0.037, black);
+    rod([x(0.26), 0.363, 1.722], [x(exhaustTip.x), exhaustTip.y, exhaustTip.z], 0.037, black);
     m.box(x(0.397), 0.132, 1.39, 0.015, 0.157, 0.826, carbon);
     rod([x(0.265), 0.54, -0.648], [x(0.39), 0.702, -1.112]);
     m.box(x(0.39), 0.708, -1.072, 0.107, 0.053, 0.005, alloy);

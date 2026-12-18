@@ -7,6 +7,7 @@ import { PracticeGhost } from '../gameplay/formula-ghost';
 import type { SettingsStorage } from '../settings';
 import type { LobbyClient } from '../net/client';
 import type { Lagunitas } from '../world/lagunitas';
+import { FormulaEffects } from './formula-effects';
 import { FormulaActor, FormulaMeshes, preview } from './formula-actors';
 
 const key = 'lagunitas-paint';
@@ -40,6 +41,8 @@ export function installFormula(
   const meshes = new FormulaMeshes();
   const actors = new Map<string, FormulaActor>();
   let replay: FormulaActor | undefined;
+  let effects: FormulaEffects | undefined;
+  let compression = -1;
   let lastImpact = 0;
   let local: FormulaRace | undefined,
     online = false,
@@ -67,6 +70,9 @@ export function installFormula(
     actors.clear();
     replay?.destroy();
     replay = undefined;
+    effects?.destroy();
+    effects = undefined;
+    compression = -1;
   };
   function leave() {
     if (online) client()?.townEvent({ k: 'formula', do: 'quit' });
@@ -300,6 +306,10 @@ export function installFormula(
       local.move(d, { x: b.position.x, y: b.position.y, z: b.position.z, yaw: b.yaw }, time, b.velocity);
       local.step(time);
     }
+    // A sharp bump can load and unload a wheel between two rendered frames.
+    for (const w of car.wheels) {
+      if (w.contact && w.surface === 'pavement') compression = Math.max(compression, 0, w.compression / w.travel);
+    }
     if (!d.finish) lastImpact = applyImpacts(car, d.impacts, lastImpact, time);
     if (d.finish && !dialog.open) {
       // Finish the remaining AI laps while the offline game is stopped.
@@ -328,7 +338,7 @@ export function installFormula(
     panel.querySelector('strong')!.textContent = heading + '   ' + clock(d.lap ? t - d.since : 0);
     panel.querySelector('small')!.textContent = 'Last ' + clock(d.last) + '   Best ' + clock(d.best);
     const h = car.heat;
-    panel.querySelector('label')!.textContent = 'Tires · ' + (h < 0.25 ? 'Cold' : h < 1 ? 'Warming' : 'Ready') + (d.clean ? '' : ' · Invalid lap');
+    panel.querySelector('label')!.textContent = 'Tires · ' + (h < 0.25 ? 'Cold' : h < 1 ? 'Warming' : 'Ready') + (d.clean ? '' : practice ? ' · Invalid lap' : ' · No best time this lap');
     panel.querySelector('progress')!.value = h;
     const until = (g.start ?? t) - t;
     lights.hidden = g.start !== null && (practice || until <= -1) && !d.missed;
@@ -407,6 +417,7 @@ export function installFormula(
         replay.drawGhost(pose, course.lap, game.car);
       } else if (replay) replay.root.enabled = false;
     }
+    if (active && !game.paused && g.start !== null && now() >= g.start) effects ??= new FormulaEffects(app);
     const seen = new Set<string>(),
       eye = game.active;
     for (const d of g.drivers) {
@@ -421,8 +432,12 @@ export function installFormula(
         actors.set(actorKey, a);
       }
       const fade = !own && active && !!(d.protected || player?.protected) && dist < 6;
-      a.draw(d, course.lap, dt, own ? (game.car ?? null) : null, fade, !local);
+      const car = own ? (game.car ?? null) : null;
+      a.draw(d, course.lap, dt, car, fade, !local);
+      if (!game.paused) a.effects(own || dist <= 120 ? effects : undefined, d, dt, car, compression);
     }
+    if (!game.paused) effects?.draw(dt);
+    compression = -1;
     for (const [k, a] of actors)
       if (!seen.has(k)) {
         a.destroy();

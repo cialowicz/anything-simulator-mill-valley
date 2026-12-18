@@ -1,7 +1,9 @@
 import { BLEND_NORMAL, Entity, type AppBase, type Mesh, type StandardMaterial } from 'playcanvas';
 import { formulaModel, formulaChassis, formulaMounts, formulaPanels, formulaRim, formulaWheel } from '../world/models/formula';
 import type { Driver, Location } from '../gameplay/formula';
-import type { Profile } from '../world/ridge-profile';
+import { widthAt, type Profile } from '../world/ridge-profile';
+import { RivalCues } from '../gameplay/formula-effects';
+import type { FormulaEffects } from './formula-effects';
 import type { Car } from '../physics/car';
 import { letGoOfCopy, lowPolyMaterial, meshEntity, toMesh } from './meshes';
 
@@ -84,6 +86,11 @@ export class FormulaActor {
   private faded?: StandardMaterial;
   private spin = 0;
   private ghost = false;
+  private cues?: RivalCues;
+  private reset = -1;
+  private hit = 0;
+  private grade = 0;
+  private paved = false;
   constructor(
     app: AppBase,
     readonly key: string,
@@ -134,6 +141,21 @@ export class FormulaActor {
     this.root.setPosition(p.x, p.y - car.cgHeight, p.z);
     this.root.setEulerAngles(Math.atan(grade) * deg, p.yaw * deg, 0);
   }
+  effects(pool: FormulaEffects | undefined, d: Driver, dt: number, car: Car | null, compression: number) {
+    if (!pool || d.protected || d.out || d.finish) {
+      this.cues?.reset();
+      return;
+    }
+    const cues = this.cues ??= new RivalCues();
+    const hit = d.impacts?.at(-1)?.sequence ?? this.hit;
+    if (this.reset !== d.reset || hit !== this.hit) cues.reset();
+    this.reset = d.reset;
+    this.hit = hit;
+    if (car) cues.update(dt, car.speed, car.controls.brake, car.controls.throttle * car.power, compression);
+    else cues.observe(dt, d.x, d.z, d.speed, this.grade, this.paved);
+    if (cues.sparks || cues.flame > 0) pool.emit(this.root, car?.speed ?? d.speed, cues.sparks, cues.flame);
+  }
+
   draw(d: Driver, lap: Profile, dt: number, car: Car | null, overlap: boolean, networked: boolean) {
     if (overlap !== this.ghost) {
       this.ghost = overlap;
@@ -159,6 +181,8 @@ export class FormulaActor {
       });
     } else {
       const p = lap.project(d.x, d.z);
+      this.grade = p?.grade ?? 0;
+      this.paved = !!p && Math.abs(p.d) <= widthAt(p.s) && Math.abs(p.y - d.y) < 1;
       const x = this.root.getPosition(),
         // A local rival already moves every physics tick. Lagging behind that pose
         // by even 50 ms would put its visible rear wing inside the chasing car.

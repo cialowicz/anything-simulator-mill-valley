@@ -387,12 +387,16 @@ test('Formula racing from Activities, garage preview, grid, recovery and practic
     car.place(world, chase.x, chase.z, chase.yaw);
     game.time += 0.25;
     formula.step();
+    // A rival can brush the car during placement. Only a new impact
+    // from the closing run can satisfy this check.
+    const player = formula.grid().drivers[3];
+    const previous = player.impacts?.at(-1)?.sequence ?? 0;
     b.velocity = b.forward.scale(65);
     for (let i = 0; i < 70; i++) {
       game.time += 1 / 120;
       b.position = b.position.addScaled(b.velocity, 1 / 120);
       formula.step();
-      if (formula.grid().drivers[3].impacts?.length) break;
+      if ((player.impacts?.at(-1)?.sequence ?? 0) > previous && b.velocity.length() < 60) break;
     }
     return { speed: b.velocity.length(), lead: lead.speed };
   });
@@ -400,14 +404,14 @@ test('Formula racing from Activities, garage preview, grid, recovery and practic
   expect(impact.lead).toBeGreaterThan(35);
   await page.keyboard.press('Delete');
   await advanceTime(page, 220);
-  await expect(panel).toContainText('Invalid lap');
-  // Replay measured points on the centerline from the recovered grid slot.
+  await expect(panel).toContainText('No best time this lap');
+  // Take the gravel at gate 7 and cross the final line on the left shoulder.
   // Keep the gate checks, AI and finish UI live for the entire sprint.
   await page.evaluate(() => {
     const { game, world, formula } = (window as unknown as { simulator: Sim & { formula: { step(): void } } }).simulator;
     const track = world.lagunitas!.lap;
     for (let s = 610; s < 654 + 3 * track.length; s += 10) {
-      const p = track.at(s);
+      const p = track.at(s, s > 600 + 3 * track.length ? -12 : s > 1180 && s < 1250 ? -18 : 0);
       Object.assign(game.car!.body.position, { x: p.x, y: p.y + 0.32, z: p.z });
       game.time += 0.25;
       formula.step();
@@ -460,6 +464,23 @@ test('Formula racing from Activities, garage preview, grid, recovery and practic
   await advanceTime(page, 170);
   await drawNow(page);
   await page.screenshot({ path: test.info().outputPath('practice-ghost.png') });
+  // A quicker Practice lap that went wide between gates must not replace the replay.
+  const wide = await page.evaluate(() => {
+    const { game, world, formula } = (window as unknown as { simulator: Sim & {
+      formula: { grid(): import('../../src/gameplay/formula').Grid; step(): void };
+    } }).simulator;
+    const lap = world.lagunitas!.lap, d = formula.grid().drivers[0];
+    for (let s = 25; s < lap.length + 6; s += 5) {
+      const p = lap.at(643 + s, s === 125 ? -11 : 0);
+      game.car!.place(world, p.x, p.z, p.yaw, p.y + 1.5);
+      game.time = d.since + s / lap.length * 100;
+      formula.step();
+      if (d.lap === 3) break;
+    }
+    return [d.last, d.best];
+  });
+  expect(wide[0]).toBeCloseTo(100);
+  expect(wide[1]).toBeCloseTo(105);
   await page.keyboard.press('e');
   await expect(dialog).toBeVisible();
   await dialog.getByRole('button', { name: /Golden yellow/ }).click();
