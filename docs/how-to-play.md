@@ -16,6 +16,7 @@ A player's guide to the game: getting around, the missions, the jobs, the monste
 - [Weapons](#weapons)
 - [Play as a dinosaur](#play-as-a-dinosaur)
 - [Superheroes](#superheroes)
+- [Fire Season](#fire-season)
 - [Monsters](#monsters)
 - [The story: The Night Things](#the-story-the-night-things)
 - [Garages](#garages)
@@ -34,6 +35,8 @@ A player's guide to the game: getting around, the missions, the jobs, the monste
 - [All the keys](#all-the-keys)
 
 ## Getting started
+
+On your first visit, pick a **Graphics** level beside **Play**. Try High on a computer or Medium on an iPad. You can change it later.
 
 The menu has four tabs: **Stories**, [**Activities**](#activities), **Locations** and **You**. **Settings**, at the end of their line, opens the settings, your save and the **Controls**. The first time you play, the menu opens on **Stories**.
 
@@ -167,6 +170,7 @@ The **AC-130 Spooky**, a dark gray gunship version of the C-130, is parked on th
 - **F-16 afterburner.** Hold **W** to 100%, release it, then press **W** again. Watch **AB** light up as the exhaust flares. Tap **S** to return to dry power in flight or hold it to throttle back. On the runway **S** still brakes. On touch tap **AB** at full power.
 - **Heat shimmer.** On Medium, High or Ultra, look across a running engine toward a hangar or a tree line. The view ripples behind the F-16 and Iskra, both Apache side vents, the MD500 tailpipe and each C-130 engine. Try lighting the F-16’s afterburner to see the ripple reach farther.
 - **G-meter.** Level flight reads about 1 g. In Arcade or Pro, start level and pull fully back. Try 420 kt indicated in the F-16 for 9 g or 280 kt in the Iskra for 6.5 g. As you slow, the wing can pull less. Pull past 4 g and the edges of your view darken. Even at 9 g you can still see ahead and use your instruments. Ease off to clear the view.
+- **Flying up high.** Try the TS-11 Iskra at Richardson Bay Airfield outside winter. Raise the gear with **G**, climb, then hold **S** to bring the throttle to idle and watch the speed fall. Airplanes have less power to climb as the air thins. The gauge shows indicated knots, so at altitude you fly faster through the air than the gauge reads.
 - **Light airplanes.** The 172, Super Cub and Beaver respond more strongly near full pull. Arcade eases the nose down as speed falls in a steep climb.
 - **Buffet.** Try a power-on stall in the 172 in Pro. The elevator starts shaking as the wing approaches the stall. In wet air, look back at the twin trails in a tight turn. In the F-16, pull hard as you slow to see mist spread over the wings and tail.
 - **Ejection.** In a moving F-16 or Iskra, double-tap **E** or **Use**. At high speed, a small drogue slows you and the seat together. The seat falls away as your main parachute opens automatically. Near the ground or at low speed, the main chute opens sooner. Watch your bank and height. You can eject during the takeoff roll too. A stopped jet lets you step out normally.
@@ -219,6 +223,7 @@ An **MD 500** helicopter waits on the apron at Richardson Bay Airfield, and othe
 - On **Mouse aim**, you fly it by looking instead: look down to fly forward and up to slow down, the mouse turns it, and **A/D** slide sideways.
 - On a touch screen, the stick is the cyclic and the lever beside the buttons is the collective; push the lever sideways for the pedals.
 - Hold **Space** to hover: it stops wherever it is and holds its height, and keeps hovering when you let go.
+- Try hovering at altitude and watch the collective gauge. Near 10,000 ft the MD 500 needs about 90% to hover. Around 12,500 ft even full collective runs out of lift in still air. The Apache can hover about 2,300 ft higher. The gyrocopter also climbs more slowly up high, while the hang glider flies and sinks faster at the same indicated speed.
 - Coming down near the ground, it slows itself and settles softly onto its skids, so you can land anywhere. Just don't touch the ground with a rotor blade!
 - Bail out with **E** twice and the empty helicopter sets itself down. You free-fall until **E** (or **Space**) opens your parachute; it never opens by itself.
 
@@ -371,6 +376,22 @@ Pick **You → Play as → Superhero**, then one of six heroes. The game remembe
 ![Mr. Hangreen on a street downtown holding the green Maluch over his head](screenshots/hangreen-lifting-a-car.jpg)
 
 The **Character** button still changes your own look, and you see yourself out of costume while it's open. In multiplayer everyone sees your suit. In a match, heroes are evened out so nobody is unbeatable.
+
+## Fire Season
+
+Open **Stories → Fire Season** and choose **Start** or **Continue**. The story runs in summer and autumn. In winter, choose **Start in Summer**. The story sets its own weather, so you can start even if it's raining. The individual jobs from Captain Hollis and Air Boss Vega need fire weather.
+
+1. **First Smoke.** Walk around Gardner Lookout with your binoculars (**B** or **⋯ → Binoculars**). Hold the gray smoke in the middle of the view until you call it in. Follow the road in the wildland engine and use its water cannon.
+2. **Red Flag Day.** Six fires start at different times. Watch which ones are spreading fastest. You can fly a drop from any direction.
+3. **Smokejumpers.** Follow the heading and altitude on the screen. When you're lined up, press **Q** or tap **Go to the back** to hand the plane to Vega. Wait for the green light and follow the crew out the back. Open your parachute with **E** or **Space** and steer toward the orange smoke. Find Teo when you land.
+
+   ![Jo at the open ramp of Tanker 122 as the last smokejumpers head out in pairs](screenshots/open-ramp.jpg)
+
+4. **Danger Close.** Fly through the blue and orange smoke gates in either direction. When the crew is clear, hold the drop button along the line of orange panels.
+5. **Burnover.** Cover the gaps around the crew with retardant. Once you've closed the box, follow the marked path to give them a way out.
+6. **Backburn.** Walk along the road with Hollis and keep the drip torch on the fire side. If Hollis calls out a spot fire for you, stand on it until it's out.
+7. **You Have the Radio.** Aim just ahead of the flames. Throw marker smoke when the ring turns green. Wait for the crew to get clear, then press **Q** or tap **Drop** to give Vega the go-ahead.
+8. **Homecoming.** Walk over to Teo in Lytton Square and hear what the crew has to say.
 
 ## Monsters
 
@@ -699,7 +720,7 @@ Run `npm run lan` on the computer, and the game is served over your home Wi-Fi. 
 
 ![The game on an iPad, with a move stick at the bottom left and Jump, Punch and Use buttons at the bottom right](screenshots/ipad-touch-controls.jpg)
 
-- **Graphics on an iPad** start on **Low**, since High can use more memory than Safari gives one page and closes the game. A newer iPad can pick Medium or High under Graphics, beside Play, and it keeps that pick.
+- **Graphics on an iPad.** Try **Medium** to start. If Safari closes or reloads the game, switch to **Low** under **Graphics** beside **Play**. The game remembers your choice.
 - **Join game** opens the lobby for up to 12 players. Pick a name and a team, chat, and start. Everyone in the lobby sees each other in town, with name tags and dots on the map. **Enter** or **T** chats during the game, and **Go to** in the lobby takes you to a friend. Everyone shares one time of day and weather, and the host picks them in the settings.
 - **Hearing and bumping into each other:** you hear other players' cars, planes and sirens, and riding along you hear the engine as the driver does. Their vehicles are solid: you can bump cars, and a fast one will knock you over on foot.
 - **"The game on the Mac was updated":** the Mac's game changed while your page was open. Tap **Reload** to play together again. Each LAN session keeps the build it started with. To update the game, stop the host with Ctrl+C and run `npm run lan` again.

@@ -83,6 +83,16 @@ The town is real. Streets, trails, buildings, parks and traffic signals come fro
 
 `scripts/screenshots.mjs` builds the game, serves it, and stages each scene in a headed Chromium through the page's `window.simulator` debug hook. It moves the player, sets the time, weather and season, boards vehicles, starts jobs, and for some shots holds the camera still or flies a chase camera alongside (`orbitCam`: above, beside or in front of a vehicle, the walker or a dinosaur) with the HUD hidden. The multiplayer shots start the real LAN server and join from separate pages, the way separate iPads would. Every shot uses Ultra graphics (the iPad shot too, since the URL asks for it) and is saved as a 1280-wide JPEG. To retake a shot again and again without rebuilding, serve a build yourself (`vite preview`) and point the script at it: `SHOTS_URL=http://127.0.0.1:4173/ npm run screenshots -- skiing`. The multiplayer shots also need `SHOTS_DIST=<the build's folder>` then. `SHOTS_HEADLESS=1` keeps windows from popping up. A hand-composed shot starts with `stage`, which adds `window.stage` to the page: a camera to `hold` still or `orbit` something, `along` to drive a road, and `pose` to hold an aircraft in the air.
 
+To retake the new README scenes, run the following command. You can also pick just the names you need.
+
+```sh
+npm run screenshots -- firstcar hangreen roar grid ghost streetformula jumpers radio sugar tower chase
+```
+
+`roar` and `grid` leave the game controls and objectives on screen. For `ghost`, the script feeds a clean lap to the game's practice recorder, then positions the car alongside the replay. `jumpers` saves two views of the same jump, one from inside the plane for the [player's guide](how-to-play.md#fire-season) and one from behind the parachutes for the README.
+
+For the two fog shots, `tower` follows Steelsuit past Vindicators Viewtower and `radio` stages Tanker 122's drop over Mill Valley at sunset. The script uses the game's tanker and retardant effects in free roam because the Fire Season mission clears the fog.
+
 ## Credits
 
 The project's own work is under the [MIT License](../LICENSE). Map data is © OpenStreetMap contributors and © Microsoft (ODbL). Sounds and motion clips are CC0 or public domain, except one sound under the Pixabay Content License; see the [credits](../public/ASSET_CREDITS.md).

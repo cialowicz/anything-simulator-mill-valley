@@ -1,135 +1,120 @@
 # Anything Simulator
 
-![The white Cal Fire C-130 with its red tail banking toward Mt. Tamalpais, lined up on a wildfire burning under a tall column of smoke](docs/screenshots/air-attack.jpg)
+### [▶ Play free in your browser](https://cialowicz.github.io/anything-simulator-mill-valley/)
 
-**The real Mill Valley, California, in your browser, and you can do anything in it.** Bomb a wildfire from a C-130. Climb a 1,750-foot hero tower and fly off the top. Outrun a T. rex in a thunderstorm. Or just take somebody's car and go for a drive.
+I built this with my 10-year-old son. He comes up with ideas, I help him refine them, and LLMs do the building. We've been tinkering with it together ever since. We hope you enjoy it!
 
-### [▶ Play it now](https://cialowicz.github.io/anything-simulator-mill-valley/)
+We made a copy of Mill Valley, California, right down to the traffic lights. If you live here, see if you can find your house.
 
-It's free, with nothing to install. Play on a computer with a keyboard and mouse, or on an iPad. The first visit downloads about 25 MB.
-
-"Anything Simulator" is a computer/video game that I am building together with my 10-year-old son. He's just getting started coding and using AI. Most of the interactions and prompts here are written by him.
-
-**[Player's guide →](docs/how-to-play.md)** · [Quick start](#quick-start) · [Developing](docs/development.md) · [Roadmap](ROADMAP.md) · [Specs](specs/)
-
-### Six things to try first
-
-| Do this | How to get there |
+| ![A little green Fiat 126p parked in downtown Mill Valley](docs/screenshots/first-car.jpg) | ![Mr. Hangreen holding the same Fiat over his head](docs/screenshots/hangreen-lifting-a-car.jpg) |
 | --- | --- |
-| **Steal a car.** Any car. | Walk up to it and press **E**. |
-| **Be a superhero.** | Menu → **You** → **Play as** Superhero, then pick one of six. |
-| **[Be a dinosaur.](docs/how-to-play.md#play-as-a-dinosaur)** | Menu → **You → Play as → Dinosaur**. Pick one of seven and roar with **R**. |
-| **Meet a T. rex.** | Menu → **Locations** → **Mesozoic Mountain Landing**, and take a tour car through the gate. |
-| **Bomb a wildfire.** | Menu → **Activities** → **Air attack**, on a clear, dry day. |
-| **Ski down Mt. Tam.** | Set the **Season** beside **Play** to ❄ Winter, then menu → **Activities**. |
+| We left you a car downtown. | Mr. Hangreen can pick it up for you. |
 
----
+![A T. rex roaring beside the green car in Lytton Square. A sandwich lies on the sidewalk and the game says “Face a sandwich and chomp.”](docs/screenshots/downtown-roar.jpg)
 
-## Superheroes, together
+You can also be a T. rex. Try roaring in Lytton Square. People drop their sandwiches and run, and the game gives you directions to the nearest sandwich.
 
-![Six heroes side by side on a golden hillside, seen from behind, with Steelsuit in the air above them, facing a charging T. rex](docs/screenshots/heroes-vs-the-t-rex.jpg)
+## A few things to try
 
-Six players, six heroes, one T. rex. This is a real multiplayer game, played over home Wi-Fi. Up to 12 people share one town.
+You can play on a computer with a keyboard and mouse, or on an iPad. There's nothing to install. The first time you open the game, pick a **Graphics** setting.
 
-| | |
+- For the sandwich thing, go to **You → Play as → Dinosaur**, pick **T. rex** and hit **Play**. Press **R** or tap **Roar**. There are [seven dinosaurs](docs/how-to-play.md#play-as-a-dinosaur) to choose from. The raptor can jump right over the car.
+- For a quick race, search **Activities** for **Formula racing** and pick **Garage → AI race**.
+- If you'd like a story, try **Stories → Fire Season → Start**. In winter, the game will offer to switch to summer.
+
+If you're still a dinosaur when you're ready to race or start a mission, go back to **You** and pick **Human** or [**Superhero**](docs/how-to-play.md#superheroes).
+
+## Racing at Lagunitas Ridge
+
+![A red Formula 88 in fourth on the starting grid with all five red lights lit at Lagunitas Ridge](docs/screenshots/lagunitas-grid.jpg)
+
+When the lights go out, you've got three laps to get past the three cars in front of you. Go easy on that first corner while your tires are cold.
+
+| ![The Formula 88 chasing a translucent blue car on the circuit](docs/screenshots/practice-ghost.jpg) | ![A Formula 88 alongside a yellow school bus downtown](docs/screenshots/formula-downtown.jpg) |
 | --- | --- |
-| ![Steelsuit flying toward Vindicators Viewtower, a blue-glass tower on eight spidery legs rising over the hills and lakes](docs/screenshots/viewtower.jpg) | ![An F-16 climbing away from the short runway on the tower's roof](docs/screenshots/viewtower-takeoff.jpg) |
-| **Vindicators Viewtower** is the heroes' headquarters: 1,750 feet tall, with a glass elevator and a mission room. | **There's a runway on the roof,** and F-16s parked beside it. |
-| ![Mr. Hangreen, big and green, hauling a yellow school bus back onto a forest road by its bumper](docs/screenshots/bus-on-the-brink.jpg) | ![Webshot swinging down Miller Avenue past the traffic](docs/screenshots/webshot-swinging.jpg) |
-| **Eighteen rescues,** three for each hero's own powers. Here Mr. Hangreen hauls a school bus back from the edge. | **Webshot** swings through town and wraps cars and monsters in webs. |
-| ![Eyeblast firing a red eye beam from his visor down a street downtown](docs/screenshots/eyeblast-eye-beam.jpg) | ![Brooding Benevolent Billionaire gliding on his cape high over Mill Valley at dusk](docs/screenshots/billionaire-gliding.jpg) |
-| **Eyeblast** burns through whatever he looks at. | **Brooding Benevolent Billionaire** glides on his cape, grapples up walls and calls the Nightcar. |
+| That blue car in [practice](docs/how-to-play.md#formula-racing) is you on your fastest clean lap. See where you can catch up. | Pick **Your car → Performance → Formula 88** and you can drive it around town, too. |
 
-**Steelsuit** flies with blasters and missiles, and **Wolfclaw** slashes with his claws and heals in seconds.
+If you'd like to try parking something a little bigger, the team's [18-wheeler](docs/how-to-play.md#driving-the-18-wheeler) is behind the planes at Richardson Bay Airfield.
 
-## Mesozoic Mountain
+## Fire Season
 
-Angel Island is a dinosaur park. Tour it by day, feed a brachiosaurus over the fence, and photograph every kind for your field guide. Then start **Blackout**. A storm rolls in, the power fails, the fences drop, and everything gets out.
+Captain Hollis wants you to find a wisp of gray smoke on Mt. Tam. Get out your binoculars and have a look around. If you call in the white smoke, you might be reporting somebody's barbecue.
 
-![A tour car racing down a wooded road at night in the rain, headlights on, the T. rex running out of the mist close behind it](docs/screenshots/blackout-chase.jpg)
+A couple of missions later, you're flying a C-130 with eight smokejumpers in the back. You line up over a clearing, hand the plane over to Vega and walk back to the ramp. When the light turns green, the crew jumps out in pairs and you jump after them.
 
-| | |
+![Smokejumpers descending under their parachutes over Marin](docs/screenshots/smokejumpers.jpg)
+
+There are [eight missions](docs/how-to-play.md#fire-season) in all. By the time you're on the ridge calling in drops over the radio, you'll know the crew pretty well.
+
+![Vega’s C-130 dropping red retardant above the fog in Mill Valley, with Mt. Tam behind it at sunset](docs/screenshots/vegas-drop.jpg)
+
+## A drive over Mt. Tam
+
+![A sports car on Ridgecrest Boulevard at sunset, with the Pacific beyond the hills](docs/screenshots/ridge-drive.jpg)
+
+Take Ridgecrest Boulevard around sunset. On a clear evening you can see all the way down to the Pacific.
+
+The streets and trails come from OpenStreetMap. We used elevation data for the hills and a LiDAR scan to figure out where to put 1.4 million trees.
+
+| ![Runners and cheering crowds under the Dipsea start banner on Throckmorton Avenue](docs/screenshots/dipsea-start.jpg) | ![A hiker at the hollow redwood in Muir Woods in the morning mist](docs/screenshots/muir-woods.jpg) |
 | --- | --- |
-| ![The T. rex striding across a golden hillside above the bay, seen from low in front of it](docs/screenshots/t-rex.jpg) | ![Looking up at a brachiosaurus from near its feet in Brachiosaur Valley](docs/screenshots/brachiosaurus.jpg) |
-| **The T. rex** hunts whatever moves. Freeze, or creep, and it may lose you. | **Brachiosaurs** may wander over to the fence to be fed. |
+| The [Dipsea](docs/how-to-play.md#the-dipsea) starts downtown. You and 150 other runners are headed over the mountain to Stinson Beach. | You can walk right inside this redwood in Muir Woods. |
 
-The cartoon blood can be turned off in Settings.
+If you dented the car on the way down, take it through the [car wash](docs/how-to-play.md#car-washes). It takes eight seconds and somehow gets the dents out, too.
 
-## The real Mill Valley
+## Grandma Dot needs powdered sugar
 
-The whole town is real. The streets, trails and buildings come from OpenStreetMap, the hills from elevation data, and the roofs and 1.4 million trees from a LiDAR scan. The traffic lights are where the real ones are. If you live here, go and find your house.
+> I need three sacks of powdered sugar. Two for the cookies and one because I’ve seen you drive.
 
-![A sports car on Ridgecrest Boulevard at sunset, golden hills falling away to the fog and the Pacific](docs/screenshots/ridge-drive.jpg)
+![A red speedboat rounding Belvedere with puffs of powdered sugar spilling into its wake](docs/screenshots/sugar-run.jpg)
 
-| | |
-| --- | --- |
-| ![A hiker dwarfed by the hollow redwood in Muir Woods, giant trunks fading into the morning mist](docs/screenshots/muir-woods.jpg) | ![Riding a zip line between giant redwoods, toward a platform high on the next trunk](docs/screenshots/canopy-line.jpg) |
-| **Muir Woods** in the morning mist. Stand inside the hollow redwood. | **The Canopy Line** zips from giant to giant down to Redwood Creek. |
-| ![Runners coming toward the Dipsea's start arch on Throckmorton Avenue, confetti falling and crowds cheering on both sides](docs/screenshots/dipsea-start.jpg) | ![Mill Valley from above: houses, redwoods and oaks climbing toward Mt. Tamalpais](docs/screenshots/mill-valley-from-above.jpg) |
-| **The Dipsea.** Run Mill Valley's old trail race over the mountain against 150 runners, through cheering crowds. | **Mt. Tam** over the town. From the top you can see the Pacific, and you can ski, hike, bike or glide back down. |
-| ![A concrete viaduct on tall piers curving across a wooded canyon, with Vindicators Viewtower on the horizon](docs/screenshots/phoenix-ridge-viaduct.jpg) | ![Galloping a horse across Horse Hill in the evening light](docs/screenshots/riding-a-horse.jpg) |
-| **The Phoenix Ridge viaduct.** Not everything is real. Some of it is just more fun. | **Horse Hill.** Saddle up at the stables, or tame the wild horses on the hill. |
+Take the turns gently or you'll spill the sugar. Once Dot's baked the cookies, you can go as fast as you like. She's strapped the tin down.
 
-## Three seasons
+When you get to her sister Ruth on Angel Island, turn the lid over. The two of them wrote their speedboat times on it back in 1968. [Beat their record](docs/how-to-play.md#speedboat-challenges) and you get your name on the tin.
 
-Switch the season beside **Play** and the whole map changes at once.
+## Can you ski down Mt. Tam?
 
 | Summer | Autumn | Winter |
 | --- | --- | --- |
-| ![Downtown Mill Valley's redwoods and Mt. Tamalpais, green in summer](docs/screenshots/season-summer.jpg) | ![The same view in autumn, with orange and red trees all over town](docs/screenshots/season-autumn.jpg) | ![The same view in winter, with snow on the roofs and Mt. Tamalpais white](docs/screenshots/season-winter.jpg) |
+| ![Downtown Mill Valley and Mt. Tam in summer](docs/screenshots/season-summer.jpg) | ![The same view with the trees turning orange and red](docs/screenshots/season-autumn.jpg) | ![Snow on the downtown rooftops and the mountain](docs/screenshots/season-winter.jpg) |
 
-| | |
-| --- | --- |
-| ![A mountain biker upside down in the middle of a backflip over Mill Valley's orange and red trees](docs/screenshots/mountain-bike-backflip.jpg) | ![Children in costume walking up to a house with a giant black cat on the lawn and orange lights along its roof](docs/screenshots/trick-or-treat.jpg) |
-| **Autumn:** ride downhill runs on a mountain bike, with backflips. | **Trick-or-treat** on streets closed for Halloween. |
-| ![A dark Victorian inn with a pointed tower at night, its boarded windows glowing orange and green](docs/screenshots/haunted-inn.jpg) | ![Seen from above and to one side, a skier carving down a snowy run on Mt. Tamalpais, throwing snow, with the valley below](docs/screenshots/skiing.jpg) |
-| **The haunted inn.** You could also pick pumpkins in Bolinas, or get lost in the corn maze after dark. | **Winter:** ski down Mt. Tam, or race Birch the ski patroller through the gates. |
-| ![Ice skating across frozen Richardson Bay toward a snow-capped Mt. Tamalpais](docs/screenshots/skating.jpg) | ![Santa's reindeer sleigh flying over the lit-up town at night, presents scattering over the houses below](docs/screenshots/santas-sleigh.jpg) |
-| **Skate** across frozen Richardson Bay. | **Rescue Santa,** then fly his sleigh and throw presents to the whole town. |
-| ![Downtown Mill Valley at dusk in winter: the Depot plaza's fir wound with colored lights, snow on the roofs, and holiday lights along the shops](docs/screenshots/winter-downtown.jpg) | ![The orange snowplow clearing a street at night in a snowstorm, holiday lights glowing downtown](docs/screenshots/snowplow.jpg) |
-| **Downtown at dusk,** when the lights come on and carolers sing. | **Plow the streets** in a snowstorm for Hal. |
+You can in our version. Search **Activities** for **Mt Tam** and pick **Go in Winter**. Birch will race you down through the gates.
 
-## Take anything
+Come back in autumn and try the downhill run on a mountain bike. If you're still around after dark, there's an old inn you might want to check out.
 
-Press **E** and it's yours: more than 30 kinds of car, bike, boat, seaplane, helicopter and jet, all on real physics. Every engine is modeled cylinder by cylinder.
+## Playing together
 
-| | |
-| --- | --- |
-| ![A teal sports car racing along Bolinas Lagoon with Humvees on its bumper and two Apache helicopters firing from above](docs/screenshots/five-star-chase.jpg) | ![Behind an M1 Abrams tank at the air base as its 120 mm shell bursts into a fireball on a Humvee down the row](docs/screenshots/tank-firing.jpg) |
-| **Five stars.** Cause enough trouble and the police call in the military. Hold out for four minutes. | **Bolinas Mesa Air Base** leaves its tanks, Apaches, F-16s and AC-130 gunship unlocked. |
-| ![A Cessna 172 seen off its wingtip, flying over Richardson Bay toward Mt. Tamalpais](docs/screenshots/cessna-over-the-bay.jpg) | ![A hang glider flying toward a gold challenge ring high over the wooded hills of Mill Valley](docs/screenshots/hang-glider.jpg) |
-| **Fly the Cessna** over Richardson Bay. | **Run off a mountain** under a hang glider, or strap on a jet pack. |
-| ![A speedboat up on the plane across Richardson Bay, throwing a white wake](docs/screenshots/speedboat.jpg) | ![The C-130 Hercules in flight over Mill Valley with its rear ramp open](docs/screenshots/c-130-ramp-open.jpg) |
-| **A 100 mph speedboat,** and Grandma Dot in Tiburon urgently needs powdered sugar. | **The C-130 Hercules.** Lower the ramp, drive a car inside, fly it anywhere, and jump out the back. |
+![Five superheroes on foot and Steelsuit in the air facing a charging T. rex on Angel Island](docs/screenshots/heroes-vs-the-t-rex.jpg)
 
-**Try the TS-11 Iskra** at Richardson Bay Airfield outside winter. Raise the gear with **G**, climb, then hold **S** to bring the throttle to idle and watch the speed fall. Airplanes have less power to climb as the air thins. The HUD shows indicated knots, so at altitude you fly faster through the air than the gauge reads.
+That's a six-player game. Everybody picked a different superhero. The T. rex lives on the island.
 
-**Try hovering up high.** Hold **Space** in the MD 500 and watch the collective gauge. Near 10,000 ft it takes about 90% to hover. Around 12,500 ft even full collective runs out of lift in still air. The Apache can hover about 2,300 ft higher. The gyrocopter also climbs more slowly up high, while the hang glider flies and sinks faster at the same indicated speed.
+Up to 12 of you can play in the same town over home Wi-Fi. One computer [hosts the game](docs/development.md#play-on-ipads-and-with-friends). Everyone else can join from a computer or iPad.
 
-## Save the town
+You can race each other at Lagunitas Ridge, too. If there are only two of you, let the computer fill the rest of the grid.
 
-Something is coming out of the hills. **The Night Things** is nine missions, from Mayor Rosa's first strange sighting to the nest at the top of the Old Railroad Grade. Then it gets into the water: **The Tide Things** is eight more, and it ends with her.
+![Steelsuit flying past Vindicators Viewtower with Mt. Tam rising above the fog behind him](docs/screenshots/viewtower.jpg)
 
-![A small boat facing the Tide Mother at night: a huge hill of green goo rising from the bay, with one giant glowing eye](docs/screenshots/the-tide-mother.jpg)
+That's **Vindicators Viewtower**. Nova has 18 rescues for you in the Mission Room, three for each superhero. You can take the elevator up, but if you're playing as [Steelsuit](docs/how-to-play.md#superheroes), where's the fun in that?
 
-| | |
-| --- | --- |
-| ![Zombies, a slime and runners coming out of the redwoods at dusk on the Old Railroad Grade](docs/screenshots/zombies-at-dusk.jpg) | ![Shotgun raised at the huge glowing nest at the top of the grade at dusk](docs/screenshots/the-nest.jpg) |
-| **Out past town, it isn't safe.** There are more of them at night. | **The nest** fights back in three stages. |
+## Back on Angel Island
 
-## Play with friends
+Take a tour car through the dinosaur park and feed a brachiosaurus over the fence. When you've had a good look around, start [Blackout](docs/how-to-play.md#blackout-the-island-story) at the ranger post. A storm knocks out the power and the fences come down.
 
-Run `npm run lan` and everyone on your home Wi-Fi can join, from computers and iPads. Play the stories together, go hunting dinosaurs, rescue Santa as a party, race the Dipsea, or fight it out in deathmatch and capture the flag. The [player's guide](docs/how-to-play.md#playing-on-an-ipad-and-with-friends) shows how.
+Remember how fast everybody ran when you were the T. rex?
 
-![The game on an iPad, with a move stick at the bottom left and Jump, Punch and Use buttons at the bottom right](docs/screenshots/ipad-touch-controls.jpg)
+![A T. rex chasing a tour car down a wooded road in the rain](docs/screenshots/blackout-chase.jpg)
 
-**And there's more:** jobs as a firefighter, taxi or ambulance driver, pizza deliverer and police chaser, time trials, car upgrades with rocket pods and ram plates, diving to a sunken sailboat, 20 golden acorns, Maya's lost dog, and a police car to borrow. The menu's **Activities** tab lists it all and takes you straight there.
+If you make it back to town, Mayor Rosa wants to talk to you about something she saw up in the hills. That's where **The Night Things** starts. **The Tide Things** picks up out on the bay.
+
+You can turn off cartoon blood in **Settings**.
+
+**[▶ Play Anything Simulator](https://cialowicz.github.io/anything-simulator-mill-valley/)** · [Player's guide](docs/how-to-play.md) · [Play with friends](docs/how-to-play.md#playing-on-an-ipad-and-with-friends)
 
 ---
 
 ## Quick start
 
-To run it yourself, install [Node.js 24](https://nodejs.org/), then:
+To run it yourself, install [Node.js 24](https://nodejs.org/) and run these commands.
 
 ```sh
 npm ci
@@ -138,7 +123,7 @@ npm run dev
 
 Open the URL Vite prints and click **Play**. The game runs in a desktop browser with WebGL 2, a keyboard and a mouse, or on an iPad with touch. **WASD** walks, the mouse looks, **E** gets in, and **Esc** pauses. **Settings** in the menu lists every key, and the [player's guide](docs/how-to-play.md) has the details.
 
-To build, test, retake the screenshots or rebuild the map, see [Developing Anything Simulator](docs/development.md).
+To build, test, retake the screenshots or rebuild the map, see [Developing Anything Simulator](docs/development.md). You can also browse the [roadmap](ROADMAP.md) and [specs](specs/).
 
 ## License and credits
 
