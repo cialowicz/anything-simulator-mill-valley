@@ -114,6 +114,8 @@ In any aircraft a strip under the directions' sign shows your heading: the way t
 - **Green brackets** are headings you've been asked to fly, as by Danger Close's crew (specs/63-fire-season.md#danger-close): turn until one's in the middle, and roll out. Within 3° the heading's box turns green.
 - Anything out of view is an arrow at the edge on the shorter way round.
 
+On an iPad held upright, the directions and compass sit below the mission panel, even when the objective wraps to three lines. With no directions, the compass sits directly below the panel.
+
 A job with a line to fly along also draws it on both maps in green, dashed on for 2 km past each end. The minimap turns with your nose, so you're lined up when the dashes run straight up through your arrow.
 
 ## Retractable gear

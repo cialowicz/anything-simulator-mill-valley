@@ -1777,18 +1777,38 @@ body.touch-play #compass,
 body.touch-play #direction[hidden] ~ #compass {
   top: 6.7rem;
 }
-/* What to do now keeps to its side of it, on two lines if it must; */
+/* Keep the mission to the right of the compass on wide screens. */
 @media (min-width: 1000px) and (min-height: 500px) {
   #hud:has(#compass:not([hidden])) .mission {
     box-sizing: border-box;
     max-width: calc(50vw - 12rem);
   }
 }
-/* and held upright there's no room beside it, so it goes under. */
+/* On an upright tablet the compass goes below the mission. */
 @media (min-width: 600px) and (max-width: 999px) and (min-height: 700px) {
-  #hud #compass,
-  body.touch-play #hud #compass {
+  #hud #compass {
     top: 11.5rem;
+  }
+  /* The mission starts below the touch buttons and can wrap to several lines.
+     Let its height place the sign and compass, even when the sign is hidden. */
+  body.touch-play #hud:has(#compass:not([hidden])) {
+    .mission, #direction, #compass {
+      position: relative;
+      top: auto;
+    }
+    .mission {
+      width: fit-content;
+      margin: 3.6rem 0 0 auto;
+    }
+    /* Below the map, shrink the health bars to leave the same center space. */
+    .mode { width: 26vw; }
+    .meters { grid-template-columns: auto minmax(0, 1fr) auto; }
+    #direction, #compass {
+      margin-top: 0.4rem;
+      max-width: 38vw; /* Clear the minimap on narrower tablets. */
+    }
+    #direction { width: fit-content; }
+    #compass { display: block; }
   }
 }
 #threat {

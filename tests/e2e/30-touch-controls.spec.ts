@@ -778,17 +778,34 @@ for (const [name, width, height] of [
       await expect(page.locator('#compass')).toBeVisible();
       await expect(page.locator('#compass')).toHaveAttribute('aria-label', /^Heading \d{3}/);
       const hit = await page.evaluate(() => {
-        document.querySelector<HTMLElement>('#direction')!.hidden = false;
+        const sign = document.querySelector<HTMLElement>('#direction')!;
+        sign.hidden = false;
         document.querySelector('#direction .text')!.textContent = 'Fly to Orange smoke · NE';
         document.querySelector('#direction .distance')!.textContent = '0.3 mi';
         // The longest there is, Red Flag Day's.
-        document.querySelector('#objective')!.textContent = 'Red Flag Day 2 / 6 out · Middle Green Gulch Trail · 4:49 left · homes near';
-        const c = document.querySelector('#compass')!.getBoundingClientRect();
-        if (c.left < 0 || c.top < 0 || c.right > innerWidth || c.bottom > innerHeight) return ['off the screen'];
-        return [...document.querySelectorAll<HTMLElement>('#pause, #full-screen-corner, #touch .touch-menu, #touch .stick, #touch .tb, #touch .lever, .instrument, #direction, #prompt')]
-          .map((e) => ({ name: e.id || e.className || e.textContent!, b: e.getBoundingClientRect() }))
-          .filter(({ b }) => b.width > 0 && b.left < c.right && c.left < b.right && b.top < c.bottom && c.top < b.bottom)
-          .map((e) => e.name);
+        const objective = document.querySelector<HTMLElement>('#objective')!;
+        objective.textContent = 'Red Flag Day 2 / 6 out · Middle Green Gulch Trail · 4:49 left · homes near';
+        const compass = document.querySelector('#compass')!;
+        const panels = document.querySelectorAll<HTMLElement>('#pause, #full-screen-corner, #touch .touch-menu, #touch .stick, #touch .tb, #touch .lever, .instrument, #direction, #prompt');
+        const overlaps = () => {
+          const c = compass.getBoundingClientRect();
+          if (c.left < 0 || c.top < 0 || c.right > innerWidth || c.bottom > innerHeight) return ['off the screen'];
+          return [...panels]
+            .map((e) => ({ name: e.id || e.className || e.textContent!, b: e.getBoundingClientRect() }))
+            .filter(({ b }) => b.width > 0 && b.left < c.right && c.left < b.right && b.top < c.bottom && c.top < b.bottom)
+            .map((e) => e.name);
+        };
+        const hits = overlaps();
+        if (innerWidth >= 600 && innerHeight > innerWidth) {
+          // Force the extra line even on systems where the objective fits in two.
+          objective.style.maxWidth = '16rem';
+          const mission = document.querySelector('.mission')!.getBoundingClientRect();
+          if (sign.getBoundingClientRect().top < mission.bottom) hits.push('directions / mission');
+          hits.push(...overlaps());
+          sign.hidden = true;
+          hits.push(...overlaps());
+        }
+        return hits;
       });
       expect(hit).toEqual([]);
     });
