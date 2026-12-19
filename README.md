@@ -6,7 +6,7 @@ I built this with my 10-year-old son. He comes up with ideas, I help him refine 
 
 We made a copy of Mill Valley, California, right down to the traffic lights. If you live here, see if you can find your house.
 
-| ![A little green Fiat 126p parked in downtown Mill Valley](docs/screenshots/first-car.jpg) | ![Mr. Hangreen holding the same Fiat over his head](docs/screenshots/hangreen-lifting-a-car.jpg) |
+| ![A green Fiat 126p (Maluch) with its headlights on by the redwoods and glowing shop windows of Lytton Square at dusk](docs/screenshots/first-car.jpg) | ![Mr. Hangreen holding the same Fiat over his head](docs/screenshots/hangreen-lifting-a-car.jpg) |
 | --- | --- |
 | We left you a car downtown. | Mr. Hangreen can pick it up for you. |
 

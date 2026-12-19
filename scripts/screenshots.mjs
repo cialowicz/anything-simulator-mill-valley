@@ -435,15 +435,23 @@ const shots = {
   },
   async firstcar(page) {
     await play(page);
-    await setSky(page, 16);
+    await setSky(page, 20.05);
     await stage(page);
     await sim(page, () => {
-      const { game } = window.simulator;
-      const b = game.entry('mine').physics.body;
-      const { x, y, z } = b.position;
-      const { x: fx, z: fz } = b.forward;
-      window.stage.hold([x + fx * 5 + fz * 5.6, y + 1.15, z + fz * 5 - fx * 5.6],
-        [x + fz, y + 1.05, z - fx], 36);
+      const { game, world } = window.simulator;
+      // Use the pickup's headlights just behind the camera to light the green paint at dusk.
+      const pickup = { id: 'pickup-fill', model: 'pickup', x: 20.43, z: 1.05, yaw: 1.74 };
+      game.parkExtra(pickup);
+      if (!game.startDrive(pickup.id, pickup)) throw new Error('Could not switch on the pickup headlights');
+      game.car.place(world, pickup.x, pickup.z, pickup.yaw);
+      const maluch = game.entry('mine').physics;
+      maluch.place(world, 9, 3, 2.29 - Math.PI);
+      maluch.body.wake();
+      // Low across Throckmorton, with the redwoods and the lit shop windows in view.
+      window.stage.view = () => {
+        const { y } = maluch.body.position;
+        return { eye: [14.58, y + 0.68, 2.56], at: [9.03, y + 0.73, 3.41], fov: 39 };
+      };
     });
     await wait(page, 3000);
     await snap(page, 'first-car');

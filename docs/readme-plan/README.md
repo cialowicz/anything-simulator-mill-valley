@@ -123,6 +123,7 @@ These two shots from the local game give an idea of the timing.
 
 ## How it turned out
 
+- [x] Retook [the Maluch](../screenshots/first-car.jpg) at dusk on Throckmorton so you can see the lights around Lytton Square.
 - [x] Retook [the C-130 drop](../screenshots/vegas-drop.jpg) at sunset and added [Steelsuit above the fog](../screenshots/viewtower.jpg), both with Mt. Tam in the background.
 - [x] Added the new scenes to the [screenshot script](../../scripts/screenshots.mjs). The [capture guide](../development.md#screenshots) lists the shot names.
 - [x] Tried all three starts in Chromium with desktop controls and an iPad-sized touch screen in emulation. Checked the winter prompt and the switch back from dinosaur mode.
