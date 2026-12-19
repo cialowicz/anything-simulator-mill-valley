@@ -1274,6 +1274,26 @@ const shots = {
     await wait(page, 2000);
     await snap(page, 'apache-over-the-mesa');
   },
+  async fjord(page) {
+    await play(page);
+    await setSky(page, 19.32);
+    await travel(page, 'Manzanita Seaplane Base');
+    await getIn(page, 'beaver');
+    await stage(page);
+    await sim(page, () => {
+      const { game } = window.simulator;
+      const plane = game.entry('beaver');
+      // Look across the floats and up Lagunitas Fjord from just beyond the old dam site.
+      window.stage.each.push(() => {
+        window.stage.pose(plane, { x: -7310, y: 385, z: -3990, yaw: -1.7, pitch: 0.01, roll: 0.05, speed: 57 });
+        Object.assign(plane.physics, { airborne: true, engine: 0.91 });
+        plane.physics.controls = { ...plane.physics.controls, throttle: 0.91 };
+      });
+      window.stage.hold([-7323.37, 397, -3973.8], [-7310.77, 388.1, -3990.64], 40);
+    });
+    await wait(page, 8200);
+    await snap(page, 'lagunitas-floatplane');
+  },
   async seaplane(page) {
     await play(page);
     await setSky(page, 9.5);

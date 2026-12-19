@@ -1,6 +1,6 @@
 # A new opening for the [Anything Simulator README](../../README.md)
 
-> The [finished README](../../README.md) uses the 17 shots we planned plus [Steelsuit at Vindicators Viewtower](../screenshots/viewtower.jpg). We kept the family introduction in your own words. The draft and the first camera tests are below.
+> The [finished README](../../README.md) uses the 17 shots we planned plus [Steelsuit at Vindicators Viewtower](../screenshots/viewtower.jpg) and [the Beaver over Lagunitas Fjord](../screenshots/lagunitas-floatplane.jpg). We kept the family introduction in your own words. The draft and the first camera tests are below.
 
 I’d start with the little green car. It’s the first thing you see when you play downtown, and it’s still parked there when you come back as a T. rex. That’s a pretty good way to explain the game.
 

@@ -158,14 +158,14 @@ The **AC-130 Spooky**, a dark gray gunship version of the C-130, is parked on th
 
 ![The dark gray AC-130 Spooky gunship in flight high over the Pacific, its howitzer on the left side](screenshots/ac-130-spooky.jpg)
 
-**Taking off**
+### Taking off
 
 1. Get in and push **W** to add throttle.
 2. Steer along the ground with **A/D**.
 3. Taxi onto the runway and line up with it. Give it full throttle.
 4. Pull the mouse back (down) to pull back the yoke. When you're going fast enough, the plane lifts off.
 
-**Flying at the limit**
+### Flying at the limit
 
 - **F-16 afterburner.** Hold **W** to 100%, release it, then press **W** again. Watch **AB** light up as the exhaust flares. Tap **S** to return to dry power in flight or hold it to throttle back. On the runway **S** still brakes. On touch tap **AB** at full power.
 - **Heat shimmer.** On Medium, High or Ultra, look across a running engine toward a hangar or a tree line. The view ripples behind the F-16 and Iskra, both Apache side vents, the MD500 tailpipe and each C-130 engine. Try lighting the F-16’s afterburner to see the ripple reach farther.
@@ -175,7 +175,7 @@ The **AC-130 Spooky**, a dark gray gunship version of the C-130, is parked on th
 - **Buffet.** Try a power-on stall in the 172 in Pro. The elevator starts shaking as the wing approaches the stall. In wet air, look back at the twin trails in a tight turn. In the F-16, pull hard as you slow to see mist spread over the wings and tail.
 - **Ejection.** In a moving F-16 or Iskra, double-tap **E** or **Use**. At high speed, a small drogue slows you and the seat together. The seat falls away as your main parachute opens automatically. Near the ground or at low speed, the main chute opens sooner. Watch your bank and height. You can eject during the takeoff roll too. A stopped jet lets you step out normally.
 
-**In the air**
+### In the air
 
 - The mouse is the yoke. Move it sideways to roll into a bank, then back toward the middle: the bank stays and the plane keeps turning. Roll the other way to level the wings.
 - In a turn, pull back a little, or the nose drops and you lose height. Bank very steeply and the bank keeps getting steeper unless you hold it.
@@ -188,11 +188,11 @@ The **AC-130 Spooky**, a dark gray gunship version of the C-130, is parked on th
 - Listen to the cockpit. In the small planes and the gyrocopter a horn wails when you're too slow and a clacker rattles when you're too fast. The Iskra, the F-16 and the C-130s talk: "stall", "overspeed", "flap overspeed", "gear up" (lower it before you land) and "terrain, pull up" when you're headed into the ground.
 - The HUD always points to the nearest runway.
 
-**Landing**
+### Landing
 
 Line up with a runway, throttle back, and come down gently. Touch down with your wings level and a slow descent, then hold **Space** to brake. Coming in too hard, banked, or nose-first is a crash. After a crash, **E** climbs out and **Delete** resets the plane.
 
-**The C-130 Hercules and the parachute**
+### The C-130 Hercules and the parachute
 
 - Press **B** to lower the rear ramp. On the ground, you can drive a car or bike right up into the hold.
 - Fly it anywhere, land, lower the ramp, and drive out.
@@ -201,9 +201,11 @@ Line up with a runway, throttle back, and come down gently. Touch down with your
 
 ![Floating down under a parachute over the bay and the hills](screenshots/parachute.jpg)
 
-**Seaplanes**
+### Seaplanes
 
 A wooden dock at **Manzanita Seaplane Base** (in the fast-travel list), on the bay's channel near Seaplane Adventures on Redwood Highway, has two floatplanes tied up: a yellow **Piper Super Cub** for two and a **de Havilland Beaver** for six. Walk out along the dock to the door and press **E**.
+
+For a shorter flight to Lagunitas Fjord, start at **Phoenix Landing Seaplane Base**. Take the Beaver west over the hills and look for the long arm of water below the race track.
 
 - They fly like the other airplanes, but take off from and land on the water. Give it full throttle and pull back a little: the floats rise onto the "step" and skim until the wing lifts you off.
 - **A/D** steer with the water rudders while you're slow.
@@ -213,7 +215,7 @@ A wooden dock at **Manzanita Seaplane Base** (in the fast-travel list), on the b
 
 ![The de Havilland Beaver seaplane skimming across the bay on its floats](screenshots/seaplane-taking-off.jpg)
 
-**The helicopter**
+### The helicopter
 
 An **MD 500** helicopter waits on the apron at Richardson Bay Airfield, and others on Tam Valley Elementary's ball field, in Boyle Park, tucked into Old Mill Elementary's schoolyard, on the lawn by the community center and on Fort Baker's parade ground. The last two each have an Apache and a gyrocopter beside them too. Climb in and wait a few seconds while the rotor spools up.
 
@@ -227,11 +229,11 @@ An **MD 500** helicopter waits on the apron at Richardson Bay Airfield, and othe
 - Coming down near the ground, it slows itself and settles softly onto its skids, so you can land anywhere. Just don't touch the ground with a rotor blade!
 - Bail out with **E** twice and the empty helicopter sets itself down. You free-fall until **E** (or **Space**) opens your parachute; it never opens by itself.
 
-**Lights**
+### Lights
 
 Every aircraft has a red light on its left wingtip, green on the right and white on the tail, plus a flashing red beacon whenever someone's aboard. White strobes flash in the air. At night you can spot airplanes from across town by their lights.
 
-**Landing by the lights**
+### Landing by the lights
 
 Beside each end of both airport runways is a row of four lights, a **PAPI**, lit day and night. Each is white from above its angle and red from below it, so the row tells you whether you're coming in right:
 

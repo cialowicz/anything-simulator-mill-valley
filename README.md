@@ -56,6 +56,10 @@ Take Ridgecrest Boulevard around sunset. On a clear evening you can see all the 
 
 The streets and trails come from OpenStreetMap. We used elevation data for the hills and a LiDAR scan to figure out where to put 1.4 million trees.
 
+We did take a few liberties on the other side of Mt. Tam. We let the sea into the reservoirs, so now you can land a [floatplane](docs/how-to-play.md#seaplanes) in Lagunitas Fjord.
+
+![A red and white de Havilland Beaver banking above the wooded coves of Lagunitas Fjord in the evening sun](docs/screenshots/lagunitas-floatplane.jpg)
+
 | ![Runners and cheering crowds under the Dipsea start banner on Throckmorton Avenue](docs/screenshots/dipsea-start.jpg) | ![A hiker at the hollow redwood in Muir Woods in the morning mist](docs/screenshots/muir-woods.jpg) |
 | --- | --- |
 | The [Dipsea](docs/how-to-play.md#the-dipsea) starts downtown. You and 150 other runners are headed over the mountain to Stinson Beach. | You can walk right inside this redwood in Muir Woods. |

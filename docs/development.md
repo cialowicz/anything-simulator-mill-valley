@@ -86,7 +86,7 @@ The town is real. Streets, trails, buildings, parks and traffic signals come fro
 To retake the new README scenes, run the following command. You can also pick just the names you need.
 
 ```sh
-npm run screenshots -- firstcar hangreen roar grid ghost streetformula jumpers radio sugar tower chase
+npm run screenshots -- firstcar hangreen roar grid ghost streetformula jumpers radio fjord sugar tower chase
 ```
 
 `roar` and `grid` leave the game controls and objectives on screen. For `ghost`, the script feeds a clean lap to the game's practice recorder, then positions the car alongside the replay. `jumpers` saves two views of the same jump, one from inside the plane for the [player's guide](how-to-play.md#fire-season) and one from behind the parachutes for the README.
