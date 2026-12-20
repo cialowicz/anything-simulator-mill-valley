@@ -919,6 +919,53 @@ test('the town looks only at the chunks within reach each frame, and the place y
   expect(back.meshes).toBeLessThan(back.all / 4);
 });
 
+test('Miller Avenue streams a dense section over multiple frames and shows its roads together', async ({ page, browserName }) => {
+  test.setTimeout(120_000);
+  await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await skipDrawing(page);
+  type Chunk = {
+    center: { x: number; z: number };
+    edges: { edge: { name: string } }[];
+    detail: import('playcanvas').Entity | null;
+    parked: unknown[];
+    parkedEntity: unknown;
+    furnitureDue: boolean;
+  };
+  type Probe = { chunk: Chunk; partial: number; exposed: boolean };
+  const went = await page.evaluate(() => {
+    type Scenery = { chunks: Chunk[]; buildDetail(c: Chunk, whole: boolean): boolean };
+    const { game, scenery } = (window as unknown as { simulator: Sim & { scenery: Scenery } }).simulator;
+    const [chunk] = scenery.chunks
+      .filter(c => !c.detail && c.parked.length && c.edges.some(e => e.edge.name === 'Miller Avenue'))
+      .sort((a, b) => b.edges.length - a.edges.length);
+    const probe: Probe = { chunk, partial: 0, exposed: false };
+    (window as unknown as { miller: Probe }).miller = probe;
+    const build = scenery.buildDetail.bind(scenery);
+    scenery.buildDetail = (c, whole) => {
+      const done = build(c, whole);
+      if (c === chunk && !done) {
+        probe.partial++;
+        probe.exposed ||= !!c.detail || !!c.parkedEntity;
+      }
+      return done;
+    };
+    return game.travel({ ...chunk.center, yaw: 0 });
+  });
+  expect(went).toBe(true);
+  await until(page, () => {
+    const { chunk } = (window as unknown as { miller: Probe }).miller;
+    return !!chunk.detail && !!chunk.parkedEntity && !chunk.furnitureDue;
+  }, 60);
+  const seen = await page.evaluate(() => {
+    const { partial, exposed, chunk } = (window as unknown as { miller: Probe }).miller;
+    return { partial, exposed, roads: chunk.detail?.render?.meshInstances.length, attached: !!chunk.detail?.parent };
+  });
+  expect(seen.partial).toBeGreaterThan(0);
+  expect(seen.exposed).toBe(false);
+  expect(seen.attached).toBe(true);
+  expect(seen.roads).toBe(1);
+});
+
 // A downtown chunk's detailed houses took 60–100 ms in one frame, a hitch every few blocks driving
 // through town (specs/35-graphics.md#frame-rate): while playing they're built a few at a time,
 // one chunk's after another's, and show only once all of a chunk's are in.

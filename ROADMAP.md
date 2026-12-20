@@ -12,6 +12,8 @@
 
 ## Completed
 
+- [Miller Avenue at speed](specs/35-graphics.md#streaming-on-miller-avenue) — Spread road and building construction over several frames and skip distant panels when fitting wheels to vehicle models. See the [WebKit results and iPad checklist](docs/performance-findings-2026-12-20.md).
+
 - [Handbrake and runoff](specs/68-vehicle-calibration.md#handbrake-and-runoff) — Countersteer as Space engages, recover grip at road edges and slow down in gravel and mud. The [keyboard driving study](docs/dynamics-lab/keyboard.md) covers understeer, slides and the proposed next tuning steps.
 
 - [Pet stores and companions](specs/79-pets.md) — Choose [Adopt a pet](docs/how-to-play.md#pet-stores) in Activities to visit the nearest shop, or pick a storefront in downtown Mill Valley, Tam Valley, Strawberry or Larkspur. Bring a companion along for protection, faster recovery, a burst of speed or light on a night hike.

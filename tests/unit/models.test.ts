@@ -188,6 +188,20 @@ describe('car models', () => {
 });
 
 describe('wheels under the body', () => {
+  it('rules out distant body panels once per wheel, including at full steering lock', () => {
+    const shell = new MeshData().box(4, 1, 4, 1, 0.2, 1, 0x888888);
+    // Count reads of the distant roof instead of timing a particular machine.
+    const vertex = shell.normals.findIndex((n, i) => i % 9 === 1 && n > 0.05) - 1;
+    const x = shell.positions[vertex];
+    let reads = 0;
+    Object.defineProperty(shell.positions, vertex, { get: () => { reads++; return x; } });
+    // A narrow panel outside the straight wheel's width catches the turned tread.
+    shell.box(0.18, 0.9, 0.19, 0.08, 0.2, 0.12, 0x888888);
+    expect(wheelRoom(shell, [0, 0.3, 0], 0.3, 0.2, 0)).toBe(Infinity);
+    expect(wheelRoom(shell, [0, 0.3, 0], 0.3, 0.2, 0.6)).toBeLessThan(0.7);
+    expect(reads).toBeLessThanOrEqual(4);
+  });
+
   it('measures how far a tire can rise before its tread meets the surface above it', () => {
     // A slab whose top is 1.1 m up over a 30 cm tire centered 0.3 m up: the tread's crown
     // (0.6 m) may rise 50 cm, less the 1.5 cm margin.

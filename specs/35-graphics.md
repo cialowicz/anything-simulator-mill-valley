@@ -155,6 +155,14 @@ The iPads and iPhones set the budget. An iPad mini 6 has 4 GB, and Safari closes
 
 ## Frame rate
 
+### Streaming on Miller Avenue
+
+At 100 mph the next few blocks come into view in seconds. While playing, prepare a chunk's roads and simple buildings [in batches](../src/engine/world-render.ts). Check for a break every four road segments, every stream, every 16 buildings and between major stages. Pause after 3 ms or eight batches, whichever comes first. A single batch or the final upload can take longer. Keep at most one unfinished chunk of this kind. Drop it when it leaves the detail radius, when autumn changes the buildings or when graphics reset. Attach the completed roads and simple buildings together. Signs, poles and parked cars follow as before. Loading and fast travel still finish whole chunks.
+
+When building vehicles, exclude body panels outside the wheel's reach before checking individual tread points. Steering, suspension travel, paint and the shape of the car must remain unchanged. See the [Miller Avenue measurements and device check](../docs/performance-findings-2026-12-20.md).
+
+### Measurements
+
 See [the rendering trials](../docs/model-review-2026-12-12/rendering.md) for CPU and GPU timings, the corrected summit view, current benchmark switches and the [cumulative limits](62-models-and-motion.md#performance-limits). Keep WebGL 2 as the game renderer. The experimental backend and single-mesh rex are confined to Vite's `render-lab` mode.
 
 The aim is a steady 60 frames a second on High on an M1 Mac, driving through downtown included, without making anything look worse. On High the M1's graphics card has time to spare: what holds the frame rate back is the main thread (the game's own work each step, and deciding what to draw).
@@ -255,6 +263,7 @@ These are unit tests in `tests/unit/graphics.test.ts`, except where marked.
 | The season's lights (e2e, `35-graphics.spec.ts`) | At Medium in summer the town has no holiday or Halloween lights; switched to winter it has only holiday lights, to autumn only Halloween lights, and back in summer none, each time with the houses that stood still standing. Loaded straight into winter, the holiday lights are there before Play. |
 | Loading in steps (`startup.test.ts`) | A job done in steps runs until a step says there's nothing left, with a breath before each step after the first; one with nothing to do takes no breath. |
 | Chunk levels (`chunk-levels.test.ts`) | A chunk's terrain goes finer as soon as it's inside a line and coarser only 60 m past it; built from two distances 7 m apart across Ultra's 975 m line, it settles at the finer level. Parked cars go full inside the close radius and simple again only 60 m past it. |
+| Miller Avenue (`detail-slice.test.ts`, `models.test.ts`, `35-graphics.spec.ts`) | Respect both batch limits, resume without repeating work and finish at once during loading. A turned tire still finds an overhanging panel. A distant panel is checked only during initial filtering. A dense Miller section takes multiple frames and shows its roads together, followed by street furniture and parked cars. |
 | The latest build (`startup.test.ts`) | A build run in steps says it finished once a step says there's nothing left. A build started while another is still going stops the first at its next step: the first says it didn't finish, and the later one runs to the end. |
 | Scenery copies (`scenery-memory.test.ts`) | A mesh whose copy is let go has no copy in ordinary memory and is no longer on the engine's restore list. It can still be destroyed, and the memory count goes back to where it was. A graphics reset doesn't touch it. A mesh that keeps its copy is restored as before. |
 | Challenge after a reset (`challenge-actors.test.ts`) | A graphics reset during a challenge drops its drawn rings, target and the rest, for the next frame to draw again. |

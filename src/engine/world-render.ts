@@ -57,6 +57,7 @@ import { autumnInstanceFormat, buildingMaterial, bulbGlowMaterial, glowMaterial,
 import { CloseTreeSet } from '../world/close-trees';
 import { wallKind } from '../gameplay/surface-detail';
 import { ChunkOrder } from './chunk-order';
+import { runDetailSlice } from './detail-slice';
 import { SwitchedLights } from './night-lights';
 import { FarView } from './far-view';
 import { LitWindows } from '../world/lit-windows';
@@ -315,6 +316,7 @@ export class WorldRenderer {
     for (const c of this.chunks) this.dropFestive(c);
     setAutumn(this.app.graphicsDevice, nextAutumn);
     if (beforeAutumn !== nextAutumn) {
+      this.detailJob = null;
       const mhi = halloweenRules.mountainHomeInn;
       const size = CHUNK_CELLS * this.world.terrain.cell;
       for (const b of this.blocks) if (b.joined) this.joinBlock(b);
@@ -348,6 +350,7 @@ export class WorldRenderer {
     this.far.drop();
     this.dropCloseTrees();
     this.dropHomesJob();
+    this.detailJob = null;
     for (const b of this.blocks) {
       b.joined?.destroy();
       b.joined = null;
@@ -501,7 +504,7 @@ export class WorldRenderer {
     const job = () => (work < budget ? (work++, true) : (left++, false));
     // Houses part built go on being built first; another chunk's start once they're done.
     const whole = budget > 2;
-    let homesWanted = false;
+    let homesWanted = false, detailWanted = false;
     const shadowReach = this.shadowReach();
     // The far view's ground changed: fit every chunk to it once.
     if (this.far.groundVersion !== this.groundSeen) {
@@ -517,9 +520,16 @@ export class WorldRenderer {
       if (c.lod !== c.wanted && (!c.terrain ? (work++, true) : job())) this.setTerrain(c, c.wanted);
       const furnitureDue = c.furnitureDue;
       if (d < q.detail && !c.detail) {
-        if (job()) this.buildDetail(c, whole);
-        // Its parked cars and buildings come after it.
-        else left += (c.parked.length ? 1 : 0) + (d < q.close && c.buildings.length ? 1 : 0);
+        // Keep at most one unfinished set of road meshes. A turn away
+        // discards it below. Loading can finish a whole chunk immediately.
+        const mine = this.detailJob?.c === c;
+        detailWanted ||= mine;
+        if (!whole && this.detailJob && !mine) left++;
+        else if (job() && !this.buildDetail(c, whole)) {
+          detailWanted = true;
+          left++;
+        }
+        if (!c.detail) left += (c.parked.length ? 1 : 0) + (d < q.close && c.buildings.length ? 1 : 0);
       } else if (d > q.detail + detailMargin && c.detail) {
         c.detail.destroy();
         c.detail = null;
@@ -573,6 +583,7 @@ export class WorldRenderer {
     }
     // The chunk whose houses were being built doesn't want them any more (you went the other way).
     if (this.homesJob && !homesWanted) this.dropHomesJob();
+    if (this.detailJob && !detailWanted) this.detailJob = null;
     this.left = left;
     return work;
   }
@@ -754,17 +765,37 @@ export class WorldRenderer {
     c.lod = lod;
   }
 
-  private buildDetail(c: Chunk, furnitureNow = true) {
+  private detailJob: { c: Chunk; steps: Generator<void> } | null = null;
+
+  private buildDetail(c: Chunk, whole: boolean) {
+    if (this.detailJob?.c !== c) this.detailJob = { c, steps: this.detailSteps(c) };
+    if (!runDetailSlice(this.detailJob.steps, whole)) return false;
+    this.detailJob = null;
+    if (whole) this.buildFurniture(c);
+    else c.furnitureDue = true;
+    return true;
+  }
+
+  /** Yield only while working in ordinary arrays. Upload and attach the
+   * finished chunk together so cancelled work needs no GPU cleanup. */
+  private *detailSteps(c: Chunk): Generator<void> {
     const w = this.world;
     const roads = new MeshData();
     // The Dipsea's stairs are drawn as stairs, with the props.
-    for (const { edge, range } of c.edges) if (!isStairs(edge)) addRoad(roads, w, edge, range);
+    let pieces = 0;
+    for (const { edge, range } of c.edges) {
+      if (!isStairs(edge)) addRoad(roads, w, edge, range);
+      if (++pieces % 4 === 0) yield;
+    }
     for (const n of c.nodes) {
       const edges = (this.junctions.get(n) ?? []).filter((e) => e.kind <= Kind.Service || e.kind === Kind.Link);
       if (edges.length >= 2) addJunction(roads, w, w.nodes[n], edges);
     }
     const creeks = new MeshData();
-    for (const s of c.streams) addStream(creeks, w, w.streams[s]);
+    for (const s of c.streams) {
+      addStream(creeks, w, w.streams[s]);
+      yield;
+    }
     for (const i of c.pools) {
       const ring = w.pools[i];
       const y = w.poolLevels[i];
@@ -774,6 +805,7 @@ export class WorldRenderer {
         roads.polygon(up > 0 ? pts : pts.reverse(), [0x4fb7c9, 0x6cc9d8, 0x4fb7c9]);
       }
     }
+    if (roads.vertexCount) yield;
     // Simple buildings for the distance, in their own entity so detailed ones can replace them.
     const simple = new MeshData();
     const lit = new LitWindows(),
@@ -782,6 +814,7 @@ export class WorldRenderer {
       const b = w.buildings[i];
       if (this.season === 'autumn' && isMountainHomeInn(b)) continue;
       addBuilding(simple, b, i, lit, spill);
+      if (++pieces % 16 === 0) yield;
     }
     // Reefs, kelp and the wreck on the bay floor, under the winter ice; then the parks' equipment,
     // benches and tables (packed straight into arrays: specs/35-graphics.md#frame-rate).
@@ -793,6 +826,7 @@ export class WorldRenderer {
     const size = CHUNK_CELLS * w.terrain.cell;
     const inChunk = (p: Point) => Math.abs(p.x - c.center.x) <= size / 2 && Math.abs(p.z - c.center.z) <= size / 2;
     roads.append(parkGround(w, this.parks, inChunk));
+    if (roads.vertexCount || solid.vertexCount || simple.vertexCount) yield;
     const entity = new Entity(`Detail ${c.ci},${c.cj}`);
     if (roads.vertexCount) {
       const mesh = toMesh(this.app.graphicsDevice, roads);
@@ -823,8 +857,6 @@ export class WorldRenderer {
     this.root.addChild(entity);
     c.detail = entity;
     c.cast = null;
-    if (furnitureNow) this.buildFurniture(c);
-    else c.furnitureDue = true;
   }
 
   /** The chunk's standing streetlights and signs, with the lamps' glow for night. */

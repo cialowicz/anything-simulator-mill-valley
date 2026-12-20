@@ -212,14 +212,17 @@ export function wheelMesh(radius: number, width: number, rim: Color, tire: Color
 
 /**
  * The highest up-facing surface of `shell` straight above (x, z), or null when nothing of
- * it covers that spot.
+ * it covers that spot. For repeated queries, `faces` can restrict the search to
+ * preselected upward-facing triangles, given as offsets into the position array.
  */
-export function ceilingAbove(shell: MeshData, x: number, z: number): number | null {
+export function ceilingAbove(shell: MeshData, x: number, z: number, faces?: readonly number[]): number | null {
   const p = shell.positions,
     n = shell.normals;
   let top: number | null = null;
-  for (let i = 0; i < p.length; i += 9) {
-    if (n[i + 1] <= 0.05) continue;
+  const count = faces ? faces.length : p.length / 9;
+  for (let j = 0; j < count; j++) {
+    const i = faces ? faces[j] : j * 9;
+    if (!faces && n[i + 1] <= 0.05) continue;
     const ax = p[i],
       az = p[i + 2],
       bx = p[i + 3],
@@ -246,6 +249,18 @@ export function ceilingAbove(shell: MeshData, x: number, z: number): number | nu
  */
 export function wheelRoom(shell: MeshData, center: Vec3, radius: number, width: number, steer: number, margin = 0.015) {
   const w = width / 2;
+  // All 500 tread samples of a steered tire stay inside this circle at any yaw.
+  // Cull the rest of the body once, keeping the original triangle order and
+  // a little extra for ceilingAbove's tolerance at edges.
+  const reach = Math.hypot(w, radius) + 1e-6;
+  const p = shell.positions;
+  const faces: number[] = [];
+  for (let i = 0; i < p.length; i += 9) {
+    if (shell.normals[i + 1] <= 0.05) continue;
+    if (Math.max(p[i], p[i + 3], p[i + 6]) < center[0] - reach || Math.min(p[i], p[i + 3], p[i + 6]) > center[0] + reach) continue;
+    if (Math.max(p[i + 2], p[i + 5], p[i + 8]) < center[2] - reach || Math.min(p[i + 2], p[i + 5], p[i + 8]) > center[2] + reach) continue;
+    faces.push(i);
+  }
   // The tread's cross-section, as `wheelMesh` builds it.
   const profile: [number, number][] = [
     [-w, radius * 0.84],
@@ -263,7 +278,7 @@ export function wheelRoom(shell: MeshData, center: Vec3, radius: number, width: 
           y = center[1] + Math.cos(a) * r;
         const x = center[0] + dx * Math.cos(yaw) + dz * Math.sin(yaw),
           z = center[2] - dx * Math.sin(yaw) + dz * Math.cos(yaw);
-        const top = ceilingAbove(shell, x, z);
+        const top = ceilingAbove(shell, x, z, faces);
         if (top !== null) room = Math.min(room, top - margin - y);
       }
   return Math.max(0, room);
