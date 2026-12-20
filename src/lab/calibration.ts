@@ -80,26 +80,39 @@ function fastest(spec: CarSpec, mode: Setup, dt: number, sign: number) {
   return best && { ...best, limited: best.target === 1.8 || best.target === 0.3 };
 }
 
+/** Coast through 70 mph and interpolate body and wheel speeds at the same
+ * crossing. Keep the settled suspension and the small amount of tire slip. */
+export function brakingEntry(spec: CarSpec, mode: Setup, dt: number) {
+  const stop = rig(spec, mode, flatWorld(), 0, 0, 0, 72 * mph, dt);
+  const wheels = stop.car.wheels;
+  const previous = wheels.map(w => w.rate);
+  while (stop.t < 15 && stop.car.speed > 70 * mph) {
+    for (let i = 0; i < wheels.length; i++) previous[i] = wheels[i].rate;
+    step(stop);
+  }
+  const coast = stop.rec.samples;
+  const a = coast.at(-2)!,
+    b = coast.at(-1)!;
+  const crossing = (from: number, to: number) => at([-a.speed, -b.speed], [from, to], -70 * mph);
+  stop.car.body.position.z = crossing(a.z, b.z);
+  stop.car.body.velocity = stop.car.body.forward.scale(70 * mph);
+  wheels.forEach((w, i) => {
+    if (w.rotation) w.rate = crossing(previous[i], w.rate);
+  });
+  stop.car.controls.brake = 1;
+  return stop;
+}
+
 export function roadTests(spec: CarSpec, mode: Setup, dt = 1 / 120) {
-  const world = flatWorld();
-  const run = rig(spec, mode, world, 0, 0, 0, 0, dt);
+  const run = rig(spec, mode, flatWorld(), 0, 0, 0, 0, dt);
   run.car.controls.throttle = 1;
   run.car.controls.brake = 0.02;
   while (run.t < 30 && run.car.speed < 60 * mph) step(run);
   const samples = run.rec.samples;
   const launch = launchTimes([0, ...samples.map((s) => s.t)], [0, ...samples.map((s) => s.speed)], [0, ...samples.map((s) => -s.z)]);
 
-  const stop = rig(spec, mode, world, 0, 0, 0, 72 * mph, dt);
-  // Start the full brake step at the interpolated 70 mph crossing. Keep the
-  // settled suspension from the coast, with no extra frame of reaction time.
-  while (stop.t < 15 && stop.car.speed > 70 * mph) step(stop);
-  const coast = stop.rec.samples;
-  const a = coast.at(-2)!,
-    b = coast.at(-1)!;
-  const crossing = at([-a.speed, -b.speed], [a.z, b.z], -70 * mph);
-  stop.car.body.position.z = crossing;
-  stop.car.body.velocity = stop.car.body.forward.scale(70 * mph);
-  stop.car.controls.brake = 1;
+  const stop = brakingEntry(spec, mode, dt);
+  const crossing = stop.car.body.position.z;
   const t0 = stop.t;
   let still = 0;
   const times: number[] = [],

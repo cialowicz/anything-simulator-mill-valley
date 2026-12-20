@@ -13,6 +13,7 @@ import {
 import { MeshData, mix, type Vec3 as V } from '../world/lowpoly';
 import { Bits, Puffs, SkidMarks, skiSpray, snowDebris, sprayRate, wheelDebris, type BitKind, type SkidWheel } from '../gameplay/graphics';
 import type { Simulation } from '../gameplay/simulation';
+import { tireTrace } from '../gameplay/tire-effects';
 import { V3 } from '../physics/math';
 import { darkenMaterial, toMesh } from './meshes';
 
@@ -135,7 +136,7 @@ export class SurfaceEffects {
   private rebuildIn = 0;
   private readonly dust = new Puffs(120, 1 / 3);
   private readonly spray = new Puffs(80, 1 / 2);
-  /** Mist thrown off the tires on a wet road. */
+  /** Wet road mist and pale tire smoke share the same pool. */
   readonly roadSpray = new Puffs(100, 1 / 2);
   readonly bits = new Bits();
   /** Snow thrown up by wheels, tracks, skis, skates and the plow (specs/48-seasons.md#how-it-looks). */
@@ -191,16 +192,21 @@ export class SurfaceEffects {
     for (const e of sim.vehicles) {
       const p = e.physics;
       const v = p.body.velocity;
-      const speed = Math.hypot(v.x, v.z);
-      if (p.body.sleeping || speed < 1) continue;
+      const pace = Math.hypot(v.x, v.z);
+      if (p.body.sleeping || (pace < 1 && !p.wheels.some(w => w.rotation && w.skidding))) continue;
+      const directionScale = 1 / Math.max(1, pace);
       const bike = e.spec.kind === 'car' && e.spec.bike;
       p.wheels.forEach((w, i) => {
         if (!w.contact) return;
-        wheels.push({ key: `${e.id}:${i}`, x: w.center.x, y: w.groundY, z: w.center.z, width: bike ? 0.12 : 0.22, skidding: w.skidding, slide: w.slide, surface: w.surface });
-        // What the ground and the weather give each rear wheel (both of a bike's) to throw.
-        if (w.front && !bike) return;
-        const rates = wheelDebris(w.surface, speed, wet);
+        const trace = w.rotation ? tireTrace(w, pace) : undefined;
+        if (trace === null) return;
         const key = `${e.id}:${i}`;
+        wheels.push({ key, x: w.center.x, y: w.groundY, z: w.center.z, width: bike ? 0.12 : 0.22, skidding: trace?.marking ?? w.skidding, slide: w.slide, surface: w.surface });
+        // Normally only the rear throws debris. A spinning front tire can dig in too.
+        if (w.front && !bike && !(trace && w.skidding)) return;
+        const speed = trace?.speed ?? pace;
+        const wetness = trace ? w.wetness : wet;
+        const rates = wheelDebris(w.surface, trace && w.snow ? 0 : speed, wetness);
         this.emit(`d${key}`, rates.dust, dt, () =>
           this.dust.add({
             x: w.center.x + (this.random() - 0.5) * 0.4,
@@ -213,25 +219,26 @@ export class SurfaceEffects {
             life: 1.5,
           }),
         );
-        // A fine mist kicked up off the tire, hanging just behind it.
-        this.emit(`r${key}`, rates.spray, dt, () =>
+        // A fine mist on wet roads, or longer-lived smoke on dry pavement.
+        const smoke = trace?.smoke ?? 0;
+        this.emit(`r${key}`, rates.spray + smoke, dt, () =>
           this.roadSpray.add({
-            x: w.center.x - (v.x / speed) * w.radius + (this.random() - 0.5) * 0.3,
+            x: w.center.x - v.x * directionScale * w.radius + (this.random() - 0.5) * 0.3,
             y: w.groundY + 0.2,
-            z: w.center.z - (v.z / speed) * w.radius + (this.random() - 0.5) * 0.3,
+            z: w.center.z - v.z * directionScale * w.radius + (this.random() - 0.5) * 0.3,
             vx: v.x * 0.25 + (this.random() - 0.5) * 0.8,
             vy: 0.3 + this.random() * 0.5,
             vz: v.z * 0.25 + (this.random() - 0.5) * 0.8,
             size: 0.3 + this.random() * 0.2 + speed * 0.015,
-            life: 0.7,
+            life: smoke ? 1.2 : 0.7,
           }),
         );
         // Bits flung up and back off the tread: they trail the vehicle as it drives away.
         const fling = (kind: BitKind, size: number) =>
           this.bits.add({
-            x: w.center.x - (v.x / speed) * w.radius * 0.8,
+            x: w.center.x - v.x * directionScale * w.radius * 0.8,
             y: w.groundY + 0.15,
-            z: w.center.z - (v.z / speed) * w.radius * 0.8,
+            z: w.center.z - v.z * directionScale * w.radius * 0.8,
             vx: v.x * (0.1 + this.random() * 0.25) + (this.random() - 0.5) * 2,
             vy: 1.5 + this.random() * 2.5 + speed * 0.04,
             vz: v.z * (0.1 + this.random() * 0.25) + (this.random() - 0.5) * 2,
@@ -244,9 +251,9 @@ export class SurfaceEffects {
         const snowy = snowDebris(w.snow, speed, tracked);
         this.emit(`n${key}`, snowy.powder, dt, () =>
           this.snow.add({
-            x: w.center.x - (v.x / speed) * w.radius + (this.random() - 0.5) * 0.4,
+            x: w.center.x - v.x * directionScale * w.radius + (this.random() - 0.5) * 0.4,
             y: w.groundY + 0.25,
-            z: w.center.z - (v.z / speed) * w.radius + (this.random() - 0.5) * 0.4,
+            z: w.center.z - v.z * directionScale * w.radius + (this.random() - 0.5) * 0.4,
             vx: v.x * (tracked ? 0.05 : 0.2) + (this.random() - 0.5) * 1.6,
             vy: (tracked ? 2.5 : 1) + this.random() * (tracked ? 2.5 : 1) + speed * 0.04,
             vz: v.z * (tracked ? 0.05 : 0.2) + (this.random() - 0.5) * 1.6,
@@ -257,8 +264,10 @@ export class SurfaceEffects {
         this.emit(`k${key}`, snowy.clumps, dt, () => fling('snow', 0.09));
         this.emit(`p${key}`, rates.pebbles, dt, () => fling('pebble', 0.06));
         this.emit(`c${key}`, rates.clippings, dt, () => fling('clipping', 0.09));
-        this.emit(`m${key}`, rates.clods, dt, () => fling(wet > 0.5 ? 'wetClod' : 'clod', 0.1));
+        this.emit(`m${key}`, rates.clods, dt, () => fling(wetness > 0.5 ? 'wetClod' : 'clod', 0.1));
       });
+      if (pace < 1) continue;
+      const speed = pace;
       // The plow's blade throws the snow it clears off to the right, in a curling arc.
       if (e.model === 'plow' && speed > 2 && e.spec.kind === 'car') {
         const fwd = p.body.forward;

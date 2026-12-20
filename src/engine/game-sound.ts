@@ -5,6 +5,7 @@ import { dinoModel } from '../gameplay/dino-motion';
 // strokes and landings, and crashes. Installed by `startGame` (src/engine/game.ts), which calls
 // `listen` once a frame.
 import { Callouts } from '../gameplay/cockpit-warnings';
+import { tireSound } from '../gameplay/tire-effects';
 import { radioSpeaker } from '../audio/radio';
 import type { Entity, Vec3 } from 'playcanvas';
 import type { SoundSystem } from '../audio/sound';
@@ -462,7 +463,7 @@ export function installListening(setting: ListeningSetting) {
         rpm: gearbox.box.update(p.speed, throttle, dt),
         engine,
         shift: gearbox.box.shifting > 0,
-        skid: p.wheels.filter((w) => w.skidding).length / 2,
+        ...(p.wheels[0]?.rotation ? tireSound(p.wheels, Math.abs(p.speed)) : { skid: p.wheels.filter((w) => w.skidding).length / 2 }),
         surface: game.surface,
         bike: c.spec.kind === 'car' ? c.spec.bike : undefined,
       });

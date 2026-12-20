@@ -161,3 +161,15 @@ it.each([
     expect(Math.abs(r.car.speed / mph - target)).toBeLessThan(0.25);
   }
 });
+
+// The aggregate clean-run count can conceal a regression on a different route.
+it.each([
+  ['coupe', 0, 8, true], ['hatchback', 1, 8, false], ['rs6', 1, 8, true],
+  ['rs6', 1, 8, false], ['nightcar', 5, 12, true], ['nightcar', 5, 12, false],
+  ['sport', 1, 8, true], ['nightcar', 1, 8, true],
+] as const)('%s retains its line on descent %i at %i m/s, aids %s', (key, route, speed, enabled) => {
+  const result = trailRun(specs[key], enabled ? physicalAids() : physicalRaw(), map.world, map.descents[route].points, speed);
+  expect(result.finished).toBe(true);
+  expect(result.drift).toBeLessThanOrEqual(6);
+  expect(result.maxBeta).toBeLessThanOrEqual(30);
+});

@@ -4,6 +4,7 @@ import { physicalAids, physicalRaw } from '../../src/lab/aids';
 import { downhillBrake, rig, step } from '../../src/lab/maneuvers';
 import { labVehicles } from '../../src/lab/vehicles';
 import { proving } from '../../src/lab/worlds';
+import { slipTune, solveWheel } from '../../src/physics/wheel-rotation';
 import { flatWorld, type Surface } from '../../src/physics/world';
 
 // Previous catalog watts, including pedal power and the tracked tank outside the lab.
@@ -93,15 +94,17 @@ it('uses the surface at each contact immediately and leaves packed snow independ
   const [left, right] = r.car.wheels;
   expect(left.surfaceGrip).toBeCloseTo(0.7);
   expect(right.surfaceGrip).toBeCloseTo(0.4 * 0.41);
-  // The wet grass bites under braking, but pavement still stops harder.
-  const ratio = right.patch!.longitudinal / left.patch!.longitudinal;
+  // Compare the immediate braking envelope. Contact force also depends on
+  // how much wheel inertia was removed in this first braking interval.
+  const ratio = right.rotation!.dx / left.rotation!.dx;
   expect(ratio).toBeGreaterThan(right.surfaceGrip / left.surfaceGrip);
   expect(ratio).toBeLessThan(0.5);
   world.snowAt = () => ({ condition: 'packed', depth: 0.05 });
   step(r);
   expect(left.surfaceGrip).toBeCloseTo(0.3);
   expect(right.surfaceGrip).toBe(left.surfaceGrip);
-  expect(right.patch!.longitudinal / left.patch!.longitudinal).toBeCloseTo(1, 1);
+  expect(right.rotation!.peak).toBe(left.rotation!.peak);
+  expect(right.rotation!.dx / left.rotation!.dx).toBeCloseTo(1, 1);
 });
 
 it('delivers extra passing power without changing coast-down drag', () => {
@@ -163,17 +166,26 @@ for (const [surface, maxStop, maxSlide] of [
   });
 
   it(`brakes and locked tires dig into ${surface} more than a spinning tire`, () => {
-    // Compare the same driven contact at the same initial speed and load, without TC.
-    const force = (throttle: number, brake: number, handbrake: boolean) => {
-      const r = rig(specs.sport, physicalRaw(), flatWorld({ surface }), 0, 0, 0, 8, 1 / 120);
-      r.car.controls = { throttle, brake, handbrake, steer: 0 };
-      step(r);
-      return r.car.wheels.find(w => !w.front)!.patch!.longitudinal;
+    // Freeze one contact at the same load and hub speed. Supply exactly
+    // the reaction torque needed to sustain four times peak drive slip.
+    const r = rig(specs.sport, physicalRaw(), flatWorld({ surface }), 0, 0, 0, 8, 1 / 120);
+    r.car.controls = { throttle: 0, brake: 0, handbrake: true, steer: 0 };
+    step(r);
+    const w = r.car.wheels.find(w => !w.front)!;
+    const tune = slipTune(surface, 0);
+    const limit = w.physical!.grip(specs.sport.grip * w.surfaceGrip, w.load);
+    const contact = {
+      dt: 1 / 120, radius: w.radius, inertia: w.rotation!.inertia, limit, dig: w.digging,
+      u: 8, v: 0, peakSlip: w.physicalPeak, wetness: 0, tune, rolling: 0,
     };
-    const drive = force(1, 0, false);
-    expect(drive).toBeGreaterThan(0);
-    expect(-force(0, 1, false)).toBeGreaterThan(drive * 1.1);
-    expect(-force(0, 0, true)).toBeGreaterThan(drive * 1.05);
+    const drive = solveWheel({ ...contact, rate: 8 * (1 + 4 * tune.peak) / w.radius,
+      drive: limit * tune.sliding * w.radius, brake: 0, braking: false });
+    const brake = solveWheel({ ...contact, rate: 8 * (1 - tune.peak) / w.radius,
+      drive: 0, brake: limit * (1 + w.digging) * w.radius, braking: true });
+    expect(drive.ratio).toBeCloseTo(4 * tune.peak, 6);
+    expect(drive.fx).toBeGreaterThan(0);
+    expect(-brake.fx).toBeGreaterThan(drive.fx * 1.1);
+    expect(-w.patch!.longitudinal).toBeGreaterThan(drive.fx * 1.05);
   });
 }
 

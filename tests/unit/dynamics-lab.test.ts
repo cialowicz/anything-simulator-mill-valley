@@ -20,6 +20,8 @@ const roadCars = Object.values(specs).filter(
 
 function sample(partial: Partial<Sample>): Sample {
   return {
+    wheelModel: 'physical-v1', steeringSource: 'direct', groundSpeed: 20, pathRate: 0, steer: 0,
+    handbrake: false, powerLimit: 0, slideAllowance: 0, slideReason: 'idle',
     t: 0, x: 0, z: 0, speed: 20, ax: 0, ay: 0, yaw: 0, beta: 0, handwheel: 0, roadWheel: 0,
     slipFront: 0, slipRear: 0, peakSlipFront: rad(8), peakSlipRear: rad(8), useFront: 0, useRear: 0,
     pitch: 0, heading: 0, impact: 0, wheelsOff: 0, throttle: 0, brake: 0, wheels: [], ...partial,

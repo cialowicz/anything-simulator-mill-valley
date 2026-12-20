@@ -1,6 +1,6 @@
 # Independent wheel rotation, tire slip and differentials
 
-**Status** — Proposed for review. No implementation or new tests yet. Begin with the rear-drive sports car (`sport`). Roll out by vehicle family after it passes the driving, physics and performance checks.
+**Status** — Approved. The sports car pilot is implemented. See [the measurements and rollout notes](../docs/dynamics-lab/rotation.md) for the selected settings and remaining work.
 
 [Review decisions](#decisions-for-review) · [Wheel model](#wheel-model) · [Differentials](#power-and-differentials) · [Aids](#driver-controls-and-aids) · [Pilot checks](#2-sports-car-pilot) · [Drift tests](#3-keyboard-and-drift-checks) · [Fleet rollout](#fleet-rollout)
 
@@ -24,7 +24,7 @@ The [keyboard study](../docs/dynamics-lab/keyboard.md) found three separate prob
 | After a 150 ms rear lock, the assisted sports car spent 0.73 s sliding and none of that time delivering appreciable forward force at the rear. | Simulate wheel torque and allow controlled rear slip after a deliberate input. | Measure wheel overspeed, contact force, yaw, travel, speed and recovery together. |
 | On dirt, a 25 ms increase in the hatchback's repeated handbrake pulses changed peak sideslip from 17° to 59° with aids off. | Let a released wheel spin back up from rest. Restore assistance progressively. | Sweep pulse lengths, speeds, turn directions and frame timing. Keep the misses in the report. |
 
-Today [Wheel.applyForces](../src/physics/vehicle.ts) assigns the longitudinal force directly, then sets the unlocked rotation rate to road speed divided by radius. A demand flag can indicate wheelspin even though the wheel cannot outrun the road. This proposal makes wheel speed persistent and derives tire force from slip. It retains the current suspension, terrain queries, load sensitivity, lateral curve, body inertia, aerodynamic forces and power ratings as the starting point.
+On vehicles without a rotation profile, [Wheel.applyForces](../src/physics/vehicle.ts) assigns the longitudinal force directly, then sets the unlocked rotation rate to road speed divided by radius. A demand flag can indicate wheelspin even though the wheel cannot outrun the road. This proposal makes wheel speed persistent and derives tire force from slip. It retains the current suspension, terrain queries, load sensitivity, lateral curve, body inertia, aerodynamic forces and power ratings as the starting point.
 
 ### Decisions for review
 
@@ -34,6 +34,18 @@ Today [Wheel.applyForces](../src/physics/vehicle.ts) assigns the longitudinal fo
 4. Use the same tire physics for every driver of an enabled model. Roll back by model if a wave fails. Keep unmigrated vehicles on their existing path.
 
 The acceptance criteria below are proposed release requirements. Values labeled **starting tune** are hypotheses to calibrate against those criteria. Record tuning changes and their measured effect. The current [driving](04-driving-physics.md), [dynamics](67-dynamics-lab.md) and [calibration](68-vehicle-calibration.md) specs stay in force until approval. The replacements for migrated vehicles are identified below.
+
+### Sports car calibration after review
+
+The equations below are the starting design. The pilot uses these measured adjustments.
+
+- First gear delivers 0.78 times vehicle weight. Pull blends to 0.52 over 20.6–22.6 m/s. A 65% pitch reaction to shaft torque on loaded driven wheels gives acceleration a longer pitch arm than the original hub. Mass, suspension and lateral tire constants are unchanged.
+- Player keys request a steering angle based on turn radius plus 0.75 times the nominal peak angle. On rear-drive cars with steering help off, the extra allowance blends from 0.75 at 15 m/s to 0.16 at 20 m/s. With steering help on the full allowance lets the front axle reach its loaded peak during turn-in. Full range is available at parking speed, in reverse and during a lock. At full throttle in tight bends the maximum front reserve is 0.18. It returns to 0.45 on lift and by 22 m/s.
+- The handbrake window relaxes the slide cut to 10–20°. The outside front brake has up to 1.75 times its usual torque authority within the window, subject to ABS. The tip check uses lateral acceleration along the path. Excess yaw has a separate cutoff. TC accounts for the torque that the idle pedal and rolling resistance consume, which matters on sand.
+- At full trail assistance the car retains 0.28 g front and 0.26 g rear service demand. The faster rack response uses a gain of 4 on the trail-braking command. Assistance tapers out at 30 m/s, extending to 34 m/s when sustained cornering reaches 0.8 g. Hard braking from straight ahead retains its high-speed priority.
+- The [solver](../src/physics/wheel-rotation.ts) integrates one implicit interval per chassis step. On the way back from wheelspin, sample the post-peak falloff at the midpoint of predicted slip when this would restore grip. Repeat once from the original state. The [drivetrain](../src/physics/drivetrain.ts) re-solves any axle whose coupling would add work, then bounds total positive shaft power. The [slide window](../src/physics/slide.ts) changes thresholds only. No drift angle or vehicle rotation is prescribed.
+- For soaked pavement, street tires have a peak ratio of 0.11 and retain 78% of force at four times peak. Touring tires use 0.095 and 73%. Performance tires use 0.08 and 68%. Tread multipliers already set peak grip on exposed loose ground. Winter layers take precedence.
+- Verify suspension loads, lateral grip and yaw over a crest and through a dip. Confirm the rear-engine Maluch, mid-engine sports car and front-engine sedan have the expected front load shares. See [the grip tests](../tests/unit/tire-grip.test.ts).
 
 ## Wheel model
 
@@ -317,9 +329,9 @@ Some current assertions detect force caps rather than the behavior they approxim
 
 ### Delivery checklist
 
-- [ ] Human review of this proposal before TDD.
-- [ ] Capture the current sports car and fleet results, including an unmodified player-key reference. Write the failing solver, differential, aid and gameplay unit tests in that order as the corresponding work begins.
-- [ ] Measure three intermediate sports car configurations against the baseline. First isolate the new tire forces with direct steering. Then compare open versus limited-slip rear drive at identical inputs. Finally add the proposed input and aid tuning. Record the contribution of each change.
+- [x] Human review of this proposal before TDD.
+- [x] Capture the current sports car and fleet results, including an unmodified player-key reference. Write the failing solver, differential, aid and gameplay unit tests in that order as the corresponding work begins.
+- [x] Measure three intermediate sports car configurations against the baseline. First isolate the new tire forces with direct steering. Then compare open versus limited-slip rear drive at identical inputs. Finally add the proposed input and aid tuning. Record the contribution of each change.
 - [ ] Pass the pilot gates, add the browser checks after implementation and publish before/after measurements, including misses and performance. Keep the existing paths until rollout is complete.
 - [ ] Migrate waves 2–6 one at a time. Add unit tests before each implementation and browser coverage afterward. Record vehicle-specific inertia, axle settings and controller tuning with each wave.
 - [ ] Update [driving physics](04-driving-physics.md), [the lab](67-dynamics-lab.md), [calibration](68-vehicle-calibration.md), [player guide](../docs/how-to-play.md), lab reports, road test references, relevant vehicle specs and the [roadmap](../ROADMAP.md) as each behavior ships. Remove superseded wheel code only where all users of that path have migrated. Retain the historical comparison data.

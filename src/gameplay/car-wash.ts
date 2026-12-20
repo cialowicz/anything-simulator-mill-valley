@@ -25,6 +25,7 @@ interface Ride {
   entry: VehicleEntry;
   elapsed: number;
   start: { along: number; right: number };
+  wheelPhase: number[];
   turn: number;
   blocked: boolean;
   x: number;
@@ -85,7 +86,10 @@ export class CarWash {
       if (this.wait + eps < 1) return;
       game.message(site.name + ' · Here come the suds!', 1.8);
       const turn = b.yaw - site.yaw;
-      this.ride = { site, entry, start, turn: Math.atan2(Math.sin(turn), Math.cos(turn)), elapsed: 0, blocked: false, x: p.x, z: p.z };
+      this.ride = {
+        site, entry, start, turn: Math.atan2(Math.sin(turn), Math.cos(turn)), elapsed: 0,
+        blocked: false, x: p.x, z: p.z, wheelPhase: car.wheels.map(w => w.spin),
+      };
       return;
     }
     if (entry !== ride.entry || Math.hypot(p.x - ride.x, p.z - ride.z) > 0.75) return this.cancel();
@@ -105,11 +109,12 @@ export class CarWash {
     const done = t + eps >= 8;
     b.wake();
     b.velocity = b.forward.scale(done || dt <= 0 ? 0 : distance / dt);
-    for (const w of car.wheels) {
+    // Placement can clear wheel rotation. The belt owns the phase throughout the ride.
+    car.wheels.forEach((w, i) => {
       w.steer = 0;
       w.rate = car.speed / w.radius;
-      w.spin += distance / w.radius;
-    }
+      w.spin = ride.wheelPhase[i] + (along - start.along) / w.radius;
+    });
     if (done) {
       this.cancel();
       this.completed++;

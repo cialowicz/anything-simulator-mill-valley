@@ -370,7 +370,7 @@ The [keyboard study](../docs/dynamics-lab/keyboard.md) and [replay script](../do
 
 ### Proposed keyboard cornering and drift tests
 
-The [tire model proposal](81-tire-model.md#3-keyboard-and-drift-checks) incorporates these tests and adds wheel-speed, differential, braking and recovery checks. Use its acceptance criteria for review. They have not been implemented.
+The approved [tire model](81-tire-model.md#3-keyboard-and-drift-checks) adds wheel-speed, differential, braking and recovery checks. The [sports car pilot](../docs/dynamics-lab/rotation.md) records the measured results. The tables above describe the earlier calibration.
 
 **Awaiting review.** These would change how held keys and stability control respond. The corrections above leave those design choices open. Use the [keyboard study](../docs/dynamics-lab/keyboard.md) as the starting point. These are proposed gameplay targets, separate from the approved fleet baseline. Review before adding tests or implementing the new behavior.
 

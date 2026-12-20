@@ -8,6 +8,8 @@
 
 **The gravel really could feel like ice.** Fresh Formula slicks needed more room to stop on dry gravel than on ice. The gravel now absorbs much more speed under braking and sideways travel. Both the sports car and Formula 88 made it back to the circuit in keyboard runs. Fast, late exits can still hit the barrier.
 
+> These are the measurements before independent wheel rotation. See [the sports car pilot](rotation.md) for the updated keyboard, braking and drift results. The replay now runs the current catalog.
+
 ## How to read the tests
 
 - **In the game.** Chromium ran the built game with `?quality=low&traffic=off&lab`. I placed cars at rest, accelerated with W, steered with A/D, braked with S and used Space. I varied the timing between attempts after checking the path, tire contacts, telemetry and rendered frames. Playwright sent real key-down and key-up events with a controlled game clock. This tests the game's input path, without measuring human reaction time, frame pacing or touch feel. The [permanent browser cases](../../tests/e2e/68-vehicle-calibration.spec.ts) also include a repeatable rolling start in gravel.

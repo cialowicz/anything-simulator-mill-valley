@@ -6,7 +6,25 @@ import { createServer } from 'vite';
 const hz = 120, mph = 0.44704, deg = 180 / Math.PI;
 const round = n => Number(n.toFixed(2));
 const peak = (rows, key) => Math.max(...rows.map(p => p[key]));
-const inBand = p => p.beta >= 8 && p.beta <= 25 && p.yaw > 5 && p.speed > 8;
+const peakSlip = rows => Math.max(...rows.map(p => Math.abs(p.beta)));
+const inBand = p => p.beta >= 8 && p.beta <= 25 && p.yaw > 5 && p.forward > 8;
+const powered = p => p.keys.includes('W') && p.loaded && p.overspeed && p.rearDrive > 0.05;
+// Count power only within a continuous second that follows the intended turn.
+function slideWindow(rows, qualifies) {
+  let best = 0, stretch = 0, count = 0, longest = 0, turn = 0;
+  for (let i = 0; i < rows.length; i++) {
+    stretch = qualifies(rows[i]) ? stretch + 1 : 0;
+    longest = Math.max(longest, stretch);
+    count += +powered(rows[i]);
+    if (i >= hz) count -= +powered(rows[i - hz]);
+    if (stretch >= hz) {
+      const angle = rows[i].turn - rows[i - hz + 1].turn;
+      turn = Math.max(turn, angle);
+      if (angle >= 5) best = Math.max(best, count);
+    }
+  }
+  return { longest: longest / hz, powered: best / hz, turn };
+}
 function longestRun(rows, qualifies) {
   let longest = 0, stretch = 0;
   for (const p of rows) {
@@ -27,7 +45,7 @@ const server = await createServer({
 try {
   const load = path => server.ssrLoadModule('/' + path + '.ts');
   const { specs } = await load('src/gameplay/vehicles');
-  const { defaultAids } = await load('src/physics/car');
+  const { defaultAids, minimumBrake } = await load('src/physics/car');
   const { flatWorld } = await load('src/physics/world');
   const { rig, step } = await load('src/lab/maneuvers');
   const modes = {
@@ -35,23 +53,42 @@ try {
     noESC: { ...defaultAids(), stability: false }, noTC: { ...defaultAids(), traction: false },
   };
 
-  function drive(model, aids, surface, speed, sequence) {
-    const r = rig(specs[model], modes[aids], flatWorld({ surface }), 0, 0, 0, speed, 1 / hz);
+  const wheelModel = model => specs[model].physical?.rotation ? 'rotation-v1' : 'physical-v1';
+
+  // D is the intended turn, A countersteers. Mirror the inputs and normalize
+  // the readings so positive angles always mean travel into the intended turn.
+  function drive(model, aids, surface, speed, sequence, direction = 1, source = 'keyboard', spec = specs[model]) {
+    const r = rig(spec, modes[aids], flatWorld({ surface }), 0, 0, 0, speed, 1 / hz);
     const { car } = r, rows = [];
     const rear = car.wheels.filter(w => !w.front);
+    const front = car.wheels.filter(w => w.front);
+    const weight = car.spec.mass * 9.81;
+    let turn = 0, heading = 0;
+    if (!speed) {
+      car.controls = { player: true, playerKeys: true, steer: 0, throttle: 1, handbrake: false, brake: minimumBrake };
+      while (car.speed < 31 * mph && r.t < 15) step(r);
+      if (car.speed < 31 * mph) throw new Error(model + ' failed to reach 31 mph');
+    }
     for (const [keys, ms] of sequence) {
       car.controls = {
-        steer: +keys.includes('D') - +keys.includes('A'), throttle: +keys.includes('W'),
-        brake: 0.02, handbrake: keys.includes('B'),
+        steer: direction * (+keys.includes('D') - +keys.includes('A')), throttle: +keys.includes('W'),
+        brake: minimumBrake, handbrake: keys.includes('B'),
+        player: source !== 'direct', playerKeys: source === 'keyboard', byStick: source === 'stick',
       };
       for (let i = 0; i < Math.round(ms * hz / 1000); i++) {
         const p = step(r), speed = car.body.velocity.length();
+        const delta = p.heading - heading;
+        turn -= direction * Math.atan2(Math.sin(delta), Math.cos(delta)) * deg;
+        heading = p.heading;
         rows.push({
-          t: r.t, keys, speed, turn: -p.heading * deg, beta: p.beta * deg, yaw: -p.yaw * deg,
-          rack: -p.roadWheel * deg, front: Math.abs(p.slipFront) / p.peakSlipFront,
+          t: r.t, keys, speed, forward: p.speed, turn, beta: direction * p.beta * deg, yaw: -direction * p.yaw * deg,
+          rack: -direction * p.roadWheel * deg, front: Math.abs(p.slipFront) / p.peakSlipFront,
           rear: Math.abs(p.slipRear) / p.peakSlipRear, cut: car.engineCut,
-          g: -car.pathRate * speed / 9.81, radius: -speed / car.pathRate,
-          rearDrive: rear.reduce((sum, w) => sum + w.patch.longitudinal, 0) / car.spec.mass / 9.81,
+          g: -direction * car.pathRate * speed / 9.81, radius: -direction * speed / car.pathRate,
+          rearDrive: (rear[0].patch.longitudinal + rear[1].patch.longitudinal) / weight,
+          frontDrive: (front[0].patch.longitudinal + front[1].patch.longitudinal) / weight,
+          overspeed: rear.some(w => w.rotation?.ratio > 0.05),
+          loaded: !car.controls.handbrake && rear.every(w => w.contact && w.load > 0),
         });
       }
     }
@@ -59,60 +96,168 @@ try {
   }
 
   // Hold D for five 200 ms cycles. Vary W by one step per cycle and select
-  // the closest exit speed in hundredths of a mph, including both endpoints.
+  // the closest exit speed before rounding, including both endpoints.
+  function corner(model, source, aids, direction, n) {
+    const cycle = [['WD', n / hz * 1000], ['D', (24 - n) / hz * 1000]];
+    const rows = drive(model, aids, 'pavement', 50 * mph, Array(5).fill(cycle).flat(), direction, source);
+    const { speed, turn, radius, g } = rows.at(-1);
+    const mean = key => rows.slice(-30).reduce((sum, p) => sum + p[key], 0) / 30;
+    return {
+      model, tires: wheelModel(model), source, aids, W: n / 24, exitMph: speed / mph, turn, radius, g, peak: peak(rows, 'beta'),
+      rack: mean('rack'), front: mean('front'), rear: mean('rear'), cut: peak(rows, 'cut'), rearDrive: mean('rearDrive'),
+    };
+  }
   const corners = [];
   for (const model of ['sport', 'coupe', 'nightcar', 'rs6', 'formula', 'hatchback']) {
-    for (const aids of model === 'sport' ? Object.keys(modes) : ['on', 'off']) {
-      const runs = Array.from({ length: 25 }, (_, n) => {
-        const cycle = [['WD', n / hz * 1000], ['D', (24 - n) / hz * 1000]];
-        const rows = drive(model, aids, 'pavement', 50 * mph, Array(5).fill(cycle).flat());
-        const { speed, turn, radius, g } = rows.at(-1);
-        const mean = key => rows.slice(-30).reduce((sum, p) => sum + p[key], 0) / 30;
-        return {
-          model, aids, W: n / 24, exitMph: round(speed / mph), turn, radius, g, peak: peak(rows, 'beta'),
-          rack: mean('rack'), front: mean('front'), rear: mean('rear'), cut: peak(rows, 'cut'), rearDrive: mean('rearDrive'),
-        };
-      });
-      const error = row => Math.abs(row.exitMph - 50);
-      const closest = runs.reduce((a, b) => error(a) <= error(b) ? a : b);
-      corners.push({ keys: 'D', ...runs[0] }, { keys: 'WD', ...runs[24] }, { keys: 'pulsed', ...closest });
+    const sources = specs[model].physical?.rotation ? ['keyboard', 'direct', 'stick'] : ['keyboard'];
+    for (const source of sources) for (const direction of [1, -1]) {
+      const key = direction === 1 ? 'D' : 'A';
+      const modesToTest = model === 'sport' && source === 'keyboard' ? Object.keys(modes) : ['on', 'off'];
+      for (const aids of modesToTest) {
+        const runs = Array.from({ length: 25 }, (_, n) => corner(model, source, aids, direction, n));
+        const error = row => Math.abs(row.exitMph - 50);
+        const closest = runs.reduce((a, b) => error(a) <= error(b) ? a : b);
+        corners.push({ input: key, ...runs[0] }, { input: 'W' + key, ...runs[24] }, { input: 'pulse ' + key, ...closest });
+      }
     }
   }
   table('50 mph, 1 s on pavement. W is throttle duty. Rack and slip ratios average the final 250 ms.', corners);
 
   const sustained = [];
   for (const model of ['sport', 'coupe', 'nightcar', 'rs6']) for (const entryMph of [30, 40, 50]) {
-    const rows = drive(model, 'on', 'pavement', entryMph * mph, [['WD', 3000], ['', 1200]]);
-    const powered = longestRun(rows, p => p.keys === 'WD' && inBand(p) && p.rearDrive > 0.05);
-    sustained.push({ model, entryMph, peak: peak(rows, 'beta'), powered, residual: rows.at(-1).beta });
+    for (const direction of [1, -1]) {
+      const rows = drive(model, 'on', 'pavement', entryMph * mph, [['WD', 3000], ['', 1200]], direction);
+      const window = slideWindow(rows.slice(0, 3 * hz), inBand);
+      const residual = rows.at(-1).beta;
+      sustained.push({
+        model, keys: direction > 0 ? 'WD' : 'WA', entryMph, peak: peakSlip(rows),
+        longest: window.longest, powered: window.powered, residual,
+        pass: window.powered >= 0.75 && Math.abs(residual) < 3,
+      });
+    }
   }
-  table('Default aids, 3 s on W+D. Longest powered slide in seconds and residual angle after 1.2 s coasting.', sustained);
+  table('Default aids, 3 s under power. Longest 8–25° slide and powered time in a qualifying second. Residual after 1.2 s coasting.', sustained);
 
-  const slides = Object.keys(modes).map(aids => {
-    const rows = drive('sport', aids, 'pavement', 14, [['D', 500], ['DB', 150], ['W', 2000], ['', 1000]]);
-    const power = rows.filter(p => p.keys === 'W'), band = power.filter(inBand);
-    const { beta, turn, speed } = power.at(-1);
+  // Isolate the tire, differential and steering changes under the same
+  // full-power input. Keep the old gear limit for the first three variants.
+  const stock = specs.sport;
+  const variant = rotation => ({ ...stock, physical: { ...stock.physical, launch: 0.72, rotation } });
+  const stages = [
+    ['Previous', variant(undefined), 'direct'],
+    ['Wheel speeds, open', variant({ inertia: 1.2, rearDiff: 'open' }), 'direct'],
+    ['Wheel speeds, LSD', variant({ inertia: 1.2, rearDiff: 'sport' }), 'direct'],
+    ['Geared, LSD', stock, 'direct'],
+    ['Geared, LSD, keys', stock, 'keyboard'],
+  ];
+  table('Sports car stages at 50 mph, 1 s on W+D. Front use is the angle ratio over the final quarter second.',
+    stages.flatMap(([stage, spec, source]) => ['on', 'off'].map(aids => {
+      const rows = drive('sport', aids, 'pavement', 50 * mph, [['WD', 1000]], 1, source, spec);
+      const front = rows.slice(-30).reduce((sum, p) => sum + p.front, 0) / 30;
+      return {
+        stage, aids, turn: rows.at(-1).turn, exitMph: rows.at(-1).speed / mph, front,
+        peak: peakSlip(rows),
+      };
+    })));
+
+  // Fixed for every pulse, direction, speed and aid setting. Keep a countersteered control.
+  const counterMs = 0; // Release directly into W.
+  const corrections = new Set([counterMs, 150]);
+  const qualifies = p => inBand(p) && p.beta <= 20;
+  function drift(model, aids, direction, entry, ticks, counter) {
+    const pulse = 1000 * ticks / hz;
+    const rows = drive(model, aids, 'pavement', entry,
+      [['D', 500], ['DB', pulse], ['WA', counter], ['W', 2000 - counter], ['', 1000]], direction);
+    const power = rows.slice(-3 * hz, -hz), coast = rows.slice(-hz);
+    const window = slideWindow(power, qualifies);
+    const maxSlip = peakSlip(rows);
+    const lastSlide = coast.findLastIndex(p => Math.abs(p.beta) >= 3);
+    const recovered = lastSlide < hz - 1;
+    const exit = power.at(-1).forward;
+    const safe = maxSlip < 30 && recovered && exit >= 8 && rows.every(p => p.forward >= 0);
     return {
-      aids, peak: peak(power, 'beta'), end: beta, turn, exit: speed, inBand: band.length / hz,
-      powered: band.filter(p => p.rearDrive > 0.05).length / hz, cut: power.filter(p => p.cut > 0.99).length / hz,
-      residual: rows.at(-1).beta,
+      model, aids, turnKey: direction > 0 ? 'D' : 'A', entry, pulse, counter, peak: maxSlip,
+      yaw: peak(rows, 'yaw'), turn: power.at(-1).turn - rows.at(-3 * hz - 1).turn, exit,
+      overspeed: power.filter(p => p.overspeed).length / hz, longest: window.longest,
+      powered: window.powered, cut: power.filter(p => p.cut > 0.99).length / hz,
+      residual: coast.at(-1).beta, recovery: recovered ? (lastSlide + 2) / hz : null,
+      safe, pass: safe && window.powered >= 0.75,
     };
-  });
-  table('Sports car at 14 m/s. Measure 2 s on W after D 500 ms and D+Space 150 ms. Residual after 1 s coasting.', slides);
-
-  const pulses = [];
-  for (const model of ['hatchback', 'rs6']) for (const aids of ['on', 'off']) for (const pulse of [125, 150, 175]) {
-    const cycle = [['WDB', pulse], ['WA', 100], ['W', 100], ['WD', 200]];
-    const trial = drive(model, aids, 'dirt', 14, [['WD', 300], ...Array(4).fill(cycle).flat(), ['', 1000]]);
-    const rows = trial.slice(0, -hz);
-    const { beta, turn, speed } = rows.at(-1);
-    const afterEntry = rows.filter(p => p.t > 0.55);
-    pulses.push({
-      model, aids, pulse, peak: peak(rows, 'beta'), end: beta, turn, exit: speed,
-      longest: longestRun(afterEntry, inBand), inBand: afterEntry.filter(inBand).length / hz, residual: trial.at(-1).beta,
+  }
+  const sweep = [[14, 15], [14, 18], [14, 21], [12, 18], [16, 18], [14, 16], [14, 20]];
+  function summary(scored) {
+    return ['D', 'A'].map(turnKey => {
+      const direction = scored.filter(p => p.turnKey === turnKey);
+      const cases = direction.filter(p => [125, 150, 175].includes(p.pulse));
+      const passed = cases.filter(p => p.pass);
+      const neighbors = direction.filter(p => !cases.includes(p)).every(p => p.peak < 30 && Math.abs(p.residual) < 3);
+      return {
+        model: cases[0].model, turnKey, shortest: passed.at(0)?.pulse ?? null, longest: passed.at(-1)?.pulse ?? null,
+        count: passed.length, pass: passed.length >= 2 && cases.every(p => p.safe), neighbors,
+      };
     });
   }
-  table('14 m/s on dirt. Four Space pulses (ms). Durations in seconds for 8–25° slip, yaw >5°/s and speed >8 m/s. Residual after 1 s coasting.', pulses);
+  for (const model of ['sport', 'coupe']) {
+    const slides = [];
+    for (const counter of corrections) for (const aids of Object.keys(modes)) for (const direction of [1, -1]) {
+      for (const [entry, ticks] of sweep) slides.push(drift(model, aids, direction, entry, ticks, counter));
+    }
+    table(specs[model].name + ' keyboard, ' + wheelModel(model) + '. Entry and exit in m/s. Space pulse and countersteer in ms. ' +
+      'After release measure 2 s on W, then 1 s of recovery. Powered time is within a qualifying second.', slides);
+    table('Default aids, 14 m/s, ' + counterMs + ' ms countersteer. Successful Space pulses in ms. Neighboring input frames checked separately.',
+      summary(slides.filter(p => p.aids === 'on' && p.entry === 14 && p.counter === counterMs)));
+  }
+
+  const noSpace = [];
+  for (const aids of ['on', 'off']) for (const direction of [1, -1]) {
+    const taps = Array(4).fill([['W', 80], ['WD', 240]]).flat();
+    // Use the same number of physical ticks as the rounded taps and correction combined.
+    const tapped = [['WD', 448], ...taps, ['WA', 224]];
+    const hold = tapped.reduce((ticks, [, ms]) => ticks + Math.round(ms * hz / 1000), 0) * 1000 / hz;
+    for (const [input, sequence] of [['taps', tapped], ['held', [['WD', hold]]]]) {
+      const rows = drive('sport', aids, 'pavement', 0, [...sequence, ['', 880]], direction);
+      const power = rows.filter(p => p.keys.includes('W'));
+      noSpace.push({
+        aids, turnKey: direction > 0 ? 'D' : 'A', input, peak: peak(power, 'beta'),
+        exit: power.at(-1).forward, turn: power.at(-1).turn, residual: rows.at(-1).beta,
+        rearDrive: power.reduce((sum, p) => sum + p.rearDrive, 0) / power.length,
+        powered: longestRun(power, p => qualifies(p) && powered(p)),
+      });
+    }
+  }
+  table('Sports car keyboard without Space. From rest use W to 31 mph. Rear drive in multiples of weight. Residual after 880 ms.', noSpace);
+
+  function dirt(model, aids, direction, entry, ticks) {
+    const pulse = ticks * 1000 / hz;
+    const cycle = [['WDB', pulse], ['WA', 100], ['W', 100], ['WD', 200]];
+    const trial = drive(model, aids, 'dirt', entry, [['WD', 300], ...Array(4).fill(cycle).flat(), ['', 1000]], direction);
+    const rows = trial.slice(0, -hz);
+    // Each unlocked interval between consecutive pulses lasts 400 ms.
+    const between = [0, 1, 2].map(i => {
+      const start = 36 + ticks + i * (ticks + 48);
+      return rows.slice(start, start + 48).reduce((sum, p) => sum + p.frontDrive, 0) / 48;
+    });
+    const front = Math.min(...between);
+    const afterEntry = rows.slice(66); // Begin scoring at 550 ms.
+    const window = slideWindow(afterEntry, inBand);
+    const maxSlip = peakSlip(trial), residual = trial.at(-1).beta;
+    const safe = maxSlip < 30 && Math.abs(residual) < 3 && front > 0;
+    return {
+      model, aids, turnKey: direction > 0 ? 'D' : 'A', entry, pulse,
+      peak: maxSlip, end: rows.at(-1).beta, turn: rows.at(-1).turn, exit: rows.at(-1).forward,
+      longest: window.longest, inBand: afterEntry.filter(inBand).length / hz,
+      bestTurn: window.turn, front, residual, safe, pass: safe && window.turn >= 5,
+    };
+  }
+  for (const model of ['hatchback', 'rs6']) {
+    const pulses = [];
+    for (const aids of ['on', 'off']) for (const direction of [1, -1]) {
+      for (const [entry, ticks] of sweep) pulses.push(dirt(model, aids, direction, entry, ticks));
+    }
+    table(specs[model].name + ' keyboard, ' + wheelModel(model) + '. Four Space pulses on dirt. Speeds in m/s, pulses in ms. ' +
+      'Best turn during 1 s at 8–25° slip. Front shows the lowest mean drive between locks in multiples of weight.', pulses);
+    table('Default aids, 14 m/s. Successful Space pulse lengths in ms. Neighboring input frames checked separately.',
+      summary(pulses.filter(p => p.aids === 'on' && p.entry === 14)));
+  }
 
   const { widthAt } = await load('src/world/ridge-profile');
   const { parseMap } = await load('src/world/map');
@@ -128,7 +273,7 @@ try {
         const r = rig(specs[model], modes.on, flatWorld({ surface }), 0, 0, 0, start ? 0 : 40 * mph, 1 / hz);
         const { car } = r, b = car.body;
         if (test === 'slide') b.velocity = b.right.scale(10);
-        car.controls = { brake: test === 'stop' ? 1 : 0.02, throttle: +start, steer: 0, handbrake: false };
+        car.controls = { brake: test === 'stop' ? 1 : minimumBrake, throttle: +start, steer: 0, handbrake: false };
         for (let i = 0; i < (start ? 6 : 25) * hz; i++) {
           step(r);
           if (!start && i > 1 && b.velocity.length() < 0.3) break;

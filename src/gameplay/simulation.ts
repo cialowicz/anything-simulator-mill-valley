@@ -1977,6 +1977,7 @@ export class Simulation {
       // hill (specs/08-player-and-carjacking.md#getting-out-at-speed); bailing out, it coasts on.
       if (p instanceof Car && moving > exitRules.stepOut) {
         p.driven = false;
+        if (p.spec.physical?.rotation) p.clearDriverAids();
         p.controls = { throttle: 0, brake: 0.02, steer: 0, handbrake: false };
       } else this.park(p);
       this.mode = 'foot';
@@ -1999,7 +2000,10 @@ export class Simulation {
     this.binoculars = 0;
     this.leaveFoot();
     this.mode = id;
-    if (e.physics instanceof Car) this.configureDriving(e.physics);
+    if (e.physics instanceof Car) {
+      if (e.physics.spec.physical?.rotation) e.physics.clearDriverAids();
+      this.configureDriving(e.physics);
+    }
     e.physics.driven = true;
     e.physics.body.wake();
     this.notice = '';
@@ -2455,14 +2459,20 @@ export class Simulation {
     // A parked car still scenery here: made real where it was left, if it was moved.
     const e = this.elsewhere.get(id) ?? this.byId.get(id) ?? (at ? this.wakeShared(id) : undefined);
     if (!e || e === this.current) return;
-    if (this.elsewhere.delete(id)) this.addVehicle(e);
+    const returning = this.elsewhere.delete(id);
+    if (returning) this.addVehicle(e);
+    // The network pose has no tire state. Reconstruct it at the next physics
+    // step only on a handoff or a teleport, never on a repeated snapshot.
+    const car = e.physics instanceof Car && e.physics.spec.physical?.rotation ? e.physics : undefined;
+    if (returning) car?.seedWheelRates();
     if (!at) return;
     const b = e.physics.body;
     const q = new Quat(at[3], at[4], at[5], at[6]);
     // The model's origin is on the ground below the center of gravity.
     const up = q.rotate(new V3(0, 1, 0));
     const p = new V3(at[0], at[1], at[2]).add(up.scale(e.physics.cgHeight));
-    if (!trailer && b.position.sub(p).length() < 0.05) return;
+    if (!(car && returning) && !trailer && b.position.sub(p).length() < 0.05) return;
+    if (!returning) car?.seedWheelRates();
     b.position = p;
     b.orientation = q;
     if (e.physics instanceof Car && e.physics.trailer) e.physics.trailer.restore(trailer);
@@ -3018,6 +3028,7 @@ export class Simulation {
       const plane = this.byId.get(e.aboard);
       if (!plane) {
         e.aboard = undefined;
+        if (e.physics instanceof Car && e.physics.spec.physical?.rotation) e.physics.seedWheelRates();
         continue;
       }
       const b = e.physics.body;
@@ -4302,6 +4313,8 @@ export class Simulation {
     }
     if (!best) return this.message('Nothing to throw', 1.2);
     this.held = best;
+    // No tire steps until the throw or drop sets the release velocity.
+    if (best.physics instanceof Car && best.physics.spec.physical?.rotation) best.physics.seedWheelRates();
     this.holdOverhead();
   }
 
@@ -4372,6 +4385,7 @@ export class Simulation {
     b.orientation = Quat.fromYawPitchRoll(w.yaw + Math.PI / 2);
     b.velocity = new V3(0, 0, 0);
     b.angular = new V3(0, 0, 0);
+    if (e.physics instanceof Car && e.physics.spec.physical?.rotation) e.physics.carried();
     b.wake();
   }
 
@@ -6673,22 +6687,23 @@ export class Simulation {
     // its springs and couldn't pull away up a slope.
     const substeps = dt > 1e-9 ? Math.ceil(dt / physicsStep - 1e-9) : 0;
     const h = substeps ? dt / substeps : 0;
+    const carried = this.held?.physics instanceof Car && this.held.physics.spec.physical?.rotation ? this.held : null;
     for (let i = 0; i < substeps; i++) {
       this.moveAir();
       if (c?.physics instanceof Plane && !c.physics.onGround) this.sinkBefore = -c.physics.body.velocity.y;
-      for (const e of this.vehicles) if (!this.riding(e) && !e.flown && e !== this.wash.ride?.entry) e.physics.step(h, this.world);
+      for (const e of this.vehicles) if (!this.riding(e) && !e.flown && e !== this.wash.ride?.entry && e !== carried) e.physics.step(h, this.world);
       if (c?.physics instanceof Car) this.feel(c.physics);
       this.collideVehicles();
       // The strongest hit on each vehicle this frame, for damage: cars, aircraft and boats alike.
       for (const e of this.vehicles) {
         const p = e.physics;
-        if (this.riding(e) || !p.contact || p.impact <= damageRules.free) continue;
+        if (e === carried || this.riding(e) || !p.contact || p.impact <= damageRules.free) continue;
         if (p.impact > (hits.get(e)?.speed ?? 0)) hits.set(e, { speed: p.impact, ...p.contact });
       }
       // The strongest hit on every other car and boat, to hear.
       for (const e of this.vehicles) {
         const p = e.physics;
-        if (p instanceof Plane || !p.contact || p.loud <= crashSound.speed || (e === c && p instanceof Car)) continue;
+        if (e === carried || p instanceof Plane || !p.contact || p.loud <= crashSound.speed || (e === c && p instanceof Car)) continue;
         if (p.loud > (heard.get(e)?.speed ?? 0)) heard.set(e, { speed: p.loud, point: p.contact.point });
       }
     }
@@ -6953,7 +6968,12 @@ export class Simulation {
       }
       // By the stick the sideways push is eased less the faster the car goes (specs/30-touch-controls.md#how-far-you-push).
       const byStick = this.stick !== null && this.stickScheme === 'new';
-      const side = byStick && this.stick?.side !== undefined ? steerEaseAt(this.stick.side, forward) || axisOf(keys, 'steerRight', 'steerLeft') : this.sideways(keys);
+      const stickSide = byStick && this.stick?.side !== undefined ? steerEaseAt(this.stick.side, forward) : this.stick?.x;
+      const side = stickSide || axisOf(keys, 'steerRight', 'steerLeft');
+      // A thumb can control the gas while the player steers with the keys.
+      // Keep the key range until the rack unwinds, even if that thumb stays down.
+      const keyReturn = p.controls.playerKeys && p.steerInput !== 0;
+      const playerKeys = !this.stick || (!stickSide && (side !== 0 || !!keyReturn));
       const isMtb = p.spec.style === 'mountainBike';
       const grounded = p.wheels.some((w) => w.contact);
       let handbrake = keys.has('Space');
@@ -6994,7 +7014,7 @@ export class Simulation {
           }
         }
       }
-      p.controls = { throttle, brake: Math.max(brake, minimumBrake), steer: side, handbrake, byStick };
+      p.controls = { throttle, brake: Math.max(brake, minimumBrake), steer: side, handbrake, byStick, player: true, playerKeys };
       if (throttle && e.condition <= 0 && !this.notice)
         this.message(e.burning !== undefined ? 'On fire! Get out · E' : e.burnt ? 'Burnt out · Delete to tow' : 'Engine wrecked · Delete to tow', 2);
       return;
@@ -7295,7 +7315,10 @@ export class Simulation {
   /** Parked vehicles hold their brakes. */
   private park(p: Car | Plane | Boat) {
     p.driven = false;
-    if (p instanceof Car) p.controls = { throttle: 0, brake: 1, steer: 0, handbrake: true };
+    if (p instanceof Car) {
+      if (p.spec.physical?.rotation) p.clearDriverAids();
+      p.controls = { throttle: 0, brake: 1, steer: 0, handbrake: true };
+    }
     else if (p instanceof Boat) p.controls = { ...p.controls, throttle: 0, steer: 0, motor: false };
     else p.controls = { throttle: 0, pitch: 0, roll: 0, yaw: 0, steer: 0, brake: 1 };
     // Nobody at a helicopter's controls: the collective goes down and the rotor runs down.

@@ -204,8 +204,13 @@ describe('driving in the wet', () => {
       const rear = car.wheels.find(w => !w.front)!;
       rear.patch = { slip: 0, longitudinal: 0, lateral: 0, limit: 0 };
       car.controls = { ...idle, throttle: 1 };
-      car.step(dt, world);
-      return rear.patch.longitudinal / rear.patch.limit;
+      let thrust = 0;
+      // Include the initial wheel spin-up and the controller's response.
+      for (let t = 0; t < 0.25 - dt / 2; t += dt) {
+        car.step(dt, world);
+        thrust += dt * rear.patch.longitudinal / rear.rotation!.dx;
+      }
+      return thrust / 0.25;
     };
     const sliding = driveShare(1, 2, true);
     expect(sliding).toBeGreaterThan(0);

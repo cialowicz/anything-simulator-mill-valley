@@ -314,6 +314,8 @@ export interface SoundState {
   shift: boolean;
   /** 0–1 how hard the tires slide. */
   skid: number;
+  /** 0–1 crunch from loaded loose-surface tires, when skid is measured per wheel. */
+  tireCrunch?: number;
   surface: Surface;
   plane: PlaneSpec['style'];
   /** On two wheels: a bicycle freewheels and whirs its chain, and riders feel more wind. */
@@ -882,6 +884,9 @@ export function mixFor(s: SoundState): Mix {
       mix.wash = { freq: 350 + 2200 * pace, gain: v * (0.04 + 0.3 * Math.sqrt(pace)) * Math.min(1, s.speed / 0.8) };
       mix.slap = v * 0.35 * Math.min(1, s.boat.slap / 1.2);
       mix.luff = v * 0.22 * Math.min(1, s.boat.luff);
+    } else if (s.tireCrunch !== undefined) {
+      mix.squeal = v * 0.35 * slide;
+      mix.crunch = v * 0.4 * s.tireCrunch;
     } else if (paved(s.surface)) mix.squeal = v * 0.35 * slide;
     else mix.crunch = v * 0.4 * Math.min(1, slide + s.speed / 30);
     // Out in the open on two wheels, the wind roars more.

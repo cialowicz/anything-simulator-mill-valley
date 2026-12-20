@@ -1,5 +1,8 @@
 // Shared rigid-body vehicle: sprung wheels with tires, body corners that rest on the ground,
 // and circle footprints that collide with buildings and other vehicles.
+import type { WheelRotation } from './drivetrain';
+import { lateralCurve } from './wheel-rotation';
+export { lateralCurve };
 import { V3, Quat, clamp } from './math';
 import { RigidBody, gravity } from './rigid-body';
 import { gripOn, rollingDragOn, type PhysicsWorld, type Snow, type Surface, type Tires } from './world';
@@ -26,16 +29,6 @@ const digIn: Partial<Record<Surface, number>> = { dirt: 0.5, grass: 0.75, sand: 
 /** Left with its brakes set, creeping slower than `creep` (m/s, rad/s) counts as stopped. */
 export const brakedRules = { creep: 0.3 };
 
-/**
- * Lateral force fraction for a slip angle: linear to the peak, then easing to 70% (55% for a
- * soaked tire, which lets go more suddenly).
- */
-export function lateralCurve(slip: number, peakSlip = carPeakSlip, wetness = 0) {
-  const a = Math.abs(slip);
-  const fall = 0.3 + 0.15 * Math.max(0, Math.min(1, wetness));
-  const value = a <= peakSlip ? a / peakSlip : 1 - fall * Math.min(1, (a - peakSlip) / (3 * peakSlip));
-  return Math.sign(slip) * value;
-}
 
 /**
  * Physical handling's tire constants (specs/67-dynamics-lab.md#tires): grip and cornering
@@ -148,7 +141,12 @@ export class Wheel {
   normal = new V3(0, 1, 0);
   /** Wheel center in world space after the last step: on its strut, `rise` above rest. */
   center = new V3();
-  private readonly brakeDrop: number;
+  readonly brakeDrop: number;
+  rotation?: WheelRotation;
+
+  get digging() {
+    return Math.max(0, 1 - this.tread) * (digIn[this.surface] ?? 0);
+  }
 
   // Tracks and aircraft landing gear use the simpler ground contact.
   constructor(setup: WheelSetup, cgHeight: number, readonly physical: PhysicalTire | null = null) {
@@ -254,7 +252,7 @@ export class Wheel {
     const limit = tire ? tire.grip(mu, load) : mu * load;
     // A sliding tire pushes loose material ahead of it. Recover part of the
     // tread penalty under braking and sideways scrub, never as extra thrust.
-    const dig = Math.max(0, 1 - this.tread) * (digIn[surface] ?? 0);
+    const dig = this.digging;
     const brakeLimit = limit * (1 + dig);
     let patchLimit = limit;
     let fLong: number, fLat: number;
@@ -359,6 +357,8 @@ export class Wheel {
 
   /** At rest under the body: placed, parked or carried. */
   settle(body: RigidBody) {
+    // The next damper velocity starts from rest, even after a heavily loaded turn.
+    if (this.rotation) this.compression = this.lastCompression = 0;
     this.rise = 0;
     this.center = body.toWorld(this.rest);
   }
@@ -517,11 +517,7 @@ export abstract class Vehicle {
       w.tires = this.tires;
       w.sampleGround(this.body, world, dt);
     }
-    this.wheels.forEach((w, i) => {
-      const input = this.wheelInput(w, i);
-      const rolling = rollingDragOn(w.surface, w.wetness, this.floatsOnSnow ? null : w.snow);
-      w.applyForces(this.body, dt, input.drive, input.brake, input.locked, input.grip, rolling, input.traction);
-    });
+    this.applyWheelForces(dt);
     this.groundHull(world);
     this.floatInWater(world);
     this.applyForces(dt, world);
@@ -544,6 +540,14 @@ export abstract class Vehicle {
       this.body.velocity = new V3();
       this.body.angular = new V3();
     }
+  }
+
+  protected applyWheelForces(dt: number) {
+    this.wheels.forEach((w, i) => {
+      const input = this.wheelInput(w, i);
+      const rolling = rollingDragOn(w.surface, w.wetness, this.floatsOnSnow ? null : w.snow);
+      w.applyForces(this.body, dt, input.drive, input.brake, input.locked, input.grip, rolling, input.traction);
+    });
   }
 
   /** True when its brakes are set and its tires grip well enough to hold it where it stands. */

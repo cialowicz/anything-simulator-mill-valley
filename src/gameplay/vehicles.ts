@@ -6,6 +6,7 @@
 // ground with its suspension settled.
 import type { Color, Vec3 } from '../world/lowpoly';
 import type { Posture } from './animation';
+import type { RotationProfile } from '../physics/drivetrain';
 import type { Handling } from '../physics/plane';
 import type { FlapSpec } from './flaps';
 import { metersPerMile } from './units';
@@ -49,7 +50,7 @@ export type BikeStyle = (typeof bikeStyles)[number];
 // all-terrain rating. Slicks still need enough pull to leave a gravel bed.
 export const treads = {
   slick: { dirt: 0.42, grass: 0.31, sand: 0.31, mud: 0.31 },
-  performance: { dirt: 0.47, grass: 0.41, sand: 0.4, mud: 0.4 },
+  performance: { dirt: 0.49, grass: 0.41, sand: 0.4, mud: 0.4 },
   touring: { dirt: 0.68, grass: 0.59, sand: 0.53, mud: 0.5 },
   street: { dirt: 0.82, grass: 0.72, sand: 0.65, mud: 0.6 },
   roadBike: { dirt: 1, grass: 1, sand: 0.87, mud: 0.8 },
@@ -84,6 +85,8 @@ export interface CarSpec {
   physical?: {
     /** Full service brake demand and optional launch limit, in multiples of weight. */
     brakes: number;
+    /** Independent wheel speeds and axle coupling (spec 81). */
+    rotation?: RotationProfile;
     launch?: number;
     /** Formula launch limit on warm slicks, in multiples of weight. */
     warmLaunch?: number;
@@ -802,7 +805,14 @@ export const specs = withoutPrototype({
     tread: 'touring',
     // A small reserve for steep dirt descents on the coupe's touring tires.
     offroadGrip: 1.025,
-    physical: { brakes: 0.96, frontBrake: 0.59, launch: 0.56, sustainedGrip: 1.12 },
+    physical: {
+      brakes: 0.96, frontBrake: 0.59, launch: 0.56, sustainedGrip: 1.12,
+      rotation: {
+        inertia: 1, reaction: 0.4, rearDiff: 'sport', slide: 'power',
+        // Touring tires build their peak grip at a larger angle than the sports car's.
+        escOnset: { normal: 9 * Math.PI / 180, slide: 14 * Math.PI / 180 },
+      },
+    },
     drive: 'rear',
     cgHeight: 0.48,
     cgBehind: 0,
@@ -832,7 +842,10 @@ export const specs = withoutPrototype({
     mass: 1200,
     power: 85000,
     tread: 'street',
-    physical: { brakes: 0.94, frontBrake: 0.74, launch: 0.52, turnIn: 1.3, sustainedGrip: 1.2 },
+    physical: {
+      brakes: 0.94, frontBrake: 0.74, launch: 0.52, turnIn: 1.3, sustainedGrip: 1.2,
+      rotation: { inertia: 1.25, frontDiff: 'open', slide: 'loose' },
+    },
     drive: 'front',
     cgHeight: 0.55,
     cgBehind: -0.25,
@@ -1023,7 +1036,13 @@ export const specs = withoutPrototype({
     power: 290000,
     tread: 'performance',
     // About 4 s to 60 mph, as the real GT4 does.
-    physical: { launch: 0.72, brakes: 1.065, frontBrake: 0.56, sustainedGrip: 1.17 },
+    physical: {
+      launch: 0.78, brakes: 1.065, frontBrake: 0.56, sustainedGrip: 1.17,
+      rotation: {
+        inertia: 1.2, rearDiff: 'sport', slide: 'power', reaction: 0.65,
+        upshift: { speed: 20.6, pull: 0.52 },
+      },
+    },
     drive: 'rear',
     cgHeight: 0.45,
     cgBehind: 0.1,
@@ -1119,14 +1138,20 @@ export const specs = withoutPrototype({
     mass: 2075,
     power: 441000,
     tread: 'touring',
-    physical: { brakes: 0.99, frontBrake: 0.62, launch: 0.83, frontBias: -0.04, sustainedGrip: 1.19 },
+    physical: {
+      brakes: 0.99, frontBrake: 0.62, launch: 0.83, frontBias: -0.075, sustainedGrip: 1.19,
+      rotation: {
+        inertia: 1.55, reaction: 0.45, frontDiff: 'open', rearDiff: 'mild', slide: 'loose',
+        upshift: { speed: 18.5, pull: 0.70 },
+      },
+    },
     drive: 'all',
     cgHeight: 0.52,
     cgBehind: -0.15,
     springHz: 1.9,
     travel: 0.12,
     damping: 0.4,
-    grip: 1.5,
+    grip: 1.52,
     cornering: 1.04,
     topSpeed: 80,
     steer: 0.55,
@@ -1191,14 +1216,18 @@ export const specs = withoutPrototype({
       mass: 1900,
       power: 520000,
       tread: 'performance',
-      physical: { brakes: 1.12, frontBrake: 0.53, launch: 0.75, sustainedGrip: 1.38 },
+      physical: {
+        brakes: 1.12, frontBrake: 0.53, launch: 0.75, sustainedGrip: 1.38,
+        rotation: { inertia: 1.5, reaction: 0.5, rearDiff: 'sport', slide: 'power' },
+      },
       drive: 'rear',
       cgHeight: 0.45,
       cgBehind: 0.15,
       springHz: 2.0,
       travel: 0.14,
       damping: 0.4,
-      grip: 1.65,
+      grip: 1.665,
+      offroadGrip: 1.04,
       cornering: 1.15,
       topSpeed: 90,
       steer: 0.5,

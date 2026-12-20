@@ -3,6 +3,8 @@ import { Quat, V3, approach, clamp } from './math';
 import { RigidBody, gravity } from './rigid-body';
 import { bodyCircles } from './body-circles';
 export { bodyCircles } from './body-circles';
+import { Drivetrain } from './drivetrain';
+import { SlideWindow } from './slide';
 import { Trailer } from './trailer';
 import { PhysicalTire, Vehicle, Wheel, physicalTires } from './vehicle';
 import { bellyDrag, rollingDrag, type PhysicsWorld } from './world';
@@ -35,6 +37,10 @@ export interface CarControls {
   /** -1 (full left) to 1 (full right). */
   steer: number;
   handbrake: boolean;
+  /** A human driver, including a replay of the player's controls. */
+  player?: boolean;
+  /** Keyboard steering (WASD or arrows). Direct commands keep full travel. */
+  playerKeys?: boolean;
   /**
    * Steering from the touch stick: a share of the hardest steady turn the tires hold at this
    * speed, not of full lock (specs/30-touch-controls.md#steering-by-speed).
@@ -199,9 +205,46 @@ export class Car extends Vehicle {
   readonly tricks: MtbTrickController | null;
 
   readonly trailer?: Trailer;
+  private readonly drivetrain?: Drivetrain;
+  private readonly slide = new SlideWindow();
+
+  get slideAllowance() { return this.slide.amount; }
+  get slideReason() { return this.slide.reason; }
+
+  /** Reconstruct individual speeds once, after the final pose, steering and velocity are set. */
+  seedWheelRates() {
+    this.drivetrain?.reset();
+    this.clearDriverAids();
+  }
+
+  /** A new driver inherits the moving wheels, never the last pedal intervention. */
+  clearDriverAids() {
+    for (const w of this.wheels) if (w.rotation) w.rotation.tc = w.rotation.abs = 0;
+    this.slide.reset();
+    this.engineCut = this.escBrake = 0;
+  }
+
+  override step(dt: number, world: PhysicsWorld) {
+    if (this.impact) this.slide.cancel('impact');
+    super.step(dt, world);
+  }
+
+  protected override applyWheelForces(dt: number) {
+    if (!this.drivetrain) return super.applyWheelForces(dt);
+    // A rolling start can set the rack after placement, before the first steering update.
+    if (this.drivetrain.needsSeed) this.alignFrontWheels();
+    this.slide.update(this, dt, this.frontShare, lightAids.tip * this.spec.track / (2 * this.spec.cgHeight));
+    const allowance = this.drivetrain.profile.slide === 'power' ? this.slide.amount : 0;
+    // The AWD center bias and the rear-engine car's driveline reaction
+    // build under power. Leave gentle speed corrections close to static balance.
+    const progressive = this.spec.drive === 'all' || this.drivetrain.profile.progressiveReaction;
+    const bias = progressive ? clamp((this.controls.throttle - 0.25) / 0.75, 0, 1) ** 2 : 1;
+    this.drivetrain.step(this.body, dt, w => this.wheelInput(w), this.controls.brake > 0.020001, this.powerLimit, allowance, bias);
+  }
 
   override place(world: PhysicsWorld, x: number, z: number, yaw: number, fromY = 1e4) {
     super.place(world, x, z, yaw, fromY);
+    this.seedWheelRates();
     this.lateralLoad = 0;
     this.uphillPull = 0;
     this.trailer?.place(world);
@@ -252,6 +295,7 @@ export class Car extends Vehicle {
           ),
         );
       }
+    if (spec.physical?.rotation) this.drivetrain = new Drivetrain(this.wheels, spec.physical.rotation, spec.topSpeed, spec.tread);
     // Model frame: the front bumper is frontOverhang ahead of the front axle.
     const nose = frontZ - spec.frontOverhang,
       tail = nose + spec.length;
@@ -299,10 +343,13 @@ export class Car extends Vehicle {
    * straights and at high speed, and leave light braking and direct inputs alone. */
   private trailAssist() {
     const { controls, spec } = this;
+    // In a settled bend allow trail braking at a slightly higher speed.
+    // An abrupt steer-and-stop from the same speed still gets full pressure.
+    const end = this.drivetrain ? 30 + 4 * clamp((Math.abs(this.lateralLoad) - 0.6) / 0.2, 0, 1) : 30;
     if (!this.aids.trailBraking || controls.brake <= 0.5 || !controls.steer || controls.handbrake ||
-        controls.directBrake || spec.formula || !powerSlides(spec) || this.speed <= 3 || this.speed >= 30 ||
+        controls.directBrake || spec.formula || !powerSlides(spec) || this.speed <= 3 || this.speed >= end ||
         !this.wheels.every(w => w.surface === 'pavement' && !w.snow)) return 0;
-    return (2 * controls.brake - 1) * controls.steer ** 2 * Math.min(1, (this.speed - 3) / 6, (30 - this.speed) / 9);
+    return (2 * controls.brake - 1) * controls.steer ** 2 * Math.min(1, (this.speed - 3) / 6, (end - this.speed) / 9);
   }
 
   protected wheelInput(wheel: Wheel) {
@@ -345,10 +392,10 @@ export class Car extends Vehicle {
       let share = spec.drive === 'all' ? 0.25 : 0.5;
       if (!spec.tracks && spec.drive === 'all') {
         const bias = spec.physical?.frontBias ?? physicalAwd.frontBias;
-        const front = (spec.wheelbase / 2 - spec.cgBehind) / spec.wheelbase + bias * Math.max(0, controls.throttle) ** 2;
+        const front = clamp((spec.wheelbase / 2 - spec.cgBehind) / spec.wheelbase + bias * Math.max(0, controls.throttle) ** 2, 0, 1);
         share = (wheel.front ? front : 1 - front) / 2;
       }
-      if (controls.throttle >= 0) drive = controls.throttle * Math.min(available, limit) * chained * (stability ? 1 - this.engineCut : 1) * share;
+      if (controls.throttle >= 0) drive = controls.throttle * Math.min(available, limit) * chained * (stability && !this.drivetrain ? 1 - this.engineCut : 1) * share;
       else {
         // Reverse gear: gentler than first, easing off over the last 1.5 m/s to its top speed.
         const ease = clamp(((this.trailer ? 4 : reverse.top) + this.speed) / 1.5, 0, 1);
@@ -364,15 +411,19 @@ export class Car extends Vehicle {
     // Trail braking. At full steering ease the pedal progressively, keeping
     // enough grip to tighten the turn as the car slows. No change to a stop
     // in a straight line or to the handbrake.
-    // The original 60/40 split at 1.3 g leaves 0.312 g per axle at maximum
-    // assistance. Keep that force as the pedal rating and bias change.
-    const release = calibration ? Math.max(0, 1 - 0.312 / (calibration.brakes * bias)) : wheel.front ? 0.6 : 0.4;
+    // Independent rotation keeps more brake force during steering. Ease
+    // each axle a little further to leave the front room to turn in.
+    const reserve = this.drivetrain ? (wheel.front ? 0.28 : 0.26) : 0.312;
+    const release = calibration ? Math.max(0, 1 - reserve / (calibration.brakes * bias)) : wheel.front ? 0.6 : 0.4;
     const trail = 1 - release * this.trailAssist();
     const offroad = this.offroad(wheel);
     // Physical stability control brakes the outside front wheel to stop a spin.
-    const esc = stability && wheel.front && wheel.side === this.escSide ? this.escBrake * spec.mass * gravity * lightAids.brake : 0;
+    // The relaxed slide thresholds still need enough outside brake
+    // authority to arrest a fast spin once intervention begins.
+    const esc = stability && wheel.front && wheel.side === this.escSide
+      ? this.escBrake * spec.mass * gravity * lightAids.brake * (1 + 0.75 * this.slide.amount) : 0;
     return {
-      drive,
+      drive, esc, cut: stability && drive > 0 ? this.engineCut : 0,
       brake: spec.bike ? controls.brake : esc + (controls.brake * this.brakeForce * (spec.formula ? 1.22 * (1 + aeroLoad(this.speed)) : 1) * trail * bias) / 2,
       locked: controls.handbrake && !wheel.front,
       // Cars balance through load transfer. Tracks scrub sideways while turning.
@@ -414,7 +465,11 @@ export class Car extends Vehicle {
       // Ease off as the rear starts sliding out of this turn. Leave the driver free to
       // steer into the slide. Using front slip alone can keep winding up an oversteer.
       const rearUse = -Math.sign(request) * rearTrack / this.axlePeak(false);
-      const reserve = lightAids.rearReserve * clamp(rearUse - lightAids.rearOnset, 0, 1);
+      // In a tight powered bend allow the tail to rotate before easing
+      // steering. Keep the full reserve in a lift or at highway speed.
+      const power = spec.physical?.rotation?.slide === 'power'
+        ? Math.max(0, this.controls.throttle) * clamp((22 - this.speed) / 6, 0, 1) : 0;
+      const reserve = (lightAids.rearReserve - 0.27 * power) * (1 - 0.5 * this.slide.amount) * clamp(rearUse - lightAids.rearOnset, 0, 1);
       // With steering help, leave grip for changes in lean. The mountain
       // bike's existing trail aid accounts for the bank in its rating.
       let available = 1 - reserve;
@@ -431,7 +486,7 @@ export class Car extends Vehicle {
     }
     let cut = 0;
     if (this.aids.stability) {
-      const most = Math.min(lightAids.spin * grip, spec.bike ? Infinity : (lightAids.tip * spec.track) / (2 * spec.cgHeight));
+      const most = Math.min((lightAids.spin + 0.2 * this.slide.amount) * grip, spec.bike ? Infinity : (lightAids.tip * spec.track) / (2 * spec.cgHeight));
       const allowed = (most * gravity) / Math.max(this.speed, 3);
       const yaw = body.angular.dot(body.up);
       const excess = Math.max(0, Math.abs(yaw) / allowed - 1);
@@ -450,9 +505,13 @@ export class Car extends Vehicle {
       const across = body.velocity.dot(body.right);
       const beta = Math.atan2(across, Math.max(this.speed, 3));
       const slide = across * yaw < 0 ? clamp(Math.sign(across) * rearTrack, 0, Math.abs(beta)) : Math.abs(beta);
-      const threshold = Math.min(lightAids.slide, this.axlePeak(false, 'nominal'));
+      const tune = spec.physical?.rotation?.escOnset;
+      const onset = tune && this.wheels.every(w => w.surface === 'pavement' && !w.wetness && !w.snow) ? tune : undefined;
+      const normal = onset?.normal ?? Math.min(lightAids.slide, this.axlePeak(false, 'nominal'));
+      const threshold = normal + this.slide.amount * ((onset?.slide ?? 10 * Math.PI / 180) - normal);
+      const range = lightAids.cutSlide + this.slide.amount * 4 * Math.PI / 180;
       const yawCut = clamp(excess / lightAids.cutOver, 0, 1) * clamp(slide / threshold, 0, 1);
-      cut = Math.max(yawCut, clamp((slide - threshold) / lightAids.cutSlide, 0, 1)) * assist;
+      cut = Math.max(yawCut, clamp((slide - threshold) / range, 0, 1)) * assist;
       // With no yaw yet, brake on the side the car is sliding toward.
       this.escSide = Math.sign(yaw || across);
     }
@@ -475,15 +534,17 @@ export class Car extends Vehicle {
   /** Shape driver input, apply steering and stability assistance, then move the rack. */
   private updateSteering(speed: number, dt: number) {
     const { spec, controls } = this;
+    const keyboard = controls.playerKeys && spec.physical?.rotation && !spec.bike && !spec.tracks && spec.style !== 'snowmobile';
+    const byStick = controls.byStick && !keyboard;
     const trailBrake = this.trailAssist();
-    const quick = spec.style === 'mountainBike' ? 1.45 : 1.1 + 3 * trailBrake;
+    const quick = spec.style === 'mountainBike' ? 1.45 : 1.1 + (this.drivetrain ? 4 : 3) * trailBrake;
     const response = spec.physical?.turnIn ?? 1;
     const turnIn = (spec.bike ? 0.15 + 0.3 * clamp(speed / 30, 0, 1) : 0.13 + 0.27 * clamp(speed / 30, 0, 1)) / (quick * response);
     const back = Math.sign(controls.steer) !== Math.sign(this.steerInput) || Math.abs(controls.steer) < Math.abs(this.steerInput);
     // On release or reversal, unwind from the angle the wheels actually reached.
     // Space gives keys and stick mechanical lock. Reusing the old input ramp
     // then would turn the wheels farther in the direction just released.
-    if (!spec.tracks && back && (controls.handbrake || (this.aids.steering && !controls.byStick))) {
+    if (!spec.tracks && back && (controls.handbrake || keyboard || (this.aids.steering && !byStick))) {
       const active = this.steerAngle / spec.steer;
       if (Math.abs(controls.steer) < Math.abs(active) || controls.steer * this.steerInput <= 0) this.steerInput = active;
     }
@@ -495,10 +556,10 @@ export class Car extends Vehicle {
       this.steerInput = approach(this.steerInput, 0, returnRate * dt);
     } else {
       let travel = dt / (back ? turnIn * 0.6 : turnIn);
-      if (!spec.tracks && !controls.byStick && !controls.handbrake && Math.abs(controls.steer) === 1) {
+      if (!spec.tracks && !byStick && !controls.handbrake && Math.abs(controls.steer) === 1) {
         // A small angle asks for lateral acceleration proportional to speed².
         // Soften taps above 20 m/s, blending back to normal by 18% of lock.
-        // Holding the key still requests the full angle, even at top speed.
+        // The range limit below only affects a longer hold.
         const reduction = clamp(1 - (20 / Math.max(speed, 1)) ** 2, 0, 0.86);
         travel = dt * (1 - reduction * clamp(1 - (before / 0.18) ** 2, 0, 1)) / turnIn;
       }
@@ -510,13 +571,27 @@ export class Car extends Vehicle {
     const peakSlip = this.axlePeak(true, 'nominal');
     const manual = controls.handbrake;
     let lock = spec.steer;
-    if (controls.byStick && !spec.tracks && !manual) {
+    if (byStick && !spec.tracks && !manual) {
       const extra = this.aids.steering ? peakSlip * Math.max(this.steerInput ** 4, trailBrake * controls.steer ** 4) : 2 * trailBrake * peakSlip * Math.abs(controls.steer);
       lock = Math.min(lock, stickLock(spec, speed, peakSlip) + extra);
     }
     let target = this.steerInput * lock;
     const assist = clamp((this.speed - 1) / 2, 0, 1);
     const track = assist > 0 ? this.axleTrack(true) : 0;
+    if (keyboard && !manual && this.speed > 5) {
+      // A held key asks for the rated turn plus tire slip. Tight bends need
+      // more travel. At speed use a smaller allowance to avoid front scrub.
+      const arc = Math.atan(spec.wheelbase * ratingAt(spec, speed) * gravity / (speed * speed));
+      // Steering assistance already limits front slip using the actual axle
+      // motion. Give it enough rack travel to turn in before yaw builds.
+      const rawRear = !this.aids.steering && spec.drive === 'rear';
+      const slip = peakSlip * (rawRear ? 0.16 + 0.59 * clamp((20 - speed) / 5, 0, 1) : 0.75);
+      // Leave room to steer into a slide without reversing the driver's input.
+      const correction = Math.max(0, Math.sign(target) * track);
+      const limit = Math.min(lock, arc + slip + correction);
+      const range = lock + (limit - lock) * Math.min(1, (speed - 5) / 10);
+      target = clamp(target, -range, range);
+    }
     if (manual || !assist || !this.aids.stability) this.engineCut = this.escBrake = 0;
     if (!spec.tracks && assist > 0 && !manual) target = this.lightAids(target, track, assist, dt);
     // The hitch must turn on a wider circle than the trailer wheelbase.
@@ -535,8 +610,12 @@ export class Car extends Vehicle {
     // the throttle for a turn at once, and rolls it back on over about two thirds of a second.
     const asking = assist > 0 ? Math.min(1, (Math.abs(this.steerAngle - track) / peakSlip) * assist) : 0;
     this.cornering = Math.max(asking, approach(this.cornering, asking, 1.5 * dt));
-    // Ackermann steering: each front wheel points square to a line from one turning center
-    // beside the rear axle, so the inside wheel turns further and neither scrubs sideways.
+    this.alignFrontWheels();
+  }
+
+  /** Ackermann steering. Both front wheels turn around the same point on the rear axle line. */
+  private alignFrontWheels() {
+    const { spec } = this;
     const t = Math.tan(this.steerAngle);
     for (const w of this.wheels) w.steer = w.front ? Math.atan((spec.wheelbase * t) / (spec.wheelbase - w.rest.x * t)) : 0;
   }
@@ -809,8 +888,12 @@ export class Car extends Vehicle {
     return base * trail * (this.spec.tracks ? 1.15 : 1);
   }
 
-  /** Full drive force in newtons, limited by power, gearing and engine health. */
-  private available(speed: number) {
+  /** Total available shaft power across both axles, W. */
+  get powerLimit() {
+    return this.flooded ? 0 : this.wattsAt(this.body.velocity.length()) * this.power;
+  }
+
+  private wattsAt(speed: number) {
     const { spec } = this;
     // Keep the coast-down drag and top speed. Taper the additional power
     // through the last tenth of the speed range as the engine runs out of revs.
@@ -823,6 +906,13 @@ export class Car extends Vehicle {
       const reduction = Math.max(0, (speed / spec.topSpeed - 0.95) / 0.05);
       watts = Math.max(0, watts - this.governor.cutWatts * reduction);
     }
+    return watts;
+  }
+
+  /** Full drive force in newtons, limited by power, gearing and engine health. */
+  private available(speed: number) {
+    const { spec } = this;
+    const watts = this.wattsAt(speed);
     // Mountain bike pedaling still caps at ~11 m/s on flat ground, while downhill gravity coasts faster.
     if (spec.style === 'mountainBike' && speed > spec.topSpeed - 0.5) {
       const fade = clamp((spec.topSpeed + 0.3 - speed) / 0.8, 0, 1);
@@ -840,7 +930,9 @@ export class Car extends Vehicle {
     // Cold racing slicks need a gentler launch. Recover the full rating as they warm.
     const warm = spec.physical?.warmLaunch;
     const pull = warm === undefined ? launch + this.uphillPull : launch + (warm - launch) * this.heat;
-    return Math.min(force, pull * spec.mass * gravity);
+    const shift = this.drivetrain?.profile.upshift;
+    const geared = shift ? pull + (shift.pull - pull) * clamp((speed - shift.speed) / 2, 0, 1) : pull;
+    return Math.min(force, geared * spec.mass * gravity);
   }
 
   /**
@@ -863,8 +955,10 @@ export class Car extends Vehicle {
 
   /** Clears motion and flood state. */
   resetState() {
+    this.seedWheelRates();
     this.flooded = false;
     this.steerAngle = 0;
+    if (this.drivetrain) this.alignFrontWheels();
     this.pathRate = 0;
     this.lastTrack = null;
     this.lateralLoad = 0;

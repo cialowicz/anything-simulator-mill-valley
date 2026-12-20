@@ -316,6 +316,13 @@ describe('physical steering and pedal response', () => {
   it.each(['rstron', 'rs6', 'webcar'])('can spin all four tires on a slippery launch in the %s', (key) => {
     const { car, step } = rolling(key, physicalRaw(), 4, flatWorld({ surface: 'ice' }));
     car.controls.throttle = 1;
+    if (car.spec.physical?.rotation) {
+      for (let t = 0; t < 0.5; t += dt) {
+        step();
+        if (car.wheels.every(w => w.contact && w.rotation!.ratio! > w.rotation!.peak)) return;
+      }
+      throw Error('Expected simultaneous overspeed at all four contacts');
+    }
     step();
     expect(car.wheels.every((w) => w.patch!.longitudinal > 0.96 * w.patch!.limit && w.skidding)).toBe(true);
   });

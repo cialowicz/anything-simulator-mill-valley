@@ -1,0 +1,149 @@
+// Spec 81, wave 2. Score continuous movement in both directions with real player travel.
+import { describe, expect, it } from 'vitest';
+import { specs } from '../../src/gameplay/vehicles';
+import { rig, step } from '../../src/lab/maneuvers';
+import { defaultAids, minimumBrake } from '../../src/physics/car';
+import { gravity } from '../../src/physics/rigid-body';
+import { flatWorld, type Surface } from '../../src/physics/world';
+
+const hz = 120, deg = 180 / Math.PI, mph = 0.44704;
+const pulseTicks = [15, 18, 21]; // 125, 150, 175 ms
+const coupeCounter = 0; // Release steering with Space for all timings and both directions.
+type Model = 'coupe' | 'nightcar' | 'hatchback' | 'rs6';
+
+function replay(model: Model, side: number, speed: number, surface: Surface = 'pavement') {
+  const r = rig(specs[model], defaultAids(), flatWorld({ surface }), 0, 0, 0, speed, 1 / hz);
+  const { car } = r;
+  const front = car.wheels.filter(w => w.front), rear = car.wheels.filter(w => !w.front);
+  let heading = 0, turn = 0;
+  // Separate the direction the car travels from its rotation. Unwrap across ±π.
+  return (ticks: number, steer: number, throttle: number, handbrake = false) => {
+    car.controls = { player: true, playerKeys: true, throttle, brake: minimumBrake, steer: steer * side, handbrake };
+    return Array.from({ length: ticks }, () => {
+      const p = step(r);
+      const delta = p.heading - heading;
+      turn -= side * deg * Math.atan2(Math.sin(delta), Math.cos(delta));
+      heading = p.heading;
+      return {
+        beta: side * p.beta * deg, yaw: -side * p.yaw * deg, turn, speed: p.speed,
+        frontDrive: front[0].patch!.longitudinal + front[1].patch!.longitudinal,
+        powered: throttle > 0 && !handbrake && rear.every(w => w.contact && w.load > 0)
+          && rear.some(w => (w.rotation?.ratio ?? 0) > 0.05)
+          && rear[0].patch!.longitudinal + rear[1].patch!.longitudinal > 0.05 * car.spec.mass * gravity,
+      };
+    });
+  };
+}
+
+type Rows = ReturnType<ReturnType<typeof replay>>;
+
+// A front-drive handbrake slide may turn while the rear wheels remain locked.
+// Rear-drive slides need at least 90 coincident powered samples in this same second.
+function slides(rows: Rows, upper: number, powered: boolean) {
+  for (let i = 0; i + hz <= rows.length; i++) {
+    const second = rows.slice(i, i + hz);
+    if (second.at(-1)!.turn - second[0].turn < 5) continue;
+    if (!second.every(p => p.beta >= 8 && p.beta <= upper && p.speed > 8 && p.yaw > 5)) continue;
+    if (!powered || second.filter(p => p.powered).length >= 90) return true;
+  }
+  return false;
+}
+
+const peak = (rows: Rows) => Math.max(...rows.map(p => Math.abs(p.beta)));
+
+it.each([
+  ['coupe', { rearDiff: 'sport', slide: 'power' }],
+  ['nightcar', { rearDiff: 'sport', slide: 'power' }],
+  ['hatchback', { frontDiff: 'open', slide: 'loose' }],
+  ['rs6', { frontDiff: 'open', rearDiff: 'mild', slide: 'loose' }],
+] as const)('%s uses the specified differentials and slide profile', (model, expected) => {
+  expect(specs[model].physical?.rotation).toMatchObject(expected);
+});
+
+describe.each([-1, 1])('road slides, direction %i', side => {
+  it.each(['coupe', 'nightcar'] as const)('%s sustains a powered slide from 40 mph without Space', model => {
+    const hold = replay(model, side, 40 * mph);
+    const power = hold(3 * hz, 1, 1);
+    const coast = hold(144, 0, 0);
+    expect(slides(power, 25, true)).toBe(true);
+    expect(Math.abs(coast.at(-1)!.beta)).toBeLessThan(3);
+  });
+
+  it('the coupe holds a powered slide after Space and recovers at neighboring pulse lengths', () => {
+    const run = (ticks: number) => {
+      const hold = replay('coupe', side, 14);
+      const entry = hold(60, 1, 0), lock = hold(ticks, 1, 0, true);
+      const power = [...hold(coupeCounter, -1, 1), ...hold(240 - coupeCounter, 0, 1)];
+      const coast = hold(hz, 0, 0);
+      const rows = [...entry, ...lock, ...power, ...coast];
+      return {
+        ticks, slide: slides(power, 20, true), peak: peak(rows), recovery: Math.abs(coast.at(-1)!.beta),
+        minimum: Math.min(...rows.map(p => p.speed)), exit: power.at(-1)!.speed,
+      };
+    };
+    const trials = pulseTicks.map(run);
+    for (const trial of [...trials, run(16), run(20)]) {
+      expect(trial.peak, JSON.stringify(trial)).toBeLessThan(30);
+      expect(trial.recovery, JSON.stringify(trial)).toBeLessThan(3);
+    }
+    for (const trial of trials) {
+      expect(trial.minimum).toBeGreaterThanOrEqual(0);
+      expect(trial.exit).toBeGreaterThanOrEqual(8);
+    }
+    expect(trials.filter(p => p.slide).length, JSON.stringify(trials)).toBeGreaterThanOrEqual(2);
+  });
+
+  it.each(['hatchback', 'rs6'] as const)('%s pulls through repeated handbrake turns on dirt', model => {
+    const trials = pulseTicks.map(ticks => {
+      const hold = replay(model, side, 14, 'dirt');
+      const turn = hold(36, 1, 1);
+      const between = [];
+      for (let i = 0; i < 4; i++) {
+        turn.push(...hold(ticks, 1, 1, true));
+        const released = [...hold(12, -1, 1), ...hold(12, 0, 1), ...hold(24, 1, 1)];
+        if (i < 3) between.push(released.reduce((sum, p) => sum + p.frontDrive, 0) / released.length);
+        turn.push(...released);
+      }
+      const coast = hold(hz, 0, 0);
+      return {
+        ticks, slide: slides(turn.slice(66), 25, false), peak: peak([...turn, ...coast]),
+        recovery: Math.abs(coast.at(-1)!.beta), leastFrontDrive: Math.min(...between),
+      };
+    });
+    for (const trial of trials) {
+      expect(trial.peak, JSON.stringify(trial)).toBeLessThan(30);
+      expect(trial.recovery, JSON.stringify(trial)).toBeLessThan(3);
+      expect(trial.leastFrontDrive, JSON.stringify(trial)).toBeGreaterThan(0);
+    }
+    expect(trials.filter(p => p.slide).length, JSON.stringify(trials)).toBeGreaterThanOrEqual(2);
+  });
+});
+
+function wagon(handbrake: boolean) {
+  const r = rig(specs.rs6, defaultAids(false), flatWorld({ surface: 'ice' }), 0, 0, 0, 4, 1 / hz);
+  r.car.controls = { throttle: 1, steer: 0, handbrake, brake: minimumBrake, player: true, playerKeys: true };
+  return r;
+}
+
+it('can spin all four RS Wagon wheels past peak together on ice within half a second', () => {
+  const r = wagon(false);
+  let spins = false;
+  for (let i = 0; i < hz / 2; i++) {
+    step(r);
+    spins ||= r.car.wheels.every(w => w.rotation && (w.rotation.ratio ?? 0) > w.rotation.peak);
+  }
+  expect(spins).toBe(true);
+});
+
+it('does not redirect the locked RS Wagon rear drive to the front', () => {
+  const free = wagon(false), locked = wagon(true);
+  step(free);
+  step(locked);
+  const front = (r: typeof free) => r.car.wheels.filter(w => w.front).reduce((sum, w) => sum + (w.rotation?.drive ?? 0), 0);
+  expect(front(free)).toBeGreaterThan(0);
+  expect(front(locked)).toBeCloseTo(front(free), 6);
+  for (const w of locked.car.wheels.filter(w => !w.front)) {
+    expect(w.rotation?.drive).toBe(0);
+    expect(w.rate).toBe(0);
+  }
+});

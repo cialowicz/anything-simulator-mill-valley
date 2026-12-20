@@ -25,6 +25,8 @@ same one the game uses (specs/04-driving-physics.md#model).
 
 ### Channels
 
+Each sample identifies the steering source and wheel model. On [independently rotating wheels](81-tire-model.md#lab-outputs) the detailed recorder includes shaft and brake torques, axle split, entry and solved slip, signed contact forces and wheel rates. The two force limits can differ on loose surfaces. A ratio is null when unloaded. Use [the replay](../docs/dynamics-lab/keyboard.mjs) for key presses. Direct commands still reach full mechanical travel with assistance disabled.
+
 Every step records the following:
 
 - Time, speed and lateral acceleration in the body frame, in g.
@@ -165,6 +167,8 @@ All seven bikes use the same setting with [load-sensitive braking](68-vehicle-ca
 keep their own controls. Pursuits and mission vehicles use Physical tires with independent driver aids.
 
 ### Tires
+
+The sports car uses the [wheel rotation pilot](81-tire-model.md#stable-contact-calculation) in both modes. It keeps the load sensitivity and lateral curve below. Its longitudinal force comes from torque and slip. ABS and TC regulate torque and replace the fixed force caps below for configured cars.
 
 Each tire's **nominal load** F₀ is a quarter of the vehicle's weight, the same for all four
 wheels. A tire's own static load can't be the reference, or the weight split cancels out again.

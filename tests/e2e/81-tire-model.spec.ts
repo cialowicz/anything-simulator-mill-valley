@@ -1,0 +1,291 @@
+import { expect, test, type Page } from '@playwright/test';
+import { advanceTime, driveFor, skipDrawing, startPlaying } from './controls';
+
+interface Sample {
+  dt: number;
+  speed: number;
+  slip: number;
+  yaw: number;
+  heading: number;
+  gas: number;
+  steer: number;
+  handbrake: boolean;
+  aidsEnabled: boolean;
+  wheels: { front: boolean; loaded: boolean; surface: string; u: number; tread: number; thrust: number; entryRatio: number | null }[];
+}
+
+interface GamePage {
+  simulator: {
+    game: import('../../src/gameplay/simulation').Simulation;
+    world: import('../../src/world/map').MillValley;
+    surfaceEffects: { marks: { segments: unknown[] } };
+  };
+  trace: Sample[];
+}
+
+test.describe.configure({ timeout: 180_000 });
+
+// Observe every physical interval without advancing the simulation or substituting driver inputs.
+async function record(page: Page) {
+  await page.evaluate(() => {
+    const host = window as unknown as GamePage;
+    const car = host.simulator.game.car!;
+    const step = car.step.bind(car);
+    const deg = 180 / Math.PI;
+    const trace: Sample[] = [];
+    host.trace = trace;
+    car.step = (dt, world) => {
+      step(dt, world);
+      if (host.trace !== trace) return;
+      const b = car.body, v = b.velocity;
+      trace.push({
+        dt, speed: car.speed, slip: deg * Math.atan2(-v.dot(b.right), Math.max(0.1, car.speed)),
+        yaw: -deg * b.angular.dot(b.up), heading: Math.atan2(v.x, -v.z),
+        gas: car.controls.throttle, steer: car.controls.steer, handbrake: car.controls.handbrake,
+        aidsEnabled: Object.values(car.aids).every(Boolean),
+        wheels: car.wheels.map(w => ({
+          front: w.front, loaded: w.contact && w.load > 0, surface: w.surface, u: w.rotation!.u,
+          tread: w.radius * w.rate, thrust: w.rotation!.fx / (car.spec.mass * 9.81), entryRatio: w.rotation!.entryRatio,
+        })),
+      });
+    };
+  });
+}
+
+/** Count power within a continuous one-second slide. On dirt a lock is allowed
+ * and we check the front tires' pull between locks separately. */
+function slideSeconds(samples: Sample[], mode: 'pilot' | 'power' | 'dirt') {
+  let best = 0;
+  const upper = mode === 'pilot' ? 20 : 25;
+  let elapsed = 0;
+  for (let start = 1; start < samples.length; start++) {
+    elapsed += samples[start - 1].dt;
+    if (mode === 'dirt' && elapsed < 0.55) continue;
+    let t = 0, power = 0, travel = 0;
+    for (let i = start; i < samples.length && t < 1 - 1e-9; i++) {
+      const s = samples[i];
+      if ((s.handbrake && mode !== 'dirt') || s.gas !== 1 || s.slip < 8 || s.slip > upper || s.speed <= 8 || s.yaw <= 5) break;
+      const dt = Math.min(1 - t, s.dt);
+      const delta = s.heading - samples[i - 1].heading;
+      travel += Math.atan2(Math.sin(delta), Math.cos(delta)) * (dt / s.dt);
+      const rear = s.wheels.filter(w => !w.front);
+      if (rear.every(w => w.loaded && w.tread !== 0) && rear[0].thrust + rear[1].thrust > 0.05 &&
+          rear.some(w => w.tread - w.u > 0.05 * Math.abs(w.u))) power += dt;
+      t += dt;
+    }
+    if (t >= 1 - 1e-9 && travel >= 5 * Math.PI / 180) best = Math.max(best, mode === 'dirt' ? t : power);
+  }
+  return best;
+}
+
+test('an assisted sports car launches, slides under power and recovers on dry pavement', async ({ page, browserName }, info) => {
+  await startPlaying(page, browserName, '?quality=low&traffic=off&lab');
+  await skipDrawing(page);
+  await page.evaluate(() => {
+    const { game, world } = (window as unknown as GamePage).simulator;
+    game.enterVehicle('lab-sport');
+    const car = game.car!;
+    const [a, b] = world.airfields.find(f => f.military)!.centerline;
+    const yaw = Math.atan2(a.x - b.x, a.z - b.z);
+    // Start diagonally so the turn and coast fit the width of the runway.
+    car.place(game.world, a.x - 225 * Math.sin(yaw) - 2 * Math.cos(yaw), a.z - 225 * Math.cos(yaw) + 2 * Math.sin(yaw), yaw + 0.6);
+    car.resetState();
+    car.body.wake();
+  });
+  for (const enabled of [false, true]) {
+    await page.keyboard.press('o');
+    await advanceTime(page, 160);
+    const setting = await page.evaluate(() => {
+      const { game } = (window as unknown as GamePage).simulator;
+      return { saved: game.drivingAids, active: game.car!.aids.steering, rotation: game.car!.wheels.every(w => !!w.rotation) };
+    });
+    expect(setting).toEqual({ saved: 'enabled', active: enabled, rotation: true });
+  }
+  await driveFor(page, ['w', 'Space'], 800);
+  const held = await page.evaluate(() => {
+    const { game, surfaceEffects } = (window as unknown as GamePage).simulator;
+    const car = game.car!;
+    return { speed: car.speed, rear: car.wheels.filter(w => !w.front).map(w => w.rate), marks: surfaceEffects.marks.segments.length };
+  });
+  expect(Math.abs(held.speed)).toBeLessThan(0.01);
+  expect(held.rear).toEqual([0, 0]);
+  expect(held.marks).toBe(0);
+  await record(page);
+  // 16 ms animation frames. The lab runs the exact 500/150 ms timing at 120 Hz.
+  await driveFor(page, ['w'], 1984);
+  await driveFor(page, ['d'], 496);
+  await driveFor(page, ['d', 'Space'], 144);
+  await driveFor(page, ['w'], 2000);
+  await advanceTime(page, 1000);
+  const samples = await page.evaluate(() => (window as unknown as GamePage).trace);
+  await info.attach('sports-car-runway.json', { body: JSON.stringify(samples), contentType: 'application/json' });
+  const entry = samples.find(s => s.steer > 0)!;
+  const exit = samples.slice(samples.map(s => s.handbrake).lastIndexOf(true) + 1);
+  const power = slideSeconds(exit, 'pilot');
+  const peak = Math.max(...exit.map(s => Math.abs(s.slip)));
+  const recovery = Math.abs(exit.at(-1)!.slip);
+  const summary = JSON.stringify({ entry: entry.speed, power, peak, recovery });
+  expect(Math.abs(entry.speed - 14), summary).toBeLessThan(0.6);
+  expect(samples.every(s => s.aidsEnabled && s.wheels.every(w => w.surface === 'pavement')), summary).toBe(true);
+  expect(samples.some(s => s.handbrake && s.wheels.filter(w => !w.front).every(w => w.tread === 0))).toBe(true);
+  expect(power, summary).toBeGreaterThanOrEqual(0.75 - 1e-9);
+  expect(peak, summary).toBeLessThan(30);
+  expect(exit.every(s => s.speed > 0)).toBe(true);
+  expect(exit.filter(s => s.gas === 1).at(-1)!.speed).toBeGreaterThanOrEqual(8);
+  expect(recovery, summary).toBeLessThan(3);
+});
+
+test('the coupe and Nightcar slide under power and the hatchback and RS Wagon pull through dirt turns', async ({ page, browserName }, info) => {
+  await startPlaying(page, browserName, '?quality=low&traffic=off&lab');
+  await skipDrawing(page);
+  for (const model of ['coupe', 'nightcar', 'hatchback', 'rs6']) {
+    const dirt = model === 'hatchback' || model === 'rs6';
+    await page.evaluate(({ model, dirt }) => {
+      const { game, world } = (window as unknown as GamePage).simulator;
+      if (game.current) game.goHome(game.current);
+      if (!game.enterVehicle('lab-' + model)) throw new Error(model);
+      const car = game.car!;
+      if (dirt) {
+        // A broad exposed patch on the real terrain. The shoulder at Lagunitas
+        // is too narrow for four pulses without crossing back onto pavement.
+        car.place(game.world, -16325, -2070, 0);
+      } else {
+        const [a, b] = world.airfields.find(f => f.military)!.centerline;
+        const yaw = Math.atan2(a.x - b.x, a.z - b.z);
+        car.place(game.world, a.x - 225 * Math.sin(yaw) + 6 * Math.cos(yaw), a.z - 225 * Math.cos(yaw) - 6 * Math.sin(yaw), yaw + 1);
+      }
+      car.resetState();
+      car.body.velocity = car.body.forward.scale(dirt ? 14 : 40 * 0.44704);
+      car.body.wake();
+    }, { model, dirt });
+    await record(page);
+    if (dirt) {
+      await page.keyboard.down('w');
+      await driveFor(page, ['d'], 304);
+      for (let n = 0; n < 4; n++) {
+        await driveFor(page, ['d', 'Space'], 128);
+        await driveFor(page, ['a'], 96);
+        await advanceTime(page, 96);
+        await driveFor(page, ['d'], 208);
+      }
+      await page.keyboard.up('w');
+    } else await driveFor(page, ['w', 'd'], 3000);
+    await advanceTime(page, dirt ? 1008 : 1200);
+    const samples = await page.evaluate(() => (window as unknown as GamePage).trace);
+    const seconds = slideSeconds(samples, dirt ? 'dirt' : 'power');
+    const peak = Math.max(...samples.map(s => Math.abs(s.slip)));
+    const recovery = Math.abs(samples.at(-1)!.slip);
+    const frontImpulse: number[] = [];
+    if (dirt) {
+      let locked = false;
+      for (const s of samples) {
+        if (s.handbrake) {
+          locked = true;
+          continue;
+        }
+        if (locked) frontImpulse.push(0);
+        locked = false;
+        if (s.gas && frontImpulse.length)
+          for (const w of s.wheels) if (w.front) frontImpulse[frontImpulse.length - 1] += w.thrust * s.dt;
+      }
+    }
+    const report = JSON.stringify({ model, peak, seconds, recovery, frontImpulse });
+    await info.attach(model + '.json', { body: report, contentType: 'application/json' });
+    expect(samples.every(s => s.aidsEnabled && s.wheels.every(w => w.surface === (dirt ? 'dirt' : 'pavement'))), report).toBe(true);
+    expect(seconds, report).toBeGreaterThanOrEqual((dirt ? 1 : 0.75) - 1e-9);
+    expect(recovery, report).toBeLessThan(3);
+    if (dirt) {
+      expect(peak, report).toBeLessThan(30);
+      expect(frontImpulse, report).toHaveLength(4);
+      expect(frontImpulse.every(n => n > 0), report).toBe(true);
+    }
+  }
+});
+
+test('in free drive the sports car brakes on dirt and rejoins from the Lagunitas gravel without damage', async ({ page, browserName }, info) => {
+  await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await skipDrawing(page);
+  const place = (station: number, offset: number, angle: number, speed: number) => page.evaluate(({ station, offset, angle, speed }) => {
+    const { game, world } = (window as unknown as GamePage).simulator;
+    if (!game.car) game.enterVehicle('sport');
+    const car = game.car!;
+    const p = world.lagunitas!.lap.at(station, offset);
+    car.place(game.world, p.x, p.z, p.yaw + angle);
+    car.resetState();
+    car.body.velocity = car.body.forward.scale(speed);
+    car.body.wake();
+  }, { station, offset, angle, speed });
+  const read = () => page.evaluate(() => {
+    const { game } = (window as unknown as GamePage).simulator;
+    const car = game.car!;
+    return { speed: car.speed, condition: game.current!.condition, surfaces: car.wheels.map(w => w.contact && w.surface) };
+  });
+  await place(520, -10.7, 0, 14);
+  await driveFor(page, ['s'], 400);
+  const dirt = await read();
+  expect(dirt.surfaces).toEqual(Array(4).fill('dirt'));
+  expect(dirt.speed).toBeLessThan(13);
+
+  // Replay the original sequence from docs/dynamics-lab/keyboard.md, then hold
+  // A under power for another 1.28 s, keeping the total time at 9.76 s.
+  const recover = async (steerMs: number) => {
+    await place(3775, 3, -0.18, 0);
+    await driveFor(page, ['w'], 2640);
+    await driveFor(page, ['s', 'a'], 1760);
+    expect((await read()).surfaces).toContain('sand');
+    await driveFor(page, ['a'], 1280);
+    await driveFor(page, ['w', 'a'], steerMs);
+    await driveFor(page, ['w'], 4880 - steerMs);
+    return read();
+  };
+  const original = await recover(720);
+  const road = await recover(2000);
+  await info.attach('Lagunitas.json', { body: JSON.stringify({ dirt, original, road }), contentType: 'application/json' });
+  expect(original.condition).toBe(100);
+  expect(road.condition).toBe(100);
+  expect(road.speed).toBeGreaterThan(8);
+  expect(road.surfaces).toEqual(Array(4).fill('pavement'));
+});
+
+test('a rolling traffic handoff starts with four rolling wheels and the touch stick releases cleanly', async ({ page, browserName }) => {
+  await startPlaying(page, browserName, '?quality=low&traffic=off&input=touch');
+  await skipDrawing(page);
+  await page.evaluate(() => {
+    const { game, world } = (window as unknown as GamePage).simulator;
+    const [a, b] = world.airfields[0].centerline;
+    const x = a.x + 0.2 * (b.x - a.x), z = a.z + 0.2 * (b.z - a.z), yaw = Math.atan2(a.x - b.x, a.z - b.z);
+    game.placeWalker({ x: x + 1, z, yaw });
+    // Supply a repeatable traffic pose, then let the normal handoff create the dynamic car.
+    const traffic = game.npcs;
+    game.npcs = {
+      step() {}, obstacles: () => [],
+      carAt: () => ({ id: 7, name: 'Sam', distance: 1 }),
+      takeCar() {
+        game.npcs = traffic;
+        return { style: 'sport', paint: 0x2266aa, x, z, yaw, speed: 6 };
+      },
+    };
+  });
+  await page.keyboard.press('e');
+  await record(page);
+  await advanceTime(page, 160);
+  const first = await page.evaluate(() => (window as unknown as GamePage).trace[0]);
+  expect(first.wheels).toHaveLength(4);
+  for (const w of first.wheels) {
+    expect(w.loaded).toBe(true);
+    expect(w.entryRatio).toBeCloseTo(0, 5);
+    expect(w.tread).toBeCloseTo(6, 1);
+  }
+  const box = (await page.getByRole('group', { name: 'Movement stick' }).boundingBox())!;
+  const x = box.x + box.width / 2, y = box.y + box.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + box.width / 4, y - box.height / 3, { steps: 4 });
+  await advanceTime(page, 320);
+  const controls = () => page.evaluate(() => (window as unknown as GamePage).simulator.game.car!.controls);
+  expect((await controls()).throttle).toBeGreaterThan(0.1);
+  expect((await controls()).steer).toBeGreaterThan(0.05);
+  await page.mouse.up();
+  await advanceTime(page, 160);
+  expect(await controls()).toMatchObject({ throttle: 0, steer: 0, handbrake: false });
+});
