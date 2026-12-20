@@ -54,7 +54,10 @@ describe('grip by condition and tires', () => {
         expect(w.surface).toBe(sand ? 'sand' : 'pavement');
         const mu = car.spec.grip * w.surfaceGrip * (sand ? car.spec.offroadGrip! : 1);
         expect(w.patch!.limit).toBeCloseTo(w.physical!.grip(mu, w.load), 4);
-        expect(-w.patch!.longitudinal / w.load).toBeCloseTo(rollingDragOn(w.surface, 1), 5);
+        // Contact force also accelerates the rotating wheel on a surface transition.
+        const drag = rollingDragOn(w.surface, 1);
+        expect(w.rotation!.requestedRolling / (w.radius * w.load)).toBeCloseTo(drag, 5);
+        expect(w.rotation!.rolling / (w.radius * w.load)).toBeCloseTo(drag, 5);
       }
     }
   });
@@ -66,7 +69,9 @@ describe('grip by condition and tires', () => {
     const r = rig(specs.sedan, physicalAids(), world, 0, 0, 0, 10, dt);
     step(r);
     for (const w of r.car.wheels) {
-      expect(-w.patch!.longitudinal / w.load).toBeCloseTo(rollingDragOn('dirt', w.side > 0 ? 0 : 1), 6);
+      const drag = rollingDragOn('dirt', w.side > 0 ? 0 : 1);
+      expect(w.rotation!.requestedRolling / (w.radius * w.load)).toBeCloseTo(drag, 6);
+      expect(w.rotation!.rolling / (w.radius * w.load)).toBeCloseTo(drag, 6);
     }
   });
 

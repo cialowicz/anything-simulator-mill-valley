@@ -119,13 +119,39 @@ it.each([false, true])('settles after lifting from a 30 mph powered key turn, ai
   expect(Math.abs(r.rec.samples.at(-1)!.beta) * 180 / Math.PI).toBeLessThan(3);
 });
 
+// The inside front hub is already moving into the turn before the back
+// follows it. Mistaking that for countersteer produced a narrow speed band
+// where a coasting key press spun even the mid-engine sports car.
+it.each(['sport', 'maluch', 'nightcar', 'police', 'coupe'] as const)(
+  '%s can coast around a bend on keys without a spin or stability corrections',
+  model => {
+    for (const entry of [25, 30, 35, 40, 42, 44, 45, 46, 48, 50, 55, 60, 65, 70]) for (const steer of [-1, 1]) {
+      const r = rig(specs[model], defaultAids(false), flatWorld(), 0, 0, 0, entry * mph, dt);
+      r.car.controls = { steer, throttle: 0, brake: minimumBrake, handbrake: false, player: true, playerKeys: true };
+      let peak = 0, cut = 0;
+      for (let i = 0; i < 300; i++) {
+        if (i === 120) r.car.controls.steer = 0;
+        const p = step(r);
+        // At least 4 m/s of turning impulse per unit mass in one second.
+        if (i === 119) expect(-steer * p.heading * entry * mph, String(entry)).toBeGreaterThan(4);
+        peak = Math.max(peak, Math.abs(p.beta) * 180 / Math.PI);
+        for (const w of r.car.wheels) cut = Math.max(cut, w.rotation!.tc, w.rotation!.esc);
+      }
+      expect(cut).toBe(0);
+      expect(peak, String(entry)).toBeLessThan(20);
+      expect(Math.abs(r.rec.samples.at(-1)!.beta) * 180 / Math.PI, String(entry)).toBeLessThan(5);
+    }
+  },
+);
+
 // A short rack range intended to control unaided front scrub can also starve
 // the steering aid of travel. Measure the car's path, including turn-in, and
 // watch for a spin after the driver releases the keys.
 it.each([
   // Previous 50 mph travel, in degrees, with D alone and W+D.
   ['sport', 32.8, 26.1], ['coupe', 27.4, 22.8], ['nightcar', 33.8, 27.5],
-  ['hatchback', 25.1, 21.8],
+  ['maluch', 22.3, 21.4], ['police', 26.0, 22.0],
+  ['sedan', 25.6, 22.1], ['hatchback', 25.1, 21.8],
 ] as const)('%s retains assisted turn-in and recovers after release at 50 mph', (model, coast, power) => {
   for (const steer of [-1, 1]) for (const throttle of [0, 1]) {
     const r = rig(specs[model], defaultAids(), flatWorld(), 0, 0, 0, 50 * mph, dt);

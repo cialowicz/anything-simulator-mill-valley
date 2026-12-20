@@ -1069,9 +1069,11 @@ export class Wanted {
     for (const k in this.troubleWait) this.troubleWait[k as Offense]! -= dt;
     if (this.state === 'jail') return this.stepJail(dt, sim);
     this.grace = Math.max(0, this.grace - dt);
-    this.lookIn -= dt;
-    const looking = this.lookIn <= 0;
-    if (looking) this.lookIn = wantedRules.look;
+    // Look immediately, then keep the fractional frame left over at each check.
+    // At 60 Hz a rounding remainder otherwise stretches 15 frames into 16.
+    if (this.lookIn > 0) this.lookIn -= dt;
+    const looking = this.lookIn <= 1e-9;
+    if (looking) this.lookIn += wantedRules.look;
     if (this.state !== 'chase') this.stepCall(dt, sim, looking);
     if (this.state === 'chase') this.stepChase(dt, sim, looking);
     else if (this.state === 'clear') {
@@ -1156,7 +1158,7 @@ export class Wanted {
     // Ahead on a road, if there's one ahead of you: tried again on each look until it's up.
     if (this.stars >= 3 && !this.blocked && looking) this.blocked = this.placeRoadblock(sim);
     this.planned = false;
-    for (const e of this.pursuers) this.drive(e, dt, sim);
+    for (const e of this.pursuers) this.drive(e, dt, sim, looking);
     if (this.strike) {
       this.strike.step(dt, sim, this.pursuers);
       // The military doesn't arrest anyone: only being knocked out ends it.
@@ -1243,7 +1245,7 @@ export class Wanted {
   }
 
   /** One chasing cruiser's driving for this step. */
-  private drive(e: VehicleEntry, dt: number, sim: Simulation) {
+  private drive(e: VehicleEntry, dt: number, sim: Simulation, looking: boolean) {
     const car = e.physics as Car;
     const d = this.drivers.get(e)!;
     const me = sim.active;
@@ -1254,8 +1256,9 @@ export class Wanted {
     const target = (!live && this.searchSpot(this.pursuers.indexOf(e))) || me;
     const far = Math.hypot(target.x - pos.x, target.z - pos.z);
     // Too far from where it's headed, or stuck too long: brought in on a road near there, out
-    // of sight.
-    if ((far > wantedRules.far || d.lost > wantedRules.lost) && sim.outOfSight(pos.x, pos.z)) {
+    // of sight. Wait for a fresh look so a previous sighting doesn't send
+    // cruisers to a new position that no one has seen yet.
+    if (looking && (far > wantedRules.far || d.lost > wantedRules.lost) && sim.outOfSight(pos.x, pos.z)) {
       const spots = this.roads.around(target.x, target.z, 60, wantedRules.spawn[1]);
       spots.sort((a, b) => Math.hypot(a.x - target.x, a.z - target.z) - Math.hypot(b.x - target.x, b.z - target.z));
       const facing = (s: Place) => Math.cos(wrap(yawOf(target.x - s.x, target.z - s.z) - s.yaw)) > 0;

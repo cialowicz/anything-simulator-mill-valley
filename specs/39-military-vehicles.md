@@ -11,7 +11,7 @@ Armed vehicles parked at [Bolinas Mesa Air Base](38-military-base.md), with a fe
 | Size | 4.84 × 2.3 m, 1.9 m to the roof | 7.9 × 3.66 m hull, 2.44 m to the turret roof, its gun reaching 2.2 m past the hull's nose |
 | Weight and power | 2.6 t, 161 kW, four-wheel drive | 40 t, 1.265 MW, tracks |
 | Top speed | 31 m/s (70 mph) | 19 m/s (42 mph) |
-| Off road | Knobby tires: 1.35× grip on dirt, grass and mud | Tracks: 1.5× grip on dirt, grass and mud |
+| Off road | [Knobby tires](../docs/dynamics-lab/rotation.md#long-travel-trucks-and-utility-vehicles) with 1.45× grip on dirt, grass and mud | Tracks: 1.5× grip on dirt, grass and mud |
 | Seats | 4 | 4 |
 | Toughness ([explosions](36-explosions.md#toughness)) | 700 points: it takes two RPG rockets or tank shells before it burns | 6000 points: near indestructible, about 13 RPG rockets or 15 shells |
 | Weapon | M249 light machine gun on a ring on the roof | 120 mm cannon in a turret |

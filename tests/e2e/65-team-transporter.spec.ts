@@ -20,7 +20,7 @@ const rig = (page: Page) => page.evaluate(() => {
   const dx = back.x - front.x, dz = back.z - front.z;
   const beyondApron = ((cab.x - back.x) * dx + (cab.z - back.z) * dz) / Math.hypot(dx, dz);
   return {
-    mode: game.mode, first: game.firstPerson, beyondApron,
+    mode: game.mode, first: game.firstPerson, beyondApron, condition: game.current?.condition,
     wheels: truck.wheels.length + truck.trailer!.wheels.length,
     angle: game.car?.trailer?.angle ?? 0, speed: game.car?.speed ?? 0,
     gap: hitch ? Math.hypot(pin.x - hitch.x, pin.y - hitch.y, pin.z - hitch.z) : null,
@@ -52,8 +52,10 @@ test('drive the complete rig, look down the trailer, turn, recover, reverse and 
   await look(page, 1220, -50);
   await page.keyboard.press('v');
   await driveFor(page, ['w'], 2600);
-  await driveFor(page, ['w', 'd'], 1600);
+  // Airfield Road is to the left of the pull-through bay. The tower is on the right.
+  await driveFor(page, ['w', 'a'], 1600);
   const turn = await rig(page);
+  expect(turn.condition).toBe(100);
   expect(turn.speed).toBeGreaterThan(2);
   expect(Math.abs(turn.angle)).toBeGreaterThan(0.08);
   expect(turn.gap).toBeLessThan(0.1);

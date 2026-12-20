@@ -7014,7 +7014,10 @@ export class Simulation {
           }
         }
       }
-      p.controls = { throttle, brake: Math.max(brake, minimumBrake), steer: side, handbrake, byStick, player: true, playerKeys };
+      // Downforce multiplies Formula brake torque. Release the standing
+      // brake as the accelerator opens so it doesn't drag at full power.
+      const pedal = p.spec.formula && throttle > 0 ? minimumBrake * (1 - throttle) : Math.max(brake, minimumBrake);
+      p.controls = { throttle, brake: pedal, steer: side, handbrake, byStick, player: true, playerKeys };
       if (throttle && e.condition <= 0 && !this.notice)
         this.message(e.burning !== undefined ? 'On fire! Get out · E' : e.burnt ? 'Burnt out · Delete to tow' : 'Engine wrecked · Delete to tow', 2);
       return;

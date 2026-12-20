@@ -1414,6 +1414,25 @@ test('two Formula drivers share duplicate paint, a countdown and six Club rivals
     const d = (window as unknown as RaceWindow).simulator.formula.grid()!.drivers[0];
     return [d.gate, d.missed, d.clean];
   })).toEqual([1, false, false]);
+  // Rejoin the running race before testing contact. Confirm the other
+  // driver actually saw the seat go away and return on the same grid.
+  type RaceClient = { simulator: { lobby: { client: import('../../src/net/client').LobbyClient } } };
+  const seat = await a.evaluate(() => {
+    const { client } = (window as unknown as RaceClient).simulator.lobby;
+    client.close();
+    return client.id!;
+  });
+  const away = () => b.evaluate(id =>
+    (window as unknown as RaceClient).simulator.lobby.client.view?.players.find(p => p.id === id)?.away, seat);
+  await expect.poll(away).toBe(true);
+  await a.evaluate(() => (window as unknown as RaceClient).simulator.lobby.client.connect());
+  await expect.poll(away).toBe(false);
+  await expect.poll(() => a.evaluate(() => {
+    const { lobby, game, formula } = (window as unknown as RaceClient & RaceGame & RaceWindow).simulator;
+    const driver = formula.grid()?.drivers[0];
+    return [lobby.client.status, driver?.id, driver?.gate, game.car?.wheels.every(w => w.rotation && Number.isFinite(w.rate))];
+  })).toEqual(['open', seat, 1, true]);
+  expect(await field(a)).toEqual(started);
   // Station both cars beyond the starting pack. Only the rear car takes throttle.
   for (const [page, s] of [[b, 915], [a, 900]] as const) {
     await page.evaluate((station) => {

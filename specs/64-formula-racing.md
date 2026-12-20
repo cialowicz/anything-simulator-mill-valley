@@ -166,6 +166,8 @@ In Practice, AI and LAN races, draw the circuit on the timing panel and skip the
 
 In [Physical](68-vehicle-calibration.md#fleet-calibration), Formula 88 blends the launch limit from 0.84 g on cold slicks to 1.12 g at full heat. The race and free-driving car share this setting. Grip, traction control and wheel load can reduce the actual acceleration.
 
+The [independent tire model](81-tire-model.md) uses 1.28 kg·m² per wheel, a sport rear limited-slip differential, 65% driveline pitch reaction, a 0.31 m center of gravity and nominal grip of 1.84. The handbrake retains the normal stability thresholds. Full forward throttle releases the standing brake, which would otherwise be multiplied by downforce and slow the car even with W held. The [keyboard and heat tests](../tests/unit/formula-tire-model.test.ts) exercise the drive path and the workload from the delivered forces.
+
 Build on the [four sprung wheels](04-driving-physics.md) in `src/physics/car.ts`. Keep the new handling specific to this car. The existing steering assistance limits cornering, so let both the assist and the tire forces use the grip available at this instant. A held key should produce a smooth turn. Lifting off the throttle or easing the steering should catch a small slide.
 
 | Input in a dry, level test | Observable result |

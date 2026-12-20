@@ -19,9 +19,9 @@ it('opts in the sports car without implicitly choosing Formula 88 by style', () 
   expect(car.spec.physical?.rotation?.rearDiff).toBe('sport');
   for (const w of car.wheels) expect(w.rotation?.inertia).toBeGreaterThan(0);
   // A clone without the catalog entry can still be compared against the previous model.
-  const legacy = { ...specs.sport, physical: { ...specs.sport.physical!, rotation: undefined } };
-  for (const spec of [legacy, specs.formula]) {
-    const { car } = rig(spec, physicalAids(), flatWorld(), 0, 0, 0, 0, dt);
+  for (const spec of [specs.sport, specs.formula]) {
+    const legacy = { ...spec, physical: { ...spec.physical!, rotation: undefined } };
+    const { car } = rig(legacy, physicalAids(), flatWorld(), 0, 0, 0, 0, dt);
     expect(car.wheels.some(w => !!w.rotation)).toBe(false);
   }
 });

@@ -506,9 +506,15 @@ export class Car extends Vehicle {
       const beta = Math.atan2(across, Math.max(this.speed, 3));
       const slide = across * yaw < 0 ? clamp(Math.sign(across) * rearTrack, 0, Math.abs(beta)) : Math.abs(beta);
       const tune = spec.physical?.rotation?.escOnset;
-      const onset = tune && this.wheels.every(w => w.surface === 'pavement' && !w.wetness && !w.snow) ? tune : undefined;
+      const onset = tune && (this.slide.amount || tune.normal !== undefined)
+        && this.wheels.every(w => w.surface === 'pavement' && !w.wetness && !w.snow) ? tune : undefined;
       const normal = onset?.normal ?? Math.min(lightAids.slide, this.axlePeak(false, 'nominal'));
-      const threshold = normal + this.slide.amount * ((onset?.slide ?? 10 * Math.PI / 180) - normal);
+      // At lower speeds the same angle represents less sideways motion.
+      // Allow a little more rotation while the driver gets back on power.
+      const deliberate = onset?.lateralSpeed
+        ? clamp(Math.atan2(onset.lateralSpeed, this.speed), onset.slide, 12 * Math.PI / 180)
+        : onset?.slide ?? 10 * Math.PI / 180;
+      const threshold = normal + this.slide.amount * (deliberate - normal);
       const range = lightAids.cutSlide + this.slide.amount * 4 * Math.PI / 180;
       const yawCut = clamp(excess / lightAids.cutOver, 0, 1) * clamp(slide / threshold, 0, 1);
       cut = Math.max(yawCut, clamp((slide - threshold) / range, 0, 1)) * assist;
@@ -585,11 +591,19 @@ export class Car extends Vehicle {
       // Steering assistance already limits front slip using the actual axle
       // motion. Give it enough rack travel to turn in before yaw builds.
       const rawRear = !this.aids.steering && spec.drive === 'rear';
-      const slip = peakSlip * (rawRear ? 0.16 + 0.59 * clamp((20 - speed) / 5, 0, 1) : 0.75);
-      // Leave room to steer into a slide without reversing the driver's input.
-      const correction = Math.max(0, Math.sign(target) * track);
-      const limit = Math.min(lock, arc + slip + correction);
-      const range = lock + (limit - lock) * Math.min(1, (speed - 5) / 10);
+      // The short, rear-heavy Maluch needs less extra lock and reaches
+      // its road range sooner. It already rotates readily on lift.
+      const shortRear = rawRear && spec.wheelbase < 2;
+      let extra = 0.75;
+      if (rawRear) extra = shortRear ? 0.04 : 0.16 + 0.59 * clamp((24 - speed) / 9, 0, 1);
+      // A yawing front hub can already be travelling into the bend when
+      // the rear hasn't followed. With raw rear drive only grant extra
+      // countersteer travel in a direction shared by both axles.
+      const sign = Math.sign(target);
+      let correction = sign * track;
+      if (rawRear && correction > 0) correction = Math.min(correction, sign * this.axleTrack(false));
+      const limit = Math.min(lock, arc + peakSlip * extra + Math.max(0, correction));
+      const range = lock + (limit - lock) * Math.min(1, (speed - 5) / (shortRear ? 5 : 10));
       target = clamp(target, -range, range);
     }
     if (manual || !assist || !this.aids.stability) this.engineCut = this.escBrake = 0;

@@ -202,6 +202,127 @@ test('the coupe and Nightcar slide under power and the hatchback and RS Wagon pu
   }
 });
 
+test('the Maluch, sedan and AWD cars retain their own drive split through a lock and brake into a bend', async ({ page, browserName }, info) => {
+  await startPlaying(page, browserName, '?quality=low&traffic=off&lab');
+  await skipDrawing(page);
+  const read = () => page.evaluate(() => {
+    const car = (window as unknown as GamePage).simulator.game.car!;
+    const v = car.body.velocity;
+    const axle = (front: boolean) => {
+      const wheels = car.wheels.filter(w => w.front === front);
+      return {
+        load: wheels.reduce((sum, w) => sum + w.load, 0),
+        drive: wheels.reduce((sum, w) => sum + w.rotation!.drive, 0),
+        request: wheels.reduce((sum, w) => sum + w.rotation!.requestedDrive, 0),
+        stopped: wheels.every(w => w.rate === 0),
+      };
+    };
+    const front = axle(true), rear = axle(false);
+    return {
+      front, rear, frontShare: front.load / (front.load + rear.load),
+      heading: Math.atan2(v.x, -v.z), speed: car.speed, brake: car.controls.brake,
+      slip: Math.atan2(v.dot(car.body.right), car.speed) * 180 / Math.PI,
+      paved: car.wheels.every(w => w.contact && w.surface === 'pavement'),
+    };
+  });
+  for (const model of ['maluch', 'sedan', 'suv', 'rstron', 'webcar']) {
+    await page.evaluate(model => {
+      const { game, world } = (window as unknown as GamePage).simulator;
+      if (game.current) game.goHome(game.current);
+      if (!game.enterVehicle('lab-' + model)) throw new Error(model);
+      const car = game.car!;
+      const [a, b] = world.airfields.find(f => f.military)!.centerline;
+      const yaw = Math.atan2(a.x - b.x, a.z - b.z);
+      car.place(game.world, a.x - 225 * Math.sin(yaw) - 8 * Math.cos(yaw), a.z - 225 * Math.cos(yaw) + 8 * Math.sin(yaw), yaw);
+      car.resetState();
+      car.body.velocity = car.body.forward.scale(14);
+      car.body.wake();
+    }, model);
+    await advanceTime(page, 160);
+    const rolling = await read();
+    await page.keyboard.down('w');
+    await driveFor(page, ['Space'], 240);
+    const lock = await read();
+    await advanceTime(page, 640);
+    await page.keyboard.up('w');
+    const release = await read();
+    await page.keyboard.down('d');
+    await advanceTime(page, 400);
+    const turn = await read();
+    await driveFor(page, ['s'], 480);
+    await page.keyboard.up('d');
+    const brake = await read();
+    await advanceTime(page, 800);
+    const coast = await read();
+    const samples = { rolling, lock, release, turn, brake, coast };
+    await info.attach(model + '.json', { body: JSON.stringify(samples), contentType: 'application/json' });
+    expect(Object.values(samples).every(s => s.paved), model).toBe(true);
+    if (model === 'maluch') expect(rolling.frontShare).toBeCloseTo(0.38, 2);
+    if (model === 'sedan') expect(rolling.frontShare).toBeCloseTo(0.59, 2);
+
+    // Locking the rear axle neither lends its torque to the front nor cuts front drive.
+    expect(lock.rear.stopped, model).toBe(true);
+    expect(lock.rear.drive, model).toBe(0);
+    expect(lock.front.drive, model).toBeLessThanOrEqual(lock.front.request + 1e-6);
+    expect(lock.front.drive > 0, model).toBe(model !== 'maluch');
+    expect(release.front.drive > 0, model).toBe(model !== 'maluch');
+    expect(release.rear.drive > 0, model).toBe(model !== 'sedan');
+    expect(release.rear.stopped, model).toBe(false);
+    expect(release.speed, model).toBeGreaterThan(lock.speed);
+
+    // Heading comes from velocity so a spinning body cannot pass as a tighter turn.
+    const delta = brake.heading - turn.heading;
+    expect(Math.atan2(Math.sin(delta), Math.cos(delta)), model).toBeGreaterThan(10 * Math.PI / 180);
+    expect(brake.brake, model).toBe(1);
+    expect(brake.speed, model).toBeLessThan(turn.speed - 2);
+    expect(brake.frontShare, model).toBeGreaterThan(rolling.frontShare);
+    expect(Math.abs(coast.slip), model).toBeLessThan(3);
+  }
+});
+
+test('the off-roader and pickup pull through a dirt bend on both axles and straighten on release', async ({ page, browserName }, info) => {
+  await startPlaying(page, browserName, '?quality=low&traffic=off&lab');
+  await skipDrawing(page);
+  for (const model of ['offroad', 'pickup']) {
+    await page.evaluate(model => {
+      const { game } = (window as unknown as GamePage).simulator;
+      if (game.current) game.goHome(game.current);
+      if (!game.enterVehicle('lab-' + model)) throw new Error(model);
+      const car = game.car!;
+      // The same exposed dirt as the hatchback run, at the 30 mph utility test entry.
+      car.place(game.world, -16325, -2070, 0);
+      car.resetState();
+      car.body.velocity = car.body.forward.scale(30 * 0.44704);
+      car.body.wake();
+    }, model);
+    await record(page);
+    await driveFor(page, ['w', 'd'], 1520);
+    await advanceTime(page, 1200);
+    const samples = await page.evaluate(() => (window as unknown as GamePage).trace);
+    await info.attach(model + '-dirt.json', { body: JSON.stringify(samples), contentType: 'application/json' });
+    const turn = samples.filter(s => s.gas === 1 && s.steer === 1);
+    const duration = turn.reduce((t, s) => t + s.dt, 0);
+    expect(duration, model).toBeGreaterThan(1.4);
+    expect(samples.every(s => s.aidsEnabled && !s.handbrake && s.wheels.every(w => w.surface === 'dirt')), model).toBe(true);
+    // Measure useful pull from the loaded contact patches, in fractions of vehicle weight.
+    for (const front of [true, false]) {
+      let impulse = 0;
+      for (const s of turn) for (const w of s.wheels) if (w.front === front && w.loaded) impulse += w.thrust * s.dt;
+      expect(impulse / duration, model).toBeGreaterThan(0.1);
+    }
+    const exit = turn.at(-1)!;
+    const angle = exit.heading - turn[0].heading;
+    expect(Math.atan2(Math.sin(angle), Math.cos(angle)) * 180 / Math.PI, model).toBeGreaterThan(35);
+    expect(exit.speed, model).toBeGreaterThan(turn[0].speed + 2);
+    expect(Math.max(...samples.map(s => Math.abs(s.slip))), model).toBeLessThan(10);
+    const coast = samples.at(-1)!;
+    expect(coast.gas).toBe(0);
+    expect(coast.steer).toBe(0);
+    expect(Math.abs(coast.slip), model).toBeLessThan(1);
+    expect(Math.abs(coast.yaw), model).toBeLessThan(2);
+  }
+});
+
 test('in free drive the sports car brakes on dirt and rejoins from the Lagunitas gravel without damage', async ({ page, browserName }, info) => {
   await startPlaying(page, browserName, '?quality=low&traffic=off');
   await skipDrawing(page);

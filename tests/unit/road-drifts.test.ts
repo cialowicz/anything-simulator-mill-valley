@@ -119,14 +119,14 @@ describe.each([-1, 1])('road slides, direction %i', side => {
   });
 });
 
-function wagon(handbrake: boolean) {
-  const r = rig(specs.rs6, defaultAids(false), flatWorld({ surface: 'ice' }), 0, 0, 0, 4, 1 / hz);
+function awd(model: 'rs6' | 'rstron' | 'webcar', handbrake: boolean) {
+  const r = rig(specs[model], defaultAids(false), flatWorld({ surface: 'ice' }), 0, 0, 0, 4, 1 / hz);
   r.car.controls = { throttle: 1, steer: 0, handbrake, brake: minimumBrake, player: true, playerKeys: true };
   return r;
 }
 
-it('can spin all four RS Wagon wheels past peak together on ice within half a second', () => {
-  const r = wagon(false);
+it.each(['rs6', 'rstron', 'webcar'] as const)('%s spins all four wheels past peak on ice within half a second', model => {
+  const r = awd(model, false);
   let spins = false;
   for (let i = 0; i < hz / 2; i++) {
     step(r);
@@ -135,8 +135,8 @@ it('can spin all four RS Wagon wheels past peak together on ice within half a se
   expect(spins).toBe(true);
 });
 
-it('does not redirect the locked RS Wagon rear drive to the front', () => {
-  const free = wagon(false), locked = wagon(true);
+it.each(['rs6', 'rstron', 'webcar'] as const)('%s does not redirect locked rear drive to the front', model => {
+  const free = awd(model, false), locked = awd(model, true);
   step(free);
   step(locked);
   const front = (r: typeof free) => r.car.wheels.filter(w => w.front).reduce((sum, w) => sum + (w.rotation?.drive ?? 0), 0);

@@ -378,6 +378,17 @@ test('Formula racing from Activities, garage preview, grid, recovery and practic
   });
   expect(meshes).toEqual([8, 1, 3, 8]);
   await expect(page.locator('#speed')).toContainText('0 mph');
+  const tires = () => page.evaluate(() => {
+    const car = (window as unknown as { simulator: Sim }).simulator.game.car!;
+    return {
+      heat: car.heat,
+      stopped: car.wheels.every(w => w.rate === 0 && w.spin === 0 && w.rotation?.ratio === null),
+      rolling: car.wheels.every(w => w.contact && w.rate > 0),
+      rearDrive: car.wheels.every(w => w.front ? w.rotation!.drive === 0 :
+        w.rotation!.drive > 0 && w.rotation!.fx > 0 && w.rate * w.radius > w.rotation!.u),
+    };
+  });
+  expect(await tires()).toMatchObject({ heat: 0, stopped: true });
   await page.keyboard.down('w');
   const launch = () => page.evaluate(() => {
     const { game, formula, world } = (window as unknown as {
@@ -405,7 +416,9 @@ test('Formula racing from Activities, garage preview, grid, recovery and practic
   expect(pack.fastest).toBeGreaterThan(0.65 * pack.player);
   expect(pack.fastest).toBeLessThanOrEqual(pack.player + 1);
   await expect(panel).toContainText('Lap 1');
-  expect(await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.game.car!.heat)).toBeGreaterThan(0);
+  const running = await tires();
+  expect(running.heat).toBeGreaterThan(0);
+  expect(running).toMatchObject({ rolling: true, rearDrive: true });
   await page.keyboard.press('v');
   await advanceTime(page, 400);
   await drawNow(page);
@@ -530,4 +543,13 @@ test('Formula racing from Activities, garage preview, grid, recovery and practic
   await expect(panel).toContainText('Best 1:45.00');
   expect(await page.evaluate(() => !!(window as unknown as { simulator: { app: import('playcanvas').AppBase } })
     .simulator.app.root.findByName('Formula practice ghost'))).toBe(false);
+  // A new session starts cold. Returning a moving car to the garage clears
+  // the wheel speeds immediately, before another physics step can cool it.
+  expect((await tires()).heat).toBe(0);
+  await driveFor(page, ['w'], 950);
+  const moving = await tires();
+  expect(moving.rolling).toBe(true);
+  expect(moving.heat).toBeGreaterThan(0);
+  await page.keyboard.press('Delete');
+  expect(await tires()).toMatchObject({ stopped: true, heat: moving.heat });
 });

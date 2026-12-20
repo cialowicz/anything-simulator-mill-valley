@@ -168,7 +168,7 @@ keep their own controls. Pursuits and mission vehicles use Physical tires with i
 
 ### Tires
 
-The sports car uses the [wheel rotation pilot](81-tire-model.md#stable-contact-calculation) in both modes. It keeps the load sensitivity and lateral curve below. Its longitudinal force comes from torque and slip. ABS and TC regulate torque and replace the fixed force caps below for configured cars.
+Cars with a rotation profile use the [wheel rotation model](81-tire-model.md#stable-contact-calculation) in both modes. It keeps the load sensitivity and lateral curve below. Its longitudinal force comes from torque and slip. ABS and TC regulate torque and replace the fixed force caps below for configured cars.
 
 Each tire's **nominal load** F₀ is a quarter of the vehicle's weight, the same for all four
 wheels. A tire's own static load can't be the reference, or the weight split cancels out again.

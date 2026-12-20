@@ -17,13 +17,16 @@ export interface RotationProfile {
   reaction?: number;
   /** Ramp the pitch reaction from zero at light throttle to full under power. */
   progressiveReaction?: boolean;
+  /** Extra pressure release as a lightly loaded rear tire slides on loose ground. */
+  looseRearReserve?: boolean;
   /** First upshift in m/s and the next gear's pull in g. */
   upshift?: { speed: number; pull: number };
   frontDiff?: Differential;
   rearDiff?: Differential;
   slide?: 'power' | 'loose';
-  /** Dry pavement sideslip (rad) at which ESC starts intervening in normal and deliberate slides. */
-  escOnset?: { normal: number; slide: number };
+  /** Dry pavement ESC onset in radians. Optional lateral speed (m/s)
+   * makes the deliberate slide angle a lower bound as the car slows. */
+  escOnset?: { normal?: number; slide: number; lateralSpeed?: number };
 }
 
 /** Last accepted contact. Torques in N m, tire forces in N. */
@@ -120,7 +123,7 @@ function regulate(cut: number, slip: number, high: number, low: number, reduce: 
   return clamp(cut + (slip > high ? dt / reduce : slip < low ? -dt / restore : 0), 0, 1);
 }
 
-function abs(c: Contact) {
+function abs(c: Contact, profile: RotationProfile) {
   const { state, brake } = c;
   if (!c.braking || !brake || c.demand.locked || !c.limit || Math.abs(c.u) < 1) {
     state.abs = 0;
@@ -136,7 +139,10 @@ function abs(c: Contact) {
   // stability-only request and the idle pedal alone.
   if (c.dig && c.service) {
     const use = Math.atan2(c.v, Math.max(Math.abs(c.u), 1)) / c.peakSlip;
-    const cross = c.tread === 'street' ? 0.85 : c.tread === 'performance' ? 0.9 : 0.65;
+    // Leave space for rear lateral force on a downhill bend. The fronts can
+    // continue to do most of the slowing, even on a front-heavy road car.
+    const cross = profile.looseRearReserve ? (c.wheel.front ? 0.65 : 2.5)
+      : c.tread === 'street' ? 0.85 : c.tread === 'performance' ? 0.9 : 0.65;
     c.brake /= Math.hypot(1, cross * use);
   }
 }
@@ -290,7 +296,7 @@ export class Drivetrain {
   step(body: RigidBody, dt: number, input: (w: Wheel) => Demand, service: boolean, watts: number, slide: number, bias: number) {
     const contacts = this.wheels.map(w => measure(w, input(w), body, dt, this.seed, service, this.tread));
     this.seed = false;
-    for (const c of contacts) abs(c);
+    for (const c of contacts) abs(c, this.profile);
     const front = new Axle(contacts[0], contacts[1], this.profile.frontDiff ?? 'open', this.top, 0);
     const rear = new Axle(contacts[2], contacts[3], this.profile.rearDiff ?? 'open', this.top, slide);
     // Only rescale driven axles. Never redistribute an unused share, including

@@ -128,7 +128,7 @@ it.each([
   ['coupe', 2, 1],
   ['pickup', 4, 5],
   ['offroad', 4, 4],
-  ['humvee', 6, 3],
+  ['humvee', 6, 5],
 ] as const)('%s keeps control on the steep fire roads', (key, assisted, manual) => {
   for (const mode of [physicalAids(), physicalRaw()]) {
     let clean = 0;
@@ -167,6 +167,9 @@ it.each([
   ['coupe', 0, 8, true], ['hatchback', 1, 8, false], ['rs6', 1, 8, true],
   ['rs6', 1, 8, false], ['nightcar', 5, 12, true], ['nightcar', 5, 12, false],
   ['sport', 1, 8, true], ['nightcar', 1, 8, true],
+  ['compact', 0, 8, false], ['compact', 1, 8, false], ['minivan', 1, 8, false],
+  ['sedan', 0, 12, false], ['suv', 0, 12, false], ['wagon', 1, 8, false],
+  ['webcar', 0, 8, false], ['webcar', 1, 12, false],
 ] as const)('%s retains its line on descent %i at %i m/s, aids %s', (key, route, speed, enabled) => {
   const result = trailRun(specs[key], enabled ? physicalAids() : physicalRaw(), map.world, map.descents[route].points, speed);
   expect(result.finished).toBe(true);

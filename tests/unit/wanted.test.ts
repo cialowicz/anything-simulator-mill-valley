@@ -273,6 +273,25 @@ function chased(t: ReturnType<typeof town>) {
 }
 
 describe('the chase', () => {
+  it.each([60, 75])('keeps sight checks on the quarter second at %i Hz', hz => {
+    const t = town();
+    chased(t);
+    const keys = new Set<string>();
+    t.game.step(1 / hz, keys);
+    // Move in plain sight so each new observation records a different position.
+    // A fractional frame at 75 Hz must not delay every subsequent observation.
+    let observed = t.wanted.lastSeen!.z, looks = 0;
+    for (let i = 1; i <= hz * 2; i++) {
+      t.game.walker.z = -i / hz;
+      t.game.step(1 / hz, keys);
+      if (t.wanted.lastSeen!.z === observed) continue;
+      observed = t.wanted.lastSeen!.z;
+      looks++;
+      expect(Math.abs(i / hz - looks * wantedRules.look)).toBeLessThan(1 / hz);
+    }
+    expect(looks).toBe(2 / wantedRules.look);
+  });
+
   it('escalates to two stars on the clock and no further; each police takedown is a star past that', () => {
     const t = town();
     drive(t.game);
@@ -543,6 +562,20 @@ describe('the chase', () => {
       expect(t.wanted.state, `${stars}`).toBe('clear');
       expect(t.game.notice).toContain('You lost them!');
     }
+  });
+
+  it('does not move a distant cruiser to an unseen position between sight checks', () => {
+    const t = town();
+    const car = drive(t.game);
+    chased(t);
+    t.game.step(dt, new Set());
+    const seen = t.wanted.lastSeen!;
+    const cruiser = t.wanted.pursuers[0];
+    t.game.police = undefined;
+    car.place(t.game.world, 2, -2500, 0);
+    t.game.step(dt, new Set());
+    expect(t.wanted.lastSeen).toBe(seen);
+    expect(near(at(cruiser), seen)).toBeLessThan(wantedRules.far);
   });
 
   it('from two stars, search from where you would have got to, and farther out the more stars', () => {

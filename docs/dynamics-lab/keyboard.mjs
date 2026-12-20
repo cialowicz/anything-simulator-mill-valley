@@ -108,7 +108,7 @@ try {
     };
   }
   const corners = [];
-  for (const model of ['sport', 'coupe', 'nightcar', 'rs6', 'formula', 'hatchback']) {
+  for (const model of ['sport', 'coupe', 'nightcar', 'rs6', 'formula', 'hatchback', 'sedan', 'compact', 'maluch', 'police']) {
     const sources = specs[model].physical?.rotation ? ['keyboard', 'direct', 'stick'] : ['keyboard'];
     for (const source of sources) for (const direction of [1, -1]) {
       const key = direction === 1 ? 'D' : 'A';
