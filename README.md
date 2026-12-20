@@ -26,6 +26,10 @@ You can play on a computer with a keyboard and mouse, or on an iPad. There's not
 
 If you're still a dinosaur when you're ready to race or start a mission, go back to **You** and pick **Human** or [**Superhero**](docs/how-to-play.md#superheroes).
 
+![Depot Pets downtown, with a dog and a cat in one window and a rabbit and a parrot in the other, and a player at the door with their new dog](docs/screenshots/depot-pets.jpg)
+
+Before you head out, pick up a pet. [Depot Pets](docs/how-to-play.md#pet-stores) downtown gives them away. The dog bites zombies, the rabbit makes you run faster, and a jar of fireflies lights your way at night.
+
 ## Racing at Lagunitas Ridge
 
 ![A red Formula 88 in fourth on the starting grid with all five red lights lit at Lagunitas Ridge](docs/screenshots/lagunitas-grid.jpg)
@@ -65,6 +69,8 @@ We did take a few liberties on the other side of Mt. Tam. We let the sea into th
 | ![Runners and cheering crowds under the Dipsea start banner on Throckmorton Avenue](docs/screenshots/dipsea-start.jpg) | ![A hiker at the hollow redwood in Muir Woods in the morning mist](docs/screenshots/muir-woods.jpg) |
 | --- | --- |
 | The [Dipsea](docs/how-to-play.md#the-dipsea) starts downtown. You and 150 other runners are headed over the mountain to Stinson Beach. | You can walk right inside this redwood in Muir Woods. |
+| ![A rider on the Canopy Line, hanging from the cable against the sky between the redwoods, high above the forest floor](docs/screenshots/canopy-line.jpg) | ![A hang glider seen from above, flying over the green ridges toward a gold ring, with the bay beyond](docs/screenshots/hang-glider.jpg) |
+| Up in the redwoods, the Canopy Line zips you from tree to tree. Search **Activities** for **Canopy Line**. | A [hang glider](docs/how-to-play.md#flight-challenges) waits at Gardner Lookout on the summit. Wren will send you through the rings and down to Bayfront Park. |
 
 If you dented the car on the way down, take it through the [car wash](docs/how-to-play.md#car-washes). It takes eight seconds and somehow gets the dents out, too.
 
@@ -85,6 +91,14 @@ When you get to her sister Ruth on Angel Island, turn the lid over. The two of t
 | ![Downtown Mill Valley and Mt. Tam in summer](docs/screenshots/season-summer.jpg) | ![The same view with the trees turning orange and red](docs/screenshots/season-autumn.jpg) | ![Snow on the downtown rooftops and the mountain](docs/screenshots/season-winter.jpg) |
 
 You can in our version. Search **Activities** for **Mt Tam** and pick **Go in Winter**. Birch will race you down through the gates.
+
+| ![A skier carving down Cascade Run past the gates, with the snowy valley and the bay far below](docs/screenshots/skiing.jpg) | ![Santa's sleigh and reindeer flying over Mill Valley at dusk, with the houses lit up for the holidays](docs/screenshots/santas-sleigh.jpg) |
+| --- | --- |
+| [Birch's Cascade Run](docs/how-to-play.md#winter). | Santa's sleigh, back in the air. |
+
+Santa has crashed his sleigh below West Peak, and his reindeer have run off. Juniper the elf is waiting at Pantoll. Once the sleigh is fixed, fly it over Mill Valley after dark and drop presents on 180 houses in five minutes. To play it any time of year, pick **Stories → Santa's rescue → Go in Winter**.
+
+![A mountain biker 6 m in the air at the end of a backflip, above autumn Mill Valley](docs/screenshots/mountain-bike-backflip.jpg)
 
 Come back in autumn and try the downhill run on a mountain bike. If you're still around after dark, there's an old inn you might want to check out.
 
