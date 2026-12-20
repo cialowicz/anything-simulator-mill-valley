@@ -139,23 +139,21 @@ export function baseArrival(af: Airfield) {
 
 /**
  * A detachment at a civilian airfield (Richardson Bay): two F-16s and two Apaches on the apron
- * past the Iskra, and two Humvees in front of the F-16s, all facing the runway. In the apron's
+ * past the Iskra, and two Humvees beside the SUV, all facing the runway. In the apron's
  * frame (`baseFrame`): `t` from its middle, and `depth` in from its runway-side edge.
  */
 export function airfieldMilitarySpots(af: Airfield) {
   const frame = baseFrame(af);
   const near = { x: (af.apron[0].x + af.apron[1].x) / 2, z: (af.apron[0].z + af.apron[1].z) / 2 };
   const edge = frame.local(near.x, near.z).s;
-  // Clear of the civilian flight line (35 m out), where the Iskra taxis along to the end of
-  // the apron: the F-16s and Humvees in a row on its runway side, each airplane with a clear
-  // way straight ahead to the runway, and the Apaches behind the line, where they lift off.
+  // Pair each fighter with an Apache across the Iskra's taxi lane (35 m out).
   const row: { model: 'humvee' | 'apache' | 'f16'; t: number; depth: number }[] = [
-    { model: 'f16', t: 45, depth: 12 },
-    { model: 'f16', t: 62, depth: 12 },
-    { model: 'apache', t: 55, depth: 58 },
-    { model: 'apache', t: 75, depth: 58 },
-    { model: 'humvee', t: 75, depth: 12 },
-    { model: 'humvee', t: 82, depth: 12 },
+    { model: 'f16', t: 54, depth: 12 },
+    { model: 'f16', t: 75, depth: 12 },
+    { model: 'apache', t: 54, depth: 55 },
+    { model: 'apache', t: 75, depth: 55 },
+    { model: 'humvee', t: 15, depth: 55 },
+    { model: 'humvee', t: 21, depth: 55 },
   ];
   return row.map(({ model, t, depth }, i) => ({ id: `rb-${model}-${i % 2}`, model, ...frame.world(t, edge + depth), yaw: frame.facing }));
 }

@@ -36,7 +36,7 @@ export const listedPlaces: Record<Exclude<TravelGroup, 'Marinas'>, readonly stri
     'Redwood High School',
     'College of Marin',
   ],
-  Airfields: ['Richardson Bay Airfield', '18-wheeler', 'Manzanita Seaplane Base', 'Phoenix Landing Seaplane Base'],
+  Airfields: ['Richardson Bay Airfield', 'Manzanita Seaplane Base', 'Phoenix Landing Seaplane Base'],
   'Emergency & bases': [
     'Mill Valley Police Station',
     'Mill Valley Fire Station',
@@ -72,7 +72,6 @@ export const placeKeywords: Record<string, readonly string[]> = {
   'Redwood High School': ['helicopter', 'md 500'],
   'Lagunitas Ridge Racetrack': ['circuit', 'race track', 'raceway', 'pits', 'racing', 'motorsport'],
   'Ridge Paddock': ['pit bikes', 'race grounds', 'stands'],
-  '18-wheeler': ['semi', 'truck', 'hauler', 'transporter', 'tractor trailer'],
   'Richardson Bay Airfield': ['airport', 'planes', 'cessna', 'runway'],
   'Manzanita Seaplane Base': ['floatplane', 'beaver', 'super cub', 'tour', 'richardson bay'],
   'Phoenix Landing Seaplane Base': ['floatplane', 'beaver', 'super cub'],

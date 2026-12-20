@@ -1,7 +1,7 @@
 // Parked cars all over town: half on the shoulder of residential streets, and now and then in
 // a house's driveway. Every model but the bikes, in many colors, never the same model and
 // color close together. Placement comes from the map, so it's the same every time.
-import { Kind, closestOnSegment, type MillValley } from '../world/map';
+import { Kind, closestOnSegment, pointInRing, type MillValley } from '../world/map';
 import { hash } from '../world/trees';
 import { onIsland } from '../world/mesozoic';
 import type { Clutter } from './fleet';
@@ -148,7 +148,8 @@ export function parkedCars(world: MillValley, options: { keepClear?: { x: number
       const off = e.width / 2 + parkedRules.shoulder;
       const x = p.x - p.dz * off * side,
         z = p.z + p.dx * off * side;
-      if (nearJunction(x, z)) continue;
+      // Airfield Road shares a shoulder with Richardson Bay's aircraft apron.
+      if (nearJunction(x, z) || pointInRing(world.airfield.apron, x, z)) continue;
       const ahead = world.along(e, Math.min(e.length, d + 3)),
         behind = world.along(e, Math.max(0, d - 3));
       const rise = Math.abs(groundAt(ahead.x, ahead.z) - groundAt(behind.x, behind.z)) / 6;

@@ -36,12 +36,13 @@ Pick a place and the game finds the way. A route along real streets or trails ap
 | Mill Valley | Downtown Mill Valley, Old Railroad Grade, Community Center, Hawk Hill, Mayor's Lookout, Horse Hill Stables ([horses](44-horses.md)) |
 | Around Marin | Sausalito, Tiburon, Larkspur, Corte Madera Town Park, Bolinas, Stinson Beach, Muir Beach, Muir Woods ([spec 55](55-muir-woods.md)), Mt. Tam Peak ([Gardner Lookout](43-flight-challenges.md#gardner-lookout)), Lagunitas Ridge Racetrack, Ridge Paddock, Duxbury Point Light, Mesozoic Mountain Landing |
 | Schools | Every Mill Valley school: Old Mill Elementary, Park Elementary, Edna Maguire Elementary, Tam Valley Elementary, Strawberry Point School, Mill Valley Middle School, Tamalpais High School, Marin Horizon School, Mt. Tam School, Terra Marin School; then Redwood High School and College of Marin |
-| Airfields | Richardson Bay Airfield, 18-wheeler, Manzanita Seaplane Base, Phoenix Landing Seaplane Base |
+| Airfields | Richardson Bay Airfield, Manzanita Seaplane Base, Phoenix Landing Seaplane Base |
 | Marinas | Every [marina](40-watercraft.md#where-they-are) with a dock |
 | Emergency & bases | Mill Valley Police Station, Mill Valley Fire Station, Throckmorton Ridge Fire Station, Bolinas Mesa Air Base, Fort Baker, Vindicators Viewtower |
 
 - **The schools and the other places added with them** face open ground, with room behind for the camera: never a wall up close.
 - **The location panel** says **Mesozoic Mountain** on Angel Island, off its named roads ([Mesozoic Mountain](45-mesozoic-mountain.md#the-island)).
+- A saved **18-wheeler** start or `?at=18-wheeler` goes to Richardson Bay Airfield. Only [Activities](46-activities-tab.md) offers the shortcut to the cab.
 - **Hawk Hill** is the grassy summit north of Joyce Way (37.8836° N, 122.5301° W), about 400 ft up, facing downtown and Mt. Tamalpais.
 - **A school** puts you outside it, by its street where there's room, facing it.
 - **Mayor's Lookout** puts you beside its hang glider, looking down the [launch](43-flight-challenges.md#more-launches). It's still a viewpoint to [discover](22-story.md).

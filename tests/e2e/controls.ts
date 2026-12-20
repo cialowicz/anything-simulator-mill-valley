@@ -196,6 +196,22 @@ export async function jumpTo(page: Page, place: string) {
   await page.getByRole('button', { name: place, exact: true }).click();
 }
 
+/** The shared truck has an Activities shortcut on the airfield. */
+export async function visitTransporter(page: Page, touch = false) {
+  const activities = page.getByRole('tab', { name: 'Activities' });
+  const go = page.getByRole('button', { name: 'Go: Drive the 18-wheeler' });
+  if (touch) {
+    await page.getByRole('button', { name: 'Pause' }).tap();
+    await activities.tap();
+    await go.tap();
+  } else {
+    await page.keyboard.press('Escape');
+    await activities.click();
+    await go.click();
+  }
+  await expect(page.locator('#menu')).toBeHidden();
+}
+
 type Staging = {
   game: import('../../src/gameplay/simulation').Simulation;
   traffic: import('../../src/gameplay/traffic').Traffic;

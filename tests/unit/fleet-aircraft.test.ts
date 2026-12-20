@@ -260,6 +260,39 @@ describe("room on Richardson Bay Airfield's apron", () => {
   const from = (q: { x: number; z: number }) => Math.hypot(q.x - arrival.x, q.z - arrival.z);
   const vehicle = (id: string) => layout.vehicles.find((v) => v.id === id)!;
 
+  it('lines up the helicopters behind the fighters and the road vehicles beside them, facing the runway', () => {
+    const frame = baseFrame(world.airfield);
+    const spot = (id: string) => {
+      const v = vehicle(id);
+      expect(Math.abs(frame.turn(v.yaw)), id).toBeLessThan(0.001);
+      return frame.local(v.x, v.z);
+    };
+    const cars = ['suv', 'rb-humvee-0', 'rb-humvee-1'].map(spot);
+    const helicopters = ['heli', 'rb-apache-0', 'rb-apache-1'].map(spot);
+    for (const p of [...cars, ...helicopters]) expect(p.s).toBeCloseTo(cars[0].s, 1);
+    expect(cars[0].s - spot('jet').s).toBeGreaterThan(18);
+    for (const i of [0, 1]) {
+      expect(cars[i + 1].t - cars[i].t).toBeCloseTo(6, 1);
+      expect(helicopters[i + 1].t - helicopters[i].t).toBeCloseTo(21, 1);
+      const fighter = spot('rb-f16-' + i);
+      expect(fighter.t).toBeCloseTo(helicopters[i + 1].t, 1);
+      expect(fighter.s).toBeCloseTo(spot('gyro').s, 1);
+    }
+  });
+
+  it('leaves a 12 m center aisle between the gate and taxiway', () => {
+    const frame = baseFrame(world.airfield);
+    const [, , back] = world.airfield.apron;
+    const rear = frame.local(back.x, back.z).s;
+    for (const v of layout.vehicles) {
+      const { t, s } = frame.local(v.x, v.z);
+      if (s > rear || s < rear - 70) continue;
+      expect(Math.abs(t) - reach(v.model), v.id).toBeGreaterThan(6);
+    }
+    const rack = layout.jetpackRacks![0];
+    expect(frame.local(rack.x, rack.z).t).toBeGreaterThan(6);
+  });
+
   it('has only the Iskra within 15 m of where you arrive', () => {
     expect(layout.vehicles.filter((v) => from(v) < 15).map((v) => v.id)).toEqual(['jet']);
     for (const q of [layout.jetpackRacks![0], map.swift, map.kestrel]) expect(from(q)).toBeGreaterThanOrEqual(15);
@@ -388,11 +421,10 @@ describe('vehicles parked around the map', () => {
   });
 });
 
-it('parks the rig and its door arrival on the last 10 m of apron behind the flight line', () => {
+it('parks the rig on the rear 10 m of apron, facing the gate from the hangar side', () => {
   const rigs = layout.vehicles.filter(v => v.model === 'transporter' && v.id === 'transporter');
   expect(rigs).toHaveLength(1);
   const truck = rigs[0];
-  const door = layout.places.find(p => p.name === '18-wheeler')!.place;
   const frame = baseFrame(world.airfield);
   const back = world.airfield.apron[2];
   const rearEdge = frame.local(back.x, back.z).s;
@@ -402,8 +434,8 @@ it('parks the rig and its door arrival on the last 10 m of apron behind the flig
     expect(inset).toBeLessThan(10);
     expect(world.ground(x, z, 1e4).surface).toBe('pavement');
   };
-  checkRearApron(door.x, door.z);
-  expect(Math.hypot(door.x - truck.x, door.z - truck.z)).toBeLessThan(3);
+  expect(frame.local(truck.x, truck.z).t).toBeLessThan(-11);
+  expect(-Math.sin(truck.yaw) * frame.u.x - Math.cos(truck.yaw) * frame.u.z).toBeCloseTo(1);
   for (let s = -18; s <= 16; s++) {
     const x = truck.x - Math.sin(truck.yaw) * s, z = truck.z - Math.cos(truck.yaw) * s;
     for (const d of [-1.35, 1.35]) checkRearApron(x + Math.cos(truck.yaw) * d, z - Math.sin(truck.yaw) * d);

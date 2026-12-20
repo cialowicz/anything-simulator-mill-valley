@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { Profile } from '../../src/world/ridge-profile';
-import { advanceTime, captureMouse, drawNow, driveFor, jumpTo, skipDrawing, startPlaying } from './controls';
+import { advanceTime, captureMouse, drawNow, driveFor, jumpTo, skipDrawing, startPlaying, visitTransporter } from './controls';
 
 type Sim = { game: import('../../src/gameplay/simulation').Simulation; world: import('../../src/world/map').MillValley };
 test.describe.configure({ timeout: 180_000 });
@@ -161,8 +161,9 @@ test('walk up to a paddock dirt bike and ride away', async ({ page, browserName 
 });
 
 test('drive the team transporter below the straight and keep the camera inside the tunnel', async ({ page, browserName }) => {
-  await startPlaying(page, browserName, '?quality=low&traffic=off&at=18-wheeler');
+  await startPlaying(page, browserName, '?quality=low&traffic=off&at=richardson-bay-airfield');
   await skipDrawing(page);
+  await visitTransporter(page);
   await advanceTime(page, 250);
   await page.keyboard.press('e');
   await advanceTime(page, 400);

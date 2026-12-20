@@ -71,10 +71,11 @@ An open, two-seat gyrocopter (an autogyro) at Richardson Bay Airfield. Its long 
 
 Richardson Bay Airfield's apron has room around where you arrive. Only the Iskra, whose door you're beside, and Pilot Frank are within 15 m. You land 3 m ahead of the jet's middle, beside its cockpit step and clear of its wing (which stands at waist height), not under it.
 
-- **In front of you, on the runway side:** the jet pack's rack with Swift, and further along the gyrocopter with Kestrel.
-- **Behind you, at the back of the apron:** the waiting SUV, the MD 500 and the [18-wheeler](65-team-transporter.md#where-it-fits) parked along the rear edge.
+- The gyrocopter and jet pack rack flank the center aisle, 12 m in from the runway side and level with the F-16s. Kestrel and Swift stand beside their equipment.
+- Behind the flight line, the SUV and two Humvees park 6 m apart. The MD 500 and two Apaches continue the row at 21 m intervals. All face the runway.
+- Keep a 12 m wide aisle through the center of the apron clear of parked vehicles. The [18-wheeler](65-team-transporter.md#where-it-fits) waits on the hangar side of the entrance.
 - The windsock stands in the middle of the grass between the runway and the parallel taxiway, 120 m along from the runway's middle, so a Hercules taxis and rolls past it and no airplane meets it on its way from the apron.
-- The helicopter, gyrocopter and rack stand at least 12 m apart. The rest of the flight line (the Cessna, the Hercules and the [detachment](39-military-vehicles.md)) stands as before.
+- The helicopter, gyrocopter and rack stand at least 12 m apart. Keep the Cessna, Hercules and Iskra in their original positions and the [detachment](39-military-vehicles.md#at-richardson-bay-airfield) clear of the taxi lane.
 
 ## The jet pack
 

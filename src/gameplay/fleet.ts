@@ -358,18 +358,19 @@ export const jetpackPlaces: { name: string; near: { x: number; z: number }; with
  * meters along the apron from its middle and `depth` in from its runway-side edge.
  */
 const apronPlan = {
-  gyro: { t: -12, depth: 15 },
-  rack: { t: 4, depth: 15 },
-  heli: { t: -12, depth: 55 },
-  suv: { t: 20, depth: 57 },
-  transporter: { t: 12, depth: 65 },
+  gyro: { t: -12, depth: 12 },
+  rack: { t: 12, depth: 12 },
+  // The Humvees fill the gap between the SUV and MD 500 (airfieldMilitarySpots).
+  suv: { t: 9, depth: 55 },
+  heli: { t: 33, depth: 55 },
+  transporter: { t: -16, depth: 65, along: true },
 };
 
-/** A spot in Richardson Bay Airfield's apron plan, facing along the runway. */
-function apronSpot(field: Airfield, { t, depth }: { t: number; depth: number }): Place {
+/** Face the runway, except for the rig parked parallel to the back edge. */
+function apronSpot(field: Airfield, { t, depth, along }: { t: number; depth: number; along?: boolean }): Place {
   const frame = baseFrame(field);
   const edge = frame.local((field.apron[0].x + field.apron[1].x) / 2, (field.apron[0].z + field.apron[1].z) / 2).s;
-  return { ...frame.world(t, edge + depth), yaw: Math.atan2(-frame.u.x, -frame.u.z) };
+  return { ...frame.world(t, edge + depth), yaw: along ? Math.atan2(-frame.u.x, -frame.u.z) : frame.facing };
 }
 
 /**
@@ -837,7 +838,6 @@ export function millValleyLayout(world: MillValley, plants?: Clutter): Layout {
       ...(world.stable ? [{ name: 'Horse Hill Stables', place: world.stable.arrival }] : []),
       ...(course ? [{ name: 'Lagunitas Ridge Racetrack', place: { ...course.arrival, yaw: course.arrival.yaw + Math.PI / 2 } },
         { name: 'Ridge Paddock', place: { x: -5614.35, z: -4067.8, yaw: 0 } }] : []),
-      ...(hauler ? [{ name: '18-wheeler', place: { ...forward(offset(hauler, -2.5), 1), yaw: hauler.yaw - Math.PI / 2 } }] : []),
     ],
     seaplaneBase: sea ? sea.dock.b : undefined,
     seaplaneBases: [...(sea ? [sea.dock.b] : []), ...(phoenix ? [phoenix.dock.b] : [])],

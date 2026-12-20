@@ -101,9 +101,9 @@ An F-16 Fighting Falcon: a single-seat fighter with a bubble canopy, a chin inta
 
 A detachment from the base, on the free end of the apron past the Iskra, all facing the runway, and all clear of the civilian flight line, where the Iskra taxis along to the end of the apron:
 
-- Two F-16s side by side on the runway side of the flight line, beside the Iskra.
-- Two Humvees beside them, toward the apron's end.
-- Two Apaches behind the flight line, near the back of the apron, where they lift off.
+- Two F-16s stand 21 m apart on the runway side of the flight line.
+- Two Apaches line up directly behind them, with the MD 500 one more bay toward the center.
+- Two Humvees park beside the SUV in the same rear row, clear of the gate.
 
 Each sits wholly on the apron, at least 1 m beyond every other vehicle's reach and 2 m from every building. Every airplane on the apron has a clear way straight ahead to the runway, as wide as its wingspan and 2 m more each side, and the flight line is clear past the Iskra to the end of the apron and on.
 

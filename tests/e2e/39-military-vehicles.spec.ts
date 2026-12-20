@@ -146,6 +146,22 @@ test('Richardson Bay Airfield has two F-16s, two Apaches and two Humvees: climb 
     return ['f16', 'apache', 'humvee'].map((m) => here.filter((v) => v.model === m).length);
   });
   expect(count).toEqual([2, 2, 2]);
+  // Look across the apron from above the gate. Each fighter has an Apache behind it.
+  const spacing = await page.evaluate(() => {
+    const { game, app } = (window as unknown as { simulator: Sim & { app: import('playcanvas').AppBase } }).simulator;
+    const [a, , c, d] = (game.world as import('../../src/world/map').MillValley).airfield.apron;
+    const camera = app.root.findByName('Camera') as import('playcanvas').Entity;
+    camera.setPosition((c.x + d.x) / 2 + (d.x - a.x) * 0.65, 76, (c.z + d.z) / 2 + (d.z - a.z) * 0.65);
+    camera.lookAt((a.x + c.x) / 2, 2.5, (a.z + c.z) / 2);
+    app.render();
+    const position = (id: string) => game.entry(id)!.physics.body.position;
+    return [0, 1].map(i => {
+      const jet = position('rb-f16-' + i), heli = position('rb-apache-' + i);
+      return ((heli.x - jet.x) * (d.x - a.x) + (heli.z - jet.z) * (d.z - a.z)) / Math.hypot(d.x - a.x, d.z - a.z);
+    });
+  });
+  for (const gap of spacing) expect(gap).toBeCloseTo(43, 0);
+  await page.screenshot({ path: test.info().outputPath('apron.png') });
   await page.evaluate(() => {
     const { game } = (window as unknown as { simulator: Sim }).simulator;
     Object.assign(game.walker, game.entryPoint('rb-f16-0', -1));

@@ -1,8 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
-import { advanceTime, drawNow, driveFor, look, skipDrawing, startPlaying, waitForPlay } from './controls';
+import { advanceTime, drawNow, driveFor, look, skipDrawing, startPlaying, visitTransporter, waitForPlay } from './controls';
 
 test.describe.configure({ timeout: 160_000 });
-const start = '?quality=low&traffic=off&at=18-wheeler';
+const start = '?quality=low&traffic=off&at=richardson-bay-airfield';
 type Sim = {
   game: import('../../src/gameplay/simulation').Simulation;
   vehicles: Map<string, { rig: import('../../src/engine/actors').VehicleRig }>;
@@ -31,6 +31,7 @@ const rig = (page: Page) => page.evaluate(() => {
 test('drive the complete rig, look down the trailer, turn, recover, reverse and leave it parked', async ({ page, browserName }) => {
   await startPlaying(page, browserName, start);
   await skipDrawing(page);
+  await visitTransporter(page);
   await advanceTime(page, 250);
   await page.keyboard.press('e');
   await advanceTime(page, 350);
@@ -92,6 +93,7 @@ test.describe('on a touch screen', () => {
     await page.getByRole('button', { name: 'Play' }).tap();
     await expect(page.locator('#hud')).toBeVisible();
     await skipDrawing(page);
+    await visitTransporter(page, true);
     const use = page.getByRole('button', { name: 'Use', exact: true });
     await use.tap();
     await expect.poll(async () => (await rig(page)).mode).toBe('transporter');

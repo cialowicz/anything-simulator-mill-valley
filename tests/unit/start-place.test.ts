@@ -13,6 +13,12 @@ function memory(initial: Record<string, string> = {}) {
 }
 
 describe('the start place', () => {
+  it('takes old 18-wheeler starts and links to Richardson Bay Airfield', () => {
+    const list = [...names, 'Richardson Bay Airfield'];
+    expect(loadStartPlace(memory({ 'anything-simulator:start': '18-wheeler' }), list)).toBe(names.length);
+    expect(loadStartPlace(memory(), list, '?at=18-wheeler')).toBe(names.length);
+  });
+
   it('keeps saved and linked Lagunitas starts at the racetrack', () => {
     const list = [...names, 'Lagunitas Ridge Racetrack'];
     const store = memory();

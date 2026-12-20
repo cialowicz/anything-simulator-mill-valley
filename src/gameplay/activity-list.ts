@@ -835,17 +835,17 @@ export function activityList({ world, layout, activities, story, objective, plan
     const spot = layout.places.find(p => p.name === place);
     if (spot) circuitRows.push({ id, name, vehicle: id, status: () => place, button: go, go: () => spot.place });
   }
-  const cab = layout.places.find(p => p.name === '18-wheeler');
-  const truckRows: ActivityRow[] = cab ? [{
-    id: 'transporter', name: 'Drive the 18-wheeler', vehicle: 'transporter',
-    status: () => 'Richardson Bay Airfield', button: go, go: () => cab.place,
-  }] : [];
+  const truck = layout.vehicles.find(v => v.id === 'transporter');
+  if (truck) circuitRows.push({
+    id: truck.id, name: 'Drive the 18-wheeler', vehicle: truck.id,
+    status: () => 'Richardson Bay Airfield', button: go, go: () => besideCar(truck),
+  });
   const rows: Record<SectionId, ActivityRow[]> = {
     story: [storyRow, tideRow, fireStoryRow, ...storyRows, ...clutchRow, ...santaRows],
     park: parkRows,
     woods: [...givers('woods'), ...rideRows, ...ashJobs],
     flight: givers('flight'),
-    trials: [...circuitRows, ...truckRows, ...trialRows, ...givers('trials')],
+    trials: [...circuitRows, ...trialRows, ...givers('trials')],
     outdoors,
     jobs: givers('jobs').flatMap((r) => (r.id === 'vega' ? [r, ...vegaRows] : r.id === 'hollis' ? [r, ...hollisRows] : [r])),
     town: [...givers('town'), ...(map.photos.length ? [photoRow] : []), ...atPlaces.filter(r => r.id !== 'horses'), ...townRows, ...findRows],

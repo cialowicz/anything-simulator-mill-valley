@@ -7,6 +7,7 @@ const key = saveKeys.start.key;
 
 /** Places since renamed, by their old names: a saved choice or `?at=` with the old name finds the new. */
 const renamed: Record<string, string> = {
+  '18 wheeler': 'richardson bay airfield',
   'lagunitas ridge': 'lagunitas ridge racetrack',
   racetrack: 'lagunitas ridge racetrack',
   'meadow club': 'vindicators viewtower',

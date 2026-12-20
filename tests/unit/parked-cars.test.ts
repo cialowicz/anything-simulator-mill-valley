@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
-import { Kind, buildEdge, closestOnSegment, parseMap, type MapJson } from '../../src/world/map';
+import { Kind, buildEdge, closestOnSegment, parseMap, pointInRing, type MapJson } from '../../src/world/map';
 import { Traffic, type RoadNetwork } from '../../src/gameplay/traffic';
 import { Forest } from '../../src/world/trees';
 import { millValleyLayout } from '../../src/gameplay/fleet';
@@ -25,6 +25,10 @@ const keepClear = [
 const cars = parkedCars(world, { keepClear, plants: forest });
 
 describe('parked cars on the real map', () => {
+  it('keeps curb parking off the Richardson Bay apron', () => {
+    expect(cars.filter(c => pointInRing(world.airfield.apron, c.x, c.z))).toEqual([]);
+  });
+
   it('fills the town: over a thousand, at curbs and in driveways', () => {
     expect(cars.length).toBeGreaterThan(1000);
     expect(cars.filter((c) => c.where === 'curb').length).toBeGreaterThan(300);

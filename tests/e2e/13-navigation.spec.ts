@@ -168,6 +168,10 @@ test('the place picker: groups with their counts, search by keyword, Enter to go
   for (const group of ['Around Marin', 'Airfields'] as const) {
     await expect(panel.getByRole('group', { name: group, exact: true }).locator('.place-go')).toHaveText([...listedPlaces[group]]);
   }
+  await expect(panel.locator('#places')).not.toContainText('18-wheeler');
+  await expect(page.getByLabel('Directions').locator('optgroup[label="Airfields"] option')).toHaveText([
+    'Richardson Bay Airfield', 'Manzanita Seaplane Base', 'Phoenix Landing Seaplane Base',
+  ]);
   await expect(rail.getByRole('button', { name: /^Mill Valley/ })).toHaveAttribute('aria-current', 'true');
   // A group scrolls the list to its heading, and is lit.
   await rail.getByRole('button', { name: /^Marinas/ }).click();
