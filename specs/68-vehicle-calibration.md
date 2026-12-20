@@ -370,6 +370,8 @@ The [keyboard study](../docs/dynamics-lab/keyboard.md) and [replay script](../do
 
 ### Proposed keyboard cornering and drift tests
 
+The [tire model proposal](81-tire-model.md#3-keyboard-and-drift-checks) incorporates these tests and adds wheel-speed, differential, braking and recovery checks. Use its acceptance criteria for review. They have not been implemented.
+
 **Awaiting review.** These would change how held keys and stability control respond. The corrections above leave those design choices open. Use the [keyboard study](../docs/dynamics-lab/keyboard.md) as the starting point. These are proposed gameplay targets, separate from the approved fleet baseline. Review before adding tests or implementing the new behavior.
 
 1. **Keyboard steering at speed.** Keep the direct steering option for the lab and unmodified stick, AI and racing driver inputs. For player keys, evaluate a speed-dependent range even with stability and traction off. From 50 mph on level dry pavement in the sports car, hold D for one second with those aids off. Require at least 28° of travel direction change with no throttle, and at least 24° with W held. Keep mean absolute front slip below twice its loaded peak over the final 250 ms. Mirror on A. Retain full lock below 5 m/s and during Space. Preserve release and reversal timing.
