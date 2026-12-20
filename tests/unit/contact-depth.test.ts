@@ -1,6 +1,6 @@
-import { BoundingBox, GraphNode, type MeshInstance, Vec3 } from 'playcanvas';
+import { BoundingBox, GraphNode, type Material, type MeshInstance, Vec3 } from 'playcanvas';
 import { expect, it } from 'vitest';
-import { limitContactDepth } from '../../src/engine/contact-depth';
+import { limitContactDepth, markContactSurface } from '../../src/engine/contact-depth';
 
 function draw(x: number, z: number, extent = 1) {
   return { cull: true, aabb: new BoundingBox(new Vec3(x, 0, z), new Vec3(extent, extent, extent)) } as MeshInstance;
@@ -45,4 +45,39 @@ it('scales with the radius and restores the main camera list even on a render er
   limitContactDepth(pass, () => visible, new GraphNode(), 1);
   expect(() => pass.execute()).toThrow('lost context');
   expect(visible.opaque).toBe(original);
+});
+
+it('draws the marked see-through surfaces into the depth pass, after the solid ones, and only then', () => {
+  const camera = new GraphNode();
+  const solid = draw(0, -10);
+  const surface = (marked: boolean, depthWrite = true) => {
+    const material = { depthWrite } as Material;
+    if (marked) markContactSurface(material);
+    // A big flat sheet far off: the bay out to the horizon.
+    return { ...draw(0, -5000, 6000), material } as MeshInstance;
+  };
+  const water = surface(true),
+    glass = surface(false),
+    puff = surface(true, false);
+  const opaque = [solid],
+    transparent = [glass, water, puff];
+  const visible = { opaque, transparent };
+  const seen: MeshInstance[][] = [];
+  const pass = { execute() {
+    seen.push([...visible.opaque]);
+    expect(visible.transparent).toBe(transparent);
+  } };
+  limitContactDepth(pass, () => visible, camera, 0.65);
+  pass.execute();
+  expect(seen[0]).toEqual([solid, water]);
+  expect(visible.opaque).toBe(opaque);
+  expect(opaque).toEqual([solid]);
+  expect(transparent).toEqual([glass, water, puff]);
+  // Restored after an error as well.
+  pass.execute = function (this: unknown) {
+    throw Error('lost context');
+  };
+  limitContactDepth(pass, () => visible, camera, 0.65);
+  expect(() => pass.execute()).toThrow('lost context');
+  expect(visible.opaque).toBe(opaque);
 });

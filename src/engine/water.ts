@@ -27,6 +27,7 @@ import { wakeShaderSource } from '../gameplay/wakes';
 import { iceRules, type IceField } from '../gameplay/ice';
 import { shapeShareGLSL } from '../gameplay/snow';
 import { fogLayerGLSL } from '../gameplay/fog';
+import { markContactSurface } from './contact-depth';
 import { depthPull, relativeProjectionVS } from './meshes';
 
 /** Deepest water the depth map records, in meters. */
@@ -116,6 +117,21 @@ float iceAt(vec2 p) {
 }
 `;
 
+// Water as a surface to ambient occlusion (specs/35-graphics.md#by-graphics-level), which works
+// from each pixel's depth: the view depth handed to the fragment shader, which writes it in the
+// depth pass and, where the device draws the depth alongside the color, in the main pass.
+const viewDepthVS = `
+uniform mat4 matrix_view;
+varying float vViewDepth;
+`;
+const surfaceDepthPS = `
+#ifdef PREPASS_PASS
+#include "floatAsUintPS"
+#endif
+#include "sceneTexturesPS"
+varying float vViewDepth;
+`;
+
 const waterVertex = `
 attribute vec3 aPosition;
 uniform mat4 matrix_model;
@@ -133,6 +149,7 @@ varying vec3 vWorld;
 varying vec2 vBase;
 varying float vDepth;
 varying float vExposure;
+${viewDepthVS}
 float exposureAt(vec2 p) {
   vec2 uv = (p - uOcean.xy) * uOcean.zw;
   if (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) return 0.0;
@@ -160,6 +177,7 @@ void main(void) {
   vBase = base;
   vDepth = depth;
   vExposure = exposure;
+  vViewDepth = -(matrix_view * w).z;
   gl_Position = projectRelative(w);
   // The water is clear wherever the ground is at or above it (see the shore fade below), so it
   // can win a near tie with a beach or mudflat. Otherwise the two flicker against each other.
@@ -186,6 +204,7 @@ varying vec2 vBase;
 varying float vDepth;
 varying float vExposure;
 ${floorShader}
+${surfaceDepthPS}
 
 // Small wind ripples, for sparkle: four running in skewed directions at unrelated lengths. Two
 // lined up with the map's axes crossed in a checkerboard of glints.
@@ -217,6 +236,15 @@ void main(void) {
   vec2 p = vWorld.xz;
   // The flat water stops where the wave grid takes over, so it can't show in a trough.
   if (uFlat > 0.5 && max(abs(p.x - view_position.x), abs(p.y - view_position.z)) < uGridHalf) discard;
+  // How much of the water is drawn here, fading out over a beach; it's a surface to the
+  // occlusion wherever it's mostly drawn.
+  float shore = smoothstep(0.0, ${shoreFade.toFixed(2)}, floorDepth(p));
+  float surface = step(0.5, shore);
+#ifdef PREPASS_PASS
+  if (surface < 0.5) discard;
+  gl_FragColor = float2vec4(vViewDepth);
+  return;
+#endif
   float near = 1.0 - uFlat;
   float calm = clamp(vDepth / 2.0, 0.0, 1.0);
   // The waves' and swell's shape at the point of water drawn here.
@@ -247,7 +275,8 @@ void main(void) {
     icolor = ifogged.rgb;
     // A frosty white line where it meets open water.
     icolor = mix(icolor, lin(vec3(0.88, 0.92, 0.95)), (1.0 - smoothstep(0.02, 0.05, ice)) * 0.6 * (1.0 - ifogged.a));
-    gl_FragColor = vec4(srgb(icolor), smoothstep(0.0, ${shoreFade.toFixed(2)}, floorDepth(p)));
+    gl_FragColor = vec4(srgb(icolor), shore);
+    writeSceneTextureDepth(vViewDepth, surface);
     return;
   }
   // Wakes close by: their slopes, and foam on their young crests.
@@ -316,6 +345,7 @@ void main(void) {
   // sloping beach or mudflat, and the two would fight in the depth buffer and flicker.
   if (!below) alpha *= smoothstep(0.0, ${shoreFade.toFixed(2)}, here) * wash;
   gl_FragColor = vec4(srgb(color), alpha);
+  writeSceneTextureDepth(vViewDepth, surface);
 }
 `;
 
@@ -327,10 +357,12 @@ uniform mat4 matrix_viewProjection;
 ${relativeProjectionVS}
 varying vec3 vWorld;
 varying vec3 vNormal;
+${viewDepthVS}
 void main(void) {
   vec4 w = matrix_model * vec4(aPosition, 1.0);
   vWorld = w.xyz;
   vNormal = aNormal;
+  vViewDepth = -(matrix_view * w).z;
   // Creeks lie 7 cm above the ground: drawn like a decal on it, so they never flicker.
   gl_Position = projectRelative(w);
   ${depthPull('4.0')}
@@ -351,13 +383,20 @@ uniform vec3 uCreekThaw;
 ${shapeShareGLSL()}
 varying vec3 vWorld;
 varying vec3 vNormal;
+${surfaceDepthPS}
 void main(void) {
+  // The creeks are solid, so the depth pass draws them: with their depth, not their color.
+#ifdef PREPASS_PASS
+  gl_FragColor = float2vec4(vViewDepth);
+  return;
+#endif
   if (uCreekSnow > 0.0 && snowHeightShare(vWorld.y) > 0.1 && distance(vWorld.xz, uCreekThaw.xy) > uCreekThaw.z) {
     // Frozen over: white frost on dull blue-grey ice.
     float frost = 0.5 + 0.5 * sin(vWorld.x * 0.9 + sin(vWorld.z * 0.7) * 2.0);
     vec3 ice = mix(lin(vec3(0.62, 0.72, 0.8)), lin(vec3(0.9, 0.93, 0.96)), frost * 0.6);
     vec3 lit = ice * (lin(uAmbient) + lin(uSunColor) * max(dot(vNormal, uSunDir), 0.0) * 0.7);
     gl_FragColor = vec4(srgb(fogOver(lit, view_position, vWorld).rgb), 1.0);
+    writeSceneTextureDepth(vViewDepth, 1.0);
     return;
   }
   // Water runs downhill: along the slope of the ground under it.
@@ -372,6 +411,7 @@ void main(void) {
   vec3 sun = lin(uSunColor);
   vec3 color = base * (lin(uAmbient) + sun * max(dot(vNormal, uSunDir), 0.0) * 0.6);
   gl_FragColor = vec4(srgb(fogOver(color, view_position, vWorld).rgb), 1.0);
+  writeSceneTextureDepth(vViewDepth, 1.0);
 }
 `;
 
@@ -474,6 +514,11 @@ export class WaterRenderer {
     this.material.blendType = BLEND_NORMAL;
     this.material.cull = CULLFACE_NONE;
     this.material.depthWrite = true;
+    // Its surface goes in the depth for ambient occlusion, see-through as it is: in the depth
+    // pass, and where the main pass draws the depth (High), there too. A ShaderMaterial writes
+    // only its color unless told otherwise.
+    markContactSurface(this.material);
+    this.material.sceneTexturesWrite = true;
     this.material.setParameter('uDepth', depth);
     // How open each patch of water is to the Pacific swell.
     const exposure = new Texture(device, {
@@ -514,6 +559,7 @@ export class WaterRenderer {
       fragmentGLSL: creekFragment,
       attributes: { aPosition: SEMANTIC_POSITION, aNormal: SEMANTIC_NORMAL },
     });
+    this.creeks.sceneTexturesWrite = true;
     this.creeks.setParameter('uCreekSnow', 0);
     this.creeks.setParameter('uCreekThaw', [0, 0, -1]);
     this.creeks.update();

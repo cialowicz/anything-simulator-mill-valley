@@ -81,13 +81,15 @@ export class PostEffects {
     f.bloom.intensity = bloom;
     f.update();
     // CameraFrame can replace the pass on a preset or bloom change.
-    // High normally writes depth alongside color in its main pass.
+    // High normally writes depth alongside color in its main pass, the water too; where the
+    // device can't, it has a depth pass like Ultra's. Either way the pass draws the water's
+    // surface, and on Ultra it skips the solid things too far off to matter.
     const depth: RenderPass | undefined = f.renderPassCamera?.prePass;
-    if (this.level === 'ultra' && depth && !this.limited.has(depth)) {
+    if (depth && !this.limited.has(depth)) {
       const world = this.app.scene.layers.getLayerById(LAYERID_WORLD);
       const cam = this.camera.camera!;
       if (world) {
-        limitContactDepth(depth, () => world.getCulledInstances(cam.camera), this.camera, f.ssao.radius);
+        limitContactDepth(depth, () => world.getCulledInstances(cam.camera), this.camera, this.level === 'ultra' ? f.ssao.radius : Infinity);
         this.limited.add(depth);
       }
     }

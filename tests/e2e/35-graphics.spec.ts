@@ -1256,3 +1256,90 @@ test('the overlay is cleared only after something was drawn on it, and still sho
   await advanceTime(page, 1000);
   expect(await clears()).toBe(after);
 });
+
+// Ambient occlusion works from the depth of each pixel. The see-through water wasn't in that depth,
+// so the seabed's bumps shaded the water above them in dark smears (specs/35-graphics.md#by-graphics-level).
+test('ambient occlusion sees the water’s surface, not the seabed under it, on High and Ultra', async ({ page, browserName }) => {
+  // High and Ultra draw slowly in software (headless macOS, Linux CI).
+  test.setTimeout(240_000);
+  const errors: string[] = [];
+  page.on('console', (m) => {
+    if (m.type() === 'error' && /compile|shader|link/i.test(m.text())) errors.push(m.text());
+  });
+  await startPlaying(page, browserName, '?quality=high&traffic=off');
+  type Shots = {
+    app: import('playcanvas').AppBase;
+    world: import('../../src/world/map').MillValley;
+    game: import('../../src/gameplay/simulation').Simulation;
+    post: { frame: { renderPassCamera: { sceneDepthTexture: import('playcanvas').Texture | null; prePass: { linearDepthTexture: import('playcanvas').Texture } | null } } };
+  };
+  // Open water 1.5–5 m deep all around, out on Richardson Bay: swim nearby and look down on it,
+  // 7 m up and 6 m back, so the middle of the view is 9.2 m away and the seabed 2 m or more farther.
+  const spot = await page.evaluate(() => {
+    const { app, game, world } = (window as unknown as { simulator: Shots }).simulator;
+    const depth = (x: number, z: number) => world.waterLevel - world.terrain.heightAt(x, z);
+    let best: { x: number; z: number; seabed: number } | null = null;
+    for (let z = 2500; z < 6000 && !best; z += 40)
+      for (let x = 3500; x < 8000 && !best; x += 40) {
+        let open = true;
+        for (let a = 0; a < 16 && open; a++)
+          for (const r of [0, 10, 20, 30]) {
+            const d = depth(x + Math.sin(a * 0.39) * r, z + Math.cos(a * 0.39) * r);
+            if (d < 1.5 || d > 5) open = false;
+          }
+        if (open) best = { x, z, seabed: Math.hypot(6, 7) * (7 + depth(x, z - 2)) / 7 };
+      }
+    if (!best) return null;
+    const { x, z } = best;
+    Object.assign(game.walker, { x: x + 40, z, y: world.waterLevel - 1 });
+    const camera = app.root.findByName('Camera') as import('playcanvas').Entity;
+    app.on('update', () => {
+      camera.setPosition(x, world.waterLevel + 7, z + 4);
+      camera.lookAt(x, world.waterLevel, z - 2);
+    });
+    // The depth the occlusion used at the middle of the view, read once a frame is drawn: High
+    // writes it alongside the color (as 1 / depth), Ultra in its separate depth pass.
+    const gl = (app.graphicsDevice as unknown as { gl: WebGL2RenderingContext }).gl;
+    (window as unknown as { aoDepth: () => Promise<number> }).aoDepth = () =>
+      new Promise<number>((resolve) => {
+        let count = 3;
+        const after = () => {
+          if (--count > 0) return;
+          app.off('postrender', after);
+          const pass = (window as unknown as { simulator: Shots }).simulator.post.frame.renderPassCamera;
+          const texture = pass.sceneDepthTexture ?? pass.prePass!.linearDepthTexture;
+          const buffer = gl.createFramebuffer();
+          const bound = gl.getParameter(gl.READ_FRAMEBUFFER_BINDING);
+          gl.bindFramebuffer(gl.READ_FRAMEBUFFER, buffer);
+          gl.framebufferTexture2D(gl.READ_FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, (texture.impl as unknown as { _glTexture: WebGLTexture })._glTexture, 0);
+          const px = new Float32Array(4);
+          gl.readPixels(texture.width >> 1, texture.height >> 1, 1, 1, gl.RGBA, gl.FLOAT, px);
+          gl.bindFramebuffer(gl.READ_FRAMEBUFFER, bound);
+          gl.deleteFramebuffer(buffer);
+          resolve(pass.sceneDepthTexture ? 1 / px[0] : px[0]);
+        };
+        app.on('postrender', after);
+      });
+    return best;
+  });
+  expect(spot).not.toBeNull();
+  await advanceTime(page, 1500);
+  const aoDepth = async () => {
+    const reading = page.evaluate(() => (window as unknown as { aoDepth: () => Promise<number> }).aoDepth());
+    await advanceTime(page, 300);
+    return reading;
+  };
+  const surface = Math.hypot(6, 7);
+  const high = await aoDepth();
+  await page.keyboard.press('Escape');
+  await pickGraphics(page, 'Ultra');
+  await page.getByRole('button', { name: 'Resume' }).click();
+  await advanceTime(page, 300);
+  const ultra = await aoDepth();
+  await page.screenshot({ path: test.info().outputPath('water-ultra.png') });
+  console.log(`depth at the middle: High ${high.toFixed(2)} m, Ultra ${ultra.toFixed(2)} m; the water ${surface.toFixed(2)} m, the seabed ${spot!.seabed.toFixed(2)} m`);
+  // Within the waves' height of the surface, well short of the seabed.
+  expect(Math.abs(high - surface)).toBeLessThan(0.6);
+  expect(Math.abs(ultra - surface)).toBeLessThan(0.6);
+  expect(errors).toEqual([]);
+});
