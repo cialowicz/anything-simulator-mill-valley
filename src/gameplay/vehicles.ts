@@ -518,9 +518,26 @@ type BikeNumbers = Omit<CarNumbers, 'track' | 'frontOverhang' | 'drive' | 'width
   eye: Vec3;
 };
 
+// Per visible wheel, including the rotating part of the drivetrain.
+const bikeRotation = {
+  bmx: { inertia: 0.08, bikeRearReserve: 1.5 },
+  roadBike: { inertia: 0.075, bikeRearReserve: 2.8 },
+  mountainBike: { inertia: 0.12, bikeRearReserve: 2.8 },
+  scooter: { inertia: 0.2, bikeRearReserve: 1.5 },
+  dirtBike: { inertia: 0.3, bikeRearReserve: 2.8 },
+  sportBike: { inertia: 0.35, bikeRearReserve: 1.5, upshift: { speed: 13, pull: 0.68 } },
+  cruiser: { inertia: 0.7, bikeRearReserve: 1 },
+};
+
 /** A bike samples both halves of the tire tread on a wider suspension support. */
 function bike(style: BikeStyle, n: BikeNumbers): CarSpec {
   const spec = car(style, {
+    physical: {
+      brakes: 1.3, frontBrake: 0.6, rotation: bikeRotation[style],
+      // Let the wheelie limit set low-speed pull. The next gear keeps
+      // the sport bike's standing launch near 3.8 s.
+      launch: style === 'sportBike' ? 1 : undefined,
+    },
     width: n.bike === 'bicycle' ? 0.62 : 0.8,
     steer: 0.5,
     ...n,
@@ -1406,7 +1423,7 @@ export const specs = withoutPrototype({
     springHz: 2,
     travel: 0.08,
     damping: 0.45,
-    grip: 0.95,
+    grip: 0.96,
     cornering: 0.7,
     topSpeed: 25,
     seats: 2,

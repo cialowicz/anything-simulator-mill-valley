@@ -368,11 +368,21 @@ The [keyboard study](../docs/dynamics-lab/keyboard.md) and [replay script](../do
 - [x] At Lagunitas station 3800 m, offset +11.1 m, aim 0.1 radians outward at 18 m/s. Use S+A in the [browser](../tests/e2e/68-vehicle-calibration.spec.ts). Both the sports car and cold Formula 88 slow below 12 m/s within 2.4 s and stay inside +19.5 m at 480 ms samples.
 - [x] Keep prior clean real-trail finishes, lane-change speeds and 924 downhill stops. The coupe uses 1.025 off-road grip and the Humvee shifts seven points forward under full throttle. These adjustments preserved the unaided fire-road checks.
 
-### Proposed keyboard cornering and drift tests
+### Keyboard cornering and drift tests
 
-The approved [tire model](81-tire-model.md#3-keyboard-and-drift-checks) adds wheel-speed, differential, braking and recovery checks. The [sports car pilot](../docs/dynamics-lab/rotation.md) records the measured results. The tables above describe the earlier calibration.
+The approved [tire model](81-tire-model.md#3-keyboard-and-drift-checks) adds wheel-speed, differential, braking and recovery checks. The [handling report](../docs/dynamics-lab/rotation.md) compares the final cars with the [original keyboard study](../docs/dynamics-lab/keyboard.md). Earlier calibration tables above are historical. The [live report](../docs/dynamics-lab/index.html#road-tests) uses the existing references.
 
-**Awaiting review.** These would change how held keys and stability control respond. The corrections above leave those design choices open. Use the [keyboard study](../docs/dynamics-lab/keyboard.md) as the starting point. These are proposed gameplay targets, separate from the approved fleet baseline. Review before adding tests or implementing the new behavior.
+| Vehicle | 0–60 mph with rollout | 70–0 mph | 300 ft lap g, on / off |
+| --- | ---: | ---: | ---: |
+| Minivan | 6.834 s | 57.30 m | 0.751 / 0.751 |
+| Sports car | 3.985 s | 46.64 m | 1.092 / 1.122 |
+| RS Wagon | 3.470 s | 49.84 m | 0.899 / 0.899 |
+
+The 120 Hz tests agree in both modes for launch and braking. The rollout starts at 3 mph for the minivan and after one foot for the other two. All three launch and brake within the [original tolerances](../tests/unit/calibration.test.ts).
+
+The [sport bike launch](../tests/e2e/81-bike-rotation.spec.ts) must reach 60 mph between 3.6 and 4.0 seconds with W. The 100 ms paved corner-braking check now covers all seven bikes. A key tap must retain over 94% of the entering curvature. Full pedal pressure remains immediate on loose trails.
+
+The seven bikes use the same one-wheel inertia and shared rate for both samples in each [front or rear pair](../tests/unit/bike-rotation.test.ts). Check that the dirt bike can lock and release its rear wheel with Space and that the mountain bike can [hop and land](../tests/e2e/81-bike-rotation.spec.ts) without a false brake request or stale contact force.
 
 1. **Keyboard steering at speed.** Keep the direct steering option for the lab and unmodified stick, AI and racing driver inputs. For player keys, evaluate a speed-dependent range even with stability and traction off. From 50 mph on level dry pavement in the sports car, hold D for one second with those aids off. Require at least 28° of travel direction change with no throttle, and at least 24° with W held. Keep mean absolute front slip below twice its loaded peak over the final 250 ms. Mirror on A. Retain full lock below 5 m/s and during Space. Preserve release and reversal timing.
 2. **Intentional rear-drive slide.** With default aids on dry pavement, start the sports car and coupe at 14 m/s. Hold D for 500 ms, add Space for 125, 150 or 175 ms, then release both and press W for two seconds. Permit a single, fixed A countersteer of up to 250 ms on release, chosen once per model for all three timings. Require at least two of three timings per model to hold 8–20° outward sideslip continuously for one second, turning above 5°/s and moving above 8 m/s. For at least 0.75 s of that second require net rear forward force above 5% of weight. For every timing keep peak sideslip below 30° and recover below 3° within one second of releasing the keys. Mirror the inputs. Compare aid-off runs separately.

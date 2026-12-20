@@ -2,7 +2,7 @@
 
 [Handling specification](../../specs/81-tire-model.md) · [Earlier keyboard study](keyboard.md) · [Fleet report](index.html) · [Replay the inputs](keyboard.mjs)
 
-**The biggest steering improvement came from limiting how much lock a sustained key press requests at road speed.** The sports car used to turn its nose much farther than its path could follow with assistance off. At 50 mph, holding W+D for one second now changes the direction of travel by 24.5° unaided, up from 20.8°. With assistance on, the same command turns 26.2° and exits 2.1 mph faster than before. For a tighter corner, lift before turn-in and add power as the steering comes off.
+**The biggest steering improvement came from limiting how much lock a sustained key press requests at road speed.** The sports car used to turn its nose much farther than its path could follow with assistance off. At 50 mph, holding W+D for one second now changes the direction of travel by 24.5° unaided, up from 20.8°. With assistance on, the same command turns 26.2° and exits at 57.7 mph, up from 55.8 mph. For a tighter corner, lift before turn-in and add power as the steering comes off.
 
 **A short lock can now become a powered slide.** On a wide, dry surface with aids on, enter at about 31 mph. Lift, hold D for half a second, add Space for about 0.13–0.15 s, then release both and hold W. Mirror with A. Countersteering immediately shortens the slide. Longer locks and faster entries cost speed. In the coupe and Nightcar try W+D without Space at about 40 mph. In the hatchback, keep W down on dirt and use short, separate rear locks.
 
@@ -33,9 +33,23 @@ Adding wheelspin alone made this corner worse. The limited-slip differential hel
 
 **A coasting spin at 45 mph.** A first attempt allowed more steering whenever the front axle travelled in the direction of the steering key. That also happens as the car starts to yaw, before the rear follows. It could add steering on a normal bend. With help off, a one-second D hold at 45 mph in the sports car could spin it even with no throttle. The extra correcting travel on rear-drive cars now uses only motion shared by both axles. The Maluch's short wheelbase needs less travel as speed rises. [Coast and recovery tests](../../tests/unit/keyboard-cornering.test.ts) cover both directions from 25 to 70 mph on five rear-drive cars.
 
+## A quick right-left turn from rest
+
+I drove five cars on the Bolinas Mesa runway with the same sequence of key presses in Chromium. Start with aids enabled, hold W to about 35.7 mph, then use W+D for 512 ms, W for 128 ms, W+A for 576 ms, W for 224 ms, S+D for 256 ms and W for 480 ms. Coast for 640 ms. The table uses samples every 80 ms and at each key change. Both turns stayed on pavement and all five cars finished at full condition.
+
+| Vehicle | Peak sideslip | Peak yaw rate | Exit speed | Sideslip after release |
+| --- | ---: | ---: | ---: | ---: |
+| Sedan | 4.50° | 51.5°/s | 41.2 mph | 0.02° |
+| Hatchback | 4.23° | 46.7°/s | 44.3 mph | 0.08° |
+| Maluch | 7.15° | 65.6°/s | 31.8 mph | 0.08° |
+| Sports car | 3.89° | 50.1°/s | 51.9 mph | 0.00° |
+| Police cruiser | 6.45° | 61.6°/s | 42.8 mph | 0.07° |
+
+The sedan changed direction slightly faster than the hatchback, which carried more speed out. The rear-heavy Maluch swung farthest and lost speed. Start with the same entry speed when comparing these cars. The sports car reached it over four seconds sooner than the Maluch.
+
 ## How much can the player slide?
 
-On dry pavement, use the entry above at exactly 14 m/s. Apply W for two seconds after the lock and coast straight for one second. These are 120 Hz physics steps. Left and right runs agreed to the displayed precision. A qualifying second needs 8–20° outward slip, over 8 m/s forward speed, over 5°/s turn yaw and 5° or more of travel change. Count power only while the rear wheels are loaded and unlocked, rear thrust exceeds 5% of vehicle weight, and at least one tread runs over 5% faster than its hub. The requirement is 0.75 s of power in the same qualifying second.
+On dry pavement, enter at 14 m/s, lift, steer for half a second, then add Space for the duration below. Release both, apply W for two seconds and coast straight for one second. These are 120 Hz physics steps. Left and right runs agreed to the displayed precision. A qualifying second needs 8–20° outward slip, over 8 m/s forward speed, over 5°/s turn yaw and 5° or more of travel change. Count power only while the rear wheels are loaded and unlocked, rear thrust exceeds 5% of vehicle weight, and at least one tread runs over 5% faster than its hub. The requirement is 0.75 s of power in the same qualifying second.
 
 | Space | Peak slip | Longest in range | Powered in qualifying second | Speed at lift | Result |
 | --- | ---: | ---: | ---: | ---: | --- |
@@ -49,7 +63,25 @@ All five settle below 3° by one second after lift. The previous sports car prod
 
 Try these [timing variations](../../tests/unit/powered-slide.test.ts) on a wide straight. With aid settings at their defaults, the sports car accepts 150 ms at 12 m/s, 125–150 ms at 14 m/s and 100–117 ms at 16 m/s. The tests include a short delay between releasing Space and pressing W. The recipe remains sensitive to speed. At 16 m/s delaying W after a 150 ms tap can take the car past 30°.
 
+**How precise does the tap need to be?** The [keyboard replay](keyboard.mjs) tests each speed with Space held for 5–12 frames at 60 Hz. Each cell lists only the taps that passed all 18 variations, including both turn directions, 400, 500 and 600 ms of initial steering, and 0, 50 and 100 ms between releasing Space and pressing W. A pass requires the powered second, a peak under 30°, at least 8 m/s at lift and recovery below 3° within a second.
+
+| Entry speed | Successful Space taps in ms, rounded |
+| --- | --- |
+| 24 or 26 mph | None passed every variation |
+| 28 mph | 150 |
+| 30 mph | 117, 133, 150 |
+| 32 mph | 100, 117, 133 |
+| 34 mph | 100, 117 |
+| 36 or 38 mph | 83, 100 |
+| 40 mph | 83 |
+
+For the easiest first attempt aim for **30–32 mph**. A quick tap of about one eighth of a second works over the widest range of inputs there. Make the tap shorter as speed builds.
+
 **Without Space** from 31 mph the assisted sports car peaks at 4.3° with W+D held, or 3.1° with the repeated steering taps in the original study. With all aids off those same taps and a late correction can spin it. A steering correction that used to work at the very end of the slide can be too late once wheelspin has built up.
+
+![The sports car on Bolinas Mesa pavement. The lab reports a 16° slide at 42 km/h.](sport-powered-slide.png)
+
+This faster runway entry used W for 2.272 s from rest, D for 496 ms, D+Space for 112 ms and W again. About one second after releasing Space, the rear tires were pushing forward with 31% of the car's weight in thrust. The line later ran onto the grass. Leave extra room at 36 mph.
 
 ## How the road cars differ
 
@@ -68,6 +100,20 @@ The [catalog](../../src/gameplay/vehicles.ts) specifies inertia per wheel in kg�
 | RS Tron, Webcar | 2.70, 1.35 | Front open, rear sport LSD | Launch on ice with TC off |
 
 The sports car uses 65% of driven wheel torque for the additional pitch reaction. The coupe, Nightcar and cruiser use 40%, 50% and 39%. The RS Wagon ramps to 45% with its AWD torque bias. On the Maluch the reaction ramps to 60% at full throttle to preserve its rear-heavy balance during gentle corrections. The sedan pulls at 0.55 times body weight in first gear, easing to 0.39 over 10–12 m/s. Six cars release more rear brake pressure as lateral slip builds on loose material. This preserves steering on steep downhill bends. The compact also uses 40% damper ratio to limit rebound.
+
+**Where the speed went.** These runs start at 50 mph, then hold W+D for a full second with aids off. Compare the same keys in the pre-rotation build (`68004b21`) and current code. Exit speed is free to vary. Each front-use number is a multiple of the loaded peak angle.
+
+| Car | Travel change before → now | Exit mph before → now | Front use before → now |
+| --- | ---: | ---: | ---: |
+| Sedan | 22.54° → 22.91° | 46.89 → 53.98 | 4.13 → 1.35 |
+| Hatchback | 22.57° → 22.85° | 45.84 → 53.47 | 4.25 → 1.30 |
+| Compact | 21.95° → 24.65° | 45.14 → 51.55 | 4.45 → 1.41 |
+| RS Wagon | 23.66° → 25.27° | 53.88 → 59.95 | 4.63 → 1.49 |
+| Coupe | 18.69° → 18.10° | 52.80 → 57.63 | 5.15 → 1.37 |
+| Nightcar | 22.49° → 21.08° | 54.61 → 61.34 | 5.18 → 1.49 |
+| Maluch | 17.83° → 12.04° | 46.76 → 50.84 | 4.98 → 0.69 |
+
+The front-drive cars used to slow down even at full throttle as their front tires scrubbed. They now accelerate in the same turn. The coupe and Nightcar gain speed at the cost of some turning angle. Easing the throttle to stay around 50 mph improves their unaided angle from 19.79° to 21.85° and 24.96° to 27.44° respectively. The Maluch gives up the most steering travel. Doubling its high-speed allowance from 0.04 to 0.08 improved the 50 mph turn but brought back spins when coasting at higher speeds. This car benefits most from leaving the steering aid on.
 
 At a matched 50 mph exit the sedan turned 23.39° assisted and 24.93° unaided, the hatchback 22.75° and 24.91°, the RS Wagon 27.95° and 29.59°. The coupe and Nightcar still need care without aids, especially with both full throttle and sustained steering. At the same exit speed the coupe turned 24.59° assisted and 21.85° unaided. The Nightcar turned 30.19° and 27.44°. Steering help now has enough rack travel before the rear tires start to turn the car. A shorter range reduced the coupe's coasting turn at 50 mph from 27.3° to 21.3°.
 
@@ -136,6 +182,37 @@ A solo cold-start run on the map followed the same line at 83% of the pace refer
 
 Browser checks cover a [sprint and practice recovery](../../tests/e2e/64-formula-racing.spec.ts) and [two connected drivers including host rejoin](../../tests/e2e/31-multiplayer.spec.ts). The long race segments use scripted poses and the ghost uses a sample recording. The separate solo run integrates the car for the full lap.
 
+## Bikes
+
+The [bike solver](../../src/physics/wheel-rotation.ts) sums the road torques on the two halves of each tread and solves for a single angular speed. The contacts can have different grip or one can be in the air. Each carries half the wheel inertia. The linked brakes and traction control read load-weighted slip. Straight stops and loose-trail braking keep their immediate response. A brake tap on a paved bend now builds pressure gradually, as in a car. Space locks the dirt bike's rear wheel and remains a hop on the mountain bike.
+
+| Vehicle | Inertia per wheel in kg·m² | Rear brake reserve factor |
+| --- | ---: | ---: |
+| BMX | 0.080 | 1.5 |
+| Road bike | 0.075 | 2.8 |
+| Mountain bike | 0.120 | 2.8 |
+| Scooter | 0.200 | 1.5 |
+| Dirt bike | 0.300 | 2.8 |
+| Sport bike | 0.350 | 1.5 |
+| Cruiser motorcycle | 0.700 | 1.0 |
+
+With the original unrestricted engine demand, the sport bike reached 60 mph in 3.09 s. A flat 0.80 g limit gave 3.80 s but lost a previously clean fire-road run at 8 m/s with aids off. Retaining wheelie-limited pull at low speed and blending to 0.68 g over 13–15 m/s gave 3.81 s and restored the descent. The [bike tests](../../tests/unit/bike-dynamics.test.ts) now require the sport bike to finish all six 8 m/s descents cleanly in both modes. In a paved bend, jumping to full pedal pressure for 100 ms left just 80–91% of the original curvature across the bikes. The [same keyboard check as the cars](../../tests/unit/corner-braking.test.ts) now retains over 94% on all seven. While braking on a loose trail, keeping direct pressure takes priority.
+
+A higher reserve factor eases the rear brake sooner as lateral slip builds, particularly during downhill braking. The front factor is 0.65 throughout. At rest each loaded contact can support the bike on a grade. One brake holds the wheel even when [only one side touches](../../tests/unit/bike-rotation.test.ts). The scooter's nominal grip rose from 0.95 to 0.96 to preserve its 74 km/h lane change. The [browser checks](../../tests/e2e/81-bike-rotation.spec.ts) cover lock, release, hop, airborne force and wheel phase on landing.
+
+## Fleet results
+
+The [interactive report](index.html) contains 32 vehicles with rotating tires and the snowmobile with its existing skis and track. Compared with the pre-rollout report, all 66 lane-change speeds held and all 924 downhill stops passed. Each trail comparison uses the same vehicle, driver, route, speed and aid setting. A clean finish requires a completed descent, at most 6 m of path error and at most 30° of sideslip.
+
+| Setting | Trail runs | Clean before | Clean now | Previously clean runs lost |
+| --- | ---: | ---: | ---: | ---: |
+| Aids on | 300 | 220 | 231 | 0 |
+| Aids off | 300 | 204 | 217 | 0 |
+
+Nine of the 24 gains came from bikes. The harder fire roads still defeat some combinations of speed and vehicle. The [reference fixture](../../tests/fixtures/driving/physical.json) and archived Classic data are unchanged. Run `npm run lab` to regenerate the current report.
+
+The cruiser rollout exposed a [pursuit timing issue](../../tests/unit/wanted.test.ts). Rounding stretched a 250 ms sight check to 267 ms at 60 Hz. Checks now carry fractional frame time forward. A distant cruiser waits for a fresh check before repositioning, so it cannot follow a hidden player using an outdated sighting.
+
 ## Cost
 
 [Run the paired benchmark](rotation-bench.mjs) with Node from the repository root. It alternates the original and rotating contact paths in the same build. Each batch uses two 120 Hz steps per frame, with map loading, placement, lab recording, rendering and inter-car collisions excluded. On an Apple M1 Max with Node 24.15, 40 paired batches after 10 warmups gave the following repeat run. Units are milliseconds per simulated 60 Hz frame.
@@ -147,4 +224,24 @@ Browser checks cover a [sprint and practice recovery](../../tests/e2e/64-formula
 | One spinning and braking | 0.057 | 0.067 | +0.042 |
 | Eight spinning and braking | 0.678 | 0.763 | +0.128 |
 
-Sleeping cars skip the solver. Eight sleeping cars measured about 0.00012 ms on both paths. The first concurrent run had a noisy +0.366 ms eight-car spin/brake difference at the 95th percentile, over the +0.30 ms budget. A profiling run and the repeat were below budget. The profile was dominated by terrain and collision queries. These timings measure physics only. Desktop frame pacing and physical iPad performance remain unverified.
+Sleeping cars skip the solver. Eight sleeping cars measured about 0.00012 ms on both paths. The first concurrent run had a noisy +0.366 ms eight-car spin/brake difference at the 95th percentile, over the +0.30 ms budget. A profiling run and the repeat were below budget. The profile was dominated by terrain and collision queries. These timings measure physics only.
+
+### Desktop frame times
+
+I ran the [desktop benchmark](../../scripts/perf.mjs) against two production builds on the same M1 Max, using Chromium 148, WebGL2 on Metal, Medium quality and 2160 × 1350 rendered pixels. Each run used a fresh browser with eight seconds of warmup and 60 seconds of measured driving. The three pairs were earlier/current, current/earlier, earlier/current. All runs followed the benchmark's Maluch route at 13 m/s through town, with clear weather at noon and normal traffic. The script places the car along a fixed path. The last sport bike launch and bike brake-key adjustments came after these runs. Neither affects the Maluch on this route. Use the separate physics test above for sustained wheelspin.
+
+| Build | Median frame times, ms | 95th percentiles, ms | 99th percentiles, ms |
+| --- | --- | --- | --- |
+| Earlier (`68004b21`) | 9.4, 9.6, 9.5 | 11.4, 11.5, 11.5 | 16.2, 16.3, 16.1 |
+| Current | 9.7, 9.8, 9.8 | 11.6, 11.8, 11.7 | 16.0, 16.5, 16.1 |
+
+The median 95th percentile increased from 11.5 to 11.7 ms, **+1.7%**, within the 5% budget. The median frame interval rose from 9.5 to 9.8 ms. Drawing and streaming also contribute. Median draw counts varied from 820 to 882 and one earlier run had a 342 ms hitch. Reproduce with `PERF_DIST=dist npm run perf -- drive --quality medium --seconds 60 --out .cache/drive.json` after building each revision. Physical iPad performance remains unverified.
+
+## Recommendations
+
+1. **Keep the default aids for the first drive.** Try the sports car at 30–32 mph, then repeat the same corner in the coupe without Space. The sports car needs a definite input to start the slide. The coupe is easier to rotate with power alone. Check how early you can catch the slide and whether the car follows the intended exit.
+2. **Compare the sedan and hatchback on the same bend with a lift and a short brake tap.** Their assisted 50 mph turns under full throttle stayed within half a degree of their earlier paths. The biggest change in ordinary steering comes with aids off. If the assisted cars still feel reluctant on entry, look at how quickly the front tires reach peak slip on a partial tap. Adding more steering at that peak risks bringing back front scrub.
+3. **Keep the long-travel vehicles as a reference.** Test a paved turn followed by a rough dirt exit in the pickup, then the off-roader. Their pitch and usable pulling force on rough ground are more informative than matching a sports car's steering speed.
+4. **Watch the transition back to grip.** At Lagunitas, compare a single tire on the curb, both outside tires on gravel and a full excursion. The loaded contacts can bring the car back, but a fast rejoin across a surface boundary can still rotate it. Check both left and right exits.
+
+These conclusions use timed keyboard events, measured paths and wheel forces. A player choosing when to lift, catch a slide or make the next correction remains the best check on the feel of those transitions.

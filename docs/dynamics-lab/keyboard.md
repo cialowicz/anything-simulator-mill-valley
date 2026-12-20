@@ -1,6 +1,8 @@
 # Why the sports car pushes wide and slides are hard to hold
 
-19 December 2026 · [Fleet report](index.html) · [Replay the measurements](keyboard.mjs) · [Proposed next tests](../../specs/68-vehicle-calibration.md#proposed-keyboard-cornering-and-drift-tests)
+19 December 2026 · [Current handling and comparison](rotation.md) · [Fleet report](index.html) · [Current replay](keyboard.mjs)
+
+This study records the earlier direct-force model and the first runoff corrections. The [wheel rotation rollout](../../specs/81-tire-model.md) followed this study. Use the current report for steering, slides and braking distances.
 
 **Keep the pavement grip calibration for now.** Two things can feel like the same push through the front tires. With aids on, accelerating through a bend costs turning room and the steering aid can unwind all the way to center as the rear slides. With aids off, holding a steering key can put the fronts many times past their best slip angle. In the sports car, the same one-second turn at approximately 50 mph changed travel direction by 30° assisted and 22° unaided, even after matching exit speeds.
 
@@ -171,4 +173,4 @@ At 18 m/s the remaining contact was the Formula 88 at station 4810. These are de
 3. **Review sustained turns and difficult surfaces independently.** Plot curvature against time at fixed speed through the 0.8–1.05 g transition. On wet mud and uphill gravel measure pull-away force separately from stopping distance. Test the RS Tron's strong loose-ground braking before raising any global grip values.
 4. **Only then consider a larger tire model change.** If the slide still collapses despite useful rear drive, prototype driven-wheel inertia and longitudinal slip in the lab. Check launch, braking, mixed-surface transitions and recovery before considering a fleet change.
 
-The [follow-up proposal](../../specs/68-vehicle-calibration.md#proposed-keyboard-cornering-and-drift-tests) defines measurable targets for review. The current patch leaves the standard pavement grip, raw full-lock behavior and normal stability thresholds intact.
+The [follow-up checks](../../specs/68-vehicle-calibration.md#keyboard-cornering-and-drift-tests) now cover these recommendations. The first patch kept the existing pavement grip, raw full-lock behavior and stability thresholds.

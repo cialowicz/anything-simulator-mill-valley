@@ -204,3 +204,86 @@ export function solveWheel(p: RotationInput): RotationResult {
   }
   return base;
 }
+
+// Both patches of one bike tire share a shaft. The tread samples may have
+// different hub velocities, surface normals and available grip.
+function bikePatch(p: RotationInput, dig = false) {
+  const speed = Math.max(1, Math.abs(p.u));
+  const slip = p.limit ? Math.atan2(p.v, speed) : 0;
+  const dx = p.limit * (dig ? 1 + p.dig : 1);
+  const gain = 1 / Math.hypot(1, (p.braking ? 0.65 : 0.45) * slip / p.peakSlip);
+  const use = Math.abs(p.radius * p.rate - p.u) / (speed * p.tune.peak);
+  const grip = 1 - (1 - p.tune.sliding) * clamp((use - 1) / 3, 0, 1);
+  const stiffness = gain * dx / (speed * p.tune.peak);
+  const peak = grip * gain * dx;
+  let opposing = peak;
+  if (p.braking && Math.abs(p.u) < 0.5) opposing *= Math.abs(p.u) / 0.5;
+  if (p.maxBrakeForce !== undefined) opposing = Math.min(opposing, p.maxBrakeForce);
+  const low = p.u > 0 ? -opposing : -peak;
+  const high = p.u < 0 ? opposing : peak;
+  return { p, dx, grip, stiffness, low, high, speed, slip };
+}
+
+type BikePatch = ReturnType<typeof bikePatch>;
+
+function patchForce(c: BikePatch, rate: number) {
+  return clamp(c.stiffness * (c.p.radius * rate - c.p.u), c.low, c.high);
+}
+
+function bikeSolve(a: BikePatch, b: BikePatch): [RotationResult, RotationResult] {
+  const { radius, dt, rate } = a.p;
+  const inertia = a.p.inertia + b.p.inertia;
+  const brake = a.p.brake + b.p.brake;
+  const rolling = a.p.rolling + b.p.rolling;
+  const h = inertia / dt;
+  const applied = h * rate + a.p.drive + b.p.drive;
+  const stop = applied - radius * (patchForce(a, 0) + patchForce(b, 0));
+  const resistance = clamp(stop, -brake - rolling, brake + rolling);
+  let end = 0;
+  if (resistance !== stop) {
+    // I/h * w + R * (Fx1(w) + Fx2(w)) increases strictly with w.
+    // Check each patch's breakpoints to find which patches saturate.
+    // The remaining balance is linear in the shared ending rate.
+    const free = applied - resistance;
+    let numerator = free, denominator = h;
+    const include = (c: BikePatch, other: BikePatch) => {
+      if (!c.stiffness) return;
+      const low = (c.p.u + c.low / c.stiffness) / radius;
+      const high = (c.p.u + c.high / c.stiffness) / radius;
+      if (h * low + radius * (c.low + patchForce(other, low)) >= free) numerator -= radius * c.low;
+      else if (h * high + radius * (c.high + patchForce(other, high)) <= free) numerator -= radius * c.high;
+      else {
+        numerator += radius * c.stiffness * c.p.u;
+        denominator += radius * radius * c.stiffness;
+      }
+    };
+    include(a, b);
+    include(b, a);
+    end = numerator / denominator;
+  }
+  const accepted = clamp(resistance, -brake, brake);
+  const result = (c: BikePatch): RotationResult => {
+    const { p, dx, grip, speed, slip } = c;
+    const fx = dx ? patchForce(c, end) : 0;
+    const dy = p.limit * (1 + p.dig * Math.min(1, Math.abs(p.v) / 2));
+    const share = dx ? Math.sqrt(Math.max(0, grip * grip - (fx / dx) ** 2)) : 0;
+    return {
+      rate: end, fx, fy: share ? -dy * lateralCurve(slip, p.peakSlip, p.wetness) * share : 0,
+      slip, ratio: dx ? (radius * end - p.u) / speed : null, dx, dy,
+      brake: brake ? accepted * p.brake / brake : 0,
+      rolling: rolling ? (resistance - accepted) * p.rolling / rolling : 0,
+    };
+  };
+  return [result(a), result(b)];
+}
+
+/** Two contact samples, each carrying half the inertia and its share of shaft torque. */
+export function solveBikeWheel(a: RotationInput, b: RotationInput): [RotationResult, RotationResult] {
+  const x = bikePatch(a), y = bikePatch(b);
+  const base = bikeSolve(x, y);
+  const digA = a.dig > 0 && a.braking && base[0].fx * a.u < 0;
+  const digB = b.dig > 0 && b.braking && base[1].fx * b.u < 0;
+  if (!digA && !digB) return base;
+  const extra = bikeSolve(digA ? bikePatch(a, true) : x, digB ? bikePatch(b, true) : y);
+  return (digA && extra[0].fx * a.u >= 0) || (digB && extra[1].fx * b.u >= 0) ? base : extra;
+}

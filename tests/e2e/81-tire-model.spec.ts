@@ -280,6 +280,43 @@ test('the Maluch, sedan and AWD cars retain their own drive split through a lock
   }
 });
 
+test('coasting into a bend with aids off keeps the sports car and Maluch controllable', async ({ page, browserName }) => {
+  await startPlaying(page, browserName, '?quality=low&traffic=off&lab');
+  await skipDrawing(page);
+  for (const model of ['sport', 'maluch']) {
+    await page.evaluate(model => {
+      const { game } = (window as unknown as GamePage).simulator;
+      if (game.current) game.goHome(game.current);
+      if (!game.enterVehicle('lab-' + model)) throw new Error(model);
+    }, model);
+    // The lab keeps its temporary comparison setting across vehicle changes.
+    if (model === 'sport') await page.keyboard.press('o');
+    await advanceTime(page, 160);
+    const aidsOff = await page.evaluate(() => {
+      const { game, world } = (window as unknown as GamePage).simulator;
+      const car = game.car!;
+      const [a, b] = world.airfields.find(f => f.military)!.centerline;
+      const yaw = Math.atan2(a.x - b.x, a.z - b.z);
+      car.place(game.world, a.x - 225 * Math.sin(yaw), a.z - 225 * Math.cos(yaw), yaw + 0.38);
+      car.resetState();
+      car.body.velocity = car.body.forward.scale(45 * 0.44704);
+      car.body.wake();
+      return !Object.values(car.aids).some(Boolean);
+    });
+    expect(aidsOff, model).toBe(true);
+    await record(page);
+    await driveFor(page, ['d'], 1008);
+    await advanceTime(page, 1504);
+    const run = await page.evaluate(() => (window as unknown as GamePage).trace);
+    expect(run.every(s => s.gas === 0 && !s.handbrake && !s.aidsEnabled &&
+      s.wheels.every(w => w.surface === 'pavement')), model).toBe(true);
+    const delta = run.filter(s => s.steer === 1).at(-1)!.heading - run[0].heading;
+    expect(Math.atan2(Math.sin(delta), Math.cos(delta)), model).toBeGreaterThan(15 * Math.PI / 180);
+    expect(Math.max(...run.map(s => Math.abs(s.slip))), model).toBeLessThan(20);
+    expect(Math.abs(run.at(-1)!.slip), model).toBeLessThan(5);
+  }
+});
+
 test('the off-roader and pickup pull through a dirt bend on both axles and straighten on release', async ({ page, browserName }, info) => {
   await startPlaying(page, browserName, '?quality=low&traffic=off&lab');
   await skipDrawing(page);

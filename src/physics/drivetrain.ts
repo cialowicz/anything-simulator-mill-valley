@@ -1,4 +1,4 @@
-// Independent four-wheel rotation. All wheels see the same frozen chassis and
+// Independent wheel rotation. All wheels see the same frozen chassis and
 // terrain state. Only the accepted solution applies impulses or advances phase.
 import type { CarSpec } from '../gameplay/vehicles';
 import { clamp, V3 } from './math';
@@ -6,7 +6,7 @@ import { gravity, type RigidBody } from './rigid-body';
 import type { Wheel } from './vehicle';
 import { rollingDragOn } from './world';
 import {
-  couplingDissipates, slipTune, solveWheel, splitTorque,
+  couplingDissipates, slipTune, solveBikeWheel, solveWheel, splitTorque,
   type Differential, type RotationInput, type RotationResult,
 } from './wheel-rotation';
 
@@ -21,6 +21,8 @@ export interface RotationProfile {
   looseRearReserve?: boolean;
   /** First upshift in m/s and the next gear's pull in g. */
   upshift?: { speed: number; pull: number };
+  /** Linked bike brakes ease pressure as rear lateral slip rises. */
+  bikeRearReserve?: number;
   frontDiff?: Differential;
   rearDiff?: Differential;
   slide?: 'power' | 'loose';
@@ -171,15 +173,19 @@ function traction(a: Contact, b: Contact, slide: number) {
 }
 
 // At walking pace support gravity along the road and damp the remaining
-// hub motion. A weak pedal or an icy slope still allows the car to move.
+// hub motion. Check grip per patch and brake torque per physical wheel.
 function staticContact(c: Contact): RotationResult | undefined {
   const { wheel: w, forward, right, u, v, limit, radius, dt } = c;
+  if (!limit) {
+    // Even the unloaded half of a bike wheel contributes shaft inertia.
+    return { fx: 0, fy: 0, brake: c.inertia * c.rate / dt, rolling: 0, dx: 0, dy: 0, slip: 0, ratio: null, rate: 0 };
+  }
   const normal = Math.max(0.2, w.normal.y);
   const stop = w.load / (gravity * Math.max(0.04, dt));
   const fx = w.load * forward.y / normal - u * stop;
   const fy = w.load * right.y / normal - v * stop;
   const brake = c.inertia * c.rate / dt - radius * fx;
-  if (Math.abs(brake) > c.brake || fx * fx + fy * fy > limit * limit) return;
+  if (fx * fx + fy * fy > limit * limit) return;
   return { fx, fy, brake, rolling: 0, dx: limit, dy: limit, slip: Math.atan2(v, 1), ratio: -u, rate: 0 };
 }
 
@@ -193,7 +199,11 @@ function solve(c: Contact): RotationResult {
       ratio: dx ? -c.u / speed : null, rolling: 0, brake: c.inertia * c.rate / c.dt - c.radius * c.u * factor,
     };
   }
-  return (c.hold && staticContact(c)) || solveWheel(c);
+  if (c.hold) {
+    const stopped = staticContact(c);
+    if (stopped && Math.abs(stopped.brake) <= c.brake) return stopped;
+  }
+  return solveWheel(c);
 }
 
 function apply(body: RigidBody, c: Contact, reaction: number) {
@@ -219,6 +229,7 @@ function apply(body: RigidBody, c: Contact, reaction: number) {
       (Math.abs(slip) > 1.05 * w.physicalPeak && speed > 3) || (Math.abs(ratio!) > state.peak && spin >= 3);
   }
   const request = demand.brake - demand.esc;
+  const linked = w.physical?.linkedBrake !== undefined;
   const opposing = c.u * fx < 0 && !demand.locked ? Math.min(Math.abs(fx), Math.abs(brake) / radius) : 0;
   state.deliveredEsc = demand.brake ? opposing * demand.esc / demand.brake : 0;
   if (w.patch) {
@@ -227,12 +238,16 @@ function apply(body: RigidBody, c: Contact, reaction: number) {
     w.patch.longitudinal = fx;
     w.patch.lateral = Math.abs(fy);
     w.patch.requestedBrake = request;
-    w.patch.deliveredBrake = demand.brake ? opposing * request / demand.brake : 0;
+    // A bike has no separate outside-wheel ESC contribution.
+    w.patch.deliveredBrake = linked ? Math.min(request, opposing) : demand.brake ? opposing * request / demand.brake : 0;
   }
   // Axle wind-up pitches the body back under power. The suspension takes
   // the remainder. Keep this independent of service-brake pitch.
   if (c.drive && reaction && w.load) body.applyTorque(c.right.scale(reaction * c.drive));
   if (w.brakeDrop && opposing) body.applyTorque(c.right.scale(w.brakeDrop * Math.sign(fx) * opposing));
+  // The rider braces low and rearward under braking, as on the original
+  // linked brakes. Offset part of the pitch moment at each contact.
+  if (linked && fx < 0 && c.u > 0) body.applyLocalTorque(new V3(0.55 * fx * w.rest.y, 0, 0));
   if (w.load) body.applyForce(w.normal.scale(w.load).addScaled(c.forward, fx).addScaled(c.right, fy), w.center);
 }
 
@@ -268,15 +283,97 @@ class Axle {
   }
 }
 
+/** One physical bike wheel. Each sample carries its own road reaction and
+ * half the shaft inertia. The rider has one brake and one slip observation. */
+class BikeWheel {
+  torque = 0;
+
+  constructor(readonly a: Contact, readonly b: Contact, top: number, seed: boolean, rearReserve: number) {
+    const load = a.wheel.load + b.wheel.load;
+    const share = load ? a.wheel.load / load : 0.5;
+    const mean = (x: number, y: number) => share * x + (1 - share) * y;
+    if (seed) {
+      a.rate = b.rate = mean(a.rate, b.rate);
+      for (const c of [a, b]) c.state.entryRatio = c.limit ? (c.radius * c.rate - c.u) / Math.max(Math.abs(c.u), 1) : null;
+    }
+    // The pedal requests pressure in proportion to tire load. When the
+    // whole wheel is in the air it can still be slowed mechanically.
+    for (const c of [a, b]) {
+      const tire = c.wheel.physical!;
+      c.demand.brake *= tire.linkedBrake! * (load ? c.wheel.load : tire.nominal);
+      c.brake = c.state.requestedBrake = c.radius * c.demand.brake;
+    }
+
+    const speed = mean(a.u, b.u);
+    const ratio = mean((a.state.entryRatio ?? 0) / a.state.peak, (b.state.entryRatio ?? 0) / b.state.peak);
+    const brake = a.brake + b.brake;
+    const rolling = a.rolling + b.rolling;
+    let release = 0;
+    if (brake && a.service && load && !a.demand.locked && Math.abs(speed) > 1) {
+      const use = -Math.sign(speed) * ratio;
+      const feedback = regulate(Math.max(a.state.abs, b.state.abs), use, 1.05, 0.8, 0.04, 0.12, a.dt);
+      const available = 0.92 * (peakTorque(a, true) + peakTorque(b, true));
+      const prediction = 1 - Math.max(0, available - rolling) / brake;
+      // A lightly loaded rear wheel needs room to follow the front
+      // through a turn on the brakes, particularly on steep trails.
+      const slip = (c: Contact) => Math.atan2(c.v, Math.max(1, Math.abs(c.u))) / c.peakSlip;
+      const reserve = a.wheel.front ? 0.65 : rearReserve;
+      const turn = 1 - 1 / Math.hypot(1, reserve * mean(slip(a), slip(b)));
+      release = Math.max(turn, feedback, prediction) * Math.min(1, (Math.abs(speed) - 1) / 2);
+    }
+    a.state.abs = b.state.abs = release;
+    a.brake *= 1 - release;
+    b.brake *= 1 - release;
+
+    const drive = a.state.requestedDrive + b.state.requestedDrive;
+    let tc = 0;
+    if (drive && a.demand.traction && !a.demand.locked && load) {
+      const feedback = regulate(Math.max(a.state.tc, b.state.tc), Math.sign(drive) * ratio, 1.05, 0.85, 0.06, 0.25, a.dt);
+      const available = 0.97 * (peakTorque(a, false) + peakTorque(b, false));
+      tc = Math.max(feedback, 1 - (available + rolling + a.brake + b.brake) / Math.abs(drive));
+    }
+    a.state.tc = b.state.tc = tc;
+    const guard = clamp((1.35 - Math.abs(a.rate) * a.radius / top) * 10, 0, 1);
+    if (!a.demand.locked) this.torque = drive * (1 - Math.max(tc, a.demand.cut)) * guard;
+  }
+
+  solve(scale: number) {
+    const { a, b } = this;
+    if (a.demand.locked) {
+      a.result = solve(a);
+      b.result = solve(b);
+      return 0;
+    }
+    const torque = this.torque * scale;
+    a.drive = b.drive = torque / 2;
+    if ((a.limit || b.limit) && (a.hold || !a.limit) && (b.hold || !b.limit)) {
+      const x = staticContact(a), y = staticContact(b);
+      const available = a.brake + b.brake;
+      if (x && y && available && Math.abs(x.brake + y.brake) <= available) {
+        const pressure = (x.brake + y.brake) / available;
+        x.brake = a.brake ? a.brake * pressure : 0;
+        y.brake = b.brake ? b.brake * pressure : 0;
+        a.result = x;
+        b.result = y;
+        return 0;
+      }
+    }
+    [a.result, b.result] = solveBikeWheel(a, b);
+    return Math.max(0, torque * (a.rate + a.result.rate) / 2);
+  }
+}
+
 export class Drivetrain {
   private seed = true;
   private readonly wheels: Wheel[];
+  private readonly bike: boolean;
 
   get needsSeed() { return this.seed; }
 
   constructor(wheels: Wheel[], readonly profile: RotationProfile, readonly top: number, readonly tread?: CarSpec['tread']) {
     // Store a canonical axle order even if the vehicle's traversal order changes.
     this.wheels = [...wheels].sort((a, b) => Number(b.front) - Number(a.front) || a.side - b.side);
+    this.bike = this.wheels[0].physical?.linkedBrake !== undefined;
     this.reset();
   }
 
@@ -289,16 +386,25 @@ export class Drivetrain {
         w.patch.longitudinal = w.patch.lateral = w.patch.limit = w.patch.slip = 0;
         w.patch.deliveredBrake = w.patch.requestedBrake = 0;
       }
-      w.rotation = new WheelRotation(this.profile.inertia);
+      // Each half of a bike tire accounts for half the wheel's inertia.
+      w.rotation = new WheelRotation(this.bike ? this.profile.inertia / 2 : this.profile.inertia);
     }
   }
 
   step(body: RigidBody, dt: number, input: (w: Wheel) => Demand, service: boolean, watts: number, slide: number, bias: number) {
     const contacts = this.wheels.map(w => measure(w, input(w), body, dt, this.seed, service, this.tread));
+    const seed = this.seed;
     this.seed = false;
-    for (const c of contacts) abs(c, this.profile);
-    const front = new Axle(contacts[0], contacts[1], this.profile.frontDiff ?? 'open', this.top, 0);
-    const rear = new Axle(contacts[2], contacts[3], this.profile.rearDiff ?? 'open', this.top, slide);
+    let front: Axle | BikeWheel, rear: Axle | BikeWheel;
+    if (this.bike) {
+      const reserve = this.profile.bikeRearReserve ?? 1.5;
+      front = new BikeWheel(contacts[0], contacts[1], this.top, seed, reserve);
+      rear = new BikeWheel(contacts[2], contacts[3], this.top, seed, reserve);
+    } else {
+      for (const c of contacts) abs(c, this.profile);
+      front = new Axle(contacts[0], contacts[1], this.profile.frontDiff ?? 'open', this.top, 0);
+      rear = new Axle(contacts[2], contacts[3], this.profile.rearDiff ?? 'open', this.top, slide);
+    }
     // Only rescale driven axles. Never redistribute an unused share, including
     // the missing rear share while an AWD car has its parking brake set.
     let power = front.solve(1) + rear.solve(1);

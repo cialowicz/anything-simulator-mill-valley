@@ -54,6 +54,24 @@ test('the dirt bike stops upright on the first fire road and switching bikes pre
     expect(stopped.physical).toBe(true);
     expect(stopped.flags).toEqual(Array(5).fill(enabled));
     await expect(page.locator('#vehicle-lab')).toBeHidden();
+    // On the same grade, lift one sample of the rear tire off the road.
+    // The supported half must hold the physical wheel with the shared brake.
+    const hold = await page.evaluate(({ x, z, yaw }) => {
+      const { game } = (window as unknown as { simulator: Sim }).simulator;
+      const car = game.car!;
+      car.place(game.world, x, z, yaw);
+      car.resetState();
+      car.body.wake();
+      car.controls = { brake: 1, throttle: 0, steer: 0, handbrake: false };
+      const [air, ground] = car.wheels.filter(w => !w.front);
+      air.stowed = true;
+      car.step(1 / 120, game.world);
+      air.stowed = false;
+      return { airForce: air.rotation!.fx, grip: Math.abs(ground.rotation!.fx) / ground.load, rate: ground.rate };
+    }, start);
+    expect(hold.airForce).toBe(0);
+    expect(hold.grip).toBeGreaterThan(0.05);
+    expect(hold.rate).toBe(0);
     const next = await page.evaluate(() => {
       const { game } = (window as unknown as { simulator: Sim }).simulator;
       game.enterVehicle('bmx');

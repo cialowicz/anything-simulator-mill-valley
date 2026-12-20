@@ -57,7 +57,7 @@ The [bicycle model](../src/lab/textbook.ts) predicts understeer from each axle's
 | Maneuver | Standard | How it's driven | Results |
 | --- | --- | --- | --- |
 | Steady circle | ISO 4138 (constant radius) | A path-following driver holds a 45.7 m radius circle (Car and Driver's 300 ft skidpad), turning left, while speed rises at 0.15 m/s² until the car can't hold the circle. A vehicle too slow to reach its grip there (a bicycle, the tractor) uses a smaller circle, never under 12 m. | Understeer gradient from slip angles and from steering, below 0.4 g (or 60% of a gentle vehicle's limit). Also the sideslip gradient, skidpad g, and front and rear slip at 90% of the limit. Each run also records what ended it: top speed, the engine's power, a wheel lifting, the front or rear axle (or both) sliding, or `aid` (the steering aid holding both axles below 90% of their peak slip) |
-| Full lock | — | At the step-steer speed, full steering held for 4 s, speed held. | Lateral g: what a player holding the key gets, to set beside the cornering rating |
+| Full lock | — | At the step-steer speed, full steering held for 4 s, speed held. | Lateral g for a full direct steering command, to compare with the cornering rating |
 | Step steer | ISO 7401 | At 80 km/h (or 75% of top speed if lower), throttle held for a steady cruise. The handwheel steps to the angle for 0.4 g (60% of the rating for a gentle vehicle), found over four runs. | Yaw-rate gain (yaw rate per road-wheel angle, 1/s), response time from 50% of the road-wheel angle to 90% of the steady yaw rate, yaw overshoot, steady sideslip, and the delay from key press to 50% of the road-wheel angle |
 | Sine with dwell | FMVSS 126 | 80 km/h, throttle off, 0.7 Hz sine with a 0.5 s dwell. The amplitude is 2×, 4× and 6.5× the handwheel for 0.3 g, then 18° at the road wheels (about FMVSS's 270° at the handwheel), capped at full lock. | Yaw-rate ratio 1.0 s and 1.75 s after the steering ends (FMVSS limits: 35% and 20%), lateral displacement 1.07 s after it starts (at least 1.83 m) |
 | Lift-off in a turn | ISO 9816 | On the skidpad at 60% of the vehicle's as-played skidpad g, the same start in both modes, the driver must be within 0.5 m of the circle for 2 s. Then the steering is frozen and the throttle shut. | Balance shift: the change in front-minus-rear slip 1 s later, less what the change in lateral g explains through the understeer gradient. Positive is more understeer. Also the yaw-rate ratio, change in sideslip and path curvature ratio |
@@ -168,7 +168,7 @@ keep their own controls. Pursuits and mission vehicles use Physical tires with i
 
 ### Tires
 
-Cars with a rotation profile use the [wheel rotation model](81-tire-model.md#stable-contact-calculation) in both modes. It keeps the load sensitivity and lateral curve below. Its longitudinal force comes from torque and slip. ABS and TC regulate torque and replace the fixed force caps below for configured cars.
+All tire-equipped vehicles use the [wheel rotation model](81-tire-model.md#stable-contact-calculation) in both modes. The two contact samples on each bike wheel share its rotational inertia, speed and brake. The snowmobile remains a separate control in the [33-vehicle comparison](../docs/dynamics-lab/rotation.md#fleet-results). It keeps the load sensitivity and lateral curve below. Its longitudinal force comes from torque and slip. ABS and TC regulate torque and replace the fixed force caps below on those tires.
 
 Each tire's **nominal load** F₀ is a quarter of the vehicle's weight, the same for all four
 wheels. A tire's own static load can't be the reference, or the weight split cancels out again.
@@ -185,7 +185,7 @@ Its load relative to nominal is dfz = F/F₀ − 1, held between −0.8 and 1.5.
   On the rear k = 1.
 - The force at a slip angle α keeps the classic curve: rising linearly to D at the peak slip
   α<sub>p</sub> = D / C, then easing to 70% (55% soaked).
-- **Combined slip.** Both directions compete for the same grip. Divide the requested longitudinal
+- **Combined slip on the original direct-force path.** Both directions compete for the same grip. Divide the requested longitudinal
   force by D and cap its magnitude at 0.97 for drive, 0.80 with traction control or 0.90 under ABS.
   Divide that share by √(1 + (k · α / αₚ)²), with k = 0.45 for drive and 0.65 for braking.
   The result r gives Fₓ = r · D and leaves √(1 − r²) of the pure side force. This keeps straight
@@ -203,12 +203,11 @@ Its load relative to nominal is dfz = F/F₀ − 1, held between −0.8 and 1.5.
   it decay toward zero off pavement, on snow or with a wheel in the air. Between 0.80 and
   1.05 g of filtered load magnitude, blend from the base grip coefficient to the sustained value (1.495 to 1.17 on the sports car).
   This scales the shared tire force limit before combined slip. Steering rates, slip angles
-  at peak and driver inputs keep their usual rules. Clear the history on placement, reset
- . This is a gameplay approximation for both Physical aid settings.
+  at peak and driver inputs keep their usual rules. Clear the history on placement or reset. This is a gameplay approximation for both Physical aid settings.
 - **All-wheel drive** starts at the static weight split. The change in front share is the vehicle's
   `frontBias` times positive throttle squared. The default is six percentage points forward.
   The Humvee shifts seven points forward and the RS Tron shifts four points forward for better stability at partial lock. The RS Wagon
-  shifts four points rearward, freeing front grip under power. Both Physical modes use the same split.
+  shifts 7.5 points rearward, freeing front grip under power. Both Physical modes use the same split.
 - **Launch** stays limited to the vehicle's rated pull regardless of steering. AWD vehicles without
   a rating use 0.8 g. A Physical launch rating below 0.4 g allows extra uphill pull up to
   a total of 0.4 g. Average the uphill component of the ground normals under the wheels in
@@ -245,16 +244,15 @@ All five flags in `Car.aids` follow the Driving Aids setting. The bench can also
 | --- | --- |
 | `steering` | Use the loaded front peak. As the rear slips outward from 90% to 190% of its peak, reduce that front allowance by up to 45%. Keep the full allowance when steering into a slide. |
 | `stability` | Ease the wheel toward center above 1.15 times the grip-limited yaw rate or 90% of the tip rate, whichever is lower. The correction is peak front slip times the fractional overshoot times min(3, (speed in m/s ÷ 24)²). Scale power cuts and outside-front braking with sideslip so a quick turn-in alone doesn't trigger full intervention. |
-| `traction` | A driven tire gets at most 80% of its grip before the combined-slip reduction. A motorcycle rider still eases off in a turn. |
+| `traction` | On rotating wheels, predict the torque limit and use measured overspeed to cut and restore drive. The earlier 80% force cap applies to the direct-force model. A motorcycle rider still eases off in a turn. |
 | `trailBraking` | Reserves grip for turn-in under heavy braking in powerful rear-drive road cars. |
 | `mtbTrail` | Trail push, damping, heading and bank-aware cornering |
 
-On pavement the trail-braking aid eases up to 60% of the front and 40% of the rear brake
-request with the original 1.30 g pedal. The calibrated sports car keeps the same maximum-assist
-demand of 0.312 times vehicle weight per axle with its 1.065 g pedal and 56% front share.
+The sports car uses a 1.065 g pedal and 56% front share. On pavement full trail-braking help
+leaves 0.28 times vehicle weight of front brake demand and 0.26 at the rear.
 The aid ramps up from half to full pedal, scales with steering request squared and
 quickens turn-in on keyboard and stick. It fades in from 3 to 9 m/s and out from 21 to
-30 m/s. It leaves straight stops, direct brake commands, the handbrake and Formula driving
+30 m/s. In a sustained turn the upper range extends by up to 4 m/s as lateral acceleration rises from 0.6 to 0.8 g. It leaves straight stops, direct brake commands, the handbrake and Formula driving
 alone. In the sports car, brake from 70 mph and steer at 40 or 45 mph. In half a second,
 move at least 0.95 m into the turn, change direction by over 16° and slow by over 3 m/s
 with less than 6° sideslip. Switching aids off restores the full pedal request.
@@ -270,6 +268,12 @@ scaled by the fraction of the sideslip threshold reached. Use the larger request
 fraction of 0.4 times vehicle weight at the outside front brake, subject to ABS. Restore power
 over a third of a second. A bike keeps its wheelie limit and skips the outside brake.
 
+On cars configured for [deliberate slides](81-tire-model.md#driver-controls-and-aids),
+a short rear lock can relax the steering, stability and traction limits. On the sports car,
+full power below 16 m/s reduces the maximum steering reserve from 45% to 18%.
+The slide window can halve this reserve again and increases the available outside brake
+by up to 75% to catch an excessive slide. Releasing the throttle brings the usual limits back.
+
 ### Steering and pedal checks
 
 - Both physical aids can unwind a turn as far as center. Only the driver can reverse the steering.
@@ -281,7 +285,8 @@ over a third of a second. A bike keeps its wheelie limit and skips the outside b
   gets an extra peak slip angle of travel, scaled by the fourth power of stick input to keep small
   corrections precise.
 - Above 20 m/s, reduce the initial key rate in proportion to (20 / speed)², down to 14%.
-  Blend back to the usual rate by 18% of lock. Holding a key still requests full travel.
+  Blend back to the usual rate by 18% of lock. On cars the [keyboard range](81-tire-model.md#driver-controls-and-aids)
+  limits longer holds above 5 m/s with either aid setting. Direct bench commands retain full travel.
   Stick and handbrake keep their direct turn-in. Release and reversal unwind independently of
   turn-in speed, with the road wheels able to return up to 50% faster by 60 m/s.
 - Both physical modes approximate lateral air resistance half a wheelbase behind the center of
@@ -293,7 +298,7 @@ over a third of a second. A bike keeps its wheelie limit and skips the outside b
   50 ms and yaw and path turn rates stay below 2°/s from 1.5 to 2 s after release.
   At 135 mph in the Nightcar, test both directions. Require center within 25 ms, both rates
   below 1°/s after 600 ms and a net turn of 0.3–3°. From the same angle it must unwind
-  faster than at 50 mph. The unaided RS Tron must still reach full lock on a held key.
+  faster than at 50 mph. The unaided RS Tron must still reach full lock on a sustained direct command.
 - The bench and the live strip both use the mean loaded peak slip of the tires touching down on
   each axle.
 - Entering at 50 and 100 mph, the assisted sedan, sports car and RS Tron must sustain more than their

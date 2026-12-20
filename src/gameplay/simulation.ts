@@ -6978,9 +6978,11 @@ export class Simulation {
       const grounded = p.wheels.some((w) => w.contact);
       let handbrake = keys.has('Space');
       // Give a brake-key tap in an established bend a light pedal stroke.
-      // A held key builds to full pressure, and a straight stop stays immediate.
+      // A held key builds to full pressure. Keep straight stops and bike
+      // braking on loose trails immediate, including mixed contact at the edge.
       if (brake === 1 && side && !this.stick?.y && !handbrake && p.spec.physical && forward > 3 &&
-          Math.abs(p.pathRate * forward) > 0.1 * gravity) {
+          Math.abs(p.pathRate * forward) > 0.1 * gravity &&
+          (!p.spec.bike || p.wheels.every(w => w.contact && w.surface === 'pavement' && !w.snow))) {
         brake = Math.min(1, Math.max(0.08, p.controls.brake) + dt / 0.35);
       }
       if (isMtb) {

@@ -163,10 +163,10 @@ try {
   const counterMs = 0; // Release directly into W.
   const corrections = new Set([counterMs, 150]);
   const qualifies = p => inBand(p) && p.beta <= 20;
-  function drift(model, aids, direction, entry, ticks, counter) {
+  function drift(model, aids, direction, entry, ticks, counter, turnIn = 500, delay = 0) {
     const pulse = 1000 * ticks / hz;
     const rows = drive(model, aids, 'pavement', entry,
-      [['D', 500], ['DB', pulse], ['WA', counter], ['W', 2000 - counter], ['', 1000]], direction);
+      [['D', turnIn], ['DB', pulse], ['', delay], ['WA', counter], ['W', 2000 - counter], ['', 1000]], direction);
     const power = rows.slice(-3 * hz, -hz), coast = rows.slice(-hz);
     const window = slideWindow(power, qualifies);
     const maxSlip = peakSlip(rows);
@@ -206,6 +206,22 @@ try {
     table('Default aids, 14 m/s, ' + counterMs + ' ms countersteer. Successful Space pulses in ms. Neighboring input frames checked separately.',
       summary(slides.filter(p => p.aids === 'on' && p.entry === 14 && p.counter === counterMs)));
   }
+
+  // Treat key timing as uncertain. List only the taps that succeed with every
+  // combination of steering duration, throttle delay and turn direction.
+  const timing = [];
+  for (const speed of [24, 26, 28, 30, 32, 34, 36, 38, 40]) {
+    const taps = [];
+    for (let frames = 5; frames <= 12; frames++) {
+      let ok = true;
+      for (const turnIn of [400, 500, 600]) for (const delay of [0, 50, 100]) for (const sign of [1, -1]) {
+        if (!drift('sport', 'on', sign, speed * mph, frames * 2, 0, turnIn, delay).pass) ok = false;
+      }
+      if (ok) taps.push(Math.round(1000 * frames / 60));
+    }
+    timing.push({ mph: speed, 'Space ms': taps.join(', ') || 'none' });
+  }
+  table('Sports car with aids. Taps passing both directions at 400/500/600 ms turn-in and 0/50/100 ms throttle delay.', timing);
 
   const noSpace = [];
   for (const aids of ['on', 'off']) for (const direction of [1, -1]) {

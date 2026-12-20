@@ -16,7 +16,7 @@ const minimum = {
   mountainBike: [11, 8],
   scooter: [5, 4],
   dirtBike: [10, 9],
-  sportBike: [7, 6],
+  sportBike: [10, 10],
   cruiser: [7, 6],
 };
 const smooth = {
@@ -57,6 +57,7 @@ it.each(bikeStyles)('%s finishes the steep real trails on line and at speed', (k
       }
     expect.soft(clean, key + ' mode ' + i).toBeGreaterThanOrEqual(minimum[key][i]);
     if (!i && ['dirtBike', 'mountainBike'].includes(key)) expect.soft(slow).toBe(6);
+    if (key === 'sportBike') expect.soft(slow).toBe(6);
   }
 });
 it.each(bikeStyles)('%s stops on all slopes and holds speed over rough ground', (key) => {

@@ -1,6 +1,6 @@
 # Independent wheel rotation, tire slip and differentials
 
-**Status** — Approved. Waves 1–5 are implemented on 14 road cars, ten utility vehicles and Formula 88. See [the measurements and rollout notes](../docs/dynamics-lab/rotation.md) for the selected settings and remaining work.
+**Status** — Approved. All six waves are implemented on 14 road cars, ten utility vehicles, Formula 88 and seven bikes. See [the measurements and rollout notes](../docs/dynamics-lab/rotation.md) for the selected settings and remaining work.
 
 [Review decisions](#decisions-for-review) · [Wheel model](#wheel-model) · [Differentials](#power-and-differentials) · [Aids](#driver-controls-and-aids) · [Pilot checks](#2-sports-car-pilot) · [Drift tests](#3-keyboard-and-drift-checks) · [Fleet rollout](#fleet-rollout)
 
@@ -33,7 +33,7 @@ On vehicles without a rotation profile, [Wheel.applyForces](../src/physics/vehic
 3. Keep ABS with both settings. With aids on, allow moderate, deliberate slides at low and medium speeds. With aids off, remove active corrections while retaining the keyboard travel curve, mechanical differential and power limits.
 4. Use the same tire physics for every driver of an enabled model. Roll back by model if a wave fails. Keep unmigrated vehicles on their existing path.
 
-The acceptance criteria below are proposed release requirements. Values labeled **starting tune** are hypotheses to calibrate against those criteria. Record tuning changes and their measured effect. The current [driving](04-driving-physics.md), [dynamics](67-dynamics-lab.md) and [calibration](68-vehicle-calibration.md) specs stay in force until approval. The replacements for migrated vehicles are identified below.
+These criteria supplement the [driving](04-driving-physics.md), [dynamics](67-dynamics-lab.md) and [calibration](68-vehicle-calibration.md) specifications. **Starting tune** records the initial hypothesis. The [handling report](../docs/dynamics-lab/rotation.md) describes subsequent changes and their measured effects.
 
 ### Sports car calibration after review
 
@@ -170,8 +170,9 @@ Retain the five [existing aid flags](67-dynamics-lab.md#light-aids). The saved s
 
 - Identify the **actual steering source** at the input boundary. `byStick === false` also occurs for scripted inputs, AI and older touch controls. Give player keys, including arrows, their own transfer curve. A raw lab command of ±1 still means mechanical lock with steering help off. Update the lab keyboard replay to exercise the same curve as the player and report direct runs separately.
 - **Starting tune.** Retain the existing time ramps and fast return. For a held key above 5 m/s use a travel limit of min(mechanical lock, atan(wheelbase × rated lateral acceleration / speed²) + 0.75 × nominal front peak angle). Use the speed-dependent rating in m/s². Blend from full mechanical travel at 5 m/s to this range at 15 m/s. Apply it to the ramped command as an upper bound, preserving small taps. Use the current surface-specific mean nominal front angle. Keep full travel in reverse, at parking speed and with Space held. Keep countersteer available during a slide by adding up to the front axle's angle of travel relative to the nose in the correcting direction, capped at mechanical lock.
+- **Final rear-drive calibration with steering assistance disabled.** Reduce the 0.75 allowance linearly to 0.16 between 15 and 24 m/s. The short-wheelbase Maluch uses 0.04 and reaches its road range at 10 m/s. Limit extra countersteer travel to the motion in the correcting direction shared by both axles. This prevents front-axle yaw from adding steering on entry. Check a one-second coasting turn at 45 mph with real keys in both browsers.
 - Unwind from the actual rack angle on release, reversal or a change of lock range. No stored key ramp may steer farther into the released direction. Aids can ease a command to center. Only the driver may reverse it. Keep the existing touch curve and steering rate. With assistance enabled use the loaded peak and rear reserve after input mapping. A correcting driver gets the full correcting allowance.
-- **Proposed change to [spec 67](67-dynamics-lab.md#steering-and-pedal-checks).** Unaided *player keys* on migrated cars use this speed-dependent range. The 135 mph RS Tron full-lock check remains a direct mechanical command test. Bikes and the snowmobile keep their existing steering mappings. Test the player's high-speed range and short taps separately. No other raw or AI input is silently remapped.
+- **Change to [spec 67](67-dynamics-lab.md#steering-and-pedal-checks).** Unaided *player keys* on migrated cars use this speed-dependent range. The 135 mph RS Tron full-lock check remains a direct mechanical command test. Bikes and the snowmobile keep their existing steering mappings. Test the player's high-speed range and short taps separately. No other raw or AI input is silently remapped.
 - Preserve the 0.8 m/s forward/reverse pedal crossover, digital corner-braking ramp, analog and direct pedal exceptions, touch handbrake, controller priority and current steering geometry. Steering changes must be measured independently of the new tire forces.
 
 ### Slip-based ABS and traction control
@@ -292,7 +293,7 @@ After implementation add `tests/e2e/81-tire-model.spec.ts` using the existing [c
 Measure the physics cost before and after on the same machine and build, separately from scene rendering. Earlier Node 24 measurements on an M1 Max were **0.041 ms** per simulated 60 Hz frame for one active sports car and **0.365 ms** for eight full Formula bodies. The latter is a synthetic workload. [AI racers](64-formula-racing.md) use a simpler speed and lateral offset model. These figures are context only. They do not measure the proposed solver or iPad cost.
 
 - Benchmark matched old/new single sports car and eight active migrated cars on the Lagunitas straight, two 120 Hz steps per frame. Keep placement, map loading, telemetry, AI and inter-car collision work outside the timed section. Warm up, run at least 30 paired batches, alternate order and report median and 95th percentile batch costs per frame. Include a repeated wheelspin/braking case. Measure sleep overhead separately.
-- **Proposed budget** on the reference Mac is an added median of at most 0.02 ms for one car and 0.15 ms for eight, with added 95th percentile batch cost ≤0.30 ms for eight. No extra ground samples, unbounded loops or per-tire history allocation in play. If over budget, profile contact evaluation, controller work and allocation separately before simplifying the model.
+- **Physics budget** on the reference Mac is an added median of at most 0.02 ms for one car and 0.15 ms for eight, with added 95th percentile batch cost ≤0.30 ms for eight. No extra ground samples, unbounded loops or per-tire history allocation in play. If over budget, profile contact evaluation, controller work and allocation separately before simplifying the model.
 - Compare frame times on desktop and a physical iPad on the same quality preset, route, traffic and weather. Use three warmed 60 s runs per version and device. Flag a median-of-runs increase over 5% in the 95th percentile frame time. Record unavailable hardware as unverified. An emulated viewport measures layout only.
 
 ## Fleet rollout
@@ -308,7 +309,7 @@ Each wave starts with its own failing unit tests after approval. First capture t
 | 5 · Formula | `formula` | Sport rear LSD, calibrated separately. Share the same setup in free driving, the lab and races. Keep [Formula 88 handling](64-formula-racing.md#handling), heat, aero, steering, lap and recovery rules. |
 | 6 · Two-wheel vehicles | `bmx`, `roadBike`, `mountainBike`, `scooter`, `dirtBike`, `sportBike`, `cruiser` | One rate and inertia per physical wheel, two virtual contact samples per wheel. Sum their road torques in one shared solve. Apply each contact's force once. No axle differential. Preserve linked braking, rider balance, wheelie limits, MTB hop/tricks and downhill control. |
 
-Waves 1–5 cover the 25 cars, trucks, utility and race vehicles. The seven bikes follow with a separate two-contact calculation. The snowmobile's skis and track retain their existing model and remain in the 33-vehicle regression suite. Leave the tank, trailer support geometry, aircraft landing gear, boats, NPC traffic paths and other non-tire systems unchanged.
+Waves 1–5 cover the 25 cars, trucks, utility and race vehicles. Wave 6 uses a [shared angular speed](../docs/dynamics-lab/rotation.md#bikes) for the two contacts on each bike wheel. The snowmobile's skis and track retain their existing model and remain in the 33-vehicle regression suite. Leave the tank, trailer support geometry, aircraft landing gear, boats, NPC traffic paths and other non-tire systems unchanged.
 
 ### Additional wave checks
 
@@ -333,10 +334,11 @@ Some current assertions detect force caps rather than the behavior they approxim
 - [x] Capture the current sports car and fleet results, including an unmodified player-key reference. Write the failing solver, differential, aid and gameplay unit tests in that order as the corresponding work begins.
 - [x] Measure three intermediate sports car configurations against the baseline. First isolate the new tire forces with direct steering. Then compare open versus limited-slip rear drive at identical inputs. Finally add the proposed input and aid tuning. Record the contribution of each change.
 - [x] Verify the sports car in both browsers and [publish timing, handling and physics measurements](../docs/dynamics-lab/rotation.md), including misses. The performance figures cover physics only.
-- [ ] Record hardware frame timing on desktop and a physical iPad.
+- [x] Record [desktop frame timing](../docs/dynamics-lab/rotation.md#desktop-frame-times) on the M1 Max. Three warmed 60 s runs per build gave +1.7% at the 95th percentile.
+- [ ] Repeat the paired frame-time check on a physical iPad. No device was available for this run.
 - [x] Migrate the coupe, Nightcar, hatchback and RS Wagon. Check their powered slides or repeated dirt locks in both browsers.
 - [x] Migrate the nine remaining road cars and compare all existing clean descents, hill stops and lane changes.
 - [x] Migrate ten trucks and utility vehicles. Keep the off-roader and pickup within 5% of their earlier turns and exit speeds. Verify the 18-wheeler departs, turns without damage, stops and reverses.
 - [x] Verify Formula 88 with real W input, heat from contact forces, a solo lap, sprint, ghost and two-client rejoin.
-- [ ] Migrate the bikes with one shared angular speed per pair of contacts. Add unit tests before each implementation and browser coverage afterward. Record vehicle-specific inertia, axle settings and controller tuning with each wave.
-- [ ] Update [driving physics](04-driving-physics.md), [the lab](67-dynamics-lab.md), [calibration](68-vehicle-calibration.md), [player guide](../docs/how-to-play.md), lab reports, road test references, relevant vehicle specs and the [roadmap](../ROADMAP.md) as each behavior ships. Remove superseded wheel code only where all users of that path have migrated. Retain the historical comparison data.
+- [x] Migrate the bikes with one shared angular speed per pair of contacts. Add unit tests before each implementation and browser coverage afterward. Record vehicle-specific inertia, axle settings and controller tuning with each wave.
+- [x] Update [driving physics](04-driving-physics.md), [the lab](67-dynamics-lab.md), [calibration](68-vehicle-calibration.md), [player guide](../docs/how-to-play.md), lab reports, road test references, relevant vehicle specs and the [roadmap](../ROADMAP.md) as each behavior ships. Remove superseded wheel code only where all users of that path have migrated. Retain the historical comparison data.
