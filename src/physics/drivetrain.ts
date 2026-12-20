@@ -27,8 +27,8 @@ export interface RotationProfile {
   frontDiff?: Differential;
   rearDiff?: Differential;
   slide?: 'power' | 'loose';
-  /** Dry pavement ESC onset in radians. Power opts into assisted throttle
-   * steering. Lateral speed (m/s) sets a minimum for the handbrake tune as the car slows. */
+  /** Dry pavement ESC onset in radians. Power can override normal onset
+   * while cornering. Lateral speed (m/s) sets a minimum for the handbrake tune as the car slows. */
   escOnset?: { normal?: number; power?: number; slide: number; lateralSpeed?: number };
 }
 

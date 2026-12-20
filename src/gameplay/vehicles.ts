@@ -96,6 +96,15 @@ export interface CarSpec {
     governed?: boolean;
     /** Rack response multiplier while steering into a bend. */
     turnIn?: number;
+    /** Dry-road tuning. Standard assistance starts metering drive at 18 m/s. */
+    cornerAssist?: {
+      strength?: number;
+      start?: number;
+      /** Extra seconds before sustained grip takes over in a fast turn. */
+      transient?: number;
+      /** Help a rear-drive car regain grip when the driver straightens on power. */
+      recovery?: boolean;
+    };
     /** Fraction of service brake force sent to the front axle. */
     frontBrake: number;
     /** AWD shift from static front load share at full throttle, negative toward the rear. */
@@ -727,6 +736,7 @@ const formula: CarSpec = {
   tread: 'slick',
   physical: {
     brakes: 1.3, frontBrake: 0.48, launch: 0.84, warmLaunch: 1.12,
+    cornerAssist: { strength: 0.15 },
     rotation: { inertia: 1.28, reaction: 0.65, rearDiff: 'sport' },
   },
   cgHeight: 0.31,
@@ -835,6 +845,7 @@ export const specs = withoutPrototype({
     // A small reserve for steep dirt descents on the coupe's touring tires.
     offroadGrip: 1.025,
     physical: {
+      cornerAssist: { recovery: true },
       brakes: 0.96, frontBrake: 0.59, launch: 0.56, sustainedGrip: 1.12,
       rotation: {
         inertia: 1, reaction: 0.4, rearDiff: 'sport', slide: 'power',
@@ -941,6 +952,7 @@ export const specs = withoutPrototype({
     tread: 'trail',
     physical: {
       brakes: 0.835, frontBrake: 0.7, launch: 0.515, climb: 0.74, sustainedGrip: 1.13, frontBias: -0.07,
+      cornerAssist: { strength: 0.15 },
       rotation: { inertia: 1.15, frontDiff: 'mild', rearDiff: 'trail' },
     },
     drive: 'all',
@@ -978,6 +990,7 @@ export const specs = withoutPrototype({
     tread: 'trail',
     physical: {
       brakes: 0.885, frontBrake: 0.69, launch: 0.523, climb: 0.66, sustainedGrip: 1.18, frontBias: -0.07,
+      cornerAssist: { strength: 0.15 },
       rotation: { inertia: 2.7, frontDiff: 'mild', rearDiff: 'trail' },
     },
     drive: 'all',
@@ -1049,6 +1062,7 @@ export const specs = withoutPrototype({
     power: 150000,
     tread: 'street',
     physical: {
+      cornerAssist: { recovery: true },
       brakes: 0.92, frontBrake: 0.68, launch: 0.44, sustainedGrip: 1.07,
       rotation: { inertia: 1.15, reaction: 0.39, rearDiff: 'mild' },
     },
@@ -1084,6 +1098,7 @@ export const specs = withoutPrototype({
     tread: 'performance',
     // About 4 s to 60 mph, as the real GT4 does.
     physical: {
+      cornerAssist: { start: 8 },
       launch: 0.78, brakes: 1.065, frontBrake: 0.56, sustainedGrip: 1.17,
       rotation: {
         inertia: 1.2, rearDiff: 'sport', slide: 'power', reaction: 0.65,
@@ -1194,6 +1209,8 @@ export const specs = withoutPrototype({
     power: 441000,
     tread: 'touring',
     physical: {
+      // This AWD tune sends more power rearward as the pedal goes down.
+      cornerAssist: { transient: 4 },
       brakes: 0.99, frontBrake: 0.62, launch: 0.83, frontBias: -0.075, sustainedGrip: 1.19,
       rotation: {
         inertia: 1.55, reaction: 0.45, frontDiff: 'open', rearDiff: 'mild', slide: 'loose',
@@ -1237,6 +1254,7 @@ export const specs = withoutPrototype({
     tread: 'knobby',
     physical: {
       brakes: 0.99, frontBrake: 0.57, launch: 0.87, sustainedGrip: 1.22, frontBias: 0.04,
+      cornerAssist: { strength: 0.62 },
       rotation: { inertia: 2.7, frontDiff: 'open', rearDiff: 'sport' },
     },
     drive: 'all',
@@ -1275,6 +1293,7 @@ export const specs = withoutPrototype({
       power: 520000,
       tread: 'performance',
       physical: {
+        cornerAssist: { recovery: true },
         brakes: 1.12, frontBrake: 0.53, launch: 0.75, sustainedGrip: 1.38,
         rotation: { inertia: 1.5, reaction: 0.5, rearDiff: 'sport', slide: 'power' },
       },
@@ -1565,6 +1584,7 @@ export const specs = withoutPrototype({
     // Leave a little more rear grip for turning when power comes back over a crest.
     physical: {
       brakes: 0.79, frontBrake: 0.6, launch: 0.318, climb: 0.66, frontBias: 0.07, sustainedGrip: 1.06,
+      cornerAssist: { strength: 0.15 },
       rotation: { inertia: 3.8, frontDiff: 'mild', rearDiff: 'trail' },
     },
     drive: 'all',
@@ -1635,6 +1655,7 @@ export const specs = withoutPrototype({
       tread: 'crossover',
       physical: {
         governed: true, brakes: 0.715, frontBrake: 0.58, launch: 0.25,
+        cornerAssist: { strength: 0.15 },
         rotation: { inertia: 22, rearDiff: 'mild' },
       },
       drive: 'rear',
@@ -1676,6 +1697,7 @@ export const specs = withoutPrototype({
       tread: 'knobby',
       physical: {
         governed: true, brakes: 0.79, frontBrake: 0.63, launch: 0.3, climb: 0.65, frontBias: -0.04,
+        cornerAssist: { strength: 0.15 },
         rotation: { inertia: 14, frontDiff: 'mild', rearDiff: 'trail' },
       },
       drive: 'all',
@@ -1718,6 +1740,7 @@ export const specs = withoutPrototype({
       tread: 'crossover',
       physical: {
         governed: true, brakes: 0.695, frontBrake: 0.58, launch: 0.24,
+        cornerAssist: { strength: 0.15 },
         rotation: { inertia: 22, rearDiff: 'mild' },
       },
       drive: 'rear',
@@ -1756,6 +1779,7 @@ export const specs = withoutPrototype({
       tread: 'trail',
       physical: {
         governed: true, brakes: 0.59, frontBrake: 0.66, launch: 0.4, climb: 0.65,
+        cornerAssist: { strength: 0.15 },
         rotation: { inertia: 9, frontDiff: 'mild', rearDiff: 'trail' },
       },
       drive: 'all',
@@ -1792,6 +1816,7 @@ export const specs = withoutPrototype({
       tread: 'street',
       physical: {
         governed: true, brakes: 0.645, frontBrake: 0.55, launch: 0.218,
+        cornerAssist: { strength: 0.15 },
         rotation: { inertia: 16, rearDiff: 'open' },
       },
       drive: 'rear',
@@ -1820,6 +1845,7 @@ export const specs = withoutPrototype({
     tread: 'street',
     physical: {
       brakes: 0.62, frontBrake: 0.53, launch: 0.275,
+      cornerAssist: { strength: 0.15 },
       rotation: { inertia: 28, rearDiff: 'open' },
     },
     drive: 'rear', cgHeight: 1.18, cgBehind: 0.65, springHz: 1.5, travel: 0.2,
@@ -1844,6 +1870,7 @@ export const specs = withoutPrototype({
       tread: 'street',
       physical: {
         governed: true, brakes: 0.665, frontBrake: 0.56, launch: 0.208,
+        cornerAssist: { strength: 0.15 },
         rotation: { inertia: 15, rearDiff: 'open' },
       },
       drive: 'rear',

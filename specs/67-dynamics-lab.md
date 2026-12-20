@@ -274,6 +274,11 @@ full power below 16 m/s reduces the maximum steering reserve from 45% to 18%.
 The slide window can halve this reserve again and increases the available outside brake
 by up to 75% to catch an excessive slide. Releasing the throttle brings the usual limits back.
 
+[Assisted cornering](81-tire-model.md#assisted-cornering-across-the-fleet) uses player steering demand
+and measured rear slip to preserve front grip under power on dry pavement. The coupe,
+Nightcar and police cruiser can also ease torque and bring in stability control earlier when
+the driver straightens on the gas. Direct lab commands bypass these player adjustments.
+
 ### Steering and pedal checks
 
 - Both physical aids can unwind a turn as far as center. Only the driver can reverse the steering.

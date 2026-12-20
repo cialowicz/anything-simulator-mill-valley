@@ -340,7 +340,10 @@ test('the coupe and Nightcar slide under power and the hatchback and RS Wagon pu
       } else {
         const [a, b] = world.airfields.find(f => f.military)!.centerline;
         const yaw = Math.atan2(a.x - b.x, a.z - b.z);
-        car.place(game.world, a.x - 225 * Math.sin(yaw) + 6 * Math.cos(yaw), a.z - 225 * Math.cos(yaw) - 6 * Math.sin(yaw), yaw + 1);
+        // Center the complete slide and coast on the 45 m strip. The
+        // Nightcar now comes back farther across the runway after lift.
+        const offset = model === 'nightcar' ? 0 : 6;
+        car.place(game.world, a.x - 225 * Math.sin(yaw) + offset * Math.cos(yaw), a.z - 225 * Math.cos(yaw) - offset * Math.sin(yaw), yaw + 1);
       }
       car.resetState();
       car.body.velocity = car.body.forward.scale(dirt ? 14 : 40 * 0.44704);
@@ -634,4 +637,63 @@ test('a rolling traffic handoff starts with four rolling wheels and the touch st
   await page.mouse.up();
   await advanceTime(page, 160);
   expect(await controls()).toMatchObject({ throttle: 0, steer: 0, handbrake: false });
+});
+
+test('road cars hold the first right at Lagunitas under power with default aids', async ({ page, browserName }, info) => {
+  await startPlaying(page, browserName, '?quality=low&traffic=off&lab');
+  await skipDrawing(page);
+  for (const [model, station, mph, brake, turn, power, target] of [
+    // Entry and throttle speeds in mph. Key durations in ms, including the final W+D hold.
+    ['rs6', 1104, 130, 256, 1568, 3600, 79],
+    ['rstron', 1118, 123, 256, 1296, 3728, 76],
+    ['coupe', 1140, 100, 240, 752, 4048, 75],
+    ['sedan', 1147, 92, 240, 480, 4432, 74],
+    ['hatchback', 1147, 90, 240, 384, 4576, 75],
+  ] as const) {
+    await page.evaluate(({ model, station, mph }) => {
+      const { game, world } = (window as unknown as GamePage).simulator;
+      if (game.current) game.goHome(game.current);
+      if (!game.enterVehicle('lab-' + model)) throw new Error(model);
+      const car = game.car!, p = world.lagunitas!.lap.at(station, -4.3);
+      car.place(game.world, p.x, p.z, p.yaw - 0.03);
+      car.resetState();
+      car.body.velocity = car.body.forward.scale(mph * 0.44704);
+      car.body.wake();
+    }, { model, station, mph });
+    await record(page);
+    await page.keyboard.down('s');
+    await advanceTime(page, brake);
+    await page.keyboard.down('d');
+    await advanceTime(page, turn);
+    await page.keyboard.up('s');
+    await page.keyboard.down('w');
+    await advanceTime(page, power);
+    await page.keyboard.up('d');
+    await advanceTime(page, 800);
+    await page.keyboard.up('w');
+    const result = await page.evaluate(() => {
+      const { simulator, trace } = window as unknown as GamePage;
+      const lap = simulator.world.lagunitas!.lap;
+      const samples = trace.slice(trace.findIndex(s => s.gas)).map(s => ({ ...s, ...lap.project(s.x, s.z)! }));
+      const exit = samples.find(s => s.s >= 1320);
+      const turn = samples.filter(s => s.s <= 1320);
+      const delta = exit ? exit.heading + lap.at(exit.s).yaw : 0;
+      return {
+        powerMph: samples[0].speed / 0.44704, inside: Math.max(...turn.map(s => s.d)),
+        exitMph: (exit?.speed ?? 0) / 0.44704, offset: exit?.d,
+        error: Math.abs(Math.atan2(Math.sin(delta), Math.cos(delta))) * 180 / Math.PI,
+        off: turn.find(s => s.wheels.some(w => !w.contact || w.surface !== 'pavement'))?.s,
+        assisted: trace.every(s => s.aidsEnabled && !s.handbrake),
+        held: turn.every(s => s.gas === 1 && (s.s >= 1300 || s.steer === 1)),
+      };
+    });
+    const report = JSON.stringify({ model, ...result });
+    await info.attach(model + '-first-right.json', { body: report, contentType: 'application/json' });
+    expect.soft(Math.abs(result.powerMph - target), report).toBeLessThan(2);
+    expect.soft(result.inside, report).toBeGreaterThan(2);
+    expect.soft(result.exitMph, report).toBeGreaterThan(65);
+    expect.soft(result.error, report).toBeLessThan(12);
+    expect.soft(result.off, report).toBeUndefined();
+    expect.soft(result, report).toMatchObject({ assisted: true, held: true });
+  }
 });

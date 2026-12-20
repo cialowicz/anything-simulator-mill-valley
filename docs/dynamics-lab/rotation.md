@@ -28,6 +28,42 @@ All three revised runs stayed on pavement. On the first run, the earlier car acc
 
 The [fast turn calibration](../../specs/81-tire-model.md#lagunitas-first-turn-from-the-pits) meters drive at high cornering demand, reduces the added driveline pitch and lets transient grip last longer. Full W still accelerates freely as the steering unwinds. Grip still follows actual wheel load over the crest. No track position or target line enters the driving aids.
 
+## Cornering across the fleet
+
+**The RS Wagon and RS Tron used to accelerate into the outside wall.** In the [first-turn replay](../../tests/unit/lagunitas.test.ts) they now exit on pavement. The coupe clears the outside edge too. The sedan and hatchback were already making it through but had little room left at the exit.
+
+These five runs start rolling at the outside of the braking zone, 4.3 m left of center, pointing 0.03 radians right of the tangent. Hold S for about a quarter second, add D, then switch directly to W+D and hold through 1,320 m. Aids are on throughout, with no handbrake. The table compares the same 120 Hz inputs before and after the fleet changes, starting from the sports car fix (`59b19fbf`). Positive offsets are inside the bend.
+
+| Car | Brake from | Speed at W | Previous exit | New exit offset | New exit speed |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| RS Wagon | 130 mph | 78.8 mph | Wall at 1,299 m | +1.2 m | 78.5 mph |
+| RS Tron | 123 mph | 76.0 mph | Wall at 1,317 m | −4.2 m | 83.2 mph |
+| Coupe | 100 mph | 74.7 mph | Off at 1,312 m | +4.4 m | 74.7 mph |
+| Sedan | 92 mph | 73.7 mph | −5.1 m | +1.7 m | 68.1 mph |
+| Hatchback | 90 mph | 75.1 mph | −4.8 m | −1.9 m | 69.0 mph |
+
+All five stayed on pavement when the switch to W moved about 33 ms earlier or later. In [Chromium and Firefox](../../tests/e2e/81-tire-model.spec.ts), the same approach with keyboard events and a steering release near the exit also stayed paved. Only the sports car test above starts from rest in the pits.
+
+**What changes under your fingers.** At 50 mph on flat pavement, steer for a quarter second, then add W for 1.5 s. The first column measures the initial response. The second measures just the powered interval. Both use the actual direction of travel. A car can yaw sideways without tightening its line.
+
+| Vehicle | Initial turn, before → after | Powered turn, before → after | Exit mph, before → after |
+| --- | ---: | ---: | ---: |
+| Sedan | 3.86° → 4.61° | 37.24° → 40.91° | 54.6 → 51.1 |
+| Hatchback | 3.95° → 4.51° | 35.79° → 38.84° | 54.2 → 51.3 |
+| Coupe | 3.81° → 4.24° | 40.24° → 41.99° | 54.5 → 53.5 |
+| RS Wagon | 4.49° → 5.37° | 40.97° → 45.23° | 63.4 → 57.0 |
+| Nightcar | 4.41° → 5.06° | 45.66° → 52.04° | 60.2 → 53.6 |
+| Off-roader | 3.15° → 3.36° | 35.33° → 35.51° | 50.6 → 50.6 |
+| Pickup | 3.52° → 3.74° | 33.25° → 33.48° | 54.6 → 54.4 |
+
+**The tradeoff is acceleration under heavy steering.** The [shared aid](../../specs/81-tire-model.md#assisted-cornering-across-the-fleet) meters drive while the tires are working hard. At 80 mph the RS Wagon now turns 31.0° under power and exits at 80.7 mph. Previously it turned 26.2° and exited at 90.5 mph. The steering response changes on keys and near the rim of the stick. The sports car keeps its own low-speed gearing. Utility vehicles and Formula use 15% of the adjustment. The tractor only reaches the bottom of the steering ramp.
+
+**Straightening on W alone.** I repeated the quarter-second entry and 1.5 s powered turn with keys, full stick and half stick across 16 road and trail vehicles. Entries were 45, 55 and 65–95 mph in 5 mph steps, skipping speeds at or above each vehicle's rating. After releasing steering, 30 of 417 runs previously exceeded 3° of sideslip or 5°/s of yaw at 1.2 s, all in the coupe or Nightcar. All 417 now settle within those limits. The coupe, Nightcar and police cruiser ease drive as the stick nears center, including [small thumb offsets](../../tests/unit/keyboard-cornering.test.ts). The handbrake slide window still takes priority.
+
+**Runway placement.** The Nightcar's 40 mph browser test now starts on the centerline of the 45 m runway. From the old 6 m offset, a wheel reached 24.9 m from center during the coast, about 1.09 s after releasing W+D. From center it stays within 19 m. The heading, three seconds on W+D, 1.2 s coast and requirement that all four tires stay on pavement are unchanged. The coupe keeps its previous start.
+
+**Other surfaces and controls.** In the 33-vehicle comparison the recorded positions, speeds, travel direction, yaw, sideslip and steering matched frame for frame with aids disabled, direct commands, wet pavement or dirt. The full dynamics lab also reproduced all 33 saved vehicle reports.
+
 ## Braking in and accelerating past the apex
 
 The first runway tune (`6452db8e`) worked best when the player held W and a steering key together for a full second. A driver making shorter corrections could miss that response. At the first upshift, around 46–51 mph, the pull limit fell from 0.78 to 0.52 times the car's weight. In a failed exit the driven wheels reached only about 8% slip and neither traction nor stability control was cutting power. Releasing a steering key could also unwind the last few degrees of lock in one or two physics steps.
@@ -38,7 +74,7 @@ The first runway tune (`6452db8e`) worked best when the player held W and a stee
 | --- | ---: | ---: | ---: | ---: |
 | Sports car, first runway tune | 4.37° | 0.15 s | 6.99° | 57.7 mph |
 | Sports car, current | 5.32° | 0.70 s | 0.46° | 57.8 mph |
-| Coupe, unchanged | 7.26° | 1.20 s | 0.43° | 54.3 mph |
+| Coupe before the fleet changes | 7.26° | 1.20 s | 0.43° | 54.3 mph |
 
 Time here is cumulative with positive drive, rear overspeed and yaw into the turn. Direction error compares the velocity with the road tangent at the exit. All three stayed on pavement. The [browser regression](../../tests/e2e/81-tire-model.spec.ts) uses real key events at nearby frame boundaries and requires a continuous powered interval. In Chromium the peak was 5.41° with 1.03° exit error.
 
@@ -55,7 +91,7 @@ At 240 ms, W arrived 0.23 s after the apex on the new tune. The car sustained ov
 
 ## Steering the sports car with W
 
-I used the same keyboard events in Chromium before and after tuning, then drove the unchanged coupe as a reference. Start at 40 mph on the Bolinas Mesa runway, aids on, without Space. Hold D for 400 ms, then W+D for 1,008 ms. Switch to A for 1,408 ms. Either lift for the first 304 ms of A or keep W pressed throughout. Release both keys for 1.2 s. Both directions gave the same results to the precision shown.
+I used the same keyboard events in Chromium before and after tuning, then drove the coupe before the fleet changes as a reference. Start at 40 mph on the Bolinas Mesa runway, aids on, without Space. Hold D for 400 ms, then W+D for 1,008 ms. Switch to A for 1,408 ms. Either lift for the first 304 ms of A or keep W pressed throughout. Release both keys for 1.2 s. Both directions gave the same results to the precision shown.
 
 ![Measured sideslip with a short lift and with W held through a change of steering. The tuned sports car holds a smaller slide than the coupe on both bends.](linked-bends.svg)
 
@@ -189,7 +225,7 @@ The sports car uses 65% of driven wheel torque for the additional pitch reaction
 
 The front-drive cars used to slow down even at full throttle as their front tires scrubbed. They now accelerate in the same turn. The coupe and Nightcar gain speed at the cost of some turning angle. Easing the throttle to stay around 50 mph improves their unaided angle from 19.79° to 21.85° and 24.96° to 27.44° respectively. The Maluch gives up the most steering travel. Doubling its high-speed allowance from 0.04 to 0.08 improved the 50 mph turn but brought back spins when coasting at higher speeds. This car benefits most from leaving the steering aid on.
 
-At a matched 50 mph exit the sedan turned 23.39° assisted and 24.93° unaided, the hatchback 22.75° and 24.91°, the RS Wagon 27.95° and 29.59°. The coupe and Nightcar still need care without aids, especially with both full throttle and sustained steering. At the same exit speed the coupe turned 24.59° assisted and 21.85° unaided. The Nightcar turned 30.19° and 27.44°. Steering help now has enough rack travel before the rear tires start to turn the car. A shorter range reduced the coupe's coasting turn at 50 mph from 27.3° to 21.3°.
+Before the fleet cornering changes, at a matched 50 mph exit the sedan turned 23.39° assisted and 24.93° unaided, the hatchback 22.75° and 24.91°, the RS Wagon 27.95° and 29.59°. The coupe and Nightcar still need care without aids, especially with both full throttle and sustained steering. At the same exit speed the coupe turned 24.59° assisted and 21.85° unaided. The Nightcar turned 30.19° and 27.44°. Steering help now has enough rack travel before the rear tires start to turn the car. A shorter range reduced the coupe's coasting turn at 50 mph from 27.3° to 21.3°.
 
 On a level dirt entry at 14 m/s with W held, turn for 300 ms, then turn and lock, countersteer for 100 ms, straighten for 100 ms and turn for 200 ms. Repeat the cycle four times. The hatchback held 8–25° for 1.18, 1.76 and 1.82 continuous seconds with 125, 150 and 175 ms locks. The RS Wagon held 1.48, 1.63 and 1.97 s. Both kept positive average front drive between locks and recovered. The hatchback misses at 12 m/s with a 150 ms lock and loses forward pull at 16 m/s. The RS Wagon passed both. With aids off, a long tap can spin either car. See [the mirrored checks](../../tests/unit/road-drifts.test.ts).
 

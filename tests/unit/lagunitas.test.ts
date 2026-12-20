@@ -279,6 +279,29 @@ it('raises only the red and white curb panels, leaving the straight, asphalt and
   expect(sample(600, -1, 0.525).surface).toBe('dirt');
 });
 
+function holdFirstRight(car: Car) {
+  const speed = () => car.body.velocity.length() / 0.44704;
+  const location = () => course.lap.project(car.body.position.x, car.body.position.z)!;
+  car.controls = { player: true, playerKeys: true, steer: 1, brake: minimumBrake, throttle: 1, handbrake: false };
+  let inside = 0, driven = 0;
+  for (let tick = 0; tick < 720 && location().s < 1320; tick++) {
+    car.step(1 / 120, map);
+    const { s, d } = location();
+    inside = Math.max(inside, d);
+    if (car.wheels.some(w => w.rotation!.drive > 0 && w.rotation!.fx > 0)) driven++;
+    if (car.impact || car.wheels.some(w => !w.contact || w.surface !== 'pavement')) {
+      throw Error(`Left the track at ${s.toFixed(1)} m, offset ${d.toFixed(1)} m, ${speed().toFixed(1)} mph`);
+    }
+  }
+  expect(location().s).toBeGreaterThanOrEqual(1320);
+  expect(inside).toBeGreaterThan(2);
+  expect(driven).toBeGreaterThan(240);
+  const v = car.body.velocity;
+  const error = Math.atan2(-v.x, -v.z) - course.lap.at(location().s).yaw;
+  expect(Math.abs(Math.atan2(Math.sin(error), Math.cos(error)))).toBeLessThan(12 * Math.PI / 180);
+  return speed();
+}
+
 it.each(['approach', 'apex'])('takes the uphill first right from the pits with power from 80 mph at the %s', timing => {
   const car = new Car(specs.sport);
   const { x, z, yaw } = course.car;
@@ -326,26 +349,38 @@ it.each(['approach', 'apex'])('takes the uphill first right from the pits with p
   }
   expect(speed()).toBeGreaterThan(78);
   expect(speed()).toBeLessThan(82);
-  let inside = 0, driven = 0;
-  for (let tick = 0; tick < 600 && location().s < 1320; tick++) {
-    drive('WD', 1);
-    const { s, d } = location();
-    inside = Math.max(inside, d);
-    if (car.wheels.some(w => !w.front && w.rotation!.fx > 0)) driven++;
-    if (car.impact || car.wheels.some(w => !w.contact || w.surface !== 'pavement')) {
-      throw Error(`Left the track at ${s.toFixed(1)} m, offset ${d.toFixed(1)} m, ${speed().toFixed(1)} mph`);
-    }
-  }
-  expect(location().s).toBeGreaterThanOrEqual(1320);
-  expect(inside).toBeGreaterThan(2);
-  expect(driven).toBeGreaterThan(240);
-  const v = car.body.velocity;
-  const error = Math.atan2(-v.x, -v.z) - course.lap.at(location().s).yaw;
-  expect(Math.abs(Math.atan2(Math.sin(error), Math.cos(error)))).toBeLessThan(12 * Math.PI / 180);
-  const exit = speed();
+  const exit = holdFirstRight(car);
   expect(exit).toBeGreaterThan(70);
   drive('W', 120);
   expect(speed()).toBeGreaterThan(exit + 4);
+});
+
+// Enter from the outside rubber on a rolling start. The same key timings
+// used to send both RS cars into the wall and the coupe across the edge.
+it.each([
+  // model, station, mph, ticks braking straight, ticks braking into turn, mph on W
+  ['rs6', 1104, 130, 31, 188, 79],
+  ['rstron', 1118, 123, 31, 156, 76],
+  ['coupe', 1140, 100, 29, 90, 75],
+  ['sedan', 1147, 92, 29, 58, 74],
+  ['hatchback', 1147, 90, 29, 46, 75],
+] as const)('%s holds the uphill first right on full throttle', (model, station, mph, brake, turn, target) => {
+  // Moving W by four physics ticks on either side must still work.
+  for (const timing of [turn - 4, turn, turn + 4]) {
+    const car = new Car(specs[model]);
+    const start = course.lap.at(station, -4.3);
+    car.place(map, start.x, start.z, start.yaw - 0.03);
+    car.driven = true;
+    car.body.wake();
+    car.body.velocity = car.body.forward.scale(mph * 0.44704);
+    car.controls = { player: true, playerKeys: true, steer: 0, brake: 1, throttle: 0, handbrake: false };
+    for (let i = 0; i < brake; i++) car.step(1 / 120, map);
+    car.controls.steer = 1;
+    for (let i = 0; i < timing; i++) car.step(1 / 120, map);
+    const speed = () => car.body.velocity.length() / 0.44704;
+    expect(Math.abs(speed() - target)).toBeLessThan(2);
+    expect(holdFirstRight(car)).toBeGreaterThan(65);
+  }
 });
 
 it.each([60, 120])('changes suspension load and tire forces when the sports car clips a curb at %i Hz', hz => {

@@ -12,6 +12,8 @@
 
 ## Completed
 
+- [Cornering across the fleet](specs/81-tire-model.md#assisted-cornering-across-the-fleet) — Quicker turn-in and steadier exits under power on dry pavement, with gentler changes for trucks and Formula. [Compare the first turn in five more cars](docs/dynamics-lab/rotation.md#cornering-across-the-fleet).
+
 - [Sports car throttle steering](specs/81-tire-model.md#steering-the-sports-car-with-the-throttle) — Link dry bends with the default driving aids and no handbrake. [Hold the first right at Lagunitas](docs/dynamics-lab/rotation.md#first-right-from-the-pits) on power after braking from 130 mph. [Compare the sports car and coupe](docs/dynamics-lab/rotation.md#steering-the-sports-car-with-w).
 
 - [Miller Avenue at speed](specs/35-graphics.md#streaming-on-miller-avenue) — Spread road and building construction over several frames and skip distant panels when fitting wheels to vehicle models. See the [WebKit results and iPad checklist](docs/performance-findings-2026-12-20.md).

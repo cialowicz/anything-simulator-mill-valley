@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { specs } from '../../src/gameplay/vehicles';
 import { rig, step } from '../../src/lab/maneuvers';
+import { labVehicles } from '../../src/lab/vehicles';
 import { defaultAids, minimumBrake } from '../../src/physics/car';
 import { flatWorld } from '../../src/physics/world';
 import { testGame } from './helpers';
@@ -217,5 +218,85 @@ it.each(['hatchback', 'rs6'] as const)('%s uses the front tires when turning at 
     }
     expect(front / 30).toBeLessThan(2);
     expect(-r.rec.samples.at(-1)!.heading * 180 / Math.PI).toBeGreaterThan(key === 'rs6' ? 23 : 20);
+  }
+});
+
+// Probe the steering ramp before any drive torque is requested. Turning off
+// traction control isolates the shared aid while keeping the same rack limits.
+it.each(labVehicles())('%s has the appropriate dry-road steering response', (model, spec) => {
+  const angle = (traction: boolean, world = flatWorld()) => {
+    const r = rig(spec, { ...defaultAids(), traction }, world, 0, 0, 0, Math.min(18, spec.topSpeed), dt);
+    r.car.controls = { steer: 0, throttle: 0, brake: minimumBrake, handbrake: false, player: true, playerKeys: true };
+    step(r);
+    r.car.controls.steer = 1;
+    return step(r).roadWheel;
+  };
+  const difference = (world = flatWorld()) => Math.abs(angle(true, world)) - Math.abs(angle(false, world));
+  if (spec.bike || model === 'snowmobile') expect(difference()).toBe(0);
+  else expect(difference()).toBeGreaterThan(0);
+  expect(difference(flatWorld({ wetness: 0.5 }))).toBe(0);
+  expect(difference(flatWorld({ surface: 'dirt' }))).toBe(0);
+});
+
+// Measure the velocity vector. More yaw from a sliding rear axle alone cannot pass.
+it.each([
+  'compact', 'sedan', 'hatchback', 'minivan', 'wagon', 'suv', 'coupe', 'police',
+  'rs6', 'rstron', 'webcar', 'nightcar', 'sport',
+] as const)('%s holds its fast arc on power and straightens without lifting', model => {
+  const deg = 180 / Math.PI;
+  for (const steer of [-1, 1]) for (const stick of [false, true]) {
+    const drive = (throttle: number) => {
+      const r = rig(specs[model], defaultAids(), flatWorld(), 0, 0, 0, 80 * mph, dt);
+      r.car.controls = {
+        steer, throttle: 0, brake: minimumBrake, handbrake: false, player: true, playerKeys: !stick, byStick: stick,
+      };
+      for (let i = 0; i < 30; i++) step(r);
+      const entry = -steer * r.rec.samples.at(-1)!.heading * deg;
+      expect(entry).toBeGreaterThan(stick ? 0.8 : 1.6);
+      r.car.controls.throttle = throttle;
+      for (let i = 0; i < 180; i++) step(r);
+      const arc = -steer * r.rec.samples.at(-1)!.heading * deg - entry;
+      const exit = r.car.body.velocity.length() / mph;
+      r.car.controls.steer = 0;
+      for (let i = 0; i < 144; i++) step(r);
+      const end = r.rec.samples.at(-1)!;
+      expect(Math.abs(end.beta) * deg).toBeLessThan(3);
+      expect(Math.abs(end.yaw) * deg).toBeLessThan(5);
+      return { arc, exit };
+    };
+    const coast = drive(0), power = drive(1);
+    expect(power.arc).toBeGreaterThan(0.9 * coast.arc);
+    expect(power.exit).toBeGreaterThan(coast.exit + 2);
+  }
+});
+
+it.each(['compact', 'sedan', 'hatchback', 'minivan', 'wagon'] as const)(
+  '%s responds to a short turn and keeps front grip on W at 50 mph', model => {
+    const r = rig(specs[model], defaultAids(), flatWorld(), 0, 0, 0, 50 * mph, dt);
+    r.car.controls = { steer: 1, throttle: 0, brake: minimumBrake, handbrake: false, player: true, playerKeys: true };
+    for (let i = 0; i < 30; i++) step(r);
+    const entry = -r.rec.samples.at(-1)!.heading * 180 / Math.PI;
+    expect(entry).toBeGreaterThan(4);
+    r.car.controls.throttle = 1;
+    for (let i = 0; i < 180; i++) step(r);
+    expect(-r.rec.samples.at(-1)!.heading * 180 / Math.PI - entry).toBeGreaterThan(model === 'minivan' ? 35 : 38);
+    expect(r.car.speed / mph).toBeGreaterThan(49);
+  },
+);
+
+it.each(['coupe', 'nightcar', 'police'] as const)('%s unwinds even if a thumb stays slightly off center', model => {
+  for (const steer of [-1, 1]) for (const residual of [0, 0.015]) {
+    const r = rig(specs[model], defaultAids(), flatWorld(), 0, 0, 0, 55 * mph, dt);
+    r.car.controls = { steer, throttle: 0, brake: minimumBrake, handbrake: false, player: true, byStick: true };
+    for (let i = 0; i < 30; i++) step(r);
+    r.car.controls.throttle = 1;
+    for (let i = 0; i < 180; i++) step(r);
+    const turn = r.rec.samples.at(-1)!;
+    r.car.controls.steer = steer * residual;
+    for (let i = 0; i < 144; i++) step(r);
+    const exit = r.rec.samples.at(-1)!;
+    expect(Math.abs(exit.heading - turn.heading) * 180 / Math.PI).toBeLessThan(18);
+    expect(Math.abs(exit.beta) * 180 / Math.PI).toBeLessThan(3);
+    expect(Math.abs(exit.yaw) * 180 / Math.PI).toBeLessThan(5);
   }
 });

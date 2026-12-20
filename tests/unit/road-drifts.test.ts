@@ -307,3 +307,16 @@ it.each(['rs6', 'rstron', 'webcar'] as const)('%s does not redirect locked rear 
     expect(w.rate).toBe(0);
   }
 });
+
+it.each(['coupe', 'nightcar'] as const)('%s hooks up after releasing steering on W alone', model => {
+  for (const side of [-1, 1]) for (const speed of [45, 55, 70, 85, 95]) {
+    const hold = replay(model, side, speed * mph);
+    hold(30, 1, 0);
+    const arc = hold(180, 1, 1);
+    if (speed === 45) expect(sustained(arc)).toBe(true);
+    const straight = hold(144, 0, 1);
+    expect(straight.at(-1)!.speed).toBeGreaterThan(arc.at(-1)!.speed);
+    expect(straight.at(-1)!.turn - arc.at(-1)!.turn).toBeLessThan(16);
+    settled(straight);
+  }
+});
