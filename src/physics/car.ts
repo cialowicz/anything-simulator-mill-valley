@@ -244,7 +244,10 @@ export class Car extends Vehicle {
     // build under power. Leave gentle speed corrections close to static balance.
     const progressive = this.spec.drive === 'all' || this.drivetrain.profile.progressiveReaction;
     const bias = progressive ? clamp((this.controls.throttle - 0.25) / 0.75, 0, 1) ** 2 : 1;
-    this.drivetrain.step(this.body, dt, w => this.wheelInput(w), this.controls.brake > 0.020001, this.powerLimit, allowance, bias);
+    // Keep the longitudinal load transfer at the contact patches. In a
+    // fast bend ease the extra axle wind-up that unloads the front on W.
+    const reaction = bias * (1 - 0.85 * this.fastCorner);
+    this.drivetrain.step(this.body, dt, w => this.wheelInput(w), this.controls.brake > 0.020001, this.powerLimit, allowance, reaction);
   }
 
   override place(world: PhysicsWorld, x: number, z: number, yaw: number, fromY = 1e4) {
@@ -467,7 +470,12 @@ export class Car extends Vehicle {
   }
 
   private canSteerOnPower() {
-    return this.assistedCorner() && this.controls.brake <= minimumBrake && this.speed > 8 && this.speed < 34;
+    return this.assistedCorner() && this.controls.brake <= minimumBrake && this.speed > 8 && this.speed < 46;
+  }
+
+  /** The fast part of the assisted turn, blended in over 63–76 mph. */
+  private get fastCorner() {
+    return this.powerTurn && this.powerTurn * clamp((this.speed - 28) / 6, 0, 1);
   }
 
   /** Physical steering and stability control (specs/67-dynamics-lab.md#light-aids). */
@@ -485,7 +493,7 @@ export class Car extends Vehicle {
     let throttleAssist = 0;
     if (onset?.power !== undefined && this.canSteerOnPower()) {
       const turn = clamp(-this.controls.steer * rearSlip, 0, 1);
-      const speed = clamp(Math.min(this.speed - 8, 34 - this.speed) / 6, 0, 1);
+      const speed = clamp(Math.min(this.speed - 8, 46 - this.speed) / 6, 0, 1);
       const pause = !this.controls.steer && this.controls.throttle > 0;
       this.powerTurn = approach(this.powerTurn, turn * speed, dt / (pause ? 0.3 : 0.125));
       throttleAssist = this.powerTurn * Math.max(0, this.controls.throttle);
@@ -734,7 +742,11 @@ export class Car extends Vehicle {
     if (spec.physical?.sustainedGrip !== undefined) {
       const paved = this.wheels.every(w => w.contact && w.surface === 'pavement' && !w.snow);
       const demand = paved ? clamp(this.pathRate * speed / gravity, -spec.grip, spec.grip) : 0;
-      this.lateralLoad += (demand - this.lateralLoad) * (1 - Math.exp(-dt / 1.2));
+      // A fast entry can already have spent two seconds on the brakes.
+      // Let the transient grip last through turn-in before settling to
+      // the same sustained tire limit. Actual wheel loads still act now.
+      const response = 1.2 + 4 * this.fastCorner;
+      this.lateralLoad += (demand - this.lateralLoad) * (1 - Math.exp(-dt / response));
     }
     const drag = this.governor ? this.governor.drag : this.drag;
     body.applyForce(v.scale(-drag * v.length()));
@@ -988,7 +1000,14 @@ export class Car extends Vehicle {
     const pull = warm === undefined ? launch + this.uphillPull : launch + (warm - launch) * this.heat;
     const shift = this.drivetrain?.profile.upshift;
     if (!shift) return Math.min(force, pull * spec.mass * gravity);
-    const next = shift.pull + ((shift.cornerPull ?? shift.pull) - shift.pull) * this.powerTurn;
+    let next = shift.pull;
+    if (this.powerTurn && shift.cornerPull !== undefined) {
+      // A single high-speed pull limit still lets a slightly faster entry
+      // accelerate out of the turn. Meter more drive as the car slows.
+      const fast = shift.fastCornerPull ?? shift.cornerPull;
+      const corner = shift.cornerPull + (fast - shift.cornerPull) * clamp((this.speed - 28) / 11, 0, 1);
+      next += (corner - next) * this.powerTurn;
+    }
     const geared = pull + (next - pull) * clamp((speed - shift.speed) / 2, 0, 1);
     return Math.min(force, geared * spec.mass * gravity);
   }

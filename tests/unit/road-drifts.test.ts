@@ -87,6 +87,20 @@ it('drops the shorter ratio on the very first wet or loose contact after a dry t
 });
 
 describe.each([-1, 1])('sports car throttle steering, direction %i', side => {
+  it('keeps turning on power after braking from 130 to 80 mph', () => {
+    const hold = replay('sport', side, 130 * mph);
+    hold(150, 0, 0, false, 1);
+    const entry = hold(90, 1, 0, false, 1).at(-1)!;
+    const turn = hold(2 * hz, 1, 1);
+    const exit = turn.at(-1)!;
+    expect(exit.turn - entry.turn).toBeGreaterThan(38);
+    expect(exit.speed).toBeGreaterThan(entry.speed);
+    expect(peak(turn)).toBeLessThan(9);
+    const straight = hold(144, 0, 1);
+    expect(straight.at(-1)!.speed).toBeGreaterThan(exit.speed + 5 * mph);
+    settled(straight);
+  });
+
   it.each([35, 50])('lets go promptly after a short lane correction at %i mph', speed => {
     const hold = replay('sport', side, speed * mph);
     hold(18, 1, 1);

@@ -5,7 +5,7 @@ import { millValleyLayout } from '../../src/gameplay/fleet';
 import { townSystems } from '../../src/gameplay/town-setup';
 import { wildGround } from '../../src/gameplay/wildfire-map';
 import { redFlagSites } from '../../src/gameplay/red-flag';
-import { Car } from '../../src/physics/car';
+import { Car, minimumBrake } from '../../src/physics/car';
 import { V3 } from '../../src/physics/math';
 import type { PhysicsWorld } from '../../src/physics/world';
 import { specs } from '../../src/gameplay/vehicles';
@@ -277,6 +277,75 @@ it('raises only the red and white curb panels, leaving the straight, asphalt and
     expect(sample(600, side, 0.525).height).toBeCloseTo(0, 3);
   }
   expect(sample(600, -1, 0.525).surface).toBe('dirt');
+});
+
+it.each(['approach', 'apex'])('takes the uphill first right from the pits with power from 80 mph at the %s', timing => {
+  const car = new Car(specs.sport);
+  const { x, z, yaw } = course.car;
+  car.place(map, x, z, yaw);
+  car.driven = true;
+  car.body.wake();
+  const speed = () => car.body.velocity.length() / 0.44704;
+  const location = () => course.lap.project(car.body.position.x, car.body.position.z)!;
+  const drive = (keys: string, ticks: number) => {
+    car.controls = {
+      player: true, playerKeys: true, handbrake: false,
+      throttle: +keys.includes('W'), brake: keys.includes('S') ? 1 : minimumBrake,
+      steer: +keys.includes('D') - +keys.includes('A'),
+    };
+    for (let i = 0; i < ticks; i++) car.step(1 / 120, map);
+  };
+  // Merge past the end of the pit wall and line up with the outside rubber.
+  drive('W', 1110);
+  if (timing === 'approach') {
+    drive('WA', 60);
+    drive('W', 60);
+    drive('WD', 30);
+    drive('W', 180);
+    drive('WA', 30);
+    drive('W', 30);
+    drive('WD', 30);
+    drive('W', 300);
+  } else {
+    drive('WA', 48);
+    drive('W', 313);
+    drive('WD', 23);
+    drive('W', 346);
+  }
+  expect(speed()).toBeGreaterThan(128);
+  expect(speed()).toBeLessThan(134);
+  expect(location().d).toBeLessThan(-2);
+  if (timing === 'approach') {
+    drive('S', 30);
+    drive('SD', 185);
+    expect(location().s).toBeLessThan(1200);
+  } else {
+    drive('SD', 180);
+    drive('D', 150);
+    expect(location().s).toBeGreaterThan(1230);
+  }
+  expect(speed()).toBeGreaterThan(78);
+  expect(speed()).toBeLessThan(82);
+  let inside = 0, driven = 0;
+  for (let tick = 0; tick < 600 && location().s < 1320; tick++) {
+    drive('WD', 1);
+    const { s, d } = location();
+    inside = Math.max(inside, d);
+    if (car.wheels.some(w => !w.front && w.rotation!.fx > 0)) driven++;
+    if (car.impact || car.wheels.some(w => !w.contact || w.surface !== 'pavement')) {
+      throw Error(`Left the track at ${s.toFixed(1)} m, offset ${d.toFixed(1)} m, ${speed().toFixed(1)} mph`);
+    }
+  }
+  expect(location().s).toBeGreaterThanOrEqual(1320);
+  expect(inside).toBeGreaterThan(2);
+  expect(driven).toBeGreaterThan(240);
+  const v = car.body.velocity;
+  const error = Math.atan2(-v.x, -v.z) - course.lap.at(location().s).yaw;
+  expect(Math.abs(Math.atan2(Math.sin(error), Math.cos(error)))).toBeLessThan(12 * Math.PI / 180);
+  const exit = speed();
+  expect(exit).toBeGreaterThan(70);
+  drive('W', 120);
+  expect(speed()).toBeGreaterThan(exit + 4);
 });
 
 it.each([60, 120])('changes suspension load and tire forces when the sports car clips a curb at %i Hz', hz => {

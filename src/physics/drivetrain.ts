@@ -19,9 +19,9 @@ export interface RotationProfile {
   progressiveReaction?: boolean;
   /** Extra pressure release as a lightly loaded rear tire slides on loose ground. */
   looseRearReserve?: boolean;
-  /** First upshift in m/s and pull in g after shifting, with an optional
-   * shorter ratio for assisted acceleration out of a loaded turn. */
-  upshift?: { speed: number; pull: number; cornerPull?: number };
+  /** First upshift in m/s and pull in g after shifting. Assisted cars can
+   * use a shorter gear in slow bends and meter drive in fast ones. */
+  upshift?: { speed: number; pull: number; cornerPull?: number; fastCornerPull?: number };
   /** Linked bike brakes ease pressure as rear lateral slip rises. */
   bikeRearReserve?: number;
   frontDiff?: Differential;

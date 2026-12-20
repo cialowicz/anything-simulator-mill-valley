@@ -13,7 +13,7 @@ interface Sample {
   steer: number;
   handbrake: boolean;
   aidsEnabled: boolean;
-  wheels: { front: boolean; loaded: boolean; surface: string; u: number; tread: number; thrust: number; entryRatio: number | null }[];
+  wheels: { front: boolean; contact: boolean; loaded: boolean; surface: string; u: number; tread: number; thrust: number; entryRatio: number | null }[];
 }
 
 interface GamePage {
@@ -47,7 +47,7 @@ async function record(page: Page) {
         gas: car.controls.throttle, steer: car.controls.steer, handbrake: car.controls.handbrake,
         aidsEnabled: Object.values(car.aids).every(Boolean),
         wheels: car.wheels.map(w => ({
-          front: w.front, loaded: w.contact && w.load > 0, surface: w.surface, u: w.rotation!.u,
+          front: w.front, contact: w.contact, loaded: w.contact && w.load > 0, surface: w.surface, u: w.rotation!.u,
           tread: w.radius * w.rate, thrust: w.rotation!.fx / (car.spec.mass * 9.81), entryRatio: w.rotation!.entryRatio,
         })),
       });
@@ -202,6 +202,70 @@ test('the assisted sports car links bends on throttle alone with and without a l
     expect(Math.abs(recovery.slip), report).toBeLessThan(3);
     expect(Math.abs(recovery.yaw), report).toBeLessThan(5);
   }
+});
+
+test('the sports car holds the first right from the pits on full throttle after braking from 130 mph', async ({ page, browserName }, info) => {
+  await startPlaying(page, browserName, '?quality=low&traffic=off&at=Lagunitas-Ridge');
+  await skipDrawing(page);
+  await advanceTime(page, 350);
+  await page.keyboard.press('e');
+  await advanceTime(page, 400);
+  expect(await page.evaluate(() => (window as unknown as GamePage).simulator.game.mode)).toBe('ridge-sport');
+  await record(page);
+  // Accelerate all the way out of the pits. Merge left, then make two
+  // short corrections to reach the outside before the braking zone.
+  await page.keyboard.down('w');
+  await advanceTime(page, 9248);
+  await driveFor(page, ['a'], 496);
+  await advanceTime(page, 496);
+  await driveFor(page, ['d'], 256);
+  await advanceTime(page, 1504);
+  await driveFor(page, ['a'], 256);
+  await advanceTime(page, 240);
+  await driveFor(page, ['d'], 256);
+  await advanceTime(page, 2496);
+  await page.keyboard.up('w');
+  await page.keyboard.down('s');
+  await advanceTime(page, 256);
+  await page.keyboard.down('d');
+  await advanceTime(page, 1536);
+  await page.keyboard.up('s');
+  await page.keyboard.down('w');
+  await advanceTime(page, 3152);
+  await page.keyboard.up('d');
+  await advanceTime(page, 1040);
+  await page.keyboard.up('w');
+  const result = await page.evaluate(() => {
+    const { simulator, trace } = window as unknown as GamePage;
+    const lap = simulator.world.lagunitas!.lap;
+    const approach = trace.slice(trace.findIndex(s => !s.gas)).map(s => ({ ...s, ...lap.project(s.x, s.z)! }));
+    const powered = approach.slice(approach.findIndex(s => s.gas));
+    const exit = powered.find(s => s.s >= 1320);
+    const delta = exit ? exit.heading + lap.at(exit.s).yaw : 0;
+    return {
+      brakeMph: approach[0].speed / 0.44704, powerMph: powered[0].speed / 0.44704,
+      inside: Math.max(...powered.map(s => s.d)), exitMph: (exit?.speed ?? 0) / 0.44704,
+      error: Math.abs(Math.atan2(Math.sin(delta), Math.cos(delta))) * 180 / Math.PI,
+      // The inside curb can briefly take the spring load to zero with
+      // the wheel still in contact. Count actual drive separately.
+      paved: approach.every(s => s.wheels.every(w => w.contact && w.surface === 'pavement')),
+      driving: powered.filter(s => s.s <= 1320 && s.wheels.some(w => !w.front && w.loaded && w.thrust > 0.05))
+        .reduce((t, s) => t + s.dt, 0),
+      assisted: trace.every(s => s.aidsEnabled && !s.handbrake),
+      held: powered.every(s => s.gas === 1 && (s.s >= 1300 || s.steer === 1)),
+    };
+  });
+  const report = JSON.stringify(result);
+  await info.attach('first-right.json', { body: report, contentType: 'application/json' });
+  expect(result.brakeMph, report).toBeGreaterThan(128);
+  expect(result.brakeMph, report).toBeLessThan(134);
+  expect(result.powerMph, report).toBeGreaterThan(78);
+  expect(result.powerMph, report).toBeLessThan(82);
+  expect(result.inside, report).toBeGreaterThan(2);
+  expect(result.exitMph, report).toBeGreaterThan(70);
+  expect(result.driving, report).toBeGreaterThan(3);
+  expect(result.error, report).toBeLessThan(12);
+  expect(result, report).toMatchObject({ paved: true, assisted: true, held: true });
 });
 
 test('at Lagunitas the sports car rotates on late throttle between steering taps', async ({ page, browserName }, info) => {
