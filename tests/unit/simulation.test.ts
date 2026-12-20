@@ -47,6 +47,26 @@ describe('exploration', () => {
     expect(game.active.z).toBe(z);
   });
 
+  it('turns four times as far on a touch drag and respects the sensitivity setting', () => {
+    const game = testGame();
+    game.resume();
+    const yaw = game.walker.yaw;
+    game.touchLooking = true;
+    game.look(80, -40);
+    expect(game.walker.yaw - yaw).toBeCloseTo(-0.8);
+    expect(game.lookPitch).toBeCloseTo(0.4);
+
+    game.sensitivity = 0.5;
+    game.look(-80, 40);
+    expect(game.walker.yaw - yaw).toBeCloseTo(-0.4);
+    expect(game.lookPitch).toBeCloseTo(0.2);
+
+    game.touchLooking = false;
+    game.look(-80, 40);
+    expect(game.walker.yaw - yaw).toBeCloseTo(-0.3);
+    expect(game.lookPitch).toBeCloseTo(0.15);
+  });
+
   it('keeps the car heading during mouse look and ignores look while paused', () => {
     const game = testGame();
     game.resume();

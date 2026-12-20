@@ -234,6 +234,7 @@ test.describe('the touch controls', () => {
   test('two fingers at once: walk with the stick while looking around', async ({ page, browserName }) => {
     test.skip(browserName !== 'chromium', 'Multi-touch is sent through Chromium devtools');
     await playWithTouch(page);
+    await skipDrawing(page);
     const stick = (await page.getByRole('group', { name: 'Movement stick' }).boundingBox())!;
     const cx = stick.x + stick.width / 2,
       cy = stick.y + stick.height / 2;
@@ -247,10 +248,12 @@ test.describe('the touch controls', () => {
     await touch('touchStart', [{ x: cx, y: cy, id: 1 }]);
     await touch('touchMove', [{ x: cx, y: cy - 45, id: 1 }]);
     await touch('touchStart', [{ x: cx, y: cy - 45, id: 1 }, { x: lx, y: ly, id: 2 }]);
-    for (let i = 1; i <= 6; i++) await touch('touchMove', [{ x: cx, y: cy - 45, id: 1 }, { x: lx + i * 20, y: ly, id: 2 }]);
+    // An 80 px swipe of the right thumb turns about 46° while the left thumb keeps walking.
+    for (let i = 1; i <= 4; i++) await touch('touchMove', [{ x: cx, y: cy - 45, id: 1 }, { x: lx + i * 20, y: ly, id: 2 }]);
+    await expect.poll(async () => (await walker(page)).yaw - before.yaw).toBeCloseTo(-0.8);
     await expect.poll(async () => {
       const w = await walker(page);
-      return Math.min(Math.hypot(w.x - before.x, w.z - before.z), Math.abs(w.yaw - before.yaw) * 10);
+      return Math.hypot(w.x - before.x, w.z - before.z);
     }, { timeout: 30_000 }).toBeGreaterThan(0.5);
     await touch('touchEnd', []);
   });
@@ -312,6 +315,7 @@ test.describe('the touch controls', () => {
 test.describe('the touch controls, dragged', () => {
   test('the stick walks, dragging elsewhere looks, and Jump jumps', async ({ page }) => {
     await playWithTouch(page, 'click');
+    await skipDrawing(page);
     const stick = (await page.getByRole('group', { name: 'Movement stick' }).boundingBox())!;
     const cx = stick.x + stick.width / 2,
       cy = stick.y + stick.height / 2;

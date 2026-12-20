@@ -748,6 +748,7 @@ Run `npm run lan` on the computer, and the game is served over your home Wi-Fi. 
 
 - **Changing characters** works while paused. Tap **You** between **Locations** and **Settings** to change your character, pick a superhero or play as a dinosaur. If the buttons need more room, **Resume** and **Join game** appear at the bottom of the menu.
 - **Touch controls** work like Minecraft on the iPad. A stick at the bottom left moves you, dragging anywhere else looks around, and the buttons at the bottom right change with what you're doing. Tap the **eye** to switch views. **☰** opens the map, journal and other options. On foot in multiplayer, tap the **hand** beside Chat to wave, point, cheer or put your hands up.
+- **Looking around** takes a short swipe. On foot, drag your right thumb about 80 pixels to turn 46° at the default setting. Adjust **Settings → Mouse sensitivity** to change how fast the view turns on both touch and mouse.
 - Tap **Weapon** to cycle or **⋯ → Weapons** to pick one. Heroes use **Powers**. Photo, Binoculars, Reset and End activity stay in **⋯**.
 - Hold **Handbrake** in a car. In a plane, **Flaps** and **Gear** appear beside **⋯** when available. Tap Flaps to advance one notch or return to up from full. Tap Gear to raise or lower the wheels.
 

@@ -104,7 +104,9 @@ export { clamp };
 const physicsStep = 1 / 120;
 /** Boats ride the waves within this many meters of you; farther off, flat water. */
 const boatWaves = 250;
-const lookSpeed = 0.0025;
+/** Camera rotation in radians per pixel at 100% sensitivity. */
+const mouseLookSpeed = 0.0025;
+const touchLookSpeed = 4 * mouseLookSpeed;
 /** Mouse-aim sensitivity for flying, radians per pixel. */
 export const aimSpeed = 0.0016;
 /** The yoke: pixels of mouse from center to full deflection, and the trim's steps and range. */
@@ -1716,6 +1718,7 @@ export class Simulation {
   }
   look(dx: number, dy: number) {
     if (this.paused || this.handsOff) return;
+    const lookSpeed = this.touchLooking ? touchLookSpeed : mouseLookSpeed;
     dx *= this.sensitivity;
     dy *= this.sensitivity;
     // At the AC-130's gun: the view turns out the left side, the airplane circles on.
