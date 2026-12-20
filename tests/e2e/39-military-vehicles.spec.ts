@@ -146,7 +146,7 @@ test('Richardson Bay Airfield has two F-16s, two Apaches and two Humvees: climb 
     return ['f16', 'apache', 'humvee'].map((m) => here.filter((v) => v.model === m).length);
   });
   expect(count).toEqual([2, 2, 2]);
-  // Look across the apron from above the gate. Each fighter has an Apache behind it.
+  // Look across the apron from above the gate. Read the actual parked vehicles in each row.
   const spacing = await page.evaluate(() => {
     const { game, app } = (window as unknown as { simulator: Sim & { app: import('playcanvas').AppBase } }).simulator;
     const [a, , c, d] = (game.world as import('../../src/world/map').MillValley).airfield.apron;
@@ -154,13 +154,18 @@ test('Richardson Bay Airfield has two F-16s, two Apaches and two Humvees: climb 
     camera.setPosition((c.x + d.x) / 2 + (d.x - a.x) * 0.65, 76, (c.z + d.z) / 2 + (d.z - a.z) * 0.65);
     camera.lookAt((a.x + c.x) / 2, 2.5, (a.z + c.z) / 2);
     app.render();
-    const position = (id: string) => game.entry(id)!.physics.body.position;
-    return [0, 1].map(i => {
-      const jet = position('rb-f16-' + i), heli = position('rb-apache-' + i);
-      return ((heli.x - jet.x) * (d.x - a.x) + (heli.z - jet.z) * (d.z - a.z)) / Math.hypot(d.x - a.x, d.z - a.z);
-    });
+    const position = (id: string) => {
+      const {x, z} = game.entry(id)!.physics.body.position;
+      return { id, along: (x - d.x) * (c.x - d.x) + (z - d.z) * (c.z - d.z),
+        depth: ((x - a.x) * (d.x - a.x) + (z - a.z) * (d.z - a.z)) / Math.hypot(d.x - a.x, d.z - a.z) };
+    };
+    const row = (ids: string[]) => ids.map(position).sort((l, r) => l.along - r.along);
+    return { front: row(['plane', 'jet', 'jet-2', 'rb-f16-0', 'rb-f16-1']), rear: row(['gyro', 'heli', 'rb-apache-0', 'rb-apache-1']) };
   });
-  for (const gap of spacing) expect(gap).toBeCloseTo(43, 0);
+  expect(spacing.front.map(p => p.id)).toEqual(['rb-f16-0', 'rb-f16-1', 'jet', 'jet-2', 'plane']);
+  expect(spacing.rear.map(p => p.id)).toEqual(['rb-apache-0', 'rb-apache-1', 'heli', 'gyro']);
+  for (const p of spacing.front) expect(p.depth).toBeCloseTo(27, 0);
+  for (const p of spacing.rear) expect(p.depth).toBeCloseTo(50, 0);
   await page.screenshot({ path: test.info().outputPath('apron.png') });
   await page.evaluate(() => {
     const { game } = (window as unknown as { simulator: Sim }).simulator;

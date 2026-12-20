@@ -34,7 +34,7 @@ When the lights go out, you've got three laps to get past the three cars in fron
 | --- | --- |
 | That blue car in [practice](docs/how-to-play.md#formula-racing) is you on your fastest clean lap. See where you can catch up. | Pick **Your car → Performance → Formula 88** and you can drive it around town, too. |
 
-If you'd like to try parking something a little bigger, the team's [18-wheeler](docs/how-to-play.md#driving-the-18-wheeler) is behind the planes at Richardson Bay Airfield.
+If you'd like to try parking something a little bigger, the team's [18-wheeler](docs/how-to-play.md#driving-the-18-wheeler) is parked across Airfield Road from the planes at Richardson Bay Airfield.
 
 ## Fire Season
 

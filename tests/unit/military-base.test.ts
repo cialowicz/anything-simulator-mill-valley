@@ -319,7 +319,7 @@ describe('military vehicles at Richardson Bay Airfield', () => {
 
   it('leaves every airplane a clear way straight ahead to the runway, a wingspan and 2 m wide', () => {
     const frame = baseFrame(field);
-    expect(airplanes().map((v) => v.id).sort()).toEqual(['cargo', 'jet', 'plane', 'rb-f16-0', 'rb-f16-1']);
+    expect(airplanes().map((v) => v.id).sort()).toEqual(['cargo', 'jet', 'jet-2', 'plane', 'rb-f16-0', 'rb-f16-1']);
     for (const v of airplanes()) {
       const spec = specs[v.model] as PlaneSpec;
       const at = frame.local(v.x, v.z);
@@ -331,13 +331,11 @@ describe('military vehicles at Richardson Bay Airfield', () => {
     }
   });
 
-  it("keeps the flight line's lane clear past the Iskra to the end of the apron, where it taxis out", () => {
+  it('keeps the parallel taxiway clear of parked aircraft for a right turn toward runway 31', () => {
     const frame = baseFrame(field);
-    const jet = layout.vehicles.find((v) => v.id === 'jet')!;
+    const jet = layout.vehicles.find(v => v.id === 'jet')!;
     const at = frame.local(jet.x, jet.z);
-    const end = Math.max(...field.apron.map((p) => frame.local(p.x, p.z).t));
     const half = (specs.jet as PlaneSpec).wingspan / 2 + 2;
-    // From just right of where it turns (the arrival's SUV waits off its left wingtip).
-    expect(inTheWay({ t: at.t + 4, s: at.s }, { t: end + 200, s: at.s }, half, 'jet').map((w) => w.id)).toEqual([]);
+    expect(inTheWay({ t: at.t, s: 75 }, { t: 410, s: 75 }, half, 'jet').map(w => w.id)).toEqual([]);
   });
 });

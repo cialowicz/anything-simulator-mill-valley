@@ -340,7 +340,7 @@ The aircraft use fitted fuselage contours and separate wing, float, rotor and ta
 - **Shape.** A pod-and-boom fuselage: a rounded nose, a long two-seat canopy, the jet's intakes in the wing roots, and its single nozzle under the slim tail boom. The straight, tapered wing sits mid-fuselage with no tip tanks. A tall swept fin carries the tailplane partway up. It's painted silver, with the red-and-white Polish checkerboard on the fin and the rear fuselage, and green wheel hubs. The sheet's side number isn't drawn.
 - **Seats.** Two seats one behind the other: the pilot in front, a passenger behind and a little higher.
 - **Gear.** Tricycle gear, as before retracting in 5 s: the nose leg forward into the nose, the main legs inward into the wing.
-- **Its spot.** It parks on the A-37B's spot at Richardson Bay Airfield, facing the same way, and gives way to the sleigh in winter as before ([seasons](48-seasons.md#the-sleigh-at-the-airfield)).
+- **Parking.** Two Iskras face the taxiway at [Richardson Bay](80-richardson-bay-apron.md). The first (`jet`) is the arrival and [winter sleigh](48-seasons.md#the-sleigh-at-the-airfield) spot. The second (`jet-2`) stays beside the Cessna year-round.
 
 ## Altitude and Iskra performance
 

@@ -194,6 +194,7 @@ export function fieldLights(world: MillValley, af: Airfield): FieldLight[] {
     add('threshold', at(-1, s), back, green, red);
     add('threshold', at(length + 1, s), u, green, red);
   }
+  const ring = af.richardson?.apron ?? af.apron;
   // The taxiways' edges, but for where they meet the runway, the apron or each other.
   const offRunway = (p: Point) => closestOnSegment(p.x, p.z, a, b).distance > af.width / 2 + 3.5;
   const line = (p: Point, q: Point, keep: (p: Point) => boolean) => {
@@ -214,13 +215,12 @@ export function fieldLights(world: MillValley, af: Airfield): FieldLight[] {
       const off = (taxiwayWidth / 2 + r.taxiOff) / d;
       for (const side of [-1, 1]) {
         const o = { x: (q.z - p.z) * off * side, z: -(q.x - p.x) * off * side };
-        line({ x: p.x + o.x, z: p.z + o.z }, { x: q.x + o.x, z: q.z + o.z }, (s) => !pointInRing(af.apron, s.x, s.z));
+        line({ x: p.x + o.x, z: p.z + o.z }, { x: q.x + o.x, z: q.z + o.z }, (s) => !pointInRing(ring, s.x, s.z));
       }
     }
   // Round the apron. Its corners run along the runway's side (0 to 1), then out, back and in
   // again. A civil field's faces its parallel taxiway, which is lit already; the base's own runs
   // on into its grounds, so its side along the runway is lit instead, and its ends inside the fence.
-  const ring = af.apron;
   if (ring.length === 4) {
     const mid = { x: (ring[0].x + ring[2].x) / 2, z: (ring[0].z + ring[2].z) / 2 };
     for (let i = 0; i < 4; i++) {

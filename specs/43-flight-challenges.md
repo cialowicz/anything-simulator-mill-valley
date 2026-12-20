@@ -47,7 +47,7 @@ A flex-wing hang glider with an open frame: a swept delta wing, a triangular con
 
 An open, two-seat gyrocopter (an autogyro) at Richardson Bay Airfield. Its long two-bladed rotor on a mast overhead isn't driven by the engine: air flowing up through it keeps it turning, and the turning rotor carries the weight. An engine behind the seats drives a three-bladed pusher propeller. There's a slim, open pod with a windscreen, tandem seats, a tail boom to a fin with a rudder, and three wheels.
 
-- **Where it is.** Parked on Richardson Bay Airfield's apron, its rotor still, on the runway side of the flight line, clear of the other aircraft and off the runway. Like any vehicle, it goes home once it's out of sight.
+- **Where it is.** Parked on Richardson Bay Airfield's apron, its rotor still, at the tower end of the helicopter row, clear of the other aircraft and off the runway. Like any vehicle, it goes home once it's out of sight.
 - **Kestrel**, the gyro instructor, stands on the apron beside it with a blue **?** over him while he has challenges for you. You arrive at Richardson Bay Airfield within sight of him.
 - **Flying it.** It flies like the airplanes: the yoke or mouse aim, **W**/**S** throttle, **A**/**D** the rudder in the air and the nose wheel on the ground, **S** past idle the brakes (with **A**/**D**, one side's), **Space** full brakes, **E** to get out or bail out.
 - **The rotor.**
@@ -71,11 +71,11 @@ An open, two-seat gyrocopter (an autogyro) at Richardson Bay Airfield. Its long 
 
 Richardson Bay Airfield's apron has room around where you arrive. Only the Iskra, whose door you're beside, and Pilot Frank are within 15 m. You land 3 m ahead of the jet's middle, beside its cockpit step and clear of its wing (which stands at waist height), not under it.
 
-- The gyrocopter and jet pack rack flank the center aisle, 12 m in from the runway side and level with the F-16s. Kestrel and Swift stand beside their equipment.
-- Behind the flight line, the SUV and two Humvees park 6 m apart. The MD 500 and two Apaches continue the row at 21 m intervals. All face the runway.
-- Keep a 12 m wide aisle through the center of the apron clear of parked vehicles. The [18-wheeler](65-team-transporter.md#where-it-fits) waits on the hangar side of the entrance.
+- The [apron](80-richardson-bay-apron.md) joins the parallel taxiway. The jet pack rack stands next to the SUV near the gate and the gyrocopter beside the MD 500. Swift and Kestrel stand beside their equipment.
+- Behind the flight line, two Humvees and the SUV park 6 m apart on the hangar side. Two Apaches, the MD 500 and gyrocopter face the runway on the tower side.
+- Keep a 12 m wide aisle through the center of the apron clear of parked vehicles. The [18-wheeler](65-team-transporter.md#where-it-fits) waits across Airfield Road.
 - The windsock stands in the middle of the grass between the runway and the parallel taxiway, 120 m along from the runway's middle, so a Hercules taxis and rolls past it and no airplane meets it on its way from the apron.
-- The helicopter, gyrocopter and rack stand at least 12 m apart. Keep the Cessna, Hercules and Iskra in their original positions and the [detachment](39-military-vehicles.md#at-richardson-bay-airfield) clear of the taxi lane.
+- The helicopter, gyrocopter and rack stand at least 12 m apart. Keep each airplane's path to the taxiway clear.
 
 ## The jet pack
 
@@ -85,7 +85,7 @@ A jet pack you wear on your back: two silver fuel tanks on a frame with shoulder
 
   | Rack | Near |
   | --- | --- |
-  | Richardson Bay Airfield | On the apron, in front of you as you arrive. **Swift**, the jet pack instructor, stands beside this one with a blue **?** over her while she has challenges for you. |
+  | Richardson Bay Airfield | On the apron beside the SUV. **Swift**, the jet pack instructor, stands beside this one with a blue **?** over her while she has challenges for you. |
   | Downtown | Lytton Square |
   | Schools | Old Mill, Edna Maguire, Tam Valley and Strawberry Point elementary schools, Mill Valley Middle School and Tamalpais High School |
   | Parks | Sycamore Park and Boyle Park |
@@ -211,7 +211,7 @@ A **Flight challenges** section lists each challenge with its best score and med
 | Saving | Best scores load back. Unknown challenges, fractional or out-of-range scores, and medals that don't match the score are dropped. |
 | Talking to Wren | She lists the three challenges, and picking one puts you in the glider at its start with the challenge running. |
 | Flying again (`activities.test.ts`, `weapons.test.ts`) | Delete flies a challenge again during a run and for 30 s after, on foot too, with a gun in hand or not; R reloads only with a gun out. |
-| Room on the apron (`fleet-aircraft.test.ts`) | Apart from the Iskra, no vehicle, rack or flight instructor is within 15 m of the airfield's arrival. The helicopter, gyrocopter and rack are at least 12 m apart. The SUV is within 30 m of the arrival. You land more than 1.5 m ahead of the Iskra's wing, on its cockpit step's side, within 2.5 m of the step. |
+| Room on the apron (`fleet-aircraft.test.ts`) | Apart from the Iskra, no vehicle, rack or flight instructor is within 15 m of the airfield's arrival. The helicopter, gyrocopter and rack are at least 12 m apart. The SUV is within 40 m of the arrival. You land more than 1.5 m ahead of the Iskra's wing, on its cockpit step's side, within 2.5 m of the step. |
 | The windsock (`fleet-aircraft.test.ts`) | It stands beside the runway on the apron's side, more than a Hercules's half wingspan and 2 m from the runway's and every taxiway's centerline, and that far to the side of every apron airplane's way straight ahead. |
 | Gyro on the apron (`gyrocopter.test.ts`) | The gyrocopter is parked on Richardson Bay Airfield's apron, off the runway, its rotor disc clear of every other parked vehicle. Kestrel stands within 15 m of it and within 60 m of the airfield's arrival. |
 | Gyro numbers | Top speed in level flight 38–45 m/s; flies level as slowly as 12–16 m/s at full power; climbs 3–6 m/s at full power near 22 m/s; glides between 4:1 and 7:1 power off at its best; rolls at 1.2 rad/s. |

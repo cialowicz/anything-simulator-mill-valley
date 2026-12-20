@@ -437,7 +437,7 @@ With all eight home, **Hal drives up**: Santa radios him and he parks the plow o
 
 ### The sleigh at the airfield
 
-In winter the TS-11 Iskra at Richardson Bay Airfield is put away, and a sleigh with its eight reindeer stands on its spot instead, facing the runway: Santa's sleigh as above, with no Santa and nothing to do first. Walk up, press **E · Enter Santa's sleigh** and fly it anywhere. It has no part in the rescue or the delivery rounds: those stay with Santa's own sleigh on the mountain.
+The [second Iskra](80-richardson-bay-apron.md) beside the Cessna stays all year. In winter the Iskra nearest the center aisle at Richardson Bay Airfield is put away, and a sleigh with its eight reindeer stands on its spot instead, facing the runway: Santa's sleigh as above, with no Santa and nothing to do first. Walk up, press **E · Enter Santa's sleigh** and fly it anywhere. It has no part in the rescue or the delivery rounds: those stay with Santa's own sleigh on the mountain.
 
 *As built (`src/gameplay/airfield-sleigh.ts`, swapped in `src/engine/game-winter.ts`):* the airfield's sleigh (id `airfield-sleigh`) parks on the Iskra's parking spot; the Iskra is kept out of the world (`Simulation.lock`). Swapping either way waits on you: the one going out of season goes once you're not aboard, at once if it's on its spot (within 15 m of it), or else once you're 150 m from where you left it; the one coming in parks only once nothing of the other is left within 15 m of the spot. So the Iskra you're flying when winter comes is still yours, and comes back where you leave it the next summer. In summer the airfield's sleigh flies home the same way and the Iskra is back. In a shared town every device makes the same swap, and the sleigh moves as the snowmobiles do.
 

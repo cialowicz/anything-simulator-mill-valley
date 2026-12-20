@@ -99,13 +99,13 @@ An F-16 Fighting Falcon: a single-seat fighter with a bubble canopy, a chin inta
 
 ## At Richardson Bay Airfield
 
-A detachment from the base, on the free end of the apron past the Iskra, all facing the runway, and all clear of the civilian flight line, where the Iskra taxis along to the end of the apron:
+The detachment faces the runway on the [Richardson Bay apron](80-richardson-bay-apron.md).
 
-- Two F-16s stand 21 m apart on the runway side of the flight line.
-- Two Apaches line up directly behind them, with the MD 500 one more bay toward the center.
+- Two F-16s stand 19 m apart between the tanker and the center aisle.
+- Two Apaches line up behind the Iskras, followed by the MD 500 and gyrocopter toward the tower.
 - Two Humvees park beside the SUV in the same rear row, clear of the gate.
 
-Each sits wholly on the apron, at least 1 m beyond every other vehicle's reach and 2 m from every building. Every airplane on the apron has a clear way straight ahead to the runway, as wide as its wingspan and 2 m more each side, and the flight line is clear past the Iskra to the end of the apron and on.
+Each sits wholly on the apron, at least 1 m beyond every other vehicle's reach and 2 m from every building. Every airplane on the apron has a clear way straight ahead to the runway, as wide as its wingspan and 2 m more each side, and the parallel taxiway is clear for the turn toward Runway 31.
 
 ## At the police station
 
@@ -134,7 +134,7 @@ A tank and a Humvee park out front of the Mill Valley Police Department, after i
 | Crushing (`military-vehicles.test.ts`, `town-host.test.ts`) | Driving at an NPC sedan stopped in its way, the tank goes on past it at over 4 m/s, and the sedan is flattened and wrecked but not on fire; a bus isn't flattened, but pushed ahead of it out of traffic. It drives over a parked car of yours too, leaving it flat at 0%. Moving, it knocks down the trees just ahead of it, falling the way it goes; a Humvee doesn't. In a shared town, the crush goes to the server, which flattens the car and sends it flat. |
 | Sidewinders (`missiles.test.ts`) | The seeker picks the target nearest the nose within 12° and 3 km (not one 15° off, nor one 4 km out or 50 m away). In the game, a car 1 km ahead locks after 1 s, not before; turning 25° away loses the lock. Locked, a missile hits a car driving across its path 1.5 km away and blows it up; fired without a lock it flies straight along the nose. Missiles leave the wingtips in turn, 1.5 s apart. |
 | F-16s at the base (`military-base.test.ts`) | Three F-16s stand inside the three westernmost shelters, noses toward the runway, their wings and tails clear of the shelter walls. |
-| Richardson Bay (`military-base.test.ts`) | Two Humvees, two Apaches and two F-16s stand wholly on the apron, facing the runway, off the runway, clear of its buildings by 2 m and of every other vehicle by 1 m beyond both reaches. Every airplane there has a clear way straight ahead to the runway, its wingspan and 2 m each side wide, and the Iskra's lane along the flight line is clear to the apron's end and 200 m on. |
+| Richardson Bay (`military-base.test.ts`) | Two Humvees, two Apaches and two F-16s stand wholly on the apron, facing the runway, off the runway, clear of its buildings by 2 m and of every other vehicle by 1 m beyond both reaches. Every airplane there has a clear way straight ahead to the runway, its wingspan and 2 m each side wide, and the Iskra's lane along the parallel taxiway is clear to the apron's end and 200 m on. |
 | The police station (`police.test.ts`) | A tank and a Humvee park within 60 m of the station's door, off the road, out of buildings, on ground level within 0.6 m, clear of the officers and the other cars. |
 | Apaches at the base (`military-base.test.ts`) | Three Apaches stand on the three helipads, their rotors clear of every building and of each other. |
 | In the browser (e2e) | Fast-travel to the base, get into a tank: its turbine plays, and the line of sight starts more than 1 m over its turret. Look right: the turret turns, its motor whirring. Click: a shell flies, the panel shows **Reloading…** and the cannon (or the shell's burst) is heard. Get into an Apache: the panel shows the chain gun. Aboard an F-16 in its shelter, its long line of keys fits on the screen. At Richardson Bay Airfield there are two F-16s, two Apaches and two Humvees, and an F-16 there shows its Vulcan. The police station has its tank and Humvee. |

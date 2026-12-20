@@ -1232,6 +1232,44 @@ test('the Dipsea together: one calls it, the other picks a runner, both line up 
   await expect.poll(() => host.evaluate(() => (window as unknown as { simulator: Sim }).simulator.lobby.client.sky?.pace ?? 1)).toBe(1);
 });
 
+test('two pilots can fly separate Richardson Bay Iskras and reset independently', async ({ browser }) => {
+  type Sim = { game: import('../../src/gameplay/simulation').Simulation };
+  const first = await joinAs(browser, 'Nina', 'touch', false);
+  const second = await joinAs(browser, 'Teo', 'touch', false);
+  const height = (page: Page) => page.evaluate(() => {
+    const { game } = (window as unknown as { simulator: Sim }).simulator;
+    return game.entry(game.mode)?.physics.body.position.y ?? 0;
+  });
+  for (const [page, id] of [[first, 'jet'], [second, 'jet-2']] as const) {
+    await page.bringToFront();
+    await page.getByRole('button', { name: 'Back' }).click();
+    await page.getByRole('button', { name: 'Play' }).click();
+    await expect(page.locator('#hud')).toBeVisible();
+    await skipDrawing(page);
+    await expect.poll(() => page.evaluate(() => !!(window as unknown as { simulator: Sim }).simulator.game.shared)).toBe(true);
+    await standBy(page, id, -1);
+    await page.keyboard.press('KeyE');
+    await expect.poll(async () => (await game(page)).mode).toBe(id);
+  }
+  for (const [page, other] of [[second, 'jet'], [first, 'jet-2']] as const) {
+    await page.bringToFront();
+    await expect.poll(() => page.evaluate(id => (window as unknown as { simulator: Sim }).simulator.game.isElsewhere(id), other)).toBe(true);
+    // Start at cruise to exercise shared flight without repeating the takeoff tests.
+    await page.evaluate(() => {
+      const { game } = (window as unknown as { simulator: Sim }).simulator;
+      const { x, z } = game.entry(game.mode)!.physics.body.position;
+      game.startFlight(game.mode, { x, z, yaw: 0, y: 600, speed: 120 });
+    });
+    await expect.poll(() => height(page)).toBeGreaterThan(500);
+  }
+  await first.keyboard.press('Backspace');
+  await expect.poll(() => height(first)).toBeLessThan(10);
+  expect((await game(first)).mode).toBe('jet');
+  await second.bringToFront();
+  expect((await game(second)).mode).toBe('jet-2');
+  expect(await height(second)).toBeGreaterThan(500);
+});
+
 test('the 18-wheeler turns and changes hands without leaving its trailer behind', async ({ browser }) => {
   type Sim = {
     game: import('../../src/gameplay/simulation').Simulation;

@@ -299,7 +299,12 @@ describe('roads and terrain', () => {
       for (let i = 0; i < v.length; i += 9) {
         area += signedArea([0, 3, 6].map(k => ({ x: v[i + k], z: v[i + k + 2] })));
       }
-      expect(Math.abs(area)).toBeCloseTo(Math.abs(signedArea(af.apron)), 3);
+      const extra = (Math.abs(area) - Math.abs(signedArea(af.apron))) / 2;
+      if (af === world.airfield) {
+        // About 180 × 9 m of connector plus the tapered truck bay.
+        expect(extra).toBeGreaterThan(1850);
+        expect(extra).toBeLessThan(2020);
+      } else expect(extra).toBeCloseTo(0, 3);
       expect(v.every((value, i) => i % 3 !== 1 || value === af.apronElevation + apronLift)).toBe(true);
     }
   });

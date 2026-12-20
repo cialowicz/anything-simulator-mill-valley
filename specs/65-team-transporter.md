@@ -23,7 +23,7 @@ Transmit trailer impacts through the fifth wheel. A sedan striking the tail side
 
 ## Where it fits
 
-Park the shared Richardson Bay rig at the back of the apron, 16 m toward the hangar from the center and 65 m in from the runway-side edge. Keep the whole truck and its door arrival on the rear 10 m of pavement, well behind the flight line. Face along the apron toward the gate. Give all the drawn paved aprons pavement grip. The Activities shortcut places the player next to the driver’s door. Choose **Your car → Specialty → 18-wheeler** to keep a personal rig downtown across reloads. Leave the shared rig at the airfield. Both use the same camera and stay out of time trials and garage upgrades.
+The shared Richardson Bay rig faces the causeway in a [paved bay](80-richardson-bay-apron.md) across Airfield Road, between the picnic tables and the tower. Allow 30 m of straight pavement plus tapers so the whole rig can pull out forward. Keep the driver’s door and mirrors clear of the through lane. The Activities shortcut places the player next to the driver’s door. Choose **Your car → Specialty → 18-wheeler** to keep a personal rig downtown across reloads. Leave the shared rig at the airfield. Both use the same camera and stay out of time trials and garage upgrades.
 
 Two more shared transporters park on the [Lagunitas Ridge service apron](64-formula-racing.md#track-surface-and-pit-parking). They face opposite ends of the garages so each has a clear departure.
 

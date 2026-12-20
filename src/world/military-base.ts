@@ -137,25 +137,13 @@ export function baseArrival(af: Airfield) {
   return { ...frame.world(71, 181), yaw: frame.facing };
 }
 
-/**
- * A detachment at a civilian airfield (Richardson Bay): two F-16s and two Apaches on the apron
- * past the Iskra, and two Humvees beside the SUV, all facing the runway. In the apron's
- * frame (`baseFrame`): `t` from its middle, and `depth` in from its runway-side edge.
- */
+// Keep the original shared IDs for the two vehicles of each kind.
 export function airfieldMilitarySpots(af: Airfield) {
-  const frame = baseFrame(af);
-  const near = { x: (af.apron[0].x + af.apron[1].x) / 2, z: (af.apron[0].z + af.apron[1].z) / 2 };
-  const edge = frame.local(near.x, near.z).s;
-  // Pair each fighter with an Apache across the Iskra's taxi lane (35 m out).
-  const row: { model: 'humvee' | 'apache' | 'f16'; t: number; depth: number }[] = [
-    { model: 'f16', t: 54, depth: 12 },
-    { model: 'f16', t: 75, depth: 12 },
-    { model: 'apache', t: 54, depth: 55 },
-    { model: 'apache', t: 75, depth: 55 },
-    { model: 'humvee', t: 15, depth: 55 },
-    { model: 'humvee', t: 21, depth: 55 },
-  ];
-  return row.map(({ model, t, depth }, i) => ({ id: `rb-${model}-${i % 2}`, model, ...frame.world(t, edge + depth), yaw: frame.facing }));
+  const plan = af.richardson;
+  if (!plan) return [];
+  const pair = (model: 'humvee' | 'apache' | 'f16', spots: typeof plan.fighters) =>
+    spots.map((spot, i) => ({ id: `rb-${model}-${i}`, model, ...spot }));
+  return [...pair('f16', plan.fighters), ...pair('apache', plan.apaches), ...pair('humvee', plan.humvees)];
 }
 
 /** Every building on a military airfield, with the windsock by its runway's west end. */

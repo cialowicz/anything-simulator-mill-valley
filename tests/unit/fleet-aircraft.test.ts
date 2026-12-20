@@ -1,6 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { closestOnSegment, parseMap, type MapJson } from '../../src/world/map';
+import { fieldLights } from '../../src/world/airfield-lights';
+import { airfieldSleighSpot } from '../../src/gameplay/airfield-sleigh';
 import { allAirfieldProps } from '../../src/world/solids';
 import { baseFrame } from '../../src/world/military-base';
 import { Forest } from '../../src/world/trees';
@@ -13,9 +15,11 @@ import { storyMap, townSafeAreas } from '../../src/gameplay/story-map';
 import { streetlightSpots } from '../../src/world/street';
 import { specs, type ModelId, type PlaneSpec } from '../../src/gameplay/vehicles';
 import { flightCourses } from '../../src/gameplay/challenges';
+import { Car } from '../../src/physics/car';
 import { Helicopter } from '../../src/physics/helicopter';
 import { Gyro } from '../../src/physics/gyro';
-import { Plane } from '../../src/physics/plane';
+import { V3 } from '../../src/physics/math';
+import { mouseAim, Plane } from '../../src/physics/plane';
 import { readTerrain } from './map-files';
 import { lighthouseClear, lighthouseLayout } from '../../src/world/lighthouse';
 
@@ -260,28 +264,96 @@ describe("room on Richardson Bay Airfield's apron", () => {
   const from = (q: { x: number; z: number }) => Math.hypot(q.x - arrival.x, q.z - arrival.z);
   const vehicle = (id: string) => layout.vehicles.find((v) => v.id === id)!;
 
-  it('lines up the helicopters behind the fighters and the road vehicles beside them, facing the runway', () => {
-    const frame = baseFrame(world.airfield);
-    const spot = (id: string) => {
-      const v = vehicle(id);
-      expect(Math.abs(frame.turn(v.yaw)), id).toBeLessThan(0.001);
-      return frame.local(v.x, v.z);
-    };
-    const cars = ['suv', 'rb-humvee-0', 'rb-humvee-1'].map(spot);
-    const helicopters = ['heli', 'rb-apache-0', 'rb-apache-1'].map(spot);
-    for (const p of [...cars, ...helicopters]) expect(p.s).toBeCloseTo(cars[0].s, 1);
-    expect(cars[0].s - spot('jet').s).toBeGreaterThan(18);
-    for (const i of [0, 1]) {
-      expect(cars[i + 1].t - cars[i].t).toBeCloseTo(6, 1);
-      expect(helicopters[i + 1].t - helicopters[i].t).toBeCloseTo(21, 1);
-      const fighter = spot('rb-f16-' + i);
-      expect(fighter.t).toBeCloseTo(helicopters[i + 1].t, 1);
-      expect(fighter.s).toBeCloseTo(spot('gyro').s, 1);
+  const frame = baseFrame(world.airfield);
+  const spot = (id: string) => {
+    const v = vehicle(id);
+    expect(Math.abs(frame.turn(v.yaw)), id).toBeLessThan(0.001);
+    return frame.local(v.x, v.z);
+  };
+
+  it('orders the planes across the front and leaves the tanker ramp clear', () => {
+    const front = ['rb-f16-0', 'rb-f16-1', 'jet', 'jet-2', 'plane'].map(spot);
+    const tanker = spot('cargo');
+    expect(tanker.t).toBeCloseTo(-62, 0);
+    expect(front[0].t - tanker.t).toBeGreaterThan(28);
+    for (const [i, p] of front.entries()) {
+      expect(p.s).toBeCloseTo(front[0].s, 1);
+      if (i) expect(p.t - front[i - 1].t).toBeGreaterThan(16);
+    }
+    expect(front[1].t).toBeLessThan(0);
+    for (const v of layout.vehicles) {
+      const p = frame.local(v.x, v.z);
+      if (p.s > tanker.s + 10 && p.s < 160) expect(Math.abs(p.t - tanker.t), v.id).toBeGreaterThan(5 + reach(v.model));
     }
   });
 
+  it('has two independent Iskra homes and reserves only the first for the sleigh', () => {
+    const jets = layout.vehicles.filter(v => v.model === 'jet' && from(v) < 100);
+    expect(jets.map(v => v.id)).toEqual(['jet', 'jet-2']);
+    expect(airfieldSleighSpot({ vehicles: [...jets].reverse() })).toMatchObject({x: jets[0].x, z: jets[0].z});
+  });
+
+  it('groups cars and the rack left of the gate, rotorcraft to the right clear of the pump', () => {
+    const cars = ['rb-humvee-0', 'rb-humvee-1', 'suv'].map(spot);
+    const rack = layout.jetpackRacks![0];
+    const pack = frame.local(rack.x, rack.z);
+    expect(pack.s).toBeGreaterThan(130);
+    expect(cars[2].t).toBeLessThan(pack.t);
+    for (const i of [0, 1]) expect(cars[i + 1].t - cars[i].t).toBeCloseTo(6, 1);
+    const rotors = ['rb-apache-0', 'rb-apache-1', 'heli', 'gyro'].map(spot);
+    const pump = allAirfieldProps(world).find(p => p.kind === 'fuelPump')!;
+    expect(rotors[0].t).toBeGreaterThan(0);
+    for (const [i, p] of rotors.entries()) {
+      expect(p.s).toBeCloseTo(rotors[0].s, 1);
+      expect(p.s - spot('jet').s).toBeGreaterThan(18);
+      if (i) expect(p.t - rotors[i - 1].t).toBeGreaterThan(16);
+      if (i < 2) {
+        const v = vehicle('rb-apache-' + i);
+        expect(Math.hypot(pump.x - v.x, pump.z - v.z)).toBeGreaterThan(reach(v.model) + 3);
+      }
+    }
+  });
+
+  it('paves the full taxiway join and leaves no blue lights across it', () => {
+    for (let t = -89; t <= 89; t += 2) {
+      for (let s = 75; s <= 91; s += 0.5) {
+        const p = frame.world(t, s);
+        const ground = world.ground(p.x, p.z, 100);
+        expect(ground.surface, [t, s].join(',')).toBe('pavement');
+        expect(Math.abs(ground.y - world.airfield.elevation - 0.14)).toBeLessThan(0.02);
+      }
+    }
+    const blue = fieldLights(world, world.airfield).filter(l => l.kind === 'taxi').map(l => frame.local(l.x, l.z));
+    expect(blue.filter(p => p.s > 80 && p.s < 91 && Math.abs(p.t) < 90)).toEqual([]);
+    expect(blue.some(p => p.s > 80 && p.s < 91 && Math.abs(p.t) > 90)).toBe(true);
+  });
+
+  it('taxis the first Iskra onto the parallel taxiway and past the apron on pavement', () => {
+    const home = vehicle('jet');
+    const jet = new Plane(specs.jet);
+    jet.place(world, home.x, home.z, home.yaw);
+    jet.body.wake();
+    for (let i = 0; i < 40 * 120; i++) {
+      const { x, z } = jet.body.position;
+      const { t, s } = frame.local(x, z);
+      if (t > 100) break;
+      // Clear the flight line before aiming right along the taxiway at 5 m/s.
+      const aim = frame.world(s > 88 ? t : t + 12, 75);
+      const error = 5 - jet.speed;
+      jet.controls = {
+        ...jet.controls, ...mouseAim(jet, new V3(aim.x - x, 0, aim.z - z)),
+        throttle: Math.min(1, Math.max(0, 0.15 + error * 0.3)), brake: error < -1 ? 0.3 : 0,
+      };
+      jet.step(1 / 120, world);
+      if (i % 12 === 0) for (const { center } of jet.wheels)
+        expect(world.ground(center.x, center.z, 10).surface, `t=${t}, s=${s}`).toBe('pavement');
+    }
+    const end = frame.local(jet.body.position.x, jet.body.position.z);
+    expect(end.t).toBeGreaterThan(100);
+    expect(Math.abs(end.s - 75)).toBeLessThan(2);
+  });
+
   it('leaves a 12 m center aisle between the gate and taxiway', () => {
-    const frame = baseFrame(world.airfield);
     const [, , back] = world.airfield.apron;
     const rear = frame.local(back.x, back.z).s;
     for (const v of layout.vehicles) {
@@ -290,13 +362,13 @@ describe("room on Richardson Bay Airfield's apron", () => {
       expect(Math.abs(t) - reach(v.model), v.id).toBeGreaterThan(6);
     }
     const rack = layout.jetpackRacks![0];
-    expect(frame.local(rack.x, rack.z).t).toBeGreaterThan(6);
+    expect(frame.local(rack.x, rack.z).t).toBeLessThan(-7.5);
   });
 
   it('has only the Iskra within 15 m of where you arrive', () => {
     expect(layout.vehicles.filter((v) => from(v) < 15).map((v) => v.id)).toEqual(['jet']);
     for (const q of [layout.jetpackRacks![0], map.swift, map.kestrel]) expect(from(q)).toBeGreaterThanOrEqual(15);
-    expect(from(vehicle('suv'))).toBeLessThan(30);
+    expect(from(vehicle('suv'))).toBeLessThan(40);
   });
 
   it("lands you clear of the Iskra's wing, ahead of it, still in reach of its cockpit step", () => {
@@ -421,26 +493,63 @@ describe('vehicles parked around the map', () => {
   });
 });
 
-it('parks the rig on the rear 10 m of apron, facing the gate from the hangar side', () => {
-  const rigs = layout.vehicles.filter(v => v.model === 'transporter' && v.id === 'transporter');
-  expect(rigs).toHaveLength(1);
-  const truck = rigs[0];
+it('parks the rig in a level pull-through bay across the road with room for its mirrors', () => {
+  const truck = layout.vehicles.find(v => v.id === 'transporter')!;
   const frame = baseFrame(world.airfield);
-  const back = world.airfield.apron[2];
-  const rearEdge = frame.local(back.x, back.z).s;
-  const checkRearApron = (x: number, z: number) => {
-    const inset = rearEdge - frame.local(x, z).s;
-    expect(inset).toBeGreaterThan(0);
-    expect(inset).toBeLessThan(10);
-    expect(world.ground(x, z, 1e4).surface).toBe('pavement');
-  };
-  expect(frame.local(truck.x, truck.z).t).toBeLessThan(-11);
+  const at = frame.local(truck.x, truck.z);
+  expect(at.t).toBeGreaterThan(37);
+  expect(at.t).toBeLessThan(52);
+  expect(at.s).toBeCloseTo(168, 0);
   expect(-Math.sin(truck.yaw) * frame.u.x - Math.cos(truck.yaw) * frame.u.z).toBeCloseTo(1);
-  for (let s = -18; s <= 16; s++) {
-    const x = truck.x - Math.sin(truck.yaw) * s, z = truck.z - Math.cos(truck.yaw) * s;
-    for (const d of [-1.35, 1.35]) checkRearApron(x + Math.cos(truck.yaw) * d, z - Math.sin(truck.yaw) * d);
-    expect(world.solid(x, z, 1.35, world.airfield.apronElevation, world.airfield.apronElevation + 4.2)).toBeFalsy();
-    for (const other of layout.vehicles) if (other !== truck)
-      expect(Math.hypot(other.x - x, other.z - z), other.id).toBeGreaterThan(4);
+  const props = allAirfieldProps(world);
+  for (let t = 26; t <= 56; t++) {
+    for (const s of [166.2, 168, 169.8]) {
+      const { x, z } = frame.world(t, s);
+      const g = world.ground(x, z, 100);
+      expect(world.roadAt(x, z)).toBeFalsy();
+      expect(g.surface).toBe('pavement');
+      expect(g.y).toBeCloseTo(2.63, 1);
+      expect(world.solid(x, z, 0.5, g.y, g.y + 4.2)).toBeFalsy();
+      for (const p of props) expect(Math.hypot(p.x - x, p.z - z), p.kind).toBeGreaterThan(4);
+    }
   }
+  for (const t of [21, 60]) {
+    const { x, z } = frame.world(t, 165);
+    expect(world.ground(x, z, 100).surface).toBe('pavement');
+  }
+});
+
+it('pulls forward out of the truck bay and onto Airfield Road with the trailer on pavement', () => {
+  const frame = baseFrame(world.airfield);
+  const home = layout.vehicles.find(v => v.id === 'transporter')!;
+  const rig = new Car(specs.transporter);
+  rig.place(world, home.x, home.z, home.yaw);
+  rig.driven = true;
+  rig.body.wake();
+  const tower = allAirfieldProps(world).find(p => p.kind === 'controlTower')!;
+  for (let i = 0; i < 2400; i++) {
+    const { x, z } = rig.body.position;
+    const at = frame.local(x, z);
+    if (at.t > 95) break;
+    // Steer toward the outbound lane, 13 m ahead.
+    const aim = frame.world(at.t + 13, 158.5);
+    const dx = aim.x - x, dz = aim.z - z;
+    const f = rig.body.forward;
+    const steer = 2 * rig.spec.wheelbase * (f.x * dz - f.z * dx) / ((dx * dx + dz * dz) * rig.spec.steer);
+    rig.controls.steer = Math.max(-1, Math.min(1, steer));
+    rig.controls.throttle = Math.max(0, Math.min(1, 5 - rig.speed));
+    rig.step(1 / 120, world);
+    if (i % 12) continue;
+    for (const c of rig.footprint()) {
+      expect(Math.hypot(c.x - tower.x, c.z - tower.z)).toBeGreaterThan(5 + c.radius);
+      for (const side of [-1, 1]) {
+        const px = c.x + side * c.radius * frame.out.x, pz = c.z + side * c.radius * frame.out.z;
+        const pos = frame.local(px, pz);
+        expect(world.ground(px, pz, 10).surface, JSON.stringify(pos)).toBe('pavement');
+      }
+    }
+  }
+  const end = frame.local(rig.body.position.x, rig.body.position.z);
+  expect(end.t).toBeGreaterThan(95);
+  expect(Math.abs(end.s - 158.5)).toBeLessThan(1);
 });

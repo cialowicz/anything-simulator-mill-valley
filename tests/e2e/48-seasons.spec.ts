@@ -617,6 +617,7 @@ test("winter parks a reindeer sleigh in the Iskra's place at the airfield, free 
   await skipDrawing(page);
   await choose(page, 'Season', 'winter');
   expect(await ids()).not.toContain('jet');
+  expect(await ids()).toContain('jet-2');
   expect(await ids()).toContain('airfield-sleigh');
   await page.keyboard.press('Escape');
   await jumpTo(page, 'Richardson Bay Airfield');

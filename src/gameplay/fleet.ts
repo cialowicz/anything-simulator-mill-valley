@@ -8,7 +8,7 @@ import { mooringRules, phoenixSeaplane, seaplaneAnchor, seaplaneBase } from './s
 import { anchorages, marinaDock, marinas, phoenixLanding } from './marinas';
 import { baldHillCars, baldHillSummit } from './bald-hill';
 import { layOutParks } from '../world/parks';
-import { airfieldMilitarySpots, baseArrival, baseFrame, militaryVehicleSpots } from '../world/military-base';
+import { airfieldMilitarySpots, baseArrival, militaryVehicleSpots } from '../world/military-base';
 import { streetlightSpots } from '../world/street';
 import { shopSpots } from './shops';
 import { garageSpots } from './garage';
@@ -353,27 +353,6 @@ export const jetpackPlaces: { name: string; near: { x: number; z: number }; with
 ).map(([name, lat, lon, within]) => ({ name, near: projected(lat, lon), within }));
 
 /**
- * Where things stand around the arrival at Richardson Bay Airfield's apron, spread out so
- * there's room where you arrive (specs/43-flight-challenges.md#the-airfields-apron): `t`
- * meters along the apron from its middle and `depth` in from its runway-side edge.
- */
-const apronPlan = {
-  gyro: { t: -12, depth: 12 },
-  rack: { t: 12, depth: 12 },
-  // The Humvees fill the gap between the SUV and MD 500 (airfieldMilitarySpots).
-  suv: { t: 9, depth: 55 },
-  heli: { t: 33, depth: 55 },
-  transporter: { t: -16, depth: 65, along: true },
-};
-
-/** Face the runway, except for the rig parked parallel to the back edge. */
-function apronSpot(field: Airfield, { t, depth, along }: { t: number; depth: number; along?: boolean }): Place {
-  const frame = baseFrame(field);
-  const edge = frame.local((field.apron[0].x + field.apron[1].x) / 2, (field.apron[0].z + field.apron[1].z) / 2).s;
-  return { ...frame.world(t, edge + depth), yaw: along ? Math.atan2(-frame.u.x, -frame.u.z) : frame.facing };
-}
-
-/**
  * A gyrocopter's takeoff lane: at least this long, and level within `rise` of its start. The
  * longest lane a gyrocopter can be given is measured out to `longest`.
  */
@@ -466,6 +445,9 @@ export const hqGarageCars: [string, ModelId, number][] = [
 
 export function millValleyLayout(world: MillValley, plants?: Clutter): Layout {
   const base = world.airfields.find((f) => f.military);
+  const plan = world.airfield.richardson;
+  if (!plan) throw new Error('Mill Valley needs the Richardson Bay Airfield parking plan');
+  const airfieldArrival = forward(offset(plan.jet, -2.6), 3);
   // At the air base you arrive by its Humvees and tanks rather than at the gate the map was built with.
   const p = { ...world.places, airstrips: world.places.airstrips.map((s) => (base && s.name === base.name ? { ...s, arrival: baseArrival(base) } : s)) };
   const L = world.raceLength;
@@ -474,12 +456,11 @@ export function millValleyLayout(world: MillValley, plants?: Clutter): Layout {
   const vehicles: ParkingSpot[] = [
     { id: 'mine', model: 'maluch', ...p.maluch },
     { id: 'pickup', model: 'pickup', ...p.trailhead },
-    { id: 'plane', model: 'plane', ...p.aircraft[0] },
-    { id: 'jet', model: 'jet', ...p.aircraft[1] },
-    // The Hercules, past the Cessna along the apron, wingtips well clear: Tanker 122, the Cal Fire
-    // C-130 (specs/27-cargo-plane.md), in Spooky's old place. Its id stays 'cargo', as Jo's drops
-    // and saved places know it.
-    { id: 'cargo', model: 'tanker', ...beyond(p.aircraft[0], p.aircraft[1], -37) },
+    { id: 'plane', model: 'plane', ...plan.cessna },
+    { id: 'jet', model: 'jet', ...plan.jet },
+    { id: 'jet-2', model: 'jet', ...plan.secondJet },
+    // Jo's drops and saved places know Tanker 122 as 'cargo'.
+    { id: 'cargo', model: 'tanker', ...plan.tanker },
     ...passengerCars.map((model, i) => ({ id: model, model, ...p.parking[i % p.parking.length] })),
   ];
   // An off-roader beside Horse Hill's stable (specs/44-horses.md#the-stable).
@@ -510,16 +491,15 @@ export function millValleyLayout(world: MillValley, plants?: Clutter): Layout {
   // The air base's Humvees and tanks, in front of its motor pool.
   for (const field of world.airfields) if (field.military) vehicles.push(...militaryVehicleSpots(field));
   // A detachment from the base at Richardson Bay: two F-16s, two Apaches and two Humvees.
-  const richardson = world.airfields.find((f) => !f.military);
-  if (richardson && base) vehicles.push(...airfieldMilitarySpots(richardson));
+  if (base) vehicles.push(...airfieldMilitarySpots(world.airfield));
   // An MD 500 helicopter on each civilian airfield's apron.
   world.airfields.forEach((field, i) => {
     if (field.military) return;
-    const spot = field === richardson ? apronSpot(field, apronPlan.heli) : heliSpot(world, field, vehicles);
+    const spot = field === world.airfield ? plan.heli : heliSpot(world, field, vehicles);
     if (spot) vehicles.push({ id: i ? `strip-${i - 1}-heli` : 'heli', model: 'md500', ...spot });
   });
   // The gyrocopter on Richardson Bay's apron, its way across to the runway clear (specs/43-flight-challenges.md#the-gyrocopter).
-  if (richardson) vehicles.push({ id: 'gyro', model: 'gyro', ...apronSpot(richardson, apronPlan.gyro) });
+  vehicles.push({ id: 'gyro', model: 'gyro', ...plan.gyro });
   // The seaplane base: a dock out into the bay's channel, the Beaver and Super Cub moored at it.
   const roadNear = (x: number, z: number) => {
     for (let r = 0; r <= mooringRules.roadReach; r += 8)
@@ -552,7 +532,7 @@ export function millValleyLayout(world: MillValley, plants?: Clutter): Layout {
   // And another at the top of Mayor's Lookout's launch (specs/43-flight-challenges.md#more-launches).
   const mayors = world.mayorsLaunch;
   if (mayors) vehicles.push({ id: 'mayor-glider', model: 'glider', x: mayors.x, z: mayors.z, yaw: mayors.yaw });
-  const arrivals = [p.start, offset(p.trailhead, 3.2), offset(p.aircraft[1], -2.6), p.school, hawkHill, ...(lookout ? [lookout.arrival] : []), ...p.towns, ...p.airstrips.map((s) => s.arrival), ...(sea ? [sea.arrival] : []), ...(phoenix ? [phoenix.arrival] : []), ...harbors.map((h) => h.arrival)];
+  const arrivals = [p.start, offset(p.trailhead, 3.2), airfieldArrival, p.school, hawkHill, ...(lookout ? [lookout.arrival] : []), ...p.towns, ...p.airstrips.map((s) => s.arrival), ...(sea ? [sea.arrival] : []), ...(phoenix ? [phoenix.arrival] : []), ...harbors.map((h) => h.arrival)];
   // One more car in each town, and at each of the other airfields.
   for (const [i, town] of p.towns.entries()) {
     const id = `town-${i}`;
@@ -606,7 +586,7 @@ export function millValleyLayout(world: MillValley, plants?: Clutter): Layout {
   // A car waits at the airfield and at the school too, so every start has one. The airfield's
   // waits at the back of the apron, out of the way.
   for (const [id, spot] of [
-    ['suv', richardson ? apronSpot(richardson, apronPlan.suv) : carSpot(world, arrivals[2], vehicles.filter((v) => v.id !== 'suv'), arrivals, plants)],
+    ['suv', plan.suv],
     ['compact', carSpot(world, p.school, vehicles.filter((v) => v.id !== 'compact'), arrivals, plants)],
   ] as [ModelId, Place | null][]) {
     const v = vehicles.find((v) => v.id === id);
@@ -772,13 +752,8 @@ export function millValleyLayout(world: MillValley, plants?: Clutter): Layout {
   }
   // The jet pack racks (specs/43-flight-challenges.md#the-jet-pack): Richardson Bay's on the
   // apron, then one near each place, clear of the street furniture too.
-  const racks: JetpackRack[] = [];
-  if (richardson) {
-    // Facing where you arrive.
-    const at = apronSpot(richardson, apronPlan.rack),
-      arrival = offset(p.aircraft[1], -2.6);
-    racks.push({ name: 'Richardson Bay Airfield', ...at, yaw: Math.atan2(at.x - arrival.x, at.z - arrival.z) });
-  }
+  const { rack } = plan;
+  const racks: JetpackRack[] = [{ name: 'Richardson Bay Airfield', ...rack, yaw: Math.atan2(rack.x - airfieldArrival.x, rack.z - airfieldArrival.z) }];
   const furniture = [...streetlightSpots(world), ...shopSpots(world), ...garageSpots(world).map((g) => g.sign)];
   for (const place of jetpackPlaces) {
     // Only what's near enough to be in the way, so the search stays quick.
@@ -792,8 +767,6 @@ export function millValleyLayout(world: MillValley, plants?: Clutter): Layout {
   // Porsche Marin's sports cars and RS Trons, on the lawn by its showroom (specs/28-parked-cars.md#the-dealers-lot),
   // clear of the garage pads.
   vehicles.push(...dealerLotSpots(world, vehicles, plants, garageSpots(world)));
-  // Behind the flight line, parallel to the rear edge of the apron.
-  const hauler = richardson && apronSpot(richardson, apronPlan.transporter);
   const course = world.lagunitas;
   if (course) {
     vehicles.push({ id: 'ridge-sport', model: 'sport', ...course.car });
@@ -812,7 +785,7 @@ export function millValleyLayout(world: MillValley, plants?: Clutter): Layout {
     park('pickup-1', 'pickup', 470, 28, Math.PI / 2, 2);
     park('pickup-2', 'pickup', 630, 28, Math.PI / 2, 3);
   }
-  if (hauler) vehicles.push({ id: 'transporter', model: 'transporter', ...hauler });
+  vehicles.push({ id: 'transporter', model: 'transporter', ...plan.transporter });
   return {
     start: p.start,
     vehicles,
@@ -824,7 +797,7 @@ export function millValleyLayout(world: MillValley, plants?: Clutter): Layout {
       // Land beside the race pickup's door, and by the Iskra's cockpit step: 3 m ahead of the
       // jet's middle, clear of its wing, which stands at waist height.
       { name: 'Old Railroad Grade', place: offset(p.trailhead, 3.2) },
-      { name: 'Richardson Bay Airfield', place: forward(offset(p.aircraft[1], -2.6), 3) },
+      { name: 'Richardson Bay Airfield', place: airfieldArrival },
       { name: 'Tam Valley Elementary', place: p.school },
       { name: 'Hawk Hill', place: hawkHill },
       // Gardner Lookout, on Mt. Tam's East Peak.
@@ -873,10 +846,4 @@ function offset(place: Place, distance: number): Place {
     z: place.z - Math.sin(place.yaw) * distance,
     yaw: place.yaw,
   };
-}
-
-/** A spot along the line from `a` to `b`, `distance` past `a` (negative: back past it), facing as `a`. */
-function beyond(a: Place, b: Place, distance: number): Place {
-  const l = Math.hypot(b.x - a.x, b.z - a.z) || 1;
-  return { x: a.x + ((b.x - a.x) / l) * distance, z: a.z + ((b.z - a.z) / l) * distance, yaw: a.yaw };
 }

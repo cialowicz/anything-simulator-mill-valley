@@ -207,7 +207,7 @@ describe('the activities tab’s rows', () => {
     expect(shortcuts.map(id => row(id).button())).toEqual(['Garage', 'Go', 'Go', 'Go']);
   });
 
-  it('takes the driver to the shared cab on the rear pavement without listing a truck in Locations', () => {
+  it('takes the driver to the shared cab across Airfield Road without listing a truck in Locations', () => {
     const truck = layout.vehicles.find(v => v.id === 'transporter')!;
     const door = row('transporter').go(layout.start)!;
     expect(dist(door, truck)).toBeLessThan(3);
@@ -215,7 +215,8 @@ describe('the activities tab’s rows', () => {
     expect(world.ground(door.x, door.z, 1e4).surface).toBe('pavement');
     const [, , a, b] = world.airfield.apron;
     const inset = ((door.x - a.x) * (b.z - a.z) - (door.z - a.z) * (b.x - a.x)) / dist(a, b);
-    expect(Math.abs(inset)).toBeLessThan(10);
+    expect(Math.abs(inset)).toBeGreaterThan(4);
+    expect(world.roadAt(door.x, door.z)).toBeFalsy();
     expect(layout.places.map(p => p.name)).not.toContain('18-wheeler');
   });
 

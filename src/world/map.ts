@@ -1,5 +1,6 @@
 // Runtime Mill Valley: terrain, road graph, bridge decks, buildings and land cover, parsed
 // from the files that scripts/build-map.mjs writes. Implements the physics world queries.
+import { richardsonBay } from './richardson-bay';
 import { carWashes, washLift, washMargin } from './wash-sites';
 import { scannedTree } from './trees';
 import { archContact, inletArch } from './inlet-arch';
@@ -26,11 +27,18 @@ export interface Airfield {
   /** Rise per meter along the runway toward its second end (0 on level fill). */
   grade: number;
   apron: Point[];
+  /** Extended pavement and parking at the main field only. */
+  richardson?: ReturnType<typeof richardsonBay>;
   taxiways: Point[][];
   /** A military base ([spec](../../specs/38-military-base.md)): its apron is the flight line. */
   military?: boolean;
   /** A base's grounds behind its flight line, level with it: the far edge (corners 2 and 3) has the gate. */
   grounds?: Point[];
+}
+
+export function onApronPavement(field: Airfield, x: number, z: number) {
+  const plan = field.richardson;
+  return pointInRing(plan?.apron ?? field.apron, x, z) || (!!plan && pointInRing(plan.bay, x, z));
 }
 
 export interface Place {
@@ -790,6 +798,11 @@ export class MillValley implements PhysicsWorld {
     };
     this.airfields = (json.airfields ?? [json.airfield]).map(field);
     this.airfield = this.airfields[0];
+    if (this.airfield.name === 'Richardson Bay Airfield' && this.airfield.apron.length === 4) {
+      const plan = richardsonBay(this.airfield);
+      this.airfield.richardson = plan;
+      this.places.aircraft = [plan.cessna, plan.jet, plan.secondJet];
+    }
     this.seawalls = (json.seawalls ?? []).map((w) => decode(w.p).map((p, i) => ({ ...p, top: w.t[i] / 100 })));
     const l = json.lighthouse;
     this.lighthouse = l ? { name: l.n, x: l.x / 10, z: l.z / 10, y: l.y / 100, radius: l.r / 10 } : null;
@@ -943,8 +956,8 @@ export class MillValley implements PhysicsWorld {
   }
 
   private onApron(x: number, z: number) {
-    return this.airfields.some(({ apron }) =>
-      apron.length > 2 && apron.some(p => Math.abs(x - p.x) < 1000 && Math.abs(z - p.z) < 1000) && pointInRing(apron, x, z));
+    return this.airfields.some(field =>
+      field.apron.length > 2 && field.apron.some(p => Math.abs(x - p.x) < 1000 && Math.abs(z - p.z) < 1000) && onApronPavement(field, x, z));
   }
 
   /** The drawn road's height above the terrain here, easing to 0 just past the road's edge. */

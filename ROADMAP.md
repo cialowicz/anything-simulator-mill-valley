@@ -62,7 +62,7 @@
 
 - [Lagunitas Ridge](specs/64-formula-racing.md#free-driving-build) — Drive the 5.24 km circuit, enter the paddock under the straight and explore the wooded stands by pit bike. Old trails stop outside the barriers at every viewing distance.
 
-- [Richardson Bay parking](specs/43-flight-challenges.md#the-airfields-apron) — The helicopters and road vehicles line up behind the flight line, leaving a clear center aisle from the gate to the taxiway.
+- [Richardson Bay parking](specs/80-richardson-bay-apron.md) — Taxi straight onto the parallel taxiway from any of the six airplanes. Two pilots can fly Iskras together. The helicopters and road vehicles flank the entrance, with the 18-wheeler across Airfield Road.
 
 - [Team transporter](specs/65-team-transporter.md) — Pick a personal 18-wheeler under Specialty or use **Activities → Racing & time trials** to reach the shared rig at Richardson Bay Airfield, reverse the articulated trailer and hand the rig to another LAN player.
 

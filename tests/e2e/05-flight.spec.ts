@@ -38,6 +38,25 @@ async function steerToward(page: import('@playwright/test').Page, heading: numbe
   return off((await state(page)).yaw);
 }
 
+// Cross the parallel taxiway and allow about 40 m for the turn onto runway 31.
+async function taxiOut(page: import('@playwright/test').Page) {
+  const start = await state(page);
+  await driveFor(page, ['w'], 500);
+  for (let i = 0; i < 150; i++) {
+    await advanceTime(page, 200);
+    const at = await state(page);
+    if (Math.hypot(at.x - start.x, at.z - start.z) >= 77) return;
+  }
+  throw new Error('The Iskra failed to reach the turn onto runway 31');
+}
+
+// The stand is 117 m from the centerline, facing it. The runway is 30 m wide.
+async function onRunway(page: import('@playwright/test').Page, parked: Awaited<ReturnType<typeof state>>) {
+  const here = await state(page);
+  const offset = 117 + (here.x - parked.x) * Math.sin(parked.yaw) + (here.z - parked.z) * Math.cos(parked.yaw);
+  expect(Math.abs(offset)).toBeLessThan(15);
+}
+
 test('taxi the Iskra onto the runway, take off with the mouse, turn, then reset', async ({ page, browserName }) => {
   // The A-37B took 3.0–3.6 min of 4 here; the Iskra, slower round onto the runway on its long
   // wheelbase, takes up to 4.2.
@@ -57,14 +76,15 @@ test('taxi the Iskra onto the runway, take off with the mouse, turn, then reset'
   await expect(page.locator('#objective')).toContainText('take off');
   // The jet faces the runway. Aim a quarter turn right, along runway 31, and taxi onto it.
   const parked = await state(page);
+  await taxiOut(page);
   await look(page, Math.PI / 2 / aimSpeed, 0);
-  await driveFor(page, ['w'], 500);
   for (let i = 0; i < 40; i++) {
     await advanceTime(page, 400);
     const s = await state(page);
     const turned = Math.atan2(Math.sin(s.yaw - parked.yaw), Math.cos(s.yaw - parked.yaw));
     if (turned < -1.4) break;
   }
+  await onRunway(page, parked);
   // Full power, and pull the mouse back (down) to raise the aim 10°, like a yoke.
   await look(page, 0, (10 * Math.PI) / 180 / aimSpeed);
   await driveFor(page, ['w'], 2000);
@@ -130,10 +150,11 @@ test('yoke: taxi the Iskra onto the runway with the rudder, pull back to take of
   // Steer a quarter turn right onto runway 31 with the nose wheel (D), and line up on it.
   const parked = await state(page);
   const runway = parked.yaw - Math.PI / 2;
-  await driveFor(page, ['w'], 500);
+  await taxiOut(page);
   let lined = 0;
   for (let i = 0; i < 80 && lined < 4; i++) lined = Math.abs(await steerToward(page, runway, 250)) < 0.03 ? lined + 1 : 0;
   expect(lined).toBe(4);
+  await onRunway(page, parked);
   // Full power, and pull the yoke halfway back (the mouse down), keeping to the centerline.
   await look(page, 0, 175);
   expect((await sim(page)).yokePitch).toBeCloseTo(0.5, 2);

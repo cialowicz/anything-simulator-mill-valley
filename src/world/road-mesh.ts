@@ -32,11 +32,17 @@ const concrete: Color = 0xc2bcae;
  * the runway side and back along the hangars. Share edges without decals. */
 export function apronMesh(af: Airfield) {
   const mesh = new MeshData();
-  const corners = af.apron;
   const y = af.apronElevation + apronLift;
+  addPanels(mesh, af.richardson?.apron ?? af.apron, y);
+  if (af.richardson) addPanels(mesh, af.richardson.bay, y);
+  return mesh;
+}
+
+function addPanels(mesh: MeshData, corners: Point[], y: number) {
   if (corners.length !== 4) {
     const ring = corners.map((p): Vec3 => [p.x, y, p.z]);
-    return mesh.outline(signedArea(corners) > 0 ? ring.reverse() : ring, 0x6a6e70);
+    mesh.outline(signedArea(corners) > 0 ? ring.reverse() : ring, 0x6a6e70);
+    return;
   }
   const [a, b, c, d] = corners;
   const along = Math.max(1, Math.round(Math.hypot(b.x - a.x, b.z - a.z) / 6));
@@ -53,7 +59,6 @@ export function apronMesh(af: Airfield) {
     const tone = (detailHash(i, j) - 0.5) * 0.085;
     mesh.polygon(reverse ? points.reverse() : points, shade(0x6a6e70, tone));
   }
-  return mesh;
 }
 
 export function roadColor(edge: Pick<Edge, 'kind' | 'unpaved'>): Color {
