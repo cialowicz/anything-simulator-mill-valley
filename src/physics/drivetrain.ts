@@ -26,9 +26,9 @@ export interface RotationProfile {
   frontDiff?: Differential;
   rearDiff?: Differential;
   slide?: 'power' | 'loose';
-  /** Dry pavement ESC onset in radians. Optional lateral speed (m/s)
-   * makes the deliberate slide angle a lower bound as the car slows. */
-  escOnset?: { normal?: number; slide: number; lateralSpeed?: number };
+  /** Dry pavement ESC onset in radians. Power opts into assisted throttle
+   * steering. Lateral speed (m/s) sets a minimum for the handbrake tune as the car slows. */
+  escOnset?: { normal?: number; power?: number; slide: number; lateralSpeed?: number };
 }
 
 /** Last accepted contact. Torques in N m, tire forces in N. */

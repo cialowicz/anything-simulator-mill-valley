@@ -460,6 +460,13 @@ export class Car extends Vehicle {
     const peak = this.axlePeak(true);
     const grip = this.aids.stability ? this.frontGrip(dt) : this.frontShare;
     const rearTrack = this.axleTrack(false);
+    const tune = spec.physical?.rotation?.escOnset;
+    const onset = tune && this.wheels.every(w => w.surface === 'pavement' && !w.wetness && !w.snow) ? tune : undefined;
+    // Leave the front tires available to steer through a powered bend, including
+    // the first upshift. Fade to the normal reserve for tight maneuvers and at speed.
+    const throttleAssist = onset?.power !== undefined && this.controls.player && this.aids.steering && this.aids.stability
+      && !this.slide.amount && this.controls.brake <= minimumBrake && this.wheels.every(w => w.contact && w.load > 0)
+      ? Math.max(0, this.controls.throttle) * clamp(Math.min(this.speed - 8, 30 - this.speed) / 6, 0, 1) : 0;
     let target = request;
     if (this.aids.steering) {
       // Ease off as the rear starts sliding out of this turn. Leave the driver free to
@@ -469,7 +476,8 @@ export class Car extends Vehicle {
       // steering. Keep the full reserve in a lift or at highway speed.
       const power = spec.physical?.rotation?.slide === 'power'
         ? Math.max(0, this.controls.throttle) * clamp((22 - this.speed) / 6, 0, 1) : 0;
-      const reserve = (lightAids.rearReserve - 0.27 * power) * (1 - 0.5 * this.slide.amount) * clamp(rearUse - lightAids.rearOnset, 0, 1);
+      const reserve = (lightAids.rearReserve - 0.27 * power) * (1 - throttleAssist)
+        * (1 - 0.5 * this.slide.amount) * clamp(rearUse - lightAids.rearOnset, 0, 1);
       // With steering help, leave grip for changes in lean. The mountain
       // bike's existing trail aid accounts for the bank in its rating.
       let available = 1 - reserve;
@@ -505,19 +513,22 @@ export class Car extends Vehicle {
       const across = body.velocity.dot(body.right);
       const beta = Math.atan2(across, Math.max(this.speed, 3));
       const slide = across * yaw < 0 ? clamp(Math.sign(across) * rearTrack, 0, Math.abs(beta)) : Math.abs(beta);
-      const tune = spec.physical?.rotation?.escOnset;
-      const onset = tune && (this.slide.amount || tune.normal !== undefined)
-        && this.wheels.every(w => w.surface === 'pavement' && !w.wetness && !w.snow) ? tune : undefined;
       const normal = onset?.normal ?? Math.min(lightAids.slide, this.axlePeak(false, 'nominal'));
       // At lower speeds the same angle represents less sideways motion.
       // Allow a little more rotation while the driver gets back on power.
-      const deliberate = onset?.lateralSpeed
+      const deliberate = this.slide.amount && onset?.lateralSpeed
         ? clamp(Math.atan2(onset.lateralSpeed, this.speed), onset.slide, 12 * Math.PI / 180)
         : onset?.slide ?? 10 * Math.PI / 180;
-      const threshold = normal + this.slide.amount * (deliberate - normal);
+      const threshold = normal + throttleAssist * ((onset?.power ?? normal) - normal) + this.slide.amount * (deliberate - normal);
       const range = lightAids.cutSlide + this.slide.amount * 4 * Math.PI / 180;
-      const yawCut = clamp(excess / lightAids.cutOver, 0, 1) * clamp(slide / threshold, 0, 1);
-      cut = Math.max(yawCut, clamp((slide - threshold) / range, 0, 1)) * assist;
+      const severity = clamp(slide / threshold, 0, 1);
+      const yawCut = clamp(excess / lightAids.cutOver, 0, 1) * severity;
+      // Yaw minus the turn rate of the path is the rate of change of sideslip.
+      // Look 150 ms ahead under power to catch the tail gently and ease off
+      // as it comes back. Bound the prediction during quick steering reversals.
+      const bound = 2 * Math.PI / 180;
+      const trend = throttleAssist * severity * clamp(0.15 * Math.sign(across) * (yaw - this.pathRate), -bound, bound);
+      cut = Math.max(yawCut, clamp((slide + trend - threshold) / range, 0, 1)) * assist;
       // With no yaw yet, brake on the side the car is sliding toward.
       this.escSide = Math.sign(yaw || across);
     }

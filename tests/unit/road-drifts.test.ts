@@ -9,7 +9,7 @@ import { flatWorld, type Surface } from '../../src/physics/world';
 const hz = 120, deg = 180 / Math.PI, mph = 0.44704;
 const pulseTicks = [15, 18, 21]; // 125, 150, 175 ms
 const coupeCounter = 0; // Release steering with Space for all timings and both directions.
-type Model = 'coupe' | 'nightcar' | 'hatchback' | 'rs6';
+type Model = 'sport' | 'coupe' | 'nightcar' | 'hatchback' | 'rs6';
 
 function replay(model: Model, side: number, speed: number, surface: Surface = 'pavement') {
   const r = rig(specs[model], defaultAids(), flatWorld({ surface }), 0, 0, 0, speed, 1 / hz);
@@ -50,6 +50,86 @@ function slides(rows: Rows, upper: number, powered: boolean) {
 }
 
 const peak = (rows: Rows) => Math.max(...rows.map(p => Math.abs(p.beta)));
+
+function sustained(rows: Rows, sign = 1) {
+  let ticks = 0;
+  for (const p of rows) {
+    ticks = p.powered && sign * p.beta >= 4 && sign * p.yaw > 5 ? ticks + 1 : 0;
+    if (ticks >= hz / 2) return true;
+  }
+  return false;
+}
+
+function settled(rows: Rows) {
+  expect(Math.abs(rows.at(-1)!.beta)).toBeLessThan(3);
+  expect(Math.abs(rows.at(-1)!.yaw)).toBeLessThan(5);
+}
+
+describe.each([-1, 1])('sports car throttle steering, direction %i', side => {
+  it('lets the driver adjust slip and corner radius by tapping W without changing steering', () => {
+    const arc = (ticks: number) => {
+      const hold = replay('sport', side, 40 * mph);
+      hold(60, 1, 0);
+      const rows = Array.from({ length: 6 }, () => [...hold(ticks, 1, 1), ...hold(24 - ticks, 1, 0)]).flat();
+      return { mean: rows.reduce((sum, p) => sum + p.beta, 0) / rows.length, turn: rows.at(-1)!.turn };
+    };
+    const coast = arc(0), taps = arc(12), power = arc(24);
+    expect(taps.mean).toBeGreaterThan(coast.mean + 0.5);
+    expect(power.mean).toBeGreaterThan(taps.mean + 1);
+    expect(coast.turn).toBeGreaterThan(taps.turn);
+    expect(taps.turn).toBeGreaterThan(power.turn);
+  });
+
+  it.each([30, 40])('keeps a steady arc on sustained power from %i mph', speed => {
+    const hold = replay('sport', side, speed * mph);
+    hold(60, 1, 0);
+    const arc = hold(3 * hz, 1, 1).slice(hz);
+    const low = Math.min(...arc.map(p => p.beta));
+    expect(low).toBeGreaterThan(4);
+    expect(peak(arc)).toBeLessThan(8);
+    expect(peak(arc) - low).toBeLessThan(2.5);
+    expect(sustained(arc)).toBe(true);
+    settled(hold(144, 0, 0));
+  });
+
+  it('adds rotation twice on W and gathers the tail on lift with the same steering key held', () => {
+    const hold = replay('sport', side, 40 * mph);
+    const coast = replay('sport', side, 40 * mph);
+    hold(60, 1, 0);
+    coast(60, 1, 0);
+    const first = hold(hz, 1, 1), lift = hold(48, 1, 0), second = hold(hz, 1, 1);
+    const base = coast(hz, 1, 0);
+    coast(48, 1, 0);
+    for (const [power, control] of [[first, base], [second, coast(hz, 1, 0)]]) {
+      expect(peak(power)).toBeGreaterThanOrEqual(5);
+      expect(peak(power)).toBeLessThan(8);
+      expect(peak(power) - peak(control)).toBeGreaterThan(1.5);
+      expect(sustained(power)).toBe(true);
+    }
+    expect(first.at(-1)!.beta - lift.at(-1)!.beta).toBeGreaterThan(1);
+    settled(hold(144, 0, 0));
+  });
+
+  it.each([0, 1])('links two powered bends with throttle %i through the reversal', throttle => {
+    const link = (model: Model) => {
+      const hold = replay(model, side, 40 * mph);
+      const first = [...hold(48, 1, 0), ...hold(hz, 1, 1)];
+      const second = [...hold(36, -1, throttle), ...hold(132, -1, 1)];
+      return { first, second, exit: hold(144, 0, 0) };
+    };
+    const { first, second, exit } = link('sport'), reference = link('coupe');
+    expect(sustained(first)).toBe(true);
+    expect(sustained(second, -1)).toBe(true);
+    expect(peak(first)).toBeLessThan(peak(reference.first));
+    expect(peak(second)).toBeLessThan(peak(reference.second));
+    expect(first.at(-1)!.turn).toBeGreaterThan(25);
+    expect(first.at(-1)!.turn - second.at(-1)!.turn).toBeGreaterThan(25);
+    expect(second[29].yaw).toBeLessThan(0);
+    expect(second[59].beta).toBeLessThan(0);
+    expect(peak([...first, ...second, ...exit])).toBeLessThan(10);
+    settled(exit);
+  });
+});
 
 it.each([
   ['coupe', { rearDiff: 'sport', slide: 'power' }],

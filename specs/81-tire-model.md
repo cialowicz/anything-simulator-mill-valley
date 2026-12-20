@@ -202,6 +202,18 @@ Integrate rates per second and clamp the resulting torque fractions to [0, 1]. A
 
 Measure **power-only slides** separately. A driver should also be able to step the rear out with W+D on a powerful rear-drive car. Preserve this with driveline tuning and ordinary assistance. Never require a Space press to enable rear tire spin.
 
+### Steering the sports car with the throttle
+
+Use the coupe as the livelier reference. Test the mid-engine sports car with default aids, ordinary player keys, dry level pavement, a rolling 40 mph entry and 120 Hz physics. Mirror every turn. No service braking or handbrake at any point. Report outward body sideslip separately from the change in direction of the velocity vector. Count a powered slide only with both rear tires loaded, positive rear thrust over 5% of weight, at least one rear slip ratio over 5% and yaw into the bend above 5°/s.
+
+- **Feed in, lift, feed in again.** Hold D for 500 ms, W+D for 1 s, D for 400 ms, W+D for 1 s, then release for 1.2 s. Aim for 5–8° on each application, at least 1.5° more than coasting through the same part of the turn. The tail should stay out under power for at least half a second per application and come back at least 1° on the lift.
+- **Hold a steady arc.** At both 30 and 40 mph, hold D for 500 ms and W+D for 3 s. After the first second on power, stay between 4° and 8° with no more than 2.5° peak-to-peak variation. A constant pedal should not repeatedly break traction and regain it.
+- **Modulate with keys.** After 500 ms of D at 40 mph, hold D through six 200 ms intervals. Compare coasting, pulsing W for the first 100 ms of each interval, and continuous W. Tapping should give intermediate mean sideslip and an intermediate change in travel direction. A lift should tighten the line.
+- **Link opposite bends.** D for 400 ms, W+D for 1 s, A for 300 ms, W+A for 1.1 s, then release for 1.2 s. Also hold W through the change of direction. Turn the path at least 25° each way. Reverse yaw within 250 ms and sideslip within 500 ms of changing keys. Sustain at least 4° of outward powered slip for half a second in each bend, with lower peaks than the coupe.
+- **Catch and settle.** Stay below 10° throughout these runs, returning below 3° sideslip and 5°/s yaw after release. Check neighboring entry speeds, small highway corrections, loose surfaces, braking and the existing deliberate slide tests. These angles are measurements, never commands to rotate the chassis.
+
+**Assist calibration.** Only the sports car opts in. With steering and stability assistance, all four wheels loaded on dry pavement, a player on power and no service braking or active handbrake window, fade out the front steering reserve as the pedal opens. Keep the front tire peak and yaw limits. Blend from the normal 4° ESC onset to 5° at full power. Apply the full blend at 14–24 m/s and taper it to zero at 8 and 30 m/s. Estimate the growth of outward sideslip from yaw rate minus the filtered turn rate of the path over 150 ms. Limit that prediction to ±2°, scale it with current slip up to onset and use it only in the sideslip correction. The independent yaw correction, wheel torque, differential, traction control targets and tire grip curves stay unchanged.
+
 ## Integration and observability
 
 ### Starts, handoffs and effects
