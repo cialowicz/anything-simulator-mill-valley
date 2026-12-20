@@ -719,8 +719,8 @@ Look for a snowflake on winter activities. You can pick **Stories → Santa's re
 
 | | |
 | --- | --- |
-| ![A skier carving down Mayor's Drop toward the snowy houses above downtown](screenshots/skiing.jpg) | ![The snowplow clearing a street at night in a snowstorm beside the Depot plaza's lit fir](screenshots/snowplow.jpg) |
-| Skiing Mayor's Drop. | Hal's Morning Run, past the Depot plaza's fir. |
+| ![A skier carving down Cascade Run past the gates, with the snowy valley and the bay far below](screenshots/skiing.jpg) | ![The snowplow clearing a street at night in a snowstorm beside the Depot plaza's lit fir](screenshots/snowplow.jpg) |
+| Skiing the Cascade Run. | Hal's Morning Run, past the Depot plaza's fir. |
 
 ## Getting around
 

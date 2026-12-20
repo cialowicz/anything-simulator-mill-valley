@@ -1446,20 +1446,25 @@ const shots = {
     await play(page);
     await setSky(page, 15.2, 'clear');
     await hideBeacon(page);
-    // Take the skis from the rack at Mayor's Lookout.
+    // Take the skis from the rack nearest the top of Cascade Run: skis go home to their rack
+    // once you're far from it.
     await sim(page, () => {
-      const { game, world } = window.simulator;
-      const l = world.launches[2];
+      const { game, world, skiRuns } = window.simulator;
+      const l = skiRuns().find((r) => r.id === 'cascade').points[0];
       const rack = game.gearRacks.filter((r) => r.kind === 'skis').sort((a, b) => Math.hypot(a.x - l.x, a.z - l.z) - Math.hypot(b.x - l.x, b.z - l.z))[0];
       Object.assign(game.walker, { x: rack.x + 1, z: rack.z, y: world.ground(rack.x + 1, rack.z, 1e4).y, vy: 0 });
     });
     await wait(page, 1500);
-    await page.keyboard.press('e');
-    await wait(page, 500);
-    // Partway down Mayor's Drop, already gliding, downtown below.
+    // A busy machine can miss a key: press until the skis are on.
+    for (let i = 0; i < 10 && !(await sim(page, () => window.simulator.game.gear?.kind === 'skis')); i++) {
+      await page.keyboard.press('e');
+      await wait(page, 800);
+    }
+    // A third of the way down Birch's Cascade Run, already gliding, the gates and the valley down
+    // to the bay ahead. (Mayor's Drop ends in a street, which looked odd.)
     await sim(page, () => {
       const { game, world, skiRuns } = window.simulator;
-      const run = skiRuns().find((r) => r.id === 'mayorsDrop');
+      const run = skiRuns().find((r) => r.id === 'cascade');
       const k = Math.floor(run.points.length * 0.3);
       const a = run.points[k],
         b = run.points[k + 3];
@@ -1470,10 +1475,16 @@ const shots = {
     });
     await hideHud(page);
     // From behind and above, looking down the run past the skier to the valley.
-    await orbitCam(page, 'walker', { yaw: 0.3, rise: 0.38, range: 8, ahead: 40, lift: -16 });
-    await wait(page, 2200);
+    await orbitCam(page, 'walker', { yaw: 0.35, rise: 0.5, range: 9, ahead: 60, lift: -22 });
+    await wait(page, 1000);
+    // Starting a carve, then the world stops (the picture still draws) before the skier turns
+    // away across the slope and takes the camera with him.
     await page.keyboard.down('d');
-    await wait(page, 500);
+    await wait(page, 300);
+    await sim(page, () => {
+      window.simulator.app.timeScale = 0;
+    });
+    await wait(page, 800);
     await snap(page, 'skiing');
     await page.keyboard.up('d');
   },
@@ -1625,30 +1636,41 @@ const shots = {
   async glider(page) {
     await play(page);
     await setSky(page, 17.2);
+    await stage(page);
     await sim(page, () => {
       const { game, activities } = window.simulator;
-      const w = activities.map.wren;
-      game.travel({ x: w.x + 1.6, z: w.z, yaw: Math.PI / 2 });
+      const i = activities.map.courses.findIndex((c) => c.id === 'lookoutGlide');
+      if (!activities.startChallenge(i, game)) throw new Error('Lookout Glide unavailable');
     });
-    await wait(page, 2500);
-    await page.keyboard.press('e');
-    await page.locator('#dialogue').waitFor({ state: 'visible' });
-    await page.locator('#dialogue-choices button', { hasText: 'Lookout Glide' }).click();
-    await page.locator('#dialogue-choices button', { hasText: "Let's fly!" }).click();
-    await page.getByRole('button', { name: 'Resume' }).click().catch(() => {});
-    await wait(page, 800);
+    await wait(page, 1500);
     // Flying straight at the second ring, 120 m short of it.
     await sim(page, () => {
       const { game, activities } = window.simulator;
-      const r = activities.map.courses[0].rings[1];
+      const r = activities.map.courses.find((c) => c.id === 'lookoutGlide').rings[1];
       const p = game.plane;
       const V = p.body.position.constructor;
       p.body.position = new V(r.x - r.dx * 120, r.y + 4, r.z - r.dz * 120);
       p.body.orientation = p.body.orientation.constructor.fromYawPitchRoll(Math.atan2(-r.dx, -r.dz));
       p.body.velocity = new V(r.dx * 14, -0.8, r.dz * 14);
       p.airborne = true;
+      // Above, behind and to the right, looking down on the wing at 18°, so the horizon sits in
+      // the top quarter of the picture over the ridges, the ring and the bay.
+      window.stage.view = () => {
+        const b = game.plane.body,
+          q = b.position,
+          f = b.forward;
+        const h = Math.atan2(-f.x, -f.z) + Math.PI + 0.6;
+        const ex = q.x - Math.sin(h) * 11 * Math.cos(0.6),
+          ez = q.z - Math.cos(h) * 11 * Math.cos(0.6),
+          ey = q.y + 11 * Math.sin(0.6);
+        const dx = q.x - ex,
+          dz = q.z - ez,
+          d = Math.hypot(dx, dz);
+        return { eye: [ex, ey, ez], at: [ex + (dx / d) * 100, ey - 100 * Math.tan(0.32), ez + (dz / d) * 100], fov: 60 };
+      };
     });
-    await wait(page, 4500);
+    await wait(page, 3000);
+    await hideHud(page);
     await snap(page, 'hang-glider');
   },
   async horses(page) {
@@ -2170,17 +2192,26 @@ const shots = {
     await play(page);
     await setSky(page, 12.5);
     await stage(page);
+    // A third of the way down the first line, seen from 10 m on down the cable and 5 m below it:
+    // the rider against the sky, high over the forest floor. The course runs between the giants,
+    // so a view from the side is all trunks and branches.
     await sim(page, () => {
       const { game, world } = window.simulator;
       const w = game.walker;
-      const line = (world.canopy ?? game.canopy).lines[5];
+      const line = (world.canopy ?? game.canopy).lines[0];
+      const len = Math.hypot(line.end.x - line.start.x, line.end.z - line.start.z);
+      const ux = (line.end.x - line.start.x) / len,
+        uz = (line.end.z - line.start.z) / len;
       game.travel({ x: line.start.x, z: line.start.z, yaw: 0 });
-      w.zip = { line: 5, ride: { d: 60, v: 12, twist: 0, swing: 0.12, swingRate: 0, stalled: false, pulling: false, tuck: 0, hit: null } };
-      const yaw = Math.atan2(line.start.x - line.end.x, line.start.z - line.end.z);
+      w.zip = { line: 0, ride: { d: len * 0.35, v: 12, twist: 0, swing: 0.1, swingRate: 0, stalled: false, pulling: false, tuck: 0, hit: null } };
       window.stage.each.push(() => {
-        if (w.zip) Object.assign(w.zip.ride, { d: Math.min(w.zip.ride.d, 66), v: 12 });
+        if (w.zip) Object.assign(w.zip.ride, { d: len * 0.35, v: 12 });
       });
-      window.stage.orbit(() => ({ x: w.x, y: w.y + 1, z: w.z, yaw }), { yaw: 0.5, rise: 0.35, range: 5.5, ahead: 20, lift: -5, fov: 62 });
+      window.stage.view = () => ({
+        eye: [w.x + ux * 10 + uz * 2.5, w.y - 4, w.z + uz * 10 - ux * 2.5],
+        at: [w.x, w.y + 0.4, w.z],
+        fov: 55,
+      });
     });
     await wait(page, 5000);
     await snap(page, 'canopy-line');
@@ -2267,20 +2298,22 @@ const shots = {
     await setSky(page, 16.6);
     await board(page, 'mountainBike');
     await stage(page);
-    // Off the kicker at the Mayor's Lookout, upside down over autumn Mill Valley.
+    // Off the kicker at the Mayor's Lookout, 6 m up over autumn Mill Valley and coming round
+    // the end of a backflip, head up. Earlier in the flip, low down, he looked about to land on it.
     await sim(page, () => {
       const { game, world } = window.simulator;
       const { stage } = window;
       const { x: lx, z: lz, yaw } = world.launches[2];
       const at = { x: lx - Math.sin(yaw) * 30, z: lz - Math.cos(yaw) * 30, yaw };
-      at.y = stage.gy(at.x, at.z) + 3;
+      at.y = stage.gy(at.x, at.z) + 6;
       game.placeVehicle(at.x, at.z, yaw);
       const bike = game.entry('mountainBike');
+      const progress = 0.86;
       stage.each.push(() => {
         stage.pose(bike, at);
-        Object.assign(bike.physics.tricks, { active: 'backflip', progress: 0.3, pitch: 0.5, whip: 0, roll: 0 });
+        Object.assign(bike.physics.tricks, { active: 'backflip', progress, pitch: progress * Math.PI * 2, whip: 0, roll: 0 });
       });
-      stage.orbit(() => at, { yaw: 0.5, rise: 0.15, range: 6, ahead: 20, lift: -3, fov: 60 });
+      stage.orbit(() => at, { yaw: 0.5, rise: 0, range: 7, ahead: 20, lift: 0, fov: 60 });
     });
     await wait(page, 5000);
     await snap(page, 'mountain-bike-backflip');
