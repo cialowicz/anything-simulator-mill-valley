@@ -6,6 +6,8 @@ import { townSystems } from '../../src/gameplay/town-setup';
 import { wildGround } from '../../src/gameplay/wildfire-map';
 import { redFlagSites } from '../../src/gameplay/red-flag';
 import { Car } from '../../src/physics/car';
+import { V3 } from '../../src/physics/math';
+import type { PhysicsWorld } from '../../src/physics/world';
 import { specs } from '../../src/gameplay/vehicles';
 import { runoff, widthAt } from '../../src/world/ridge-profile';
 import { Forest, crownRadiusOf } from '../../src/world/trees';
@@ -244,6 +246,74 @@ it('keeps a recovery strip and a tree setback beyond both edges with extra room 
     const margin = course.lap.at(s, side * (width + runoff(s, side) + 3.8));
     expect(course.clears(margin.x, margin.z)).toBe(true);
   }
+});
+
+it('raises only the red and white curb panels, leaving the straight, asphalt and gravel at survey height', () => {
+  const sample = (s: number, side: number, across: number) => {
+    const p = course.lap.at(s, side * (widthAt(s) + across));
+    const hit = map.ground(p.x, p.z, p.y + 1);
+    return { ...hit, height: hit.y - p.y };
+  };
+  // Both edges have curbs here. Adjacent red and white panels each have
+  // a rounded crest and a level joint, including at the circuit seam.
+  for (const side of [-1, 1]) {
+    for (const i of [0, 249, 250, 251, 420]) {
+      const a = course.lap.points[i], b = course.lap.points[i + 1];
+      const s = (a.s + b.s) / 2;
+      const crest = sample(s, side, 0.525);
+      expect(crest.surface).toBe('pavement');
+      expect(crest.dry).toBe(true);
+      expect(crest.height).toBeCloseTo(0.035, 3);
+      expect(sample(a.s, side, 0.525).height).toBeCloseTo(0, 3);
+      expect(sample(s, side, -0.1).height).toBeCloseTo(0, 3);
+      const outer = sample(s, side, 1.15);
+      expect(outer.surface).toBe('dirt');
+      expect(outer.height).toBeCloseTo(0, 3);
+      const edge = sample(s, side, 0.26);
+      expect(edge.normal.length()).toBeCloseTo(1);
+      // The uphill edge faces back toward the racing line.
+      expect(side * (-a.dz * edge.normal.x + a.dx * edge.normal.z)).toBeLessThan(-0.04);
+    }
+    expect(sample(600, side, 0.525).height).toBeCloseTo(0, 3);
+  }
+  expect(sample(600, -1, 0.525).surface).toBe('dirt');
+});
+
+it.each([60, 120])('changes suspension load and tire forces when the sports car clips a curb at %i Hz', hz => {
+  // A control with the same grip and surveyed road profile, but no raised panels.
+  const smooth: PhysicsWorld = {
+    waterLevel: map.waterLevel,
+    solid: map.solid.bind(map),
+    ground(x, z, fromY) {
+      const p = course.lap.project(x, z)!;
+      const hit = map.ground(x, z, fromY);
+      return { ...hit, y: p.y, normal: new V3(-p.dx * p.grade, 1, -p.dz * p.grade).normalize() };
+    },
+  };
+  const drive = (world: PhysicsWorld) => {
+    const car = new Car(specs.sport);
+    const at = course.lap.at(1655, -6);
+    car.place(world, at.x, at.z, at.yaw + 0.08, at.y + 1);
+    car.body.wake();
+    car.driven = true;
+    car.body.velocity = car.body.forward.scale(18);
+    car.controls = { throttle: 0.4, brake: 0.02, handbrake: false, steer: 0.02 };
+    const left = car.wheels.find(w => w.front && w.side < 0)!;
+    left.patch = { slip: 0, longitudinal: 0, lateral: 0, limit: 0 };
+    const samples = [];
+    for (let i = 0; i < hz / 2; i++) {
+      car.step(1 / hz, world);
+      samples.push({ load: left.load, force: left.patch.lateral, rise: left.rise });
+      expect(car.impact).toBe(0);
+      expect(car.body.up.y).toBeGreaterThan(0.98);
+    }
+    return samples;
+  };
+  const curb = drive(map), road = drive(smooth);
+  // Compare simultaneous readings. The initial steering input can cause a
+  // larger lateral-force peak than the later disturbance from the curb.
+  expect(curb.some((c, i) => c.rise - road[i].rise > 0.01 && c.load > 1.2 * road[i].load)).toBe(true);
+  expect(Math.max(...curb.map((c, i) => Math.abs(c.force - road[i].force)))).toBeGreaterThan(50);
 });
 
 it('keeps a padded face along the lap, leaving the pit merges and the public tunnel clear', () => {

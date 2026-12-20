@@ -8,7 +8,7 @@ import plans from '../../docs/formula-racing/spectators.csv?raw';
 import { V3 } from '../physics/math';
 import { boxCollider, obstacleContact, placeColliders, type Contact, type GroundHit, type Obstacle } from '../physics/world';
 import { buildEdge, closestOnSegment, Kind, Grid, type Edge, type Point, type Terrain } from './map';
-import { branchIndex, barrier, cushion, offset, Profile, pit, runoff, span, tunnel, widthAt } from './ridge-profile';
+import { branchIndex, barrier, curb, cushion, hasCurb, offset, Profile, pit, runoff, span, tunnel, widthAt, type Station } from './ridge-profile';
 
 const clamp = (n: number) => Math.max(0, Math.min(n, 1));
 const radius = (x: number, z: number, p: Point) => Math.hypot(x - p.x, z - p.z);
@@ -26,6 +26,21 @@ const flat = (y: number): GroundHit => ({ y, normal: new V3(0, 1, 0), surface: '
 type Projection = NonNullable<ReturnType<Profile['project']>>;
 function road(p: Projection, paved = true): GroundHit {
   return { y: p.y, normal: new V3(-p.dx * p.grade, 1, -p.dz * p.grade).normalize(), surface: paved ? 'pavement' : 'dirt' };
+}
+
+// Round each crest across the tire path and between adjacent panels. Both
+// the displacement and its slope vanish at the edges, avoiding a step into
+// the spring damper. The gradient also tilts the tire's contact plane.
+function curbHit(p: Projection, points: Station[], across: number): GroundHit | undefined {
+  const a = points[p.index], b = points[p.index + 1], side = Math.sign(p.d);
+  if (!hasCurb(a, b, side)) return;
+  const u = Math.PI * p.t, v = Math.PI * across / curb.width;
+  const along = Math.sin(u) ** 2, cross = Math.sin(v) ** 2;
+  const height = curb.height * along * cross;
+  const grade = p.grade + Math.PI * curb.height * cross * Math.sin(2 * u) / (b.s - a.s);
+  const bank = side * Math.PI * curb.height * along * Math.sin(2 * v) / curb.width;
+  const normal = new V3(-p.dx * grade + p.dz * bank, 1, -p.dz * grade - p.dx * bank).normalize();
+  return { y: p.y + height, normal, surface: 'pavement', dry: true };
 }
 
 export function pitEdge(s: number) {
@@ -413,6 +428,10 @@ export class Lagunitas {
       }
       const space = runoff(p.s, p.d);
       if (d <= w + space) {
+        if (d - w < curb.width) {
+          const panel = curbHit(p, this.lap.points, d - w);
+          if (panel) return panel;
+        }
         const shoulder = road(p, false);
         if (space > 6 && d > w + 2) shoulder.surface = 'sand';
         return shoulder;

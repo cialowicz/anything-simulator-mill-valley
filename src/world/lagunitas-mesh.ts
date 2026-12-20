@@ -4,7 +4,7 @@ import { MeshData, shade, type Vec3 } from './lowpoly';
 import { placedMesh } from './farm-models';
 import { pixelText, textWidth } from './pixel-font';
 import { approachWidth, apron, loop, pitEdge, plaza, teamColors, type Lagunitas } from './lagunitas';
-import { branchIndex, lineMarks, barrier, cushion, offset, runoff, span, tunnel, widthAt, type Profile, type Station } from './ridge-profile';
+import { branchIndex, lineMarks, barrier, curb, cushion, hasCurb, offset, runoff, span, tunnel, widthAt, type Profile, type Station } from './ridge-profile';
 import { turnRadius, type Section } from './race-access';
 import type { Terrain } from './map';
 
@@ -78,7 +78,6 @@ function surface(m: MeshData, pavement: MeshData, line: Profile, terrain: Terrai
         pavement.polygon(quad.map(q => q.point), quad.map(q => q.color), 7);
       }
       row = nextRow;
-      const bend = (a.dx * b.dz - a.dz * b.dx) * 20;
       for (const side of [-1, 1]) {
         const bands = (start: number, end: number, color: number, lift: number) =>
           strip(w * side + start, w * side + end, color, lift, v * side + start, v * side + end);
@@ -87,8 +86,18 @@ function surface(m: MeshData, pavement: MeshData, line: Profile, terrain: Terrai
         if (side === 1) strip(w, right, color, 0, v, rightNext);
         else strip(-outer, -w, color, 0, -next, -v);
         if (trap) bands(side > 0 ? 0 : -2, side > 0 ? 2 : 0, 0x8c8a77, 0.006);
-        if (Math.abs(bend) > 0.18 && (side * bend > 0 || trap))
-          bands(side > 0 ? 0 : -1.05, side > 0 ? 1.05 : 0, i % 2 ? red : white, 0.035);
+        if (hasCurb(a, b, side)) {
+          // Keep the corners just above the runoff paint. Four facets meet
+          // at the same raised center the suspension crosses.
+          const left = side > 0 ? 0 : -curb.width, right = left + curb.width;
+          const corners = [
+            vertex(a, w * side + left, 0.008), vertex(a, w * side + right, 0.008),
+            vertex(b, v * side + right, 0.008), vertex(b, v * side + left, 0.008),
+          ];
+          const p = line.at(s, side * (widthAt(s) + curb.width / 2));
+          const top: Vec3 = [p.x, p.y + curb.height, p.z];
+          for (let j = 0; j < 4; j++) pavement.polygon([corners[j], corners[(j + 1) % 4], top], i % 2 ? red : white, 18);
+        }
         bands(side > 0 ? -0.28 : 0.08, side > 0 ? -0.08 : 0.28, white, 0.012);
         const x = barrier(a.s, side), x2 = barrier(b.s, side);
         if (x !== null && x2 !== null) {

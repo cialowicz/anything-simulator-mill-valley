@@ -36,6 +36,14 @@ export function runoff(s: number, side: number) {
   return 5.5 - 2.5 * bridge + 8.5 * zone * zone * (3 - 2 * zone) * (1 - bridge);
 }
 
+/** Each red or white curb panel spans one survey interval. */
+export const curb = { width: 1.05, height: 0.035 };
+
+export function hasCurb(a: Station, b: Station, side: number) {
+  const bend = (a.dx * b.dz - a.dz * b.dx) * 20;
+  return Math.abs(bend) > 0.18 && (side * bend > 0 || runoff((a.s + b.s) / 2, side) > 6);
+}
+
 export const cushion = { thickness: 1.1, height: 1.05, pit: 9.45 };
 
 /** Front face of each padded panel. The two openings feed the pit lane. */
@@ -119,7 +127,7 @@ export class Profile {
     if (index < 0) return;
     const a = this.points[index], b = this.points[index + 1];
     const d = (z - a.z) * a.dx - (x - a.x) * a.dz;
-    return { s: lerp(a.s, b.s, t), y: lerp(a.y, b.y, t), d: Math.sign(d) * Math.sqrt(best),
+    return { index, t, s: lerp(a.s, b.s, t), y: lerp(a.y, b.y, t), d: Math.sign(d) * Math.sqrt(best),
       dx: lerp(a.dx, b.dx, t), dz: lerp(a.dz, b.dz, t), grade: lerp(a.grade, b.grade, t) };
   }
 }
