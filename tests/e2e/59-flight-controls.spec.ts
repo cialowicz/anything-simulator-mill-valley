@@ -142,7 +142,7 @@ test('on touch, Arcade flies by the stick and the throttle lever', async ({ page
     sy = vp.height * 0.75;
   await page.mouse.move(sx, sy);
   await page.mouse.down();
-  await page.mouse.move(sx - 40, sy + 30, { steps: 4 });
+  await page.mouse.move(sx - 72, sy + 54, { steps: 4 });
   await advanceTime(page, 100);
   s = await seat();
   expect(s.roll).toBeLessThan(-0.3);
@@ -466,7 +466,7 @@ test('the airborne touch glider responds to the stick without a throttle lever',
   });
   await page.mouse.move(160, 540);
   await page.mouse.down();
-  await page.mouse.move(220, 590, { steps: 4 });
+  await page.mouse.move(268, 630, { steps: 4 });
   await advanceTime(page, 500);
   const turn = await state();
   expect(turn.roll).toBeGreaterThan(0.4);

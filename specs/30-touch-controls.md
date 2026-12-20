@@ -76,9 +76,9 @@ A control holds its finger until it lifts. Dragging off a button doesn't let go 
 
 The stick presses keys (W, A, S, D and Shift) for everything, and in a vehicle it also says how far it's pushed, so a small push makes a small correction instead of full lock or full throttle.
 
-**Where it starts.** The stick centers where your thumb lands: touching anywhere in its corner of the screen (the left 45%, below the top 40%) moves the stick there, and pushing starts from that point, so a thumb that lands off-center doesn't start a turn. The stick stays wholly on the screen: a touch nearer an edge than the stick's radius puts it as close as it fits, and the push starts from there. It goes back to its place when you let go.
+**Where it starts.** Touch anywhere on the ring or in its corner of the screen (the left 45%, below the top 40%). The stick centers where your thumb lands. A touch nearer an edge than the resting ring's radius puts it as close as it fits, and the push starts from there. If a compact ring expands, its center can move inward to keep it on screen. The push still starts from the original point, with full input at the screen edge if it is closer than the active radius. The stick goes back to its place when you let go.
 
-**Its reach** is the drawn ring's radius: 70 px on an iPad and larger screens, 56 px on a phone ([Phones](#phones)). The knob stops at the ring.
+**Its reach** is the active ring's radius. The diameter and thumb travel are 1.8× their previous sizes. The ring is 252 px across on tablets and larger screens and 201.6 px on [phones](#phones). Full input takes 126 px and 100.8 px respectively. A forward drag of 70 px on a tablet or 56 px on a phone now gives about 49.5% forward input. The knob stops at the ring.
 
 **How far it reads.** Within 12% of the reach, nothing. Past that, the push grows evenly to its full size at the ring, in any direction. Its output is square, not round: the way it's pushed is stretched out to the square's edge, so anywhere on the ring within 45° of straight up is full forward, and the ring's diagonal is full forward and full sideways at once. Sliding the thumb along the top of the ring keeps full gas and steers from straight ahead to full lock. Past the ring it reads as at the ring.
 
@@ -155,7 +155,7 @@ It keeps the newest 20 minutes.
 
 Phones get a smaller version of the same controls, so the panels leave more of the view. A phone here is a screen up to 520 px wide held upright, or up to 500 px tall held sideways. iPads and wider screens don't change.
 
-On a phone, the panels' words are smaller and their padding tighter, the minimap is narrower, and the stick and buttons are smaller and closer to the edges. The main buttons stay at least 56 px across and the flight switches and **⋯** at least 44 px, and **Jump** stays the biggest.
+On a phone, the panels' words are smaller and their padding tighter, the minimap is narrower, and the stick and buttons are smaller and closer to the edges. When space is tight the resting ring shrinks to clear buttons or instruments and expands to its full size on contact. The main buttons stay at least 56 px across and the flight switches and **⋯** at least 44 px, and **Jump** stays the biggest.
 
 The panels, the prompt and the controls never overlap, even with long texts in all of them, and the panels (the minimap, status, mission, speed and ammo panels, the directions and the prompt) cover at most a fifth of the screen held upright and a quarter held sideways. Before this, they covered about a quarter held upright and 40–54 % held sideways, where they piled on top of each other and on the stick.
 
@@ -167,7 +167,7 @@ The status panel grows in a vehicle, with the labeled **Vehicle** bar above **He
 | --- | --- |
 | Top right | **View**, **❚❚**, **☰**, **Chat** and **Emotes**, then the mission, the speed panel and the directions under them |
 | Top left | A narrow minimap, the [forecast](20-water.md#the-forecast) and the place and time under it, then the status panel and the ammo |
-| Bottom | The stick and buttons, with **Weapon** and **Reload** clear of the stick |
+| Bottom | The stick and buttons, with **Weapon** beside **⋯** and **Reload** above the stick to leave room for the larger ring |
 | Above the stick | The prompt, on the left, wrapping to stay clear of the buttons, so the middle of the view stays clear |
 | Above the buttons, in from the right edge | Flying by the yoke, the throttle and rudder lever, with room for a thumb on both sides of it ([flight controls](59-flight-controls.md#on-touch)) |
 | Above the controls | What someone is saying |

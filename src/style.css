@@ -3009,6 +3009,8 @@ body.touch-play #touch {
   display: block;
 }
 body.touch-play {
+  --stick-base: 140px;
+  --stick-size: calc(var(--stick-base) * 1.8);
   overscroll-behavior: none;
   user-select: none;
   -webkit-user-select: none;
@@ -3028,8 +3030,8 @@ body.touch-play {
   position: absolute;
   left: var(--left);
   bottom: var(--bottom);
-  width: 140px;
-  height: 140px;
+  width: var(--stick-size);
+  aspect-ratio: 1;
   border-radius: 50%;
   background: rgba(21, 34, 30, 0.35);
   border: 2px solid #fff5;
@@ -3037,9 +3039,15 @@ body.touch-play {
   place-items: center;
   pointer-events: none;
 }
+#touch .stick:not(.down) {
+  width: var(--resting-stick, var(--stick-size));
+}
+#touch .stick.old {
+  width: var(--stick-base);
+}
 #touch .knob {
-  width: 62px;
-  height: 62px;
+  width: 45%;
+  aspect-ratio: 1;
   border-radius: 50%;
   background: rgba(255, 255, 255, 0.55);
   border: 2px solid #fffa;
@@ -3387,7 +3395,7 @@ body.touch-play #prompt {
   white-space: normal;
 }
 body.touch-play #chat-feed {
-  bottom: calc(max(1.5rem, env(safe-area-inset-bottom)) + 170px);
+  bottom: calc(max(1.5rem, env(safe-area-inset-bottom)) + var(--stick-size) + 1.875rem);
 }
 /* Above the prompt, between the stick and the buttons. */
 body.touch-play #speech {
@@ -3399,10 +3407,10 @@ body.touch-play #speech {
 /* A tablet held upright: between the stick and the lever, which reaches past the middle. */
 @media (min-width: 521px) and (orientation: portrait) {
   body.touch-play.touch-lever :is(#prompt, #speech) {
-    left: calc(2.25rem + 140px);
+    left: calc(2.25rem + var(--stick-size));
     transform: none;
     box-sizing: border-box;
-    max-width: calc(100vw - 140px - 27rem);
+    max-width: calc(100vw - var(--stick-size) - 27rem);
   }
   body.touch-play.touch-lever #speech {
     bottom: 7.5rem;
@@ -3689,6 +3697,7 @@ body.touch-play :is(#scoreboard, #dipsea) {
    words, tighter panels, and smaller controls nearer the edges; then where things go, below. */
 @media (max-width: 520px) and (orientation: portrait), (max-height: 500px) and (orientation: landscape) {
   body.touch-play {
+    --stick-base: 112px;
     --top: max(0.5rem, env(safe-area-inset-top));
     --hud-left: max(0.5rem, env(safe-area-inset-left));
     --hud-right: max(0.5rem, env(safe-area-inset-right));
@@ -3838,14 +3847,6 @@ body.touch-play :is(#scoreboard, #dipsea) {
   }
   /* The stick and buttons: the same arrangement, smaller. Jump stays the biggest, and none is
      under 56 px across but ⋯. */
-  #touch .stick {
-    width: 112px;
-    height: 112px;
-  }
-  #touch .knob {
-    width: 50px;
-    height: 50px;
-  }
   #touch .tb {
     width: 3.5rem;
     height: 3.5rem;
@@ -3935,6 +3936,22 @@ body.touch-play :is(#scoreboard, #dipsea) {
 /* Held upright (specs/30-touch-controls.md#held-upright): two narrow columns of panels at the
    top, the middle left clear. */
 @media (max-width: 520px) and (orientation: portrait) {
+  /* Leave room for the two main columns and the flight switches. */
+  body.touch-play {
+    --resting-stick: min(var(--stick-size), 100vw - 11.25rem);
+  }
+  /* Move the third column above the ring, beside the prompt and left of the lever. */
+  #touch .tb-weapon {
+    right: calc(var(--right) + 3.3rem);
+    bottom: calc(var(--bottom) + 9.4rem);
+  }
+  #touch :is(.tb-reload, .tb-dive, .tb-retry, .tb-burner) {
+    right: calc(var(--right) + 7rem);
+    bottom: calc(var(--bottom) + 13.25rem);
+  }
+  #touch :is(.tb-reload ~ .tb-dive, .tb-reload ~ .tb-retry, .tb-dive ~ .tb-retry, .tb-burner ~ .tb-retry) {
+    bottom: calc(var(--bottom) + 17rem);
+  }
   /* The lever above the buttons: beside them, it would sit on the stick's half. In from the edge, so the
      thumb has room to push it right. */
   #touch .lever {
@@ -4050,12 +4067,12 @@ body.touch-play :is(#scoreboard, #dipsea) {
   body.touch-play #prompt {
     left: var(--hud-left);
     transform: none;
-    bottom: calc(max(0.75rem, env(safe-area-inset-bottom)) + 112px + 0.4rem);
+    bottom: calc(max(0.75rem, env(safe-area-inset-bottom)) + var(--resting-stick) + 0.4rem);
     max-width: calc(100vw - var(--hud-left) - 14rem);
     text-align: left;
   }
   body.touch-play #speech {
-    bottom: calc(max(0.75rem, env(safe-area-inset-bottom)) + 15.4rem);
+    bottom: calc(max(0.75rem, env(safe-area-inset-bottom)) + var(--resting-stick) + 4rem);
     width: calc(100vw - 2rem);
     max-width: none;
   }
@@ -4071,6 +4088,8 @@ body.touch-play :is(#scoreboard, #dipsea) {
    and the prompt between the stick and the buttons. */
 @media (max-height: 500px) and (orientation: landscape) {
   body.touch-play {
+    /* In short browser windows, keep the idle ring below the instruments. */
+    --resting-stick: clamp(112px, 100dvh - var(--top) - 11rem, var(--stick-size));
     /* Right of the minimap. */
     --column-2: calc(var(--hud-left) + var(--map-panel) + 0.4rem);
   }
@@ -4189,6 +4208,10 @@ body.touch-play :is(#scoreboard, #dipsea) {
   }
 }
 @media (max-height: 500px) and (orientation: landscape) and (max-width: 710px) {
+  body.touch-play {
+    /* The ammo panel wraps on these narrower screens. */
+    --resting-stick: clamp(112px, 100dvh - var(--top) - 12.5rem, var(--stick-size));
+  }
   body.touch-play:has(.touch-hand:not([hidden])) .mission {
     max-width: calc(50vw - 8rem - var(--corner));
   }

@@ -9,7 +9,7 @@ import { emoteRules, emotes } from '../gameplay/emotes';
 import { keyLabel, keyOf, keyWord } from './bindings';
 
 export const touchRules = {
-  /** The stick's reach from its center, px: a phone's, and the old stick's everywhere. Elsewhere the drawn ring's radius. */
+  /** Fallback reach in px, also used by ?steer=old. The normal stick uses the drawn radius. */
   radius: 56,
   /** A finger that moves this far, px, is a drag, not a tap (tapping the minimap, specs/30-touch-controls.md#menus). */
   tapSlop: 12,
@@ -138,10 +138,25 @@ export function stickPush(dx: number, dy: number, radius = touchRules.radius, sc
   return { x: steerEase(side), y: clamp1(uy * square) || 0, side };
 }
 
+/** On a narrow screen the ring can extend beyond the usual movement corner. */
+export function inStickZone(x: number, y: number, view: { width: number; height: number }, ring: { left: number; top: number; width: number }) {
+  const r = ring.width / 2;
+  return (x < view.width * 0.45 && y > view.height * 0.4) || Math.hypot(x - ring.left - r, y - ring.top - r) <= r;
+}
+
 /** Where the stick centers for a thumb landing at (x, y): there, but with its ring wholly on the screen. */
 export function stickStart(x: number, y: number, ring: number, view: { width: number; height: number }) {
   const fit = (v: number, size: number) => Math.min(Math.max(v, ring), size - ring);
   return { x: fit(x, view.width), y: fit(y, view.height) };
+}
+
+/** If the resting ring expanded, only shorten travel toward an edge closer than the new radius. */
+export function stickTravel(point: { x: number; y: number }, start: { x: number; y: number }, radius: number, view: { width: number; height: number }) {
+  const axis = (p: number, origin: number, size: number) => {
+    const room = p < origin ? origin : size - origin;
+    return room > 0 && room < radius ? ((p - origin) / room) * radius : p - origin;
+  };
+  return { x: axis(point.x, start.x, view.width), y: axis(point.y, start.y, view.height) };
 }
 
 /** The keys a stick pushed by (dx, dy) presses; screen y grows downward. `run`: all the way forward

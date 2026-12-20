@@ -6,6 +6,7 @@ import { heroCars, powerStats } from '../gameplay/heroes';
 import type { Simulation } from '../gameplay/simulation';
 import {
   canEmote,
+  inStickZone,
   isMapTap,
   knobOffset,
   leverAt,
@@ -17,6 +18,7 @@ import {
   stickPush,
   stickSchemeOf,
   stickStart,
+  stickTravel,
   touchActions,
   touchChoices,
   touchEmotes,
@@ -137,7 +139,7 @@ export class TouchControls {
   private readonly view: HTMLButtonElement;
   private readonly hand: HTMLButtonElement;
   private readonly chat: HTMLButtonElement;
-  /** The finger on the stick, where the stick's center is, and the keys it holds. */
+  /** The finger on the stick, its neutral point, and the keys it holds. */
   private stickFinger: { id: number; x: number; y: number } | null = null;
   private stickHeld: string[] = [];
   /** The finger on the stick from its middle, px, right and down positive, for the drive log (specs/30-touch-controls.md#drive-log). */
@@ -173,6 +175,7 @@ export class TouchControls {
     this.layer = element('div', '', main);
     this.layer.id = 'touch';
     this.stick = element('div', 'stick', this.layer);
+    if (this.scheme === 'old') this.stick.classList.add('old');
     this.stick.setAttribute('aria-label', 'Movement stick');
     this.stick.setAttribute('role', 'group');
     this.knob = element('div', 'knob', this.stick);
@@ -443,17 +446,20 @@ export class TouchControls {
       this.moveLever(e.clientX, e.clientY);
       return;
     }
-    const inStickZone = e.clientX < innerWidth * 0.45 && e.clientY > innerHeight * 0.4;
-    if (inStickZone && !this.stickFinger) {
+    const view = { width: innerWidth, height: innerHeight };
+    const resting = !this.stickFinger && this.stick.getBoundingClientRect();
+    if (resting && inStickZone(e.clientX, e.clientY, view, resting)) {
+      // Keep the thumb neutral even if the ring expands and its center shifts away from the edge.
+      const start = stickStart(e.clientX, e.clientY, resting.width / 2, view);
+      this.stick.classList.add('down');
       const box = this.stick.getBoundingClientRect();
       const home = { x: box.left + box.width / 2, y: box.top + box.height / 2 };
       // The stick centers where the thumb lands, its ring on the screen (specs/30-touch-controls.md#how-far-you-push).
       const old = this.scheme === 'old';
-      const at = old ? home : stickStart(e.clientX, e.clientY, box.width / 2, { width: innerWidth, height: innerHeight });
+      const at = old ? home : stickStart(e.clientX, e.clientY, box.width / 2, view);
       this.reach = old ? touchRules.radius : box.width / 2;
-      this.stickFinger = { id: e.pointerId, x: at.x, y: at.y };
+      this.stickFinger = { id: e.pointerId, ...(old ? home : start) };
       if (!old) this.stick.style.translate = `${at.x - home.x}px ${at.y - home.y}px`;
-      this.stick.classList.add('down');
       this.moveStick(e.clientX, e.clientY);
       return;
     }
@@ -501,9 +507,8 @@ export class TouchControls {
 
   private moveStick(x: number, y: number) {
     const f = this.stickFinger!;
-    const dx = x - f.x,
-      dy = y - f.y;
-    this.finger = { x: dx, y: dy };
+    this.finger = { x: x - f.x, y: y - f.y };
+    const { x: dx, y: dy } = stickTravel({ x, y }, f, this.reach, { width: innerWidth, height: innerHeight });
     const knob = knobOffset(dx, dy, this.reach);
     this.knob.style.transform = `translate(${knob.x}px, ${knob.y}px)`;
     // Flying by the yoke, the stick is the yoke alone: the lever is the throttle and rudder.

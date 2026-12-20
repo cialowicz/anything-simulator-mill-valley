@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  inStickZone,
   isMapTap,
   leverAt,
   leverHit,
@@ -12,6 +13,7 @@ import {
   stickKeys,
   stickPush,
   stickStart,
+  stickTravel,
   steerEase,
   steerEaseAt,
   touchActions,
@@ -37,6 +39,23 @@ const ids = (list: { id: string }[]) => list.map((b) => b.id);
 const label = (list: { id: string; label: string }[], id: string) => list.find((b) => b.id === id)?.label;
 
 describe('the movement stick', () => {
+  it('accepts the whole ring even where it extends beyond the usual corner', () => {
+    const view = { width: 390, height: 664 };
+    const ring = { left: 12, top: 450, width: 201.6 };
+    expect(inStickZone(205, 550, view, ring)).toBe(true);
+    expect(inStickZone(205, 455, view, ring)).toBe(false);
+    expect(inStickZone(10, 300, view, ring)).toBe(true);
+    expect(inStickZone(10, 200, view, ring)).toBe(false);
+  });
+
+  it.each([56, 70])('spreads the same push over 1.8 times the original %i px reach', (before) => {
+    const reach = before * 1.8;
+    expect(stickPush(0, -before, reach).y).toBeCloseTo(0.495, 3);
+    expect(stickPush(0, -reach, reach).y).toBeCloseTo(1);
+    expect(stickKeys(0, -before, reach)).toEqual(['KeyW']);
+    expect(stickKeys(0, -reach, reach)).toContain('ShiftLeft');
+  });
+
   it('does nothing inside the dead zone', () => {
     expect(stickKeys(0, 0, r)).toEqual([]);
     expect(stickKeys(r * 0.2, -r * 0.1, r)).toEqual([]);
@@ -176,6 +195,14 @@ describe('the movement stick', () => {
     expect(stickStart(10, 600, 70, view)).toEqual({ x: 70, y: 600 });
     expect(stickStart(200, 815, 70, view)).toEqual({ x: 200, y: 750 });
     expect(stickStart(-5, 900, 56, view)).toEqual({ x: 56, y: 764 });
+  });
+
+  it('expanding a compact ring keeps the press neutral and full input reachable at the edge', () => {
+    const view = { width: 667, height: 320 };
+    const start = { x: 66, y: 254 };
+    expect(stickTravel(start, start, 100.8, view)).toEqual({ x: 0, y: 0 });
+    expect(stickTravel({ x: 96, y: 198 }, start, 100.8, view)).toEqual({ x: 30, y: -56 });
+    expect(stickTravel({ x: 0, y: 320 }, start, 100.8, view)).toEqual({ x: -100.8, y: 100.8 });
   });
 });
 

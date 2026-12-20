@@ -116,6 +116,8 @@ test.describe('the touch controls', () => {
     const view = page.viewportSize()!;
     const stick = (await page.getByRole('group', { name: 'Movement stick' }).boundingBox())!;
     const jump = (await page.getByRole('button', { name: 'Jump' }).boundingBox())!;
+    expect(stick.width).toBe(252);
+    expect(stick.height).toBe(stick.width);
     expect(stick.x).toBeLessThan(view.width / 4);
     expect(stick.y + stick.height).toBeGreaterThan(view.height * 0.85);
     expect(jump.x).toBeGreaterThan(view.width * 0.75);
@@ -399,8 +401,34 @@ test.describe('how far the stick is pushed', () => {
 
   async function stickCenter(page: Page) {
     const stick = (await page.getByRole('group', { name: 'Movement stick' }).boundingBox())!;
-    return { cx: stick.x + stick.width / 2, cy: stick.y + stick.height / 2 };
+    return { cx: stick.x + stick.width / 2, cy: stick.y + stick.height / 2, reach: stick.width / 2 };
   }
+
+  test('the phone stick takes the full enlarged radius to reach full input', async ({ page }) => {
+    await playWithTouch(page, 'click');
+    await skipDrawing(page);
+    const stick = () => page.evaluate(() => (window as unknown as { simulator: { game: import('../../src/gameplay/simulation').Simulation } }).simulator.game.stick);
+    for (const [width, height] of [[390, 664], [844, 390], [667, 320]]) {
+      await page.setViewportSize({ width, height });
+      const { cx, cy } = await stickCenter(page);
+      await page.mouse.move(cx, cy);
+      await page.mouse.down();
+      await expect.poll(stick).toMatchObject({ x: 0, y: 0 });
+      await page.mouse.up();
+
+      const x = 140, y = height - 120;
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      const { reach } = await stickCenter(page);
+      expect(reach).toBeCloseTo(100.8, 1);
+      const push = async () => (await stick())?.y;
+      await page.mouse.move(x, y - 56);
+      await expect.poll(push).toBeCloseTo(0.495, 2);
+      await page.mouse.move(x, y - 101);
+      await expect.poll(push).toBe(1);
+      await page.mouse.up();
+    }
+  });
 
   test('a car steers and takes gas only as far as the stick is pushed', async ({ page }) => {
     await page.goto('/?quality=low&input=touch&traffic=off');
@@ -411,11 +439,11 @@ test.describe('how far the stick is pushed', () => {
     await expect(page.locator('#hud')).toBeVisible();
     const yours = await page.evaluate(() => (window as unknown as { simulator: { game: { layout: { yours: string } } } }).simulator.game.layout.yours);
     await boardByTouch(page, yours);
-    const { cx, cy } = await stickCenter(page);
+    const { cx, cy, reach } = await stickCenter(page);
     // A third of the way up and a little right: a little gas and a little steering, not full.
     await page.mouse.move(cx, cy);
     await page.mouse.down();
-    await page.mouse.move(cx + 18, cy - 22, { steps: 4 });
+    await page.mouse.move(cx + reach / 4, cy - reach / 3, { steps: 4 });
     await expect.poll(async () => (await seat(page)).throttle, { timeout: 30_000 }).toBeGreaterThan(0.1);
     const s = await seat(page);
     expect(s.throttle).toBeLessThan(0.5);
@@ -467,9 +495,7 @@ test.describe('how far the stick is pushed', () => {
     await expect(page.locator('#hud')).toBeVisible();
     const yours = await page.evaluate(() => (window as unknown as { simulator: { game: { layout: { yours: string } } } }).simulator.game.layout.yours);
     await boardByTouch(page, yours);
-    const { cx, cy } = await stickCenter(page);
-    // The reach is the drawn ring's radius.
-    const reach = (await page.getByRole('group', { name: 'Movement stick' }).boundingBox())!.width / 2;
+    const { cx, cy, reach } = await stickCenter(page);
     // Half way right, past the 12% dead band: 0.275 of the steering, parked.
     await page.mouse.move(cx, cy);
     await page.mouse.down();
@@ -544,7 +570,7 @@ test.describe('how far the stick is pushed', () => {
     expect(download.suggestedFilename()).toMatch(/^drive-log-.*\.json$/);
     const file = JSON.parse(await (await import('node:fs/promises')).readFile((await download.path())!, 'utf8'));
     expect(file.kind).toBe('drive-log');
-    expect(file.stick.reach).toBeGreaterThan(0);
+    expect(file.stick.reach).toBe(126);
     expect(file.samples.some((s: Logged) => s.fx !== undefined)).toBe(true);
   });
 
@@ -559,14 +585,14 @@ test.describe('how far the stick is pushed', () => {
     await page.getByRole('button', { name: 'Richardson Bay Airfield' }).click();
     await expect(page.locator('#hud')).toBeVisible();
     await boardByTouch(page, 'jet');
-    const { cx, cy } = await stickCenter(page);
-    // Halfway up the 70 px reach: past the dead band, asking for about 4 m/s.
+    const { cx, cy, reach } = await stickCenter(page);
+    // Halfway up the ring: past the dead band, asking for about 4 m/s.
     await page.mouse.move(cx, cy);
     await page.mouse.down();
-    await page.mouse.move(cx, cy - 35, { steps: 4 });
+    await page.mouse.move(cx, cy - reach / 2, { steps: 4 });
     await expect.poll(async () => (await seat(page)).speed, { timeout: 60_000 }).toBeGreaterThan(3);
     // A slight push right steers the nose wheel a little, not full lock.
-    await page.mouse.move(cx + 14, cy - 35, { steps: 2 });
+    await page.mouse.move(cx + reach / 5, cy - reach / 2, { steps: 2 });
     await expect.poll(async () => (await seat(page)).steer, { timeout: 30_000 }).toBeGreaterThan(0.05);
     const s = await seat(page);
     expect(s.steer).toBeLessThan(0.4);
@@ -594,11 +620,11 @@ test.describe('how far the stick is pushed', () => {
         const { game } = (window as unknown as { simulator: { game: import('../../src/gameplay/simulation').Simulation } }).simulator;
         return game.current!.physics.body.yaw;
       });
-    const { cx, cy } = await stickCenter(page);
+    const { cx, cy, reach } = await stickCenter(page);
     // All the way right, not forward at all: it creeps off and swings round.
     await page.mouse.move(cx, cy);
     await page.mouse.down();
-    await page.mouse.move(cx + 70, cy, { steps: 4 });
+    await page.mouse.move(cx + reach, cy, { steps: 4 });
     let turned = 0,
       last = await heading(),
       fastest = 0;
@@ -679,6 +705,7 @@ test.describe('on a phone held upright', () => {
     // The prompt sits just above the stick, on the left, not over the middle of the view.
     const prompt = (await page.locator('#prompt').boundingBox())!;
     const stick = (await page.locator('#touch .stick').boundingBox())!;
+    expect(stick.width).toBeCloseTo(201.6, 1);
     expect(prompt.x).toBeLessThan(stick.x + 4);
     expect(prompt.x + prompt.width).toBeLessThan(390 / 2 + 1);
     expect(stick.y - (prompt.y + prompt.height)).toBeGreaterThanOrEqual(0);
