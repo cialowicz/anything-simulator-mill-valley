@@ -202,14 +202,17 @@ test('lean a sport bike through a hard turn and straighten up without wobbling o
   await page.keyboard.press('e');
   await advanceTime(page, 200);
   await expect(page.locator('#mode')).toHaveText('Sport bike');
-  // Set down at the start of the airfield's runway, long, flat and paved, rolling along it at
-  // 15 m/s (34 mph).
+  // At 15 m/s (34 mph) the turn and exit carry the bike about 23 m right across
+  // the 30 m runway. Start 3 m inside its left edge to stay on flat pavement.
   await page.evaluate(() => {
     const { game, world } = (window as unknown as { simulator: Sim }).simulator;
-    const [a, b] = world.airfields[0].centerline;
+    const { centerline: [a, b], width } = world.airfield;
     const yaw = Math.atan2(-(b.x - a.x), -(b.z - a.z));
     const bike = game.entry('sportBike')!.physics;
-    bike.place(game.world, a.x + (b.x - a.x) * 0.1, a.z + (b.z - a.z) * 0.1, yaw);
+    const left = width / 2 - 3;
+    const x = a.x + (b.x - a.x) * 0.1 - left * Math.cos(yaw);
+    const z = a.z + (b.z - a.z) * 0.1 + left * Math.sin(yaw);
+    bike.place(game.world, x, z, yaw);
     bike.body.wake();
     bike.body.velocity = bike.body.forward.scale(15);
   });
@@ -226,13 +229,18 @@ test('lean a sport bike through a hard turn and straighten up without wobbling o
       // The drawn bike's lean: how far its up axis tips toward the body's right side.
       const up = drawn.up;
       const right = bike.body.right;
-      return { skid: bike.wheels.some((w) => w.skidding), lean: up.x * right.x + up.y * right.y + up.z * right.z };
+      return {
+        paved: bike.wheels.every(w => w.contact && w.surface === 'pavement'),
+        skid: bike.wheels.some(w => w.skidding),
+        lean: up.x * right.x + up.y * right.y + up.z * right.z,
+      };
     });
   let skid = false,
     most = 0;
   for (let i = 0; i < 6; i++) {
     await driveFor(page, ['w', 'd'], 150);
     const s = await sample();
+    expect(s.paved, 'turn on the runway').toBe(true);
     skid ||= s.skid;
     most = Math.max(most, s.lean);
   }
@@ -242,6 +250,7 @@ test('lean a sport bike through a hard turn and straighten up without wobbling o
   for (let i = 0; i < 10; i++) {
     await driveFor(page, ['w'], 150);
     const s = await sample();
+    expect(s.paved, 'straighten on the runway').toBe(true);
     skid ||= s.skid;
     back = Math.min(back, s.lean);
   }

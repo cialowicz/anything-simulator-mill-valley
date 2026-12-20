@@ -447,6 +447,8 @@ export function millValleyLayout(world: MillValley, plants?: Clutter): Layout {
   const base = world.airfields.find((f) => f.military);
   const plan = world.airfield.richardson;
   if (!plan) throw new Error('Mill Valley needs the Richardson Bay Airfield parking plan');
+  // A previous layout's decks would look like dry land to the shoreline searches below.
+  world.docks = [];
   const airfieldArrival = forward(offset(plan.jet, -2.6), 3);
   // At the air base you arrive by its Humvees and tanks rather than at the gate the map was built with.
   const p = { ...world.places, airstrips: world.places.airstrips.map((s) => (base && s.name === base.name ? { ...s, arrival: baseArrival(base) } : s)) };

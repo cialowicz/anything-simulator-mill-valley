@@ -227,4 +227,11 @@ describe('the marinas on the map', () => {
     // Someone walking along the deck isn't.
     expect(world.solid(mid.x, mid.z, 0.3, dock.y, dock.y + 1.8)).toBeNull();
   });
+
+  it('keeps the same docks and seaplane arrivals when rebuilding the fleet', () => {
+    const docks = world.docks;
+    const rebuilt = millValleyLayout(world);
+    expect(rebuilt.seaplaneBases).toEqual(layout.seaplaneBases);
+    expect(world.docks).toEqual(docks);
+  });
 });

@@ -78,6 +78,7 @@ The **Locations** tab holds the places, laid out to find one quickly:
 - **On foot** routes use every street, trail and footpath, in either direction.
 - **Flying** shows a straight line instead, since the sky has no streets.
 - A route starts at the road point nearest you and ends at the road point nearest the place. When the place is off the road network, a dotted line covers the last stretch.
+- Runways and taxiways are outside the street network. Walking and driving directions between downtown and the Richardson Bay apron use Airfield Road in both directions.
 - The shortest route is found with A* search over the road graph.
 - If you stray more than 30 m from the route, it is recomputed, at most once a second.
 

@@ -19,8 +19,12 @@ test('choose a place for directions, follow the turn sign, and open the big map'
   await expect(sign).toBeVisible();
   await expect(sign.locator('.text')).toHaveText(/^(Turn (left|right)( onto .+)?|Arrive at Richardson Bay Airfield)$/);
   await expect(sign.locator('.distance')).toHaveText(/\d+(\.\d)? (ft|mi)/);
-  const route = await page.evaluate(() => (window as unknown as { simulator: { nav: { route: { length: number } | null } } }).simulator.nav.route?.length ?? 0);
-  expect(route).toBeGreaterThan(3000);
+  const route = await page.evaluate(() => {
+    const { nav } = (window as unknown as { simulator: { nav: import('../../src/gameplay/navigation').Navigator } }).simulator;
+    return { length: nav.route?.length, lastRoad: nav.route?.legs.at(-1)?.edge.name };
+  });
+  expect(route.length).toBeGreaterThan(3000);
+  expect(route.lastRoad).toBe('Airfield Road');
 
   // Tab opens the big map and pauses the game, the menu out of sight; Tab again plays on.
   const bigmap = page.locator('#bigmap');

@@ -8,6 +8,7 @@ import { baseFrame } from '../../src/world/military-base';
 import { Forest } from '../../src/world/trees';
 import { layOutParks, ParkObstacles } from '../../src/world/parks';
 import { jetpackPlaces, millValleyLayout } from '../../src/gameplay/fleet';
+import { findRoute } from '../../src/gameplay/navigation';
 import { activityMap } from '../../src/gameplay/activity-map';
 import { garageSpots } from '../../src/gameplay/garage';
 import { shopSpots } from '../../src/gameplay/shops';
@@ -270,6 +271,13 @@ describe("room on Richardson Bay Airfield's apron", () => {
     expect(Math.abs(frame.turn(v.yaw)), id).toBeLessThan(0.001);
     return frame.local(v.x, v.z);
   };
+
+  it.each(['walk', 'drive'] as const)('routes via Airfield Road to and from downtown (%s)', (mode) => {
+    const out = findRoute(world, layout.start, arrival, mode);
+    const back = findRoute(world, arrival, layout.start, mode);
+    expect(out?.legs.at(-1)?.edge.name).toBe('Airfield Road');
+    expect(back?.legs[0]?.edge.name).toBe('Airfield Road');
+  });
 
   it('orders the planes across the front and leaves the tanker ramp clear', () => {
     const front = ['rb-f16-0', 'rb-f16-1', 'jet', 'jet-2', 'plane'].map(spot);

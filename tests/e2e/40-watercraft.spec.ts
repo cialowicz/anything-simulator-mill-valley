@@ -240,7 +240,7 @@ test('Phoenix Landing: its marina under Marinas and its seaplane base under Airf
         return v ? Math.hypot(v.spot.x - me.x, v.spot.z - me.z) : Infinity;
       };
       const boats = game.vehicles.filter((e) => e.id.startsWith('marina-') && Math.hypot(e.spot.x - me.x, e.spot.z - me.z) < 40).map((e) => e.model);
-      return { mode: game.mode, x: me.x, z: me.z, boats, beaver: near('phoenix-beaver'), cub: near('phoenix-cub') };
+      return { mode: game.mode, x: me.x, z: me.z, boats, beaver: near('phoenix-beaver'), cub: near('phoenix-cub'), car: near('phoenix-landing-car') };
     });
   };
   // Listed in their own groups.
@@ -261,6 +261,7 @@ test('Phoenix Landing: its marina under Marinas and its seaplane base under Airf
 
   const base = await arrive('Phoenix Landing Seaplane Base');
   expect(base.mode).toBe('foot');
+  expect(base.car).toBeLessThan(40);
   expect(Math.min(base.beaver, base.cub)).toBeLessThan(25);
   // Its own dock, apart from the marina's but in sight of it.
   const apart = Math.hypot(base.x - marina.x, base.z - marina.z);

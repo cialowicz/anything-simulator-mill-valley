@@ -46,7 +46,9 @@ const walkKinds = new Set([
   Kind.Footway,
   Kind.Link,
 ]);
-const allowed = (e: Edge, mode: Travel) => (mode === 'drive' ? driveKinds : walkKinds).has(e.kind);
+// Airfield taxiways use the same map kind as road links, but have no street connections.
+const allowed = (e: Edge, mode: Travel) => (mode === 'drive' ? driveKinds : walkKinds).has(e.kind)
+  && !(e.kind === Kind.Link && e.name === 'Taxiway');
 const canTravel = (e: Edge, forward: boolean, mode: Travel) => mode === 'walk' || !e.oneway || forward;
 
 /**

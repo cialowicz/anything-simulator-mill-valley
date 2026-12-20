@@ -148,7 +148,7 @@ A made-up landing on the made-up coast, below the west end of Lagunitas Road in 
 
 - **Where.** On the beach at the north-west corner of Ross's flat, about 120 m east of its tip, at (-1902, -6402), looking north over Phoenix Inlet, with [Bald Hill](45-mesozoic-mountain.md#bald-hills-wild-dinosaurs) across the water to the west.
 - **The road.** **Phoenix Landing Road** runs north from Lagunitas Road's west end, between the houses on the flat, then down the face of the low cliff to a level car park on the beach ([made-up roads](03-mill-valley-map.md#made-up-roads)). A car waits there.
-- **Two docks side by side.** **Phoenix Landing Marina**'s dock and the second [seaplane base](05-flight.md#seaplanes)'s run out from the same shore, between 30 and 150 m apart, each with what's moored at it clear of the other's by at least 10 m.
+- **Two docks side by side.** **Phoenix Landing Marina**'s dock and the second [seaplane base](05-flight.md#seaplanes)'s run out from the same shore, between 30 and 150 m apart, each with what's moored at it clear of the other's by at least 10 m. Rebuilding the fleet on the same map keeps all docks in place and the car within 40 m of the seaplane arrival.
 - **Two places.** Fast travel lists **Phoenix Landing Marina** under Marinas, arriving on the marina's dock, and **Phoenix Landing Seaplane Base** under Airfields, arriving on the seaplane dock ([navigation](13-navigation.md#places)).
 
 ## Acceptance checks
