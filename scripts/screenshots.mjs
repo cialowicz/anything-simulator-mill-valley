@@ -641,26 +641,31 @@ const shots = {
   },
   async sugar(page) {
     await play(page);
-    await setSky(page, 18.7);
+    await setSky(page, 16.6);
     await stage(page);
+    // Turning north around Belvedere Point in the afternoon sun, seen from the south: the point's
+    // wooded hill and Tiburon behind the boat, the sugar lit white.
     await sim(page, () => {
       const { activities, game } = window.simulator;
       const i = activities.map.courses.findIndex((c) => c.id === 'sugarRun');
       if (!activities.startChallenge(i, game)) throw new Error('Sugar Run unavailable');
       const { run } = activities.running;
-      const g = run.course.rings[2];
-      run.next = 2;
+      const g = run.course.rings[3];
+      run.next = 3;
       const yaw = Math.atan2(-g.dx, -g.dz);
       game.boat.place(game.world, g.x - 125 * g.dx, g.z - 125 * g.dz, yaw);
       const b = game.boat.body;
       b.velocity = b.forward.scale(31);
-      window.stage.orbit(game.mode, { yaw: Math.PI + 0.67, rise: 0.32, range: 20, ahead: -0.6, lift: 0.6, fov: 33 });
+      window.stage.view = () => {
+        const q = game.boat.body.position;
+        return { eye: [q.x, q.y + 4.5, q.z + 22], at: [q.x, q.y + 1.6, q.z], fov: 40 };
+      };
     });
     await page.keyboard.down('w');
-    await wait(page, 3400);
-    await page.keyboard.down('d');
-    await page.waitForFunction(() => window.simulator.activities.running.run.sugar < 0.985);
-    await wait(page, 800);
+    await wait(page, 2600);
+    await page.keyboard.down('a');
+    await page.waitForFunction(() => window.simulator.activities.running.run.sugar < 0.985, null, { timeout: 20_000 });
+    await wait(page, 900);
     await snap(page, 'sugar-run');
   },
   async rain(page) {
@@ -1798,7 +1803,11 @@ const shots = {
       window.stage.orbit('park-tour-0', { yaw: Math.PI - 0.51, rise: 0.08, range: 12, ahead: -4.5, lift: 2.3, fov: 30 });
       app.on('update', () => {
         park.storm.struck = park.storm.time - 0.02;
-        park.storm.glow = 0.55;
+        // A low glow keeps the night dark around the headlights and the lamp.
+        park.storm.glow = 0.12;
+        // The story's route arrows on the road would show as an orange shard by the car.
+        const arrows = app.root.findByName('Story route arrows');
+        if (arrows) arrows.enabled = false;
       });
     });
     await page.waitForFunction(() => {
@@ -1967,17 +1976,21 @@ const shots = {
   },
   async ridge(page) {
     await play(page);
-    await setSky(page, 19.6);
+    await setSky(page, 19.7);
     await board(page, 'sport');
     await stage(page);
-    // Ridgecrest Boulevard at sunset, from off the car's shoulder, the hills falling to the ocean.
+    // Ridgecrest Boulevard at sunset, low behind the car and toward the sun, the coast below.
     await sim(page, () => {
-      const { game } = window.simulator;
+      const { app, game } = window.simulator;
       const { stage } = window;
-      stage.along(-6928, -965, { at: 60 });
+      stage.along(-6928, -965, { at: 163 });
+      const sun = app.root.findByName('Sun');
       stage.view = () => {
         const b = game.current.physics.body.position;
-        return { eye: [b.x + 12, b.y + 6.5, b.z - 12], at: [b.x - 20, b.y - 0.5, b.z + 20], fov: 52 };
+        const a = Math.atan2(sun.up.x, sun.up.z) - 0.25;
+        const x = b.x - Math.sin(a) * 9,
+          z = b.z - Math.cos(a) * 9;
+        return { eye: [x, Math.max(b.y + 2.4, stage.gy(x, z) + 0.6), z], at: [b.x, b.y + 1, b.z], fov: 48 };
       };
     });
     await wait(page, 4000);
@@ -2386,11 +2399,12 @@ const shots = {
             return { eye: [x, stage.gy(x, z) + 2.1, z], at: [c.x + dx * k, (stage.gy(c.x, c.z) + stage.gy(d.x, d.z)) / 2 + 2.8, c.z + dz * k], fov: 55 };
           };
           window.gap = () => Math.hypot(window.rex().x - c.x, window.rex().z - c.z);
+          window.spot = c;
         },
         spot,
       );
       // Once everyone has caught up, it charges: the picture is the moment it's on them, before
-      // it bites. The last frame drawn then stays on screen while it's saved.
+      // it bites. The world stops on that frame, so the camera can move for the picture.
       await wait(dad, 1800);
       shot = await sim(dad, async () => {
         const { app } = window.simulator;
@@ -2399,13 +2413,37 @@ const shots = {
           const { state } = window.rex();
           if (state === 'hold') return false;
           if (state === 'hunt' && window.gap() < 11.5) {
-            app.autoRender = false;
+            // Stop the world on this frame, before it bites.
+            app.timeScale = 0;
             return true;
           }
         }
         return false;
       });
     }
+    // Look across the charge from beside the T. rex, its jaws toward the heroes.
+    const across = (deg) =>
+      sim(
+        dad,
+        (deg) => {
+          const { stage } = window;
+          const c = window.spot,
+            d = window.rex();
+          const l = Math.hypot(d.x - c.x, d.z - c.z) || 1;
+          const dx = (d.x - c.x) / l,
+            dz = (d.z - c.z) / l;
+          const a = (deg * Math.PI) / 180;
+          const mx = c.x + dx * l * 0.4,
+            mz = c.z + dz * l * 0.4;
+          const ex = mx - (dx * Math.cos(a) - dz * Math.sin(a)) * 18,
+            ez = mz - (dz * Math.cos(a) + dx * Math.sin(a)) * 18;
+          const view = { eye: [ex, stage.gy(ex, ez) + 2.2, ez], at: [mx, (stage.gy(mx, mz) + stage.gy(d.x, d.z)) / 2 + 3, mz], fov: 50 };
+          stage.view = () => view;
+        },
+        deg,
+      );
+    await across(-100);
+    await wait(dad, 500);
     await snap(dad, 'heroes-vs-the-t-rex');
   },
 };

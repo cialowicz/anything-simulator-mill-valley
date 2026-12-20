@@ -6,6 +6,8 @@ I built this with my 10-year-old son. He comes up with ideas, I help him refine 
 
 We made a copy of Mill Valley, California, right down to the traffic lights. If you live here, see if you can find your house.
 
+We also put a dinosaur park on Angel Island.
+
 | ![A green Fiat 126p (Maluch) with its headlights on by the redwoods and glowing shop windows of Lytton Square at dusk](docs/screenshots/first-car.jpg) | ![Mr. Hangreen holding the same Fiat over his head](docs/screenshots/hangreen-lifting-a-car.jpg) |
 | --- | --- |
 | We left you a car downtown. | Mr. Hangreen can pick it up for you. |
@@ -42,7 +44,7 @@ Captain Hollis wants you to find a wisp of gray smoke on Mt. Tam. Get out your b
 
 A couple of missions later, you're flying a C-130 with eight smokejumpers in the back. You line up over a clearing, hand the plane over to Vega and walk back to the ramp. When the light turns green, the crew jumps out in pairs and you jump after them.
 
-![Smokejumpers descending under their parachutes over Marin](docs/screenshots/smokejumpers.jpg)
+![Jo at the open ramp of Tanker 122 as the last smokejumpers head out in pairs](docs/screenshots/open-ramp.jpg)
 
 There are [eight missions](docs/how-to-play.md#fire-season) in all. By the time you're on the ridge calling in drops over the radio, you'll know the crew pretty well.
 
@@ -50,7 +52,7 @@ There are [eight missions](docs/how-to-play.md#fire-season) in all. By the time 
 
 ## A drive over Mt. Tam
 
-![A sports car on Ridgecrest Boulevard at sunset, with the Pacific beyond the hills](docs/screenshots/ridge-drive.jpg)
+![A sports car heading along Ridgecrest Boulevard toward the setting sun, with the coast far below](docs/screenshots/ridge-drive.jpg)
 
 Take Ridgecrest Boulevard around sunset. On a clear evening you can see all the way down to the Pacific.
 
@@ -70,7 +72,7 @@ If you dented the car on the way down, take it through the [car wash](docs/how-t
 
 > I need three sacks of powdered sugar. Two for the cookies and one because I’ve seen you drive.
 
-![A red speedboat rounding Belvedere with puffs of powdered sugar spilling into its wake](docs/screenshots/sugar-run.jpg)
+![A red speedboat turning past Belvedere’s wooded point with puffs of powdered sugar spilling behind it](docs/screenshots/sugar-run.jpg)
 
 Take the turns gently or you'll spill the sugar. Once Dot's baked the cookies, you can go as fast as you like. She's strapped the tin down.
 
@@ -88,11 +90,11 @@ Come back in autumn and try the downhill run on a mountain bike. If you're still
 
 ## Playing together
 
-![Five superheroes on foot and Steelsuit in the air facing a charging T. rex on Angel Island](docs/screenshots/heroes-vs-the-t-rex.jpg)
+![A T. rex charging across a hillside on Angel Island at six superheroes, with Steelsuit in the air](docs/screenshots/heroes-vs-the-t-rex.jpg)
 
 That's a six-player game. Everybody picked a different superhero. The T. rex lives on the island.
 
-Up to 12 of you can play in the same town over home Wi-Fi. One computer [hosts the game](docs/development.md#play-on-ipads-and-with-friends). Everyone else can join from a computer or iPad.
+The browser link is for playing on your own. To play together, one computer runs `npm run lan` (see [Quick start](#quick-start)) and up to 12 of you join over home Wi-Fi from a computer or iPad. The [player's guide](docs/how-to-play.md#playing-on-an-ipad-and-with-friends) explains how.
 
 You can race each other at Lagunitas Ridge, too. If there are only two of you, let the computer fill the rest of the grid.
 
@@ -100,17 +102,17 @@ You can race each other at Lagunitas Ridge, too. If there are only two of you, l
 
 That's **Vindicators Viewtower**. Nova has 18 rescues for you in the Mission Room, three for each superhero. You can take the elevator up, but if you're playing as [Steelsuit](docs/how-to-play.md#superheroes), where's the fun in that?
 
-## Back on Angel Island
+## The dinosaur park on Angel Island
 
-Take a tour car through the dinosaur park and feed a brachiosaurus over the fence. When you've had a good look around, start [Blackout](docs/how-to-play.md#blackout-the-island-story) at the ranger post. A storm knocks out the power and the fences come down.
+Take a tour car through the park and feed a brachiosaurus over the fence. When you've had a good look around, start [Blackout](docs/how-to-play.md#blackout-the-island-story) at the ranger post. A storm knocks out the power and the fences come down.
 
 Remember how fast everybody ran when you were the T. rex?
 
-![A T. rex chasing a tour car down a wooded road in the rain](docs/screenshots/blackout-chase.jpg)
+![A T. rex closing on a tour car at night in the rain, beside a lit lamp on a wooded road](docs/screenshots/blackout-chase.jpg)
+
+The dinosaurs' bites show cartoon blood. To turn it off, clear **Blood and gore** in **Settings**.
 
 If you make it back to town, Mayor Rosa wants to talk to you about something she saw up in the hills. That's where **The Night Things** starts. **The Tide Things** picks up out on the bay.
-
-You can turn off cartoon blood in **Settings**.
 
 **[▶ Play Anything Simulator](https://cialowicz.github.io/anything-simulator-mill-valley/)** · [Player's guide](docs/how-to-play.md) · [Play with friends](docs/how-to-play.md#playing-on-an-ipad-and-with-friends)
 
@@ -125,7 +127,7 @@ npm ci
 npm run dev
 ```
 
-Open the URL Vite prints and click **Play**. The game runs in a desktop browser with WebGL 2, a keyboard and a mouse, or on an iPad with touch. **WASD** walks, the mouse looks, **E** gets in, and **Esc** pauses. **Settings** in the menu lists every key, and the [player's guide](docs/how-to-play.md) has the details.
+Open the URL Vite prints and click **Play**. To play together, run `npm run lan` instead. It builds the game and serves it to computers and iPads on your home Wi-Fi, along with the multiplayer lobby, and prints a setup page to open once on each device. The game runs in a desktop browser with WebGL 2, a keyboard and a mouse, or on an iPad with touch. **WASD** walks, the mouse looks, **E** gets in, and **Esc** pauses. **Settings** in the menu lists every key, and the [player's guide](docs/how-to-play.md) has the details.
 
 To build, test, retake the screenshots or rebuild the map, see [Developing Anything Simulator](docs/development.md). You can also browse the [roadmap](ROADMAP.md) and [specs](specs/).
 

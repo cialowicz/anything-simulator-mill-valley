@@ -86,10 +86,10 @@ The town is real. Streets, trails, buildings, parks and traffic signals come fro
 To retake the new README scenes, run the following command. You can also pick just the names you need.
 
 ```sh
-npm run screenshots -- firstcar hangreen roar grid ghost streetformula jumpers radio fjord sugar tower chase
+npm run screenshots -- firstcar hangreen roar grid ghost streetformula jumpers radio ridge fjord sugar tower team chase
 ```
 
-`roar` and `grid` leave the game controls and objectives on screen. For `ghost`, the script feeds a clean lap to the game's practice recorder, then positions the car alongside the replay. `jumpers` saves two views of the same jump, one from inside the plane for the [player's guide](how-to-play.md#fire-season) and one from behind the parachutes for the README.
+`roar` and `grid` leave the game controls and objectives on screen. For `ghost`, the script feeds a clean lap to the game's practice recorder, then positions the car alongside the replay. `jumpers` saves two views of the same jump. The README and the [player's guide](how-to-play.md#fire-season) use the one from inside the plane, `open-ramp.jpg`, and `smokejumpers.jpg` shows the crew from behind their parachutes. `team` stops the world on the frame the T. rex reaches the heroes, before it bites, and then moves the camera beside it. Where it charges changes from run to run, so check the picture. `chase` hides the story's route arrows on the road.
 
 For the two fog shots, `tower` follows Steelsuit past Vindicators Viewtower and `radio` stages Tanker 122's drop over Mill Valley at sunset. The script uses the game's tanker and retardant effects in free roam because the Fire Season mission clears the fog.
 
