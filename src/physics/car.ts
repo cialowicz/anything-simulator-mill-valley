@@ -179,6 +179,8 @@ export class Car extends Vehicle {
   /** And how hard it brakes the outside front wheel (0 to 1), on which side (1 right, -1 left). */
   private escBrake = 0;
   private escSide = 1;
+  /** Steering into a loaded rear axle, blended across a key release or reversal. */
+  private powerTurn = 0;
   /** Smoothed front-tire grip for the steering (see `frontGrip`). */
   private frontShare: number;
   flooded = false;
@@ -221,7 +223,7 @@ export class Car extends Vehicle {
   clearDriverAids() {
     for (const w of this.wheels) if (w.rotation) w.rotation.tc = w.rotation.abs = 0;
     this.slide.reset();
-    this.engineCut = this.escBrake = 0;
+    this.engineCut = this.escBrake = this.powerTurn = 0;
   }
 
   override step(dt: number, world: PhysicsWorld) {
@@ -460,18 +462,24 @@ export class Car extends Vehicle {
     const peak = this.axlePeak(true);
     const grip = this.aids.stability ? this.frontGrip(dt) : this.frontShare;
     const rearTrack = this.axleTrack(false);
+    const rearSlip = this.aids.steering ? rearTrack / this.axlePeak(false) : 0;
     const tune = spec.physical?.rotation?.escOnset;
     const onset = tune && this.wheels.every(w => w.surface === 'pavement' && !w.wetness && !w.snow) ? tune : undefined;
-    // Leave the front tires available to steer through a powered bend, including
-    // the first upshift. Fade to the normal reserve for tight maneuvers and at speed.
-    const throttleAssist = onset?.power !== undefined && this.controls.player && this.aids.steering && this.aids.stability
-      && !this.slide.amount && this.controls.brake <= minimumBrake && this.wheels.every(w => w.contact && w.load > 0)
-      ? Math.max(0, this.controls.throttle) * clamp(Math.min(this.speed - 8, 30 - this.speed) / 6, 0, 1) : 0;
+    // Preserve front grip through the upshift while steering into a powered
+    // bend. Centering or countersteering brings back normal ESC over 125 ms,
+    // even on W alone. Use the driver's demand before the rack unwinds.
+    let throttleAssist = 0;
+    if (onset?.power !== undefined && this.controls.player && this.aids.steering && this.aids.stability
+        && !this.slide.amount && this.controls.brake <= minimumBrake && this.wheels.every(w => w.contact && w.load > 0)) {
+      const turn = clamp(-this.controls.steer * rearSlip, 0, 1);
+      this.powerTurn = approach(this.powerTurn, turn, 8 * dt);
+      throttleAssist = this.powerTurn * Math.max(0, this.controls.throttle) * clamp(Math.min(this.speed - 8, 30 - this.speed) / 6, 0, 1);
+    } else this.powerTurn = 0;
     let target = request;
     if (this.aids.steering) {
       // Ease off as the rear starts sliding out of this turn. Leave the driver free to
       // steer into the slide. Using front slip alone can keep winding up an oversteer.
-      const rearUse = -Math.sign(request) * rearTrack / this.axlePeak(false);
+      const rearUse = -Math.sign(request) * rearSlip;
       // In a tight powered bend allow the tail to rotate before easing
       // steering. Keep the full reserve in a lift or at highway speed.
       const power = spec.physical?.rotation?.slide === 'power'
@@ -617,7 +625,7 @@ export class Car extends Vehicle {
       const range = lock + (limit - lock) * Math.min(1, (speed - 5) / (shortRear ? 5 : 10));
       target = clamp(target, -range, range);
     }
-    if (manual || !assist || !this.aids.stability) this.engineCut = this.escBrake = 0;
+    if (manual || !assist || !this.aids.stability) this.engineCut = this.escBrake = this.powerTurn = 0;
     if (!spec.tracks && assist > 0 && !manual) target = this.lightAids(target, track, assist, dt);
     // The hitch must turn on a wider circle than the trailer wheelbase.
     // Otherwise sustained full lock folds the combination even going forward.

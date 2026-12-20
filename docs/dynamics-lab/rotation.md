@@ -2,9 +2,40 @@
 
 [Handling specification](../../specs/81-tire-model.md) · [Earlier keyboard study](keyboard.md) · [Fleet report](index.html) · [Replay the inputs](keyboard.mjs)
 
-**The biggest steering improvement came from limiting how much lock a sustained key press requests at road speed.** The sports car used to turn its nose much farther than its path could follow with assistance off. At 50 mph, holding W+D for one second now changes the direction of travel by 24.5° unaided, up from 20.8°. With assistance on, the same command turns 26.2° and exits at 57.7 mph, up from 55.8 mph. For a tighter corner, lift before turn-in and add power as the steering comes off.
+**The biggest steering improvement came from limiting how much lock a sustained key press requests at road speed.** The sports car used to turn its nose much farther than its path could follow with assistance off. At 50 mph, holding W+D for one second now changes the direction of travel by 24.5° unaided, up from 20.8°. With assistance on, the same command turns 26.8° and exits at 57.4 mph, up from 55.8 mph. For a tighter corner, lift before turn-in and add power as the steering comes off.
 
-**A short lock can now become a powered slide.** On a wide, dry surface with aids on, enter at about 31 mph. Lift, hold D for half a second, add Space for about 0.13–0.15 s, then release both and hold W. Mirror with A. Countersteering immediately shortens the slide. Longer locks and faster entries cost speed. In the coupe and Nightcar try W+D without Space at about 40 mph. In the hatchback, keep W down on dirt and use short, separate rear locks.
+**The sports car can link bends on the throttle alone.** On dry pavement with aids enabled, enter at 35–40 mph, steer first and add W. Briefly lift as you change direction for a tighter second turn. Keep W down for a faster exit with less rotation. To straighten, release the steering key.
+
+**For a bigger slide, try a short handbrake pull.** On a wide, dry surface with aids on, enter at about 31 mph. Lift, hold D for half a second, add Space for about 0.13–0.15 s, then release both and hold W. Mirror with A. Countersteering immediately shortens the slide. Longer locks and faster entries cost speed. In the coupe and Nightcar try W+D without Space at about 40 mph. In the hatchback, keep W down on dirt and use short, separate rear locks.
+
+## Steering the sports car with W
+
+I used the same keyboard events in Chromium before and after tuning, then drove the unchanged coupe as a reference. Start at 40 mph on the Bolinas Mesa runway, aids on, without Space. Hold D for 400 ms, then W+D for 1,008 ms. Switch to A for 1,408 ms. Either lift for the first 304 ms of A or keep W pressed throughout. Release both keys for 1.2 s. Both directions gave the same results to the precision shown.
+
+![Measured sideslip with a short lift and with W held through a change of steering. The tuned sports car holds a smaller slide than the coupe on both bends.](linked-bends.svg)
+
+| Car and input | First peak | Second peak | Continuous powered time above 4°, first / second | Exit speed |
+| --- | ---: | ---: | ---: | ---: |
+| Earlier sports car, lift | 4.08° | 3.40° | 0.15 / 0.00 s | 56.4 mph |
+| Tuned sports car, lift | 6.60° | 6.38° | 0.73 / 0.92 s | 50.0 mph |
+| Coupe, lift | 10.05° | 8.90° | 0.97 / 0.88 s | 45.0 mph |
+| Earlier sports car, hold W | 4.08° | 3.27° | 0.15 / 0.00 s | 59.4 mph |
+| Tuned sports car, hold W | 6.60° | 5.45° | 0.73 / 0.78 s | 54.4 mph |
+| Coupe, hold W | 10.05° | 8.53° | 0.97 / 0.86 s | 48.6 mph |
+
+**What the driver controls.** The lift buys roughly 4° more change of direction on the second bend at the cost of 4.5 mph. From the furthest rightward heading to release, the path turns back 41.3° with a lift and 37.0° with W held. The body changes the direction of its rotation in 0.09–0.11 s and crosses zero sideslip in 0.27–0.29 s. Both runs finish the coast below 0.1° of sideslip. Time in a slide counts only while the rear wheels are loaded and driving, one is spinning at least 5% faster than the road, and the car is yawing into the turn. See the [criteria](../../specs/81-tire-model.md#steering-the-sports-car-with-the-throttle) and [browser test](../../tests/e2e/81-tire-model.spec.ts).
+
+**Stay in the same bend.** Hold D for 496 ms, add W for 1,008 ms, lift for 400 ms and press W for another 1,008 ms. Keep D down the entire time. The two peaks were 6.54° and 6.65°, with 1.6° at the end of the lift. The earlier tune peaked at 4.13° and 4.79° and pulled the tail back in while W was still down. Coasting through the same turn peaked at 1.48°. For a smaller adjustment, tap W. The [120 Hz tests](../../tests/unit/road-drifts.test.ts) also check that 100 ms on, 100 ms off falls between coasting and full power for both slip and path change.
+
+**Accelerate out.** Starting from rest, 2,528 ms of W brought the sports car to 39.8 mph. I lifted and held D for 400 ms, pressed W for two seconds, then released only D. Within 1.2 s on W alone, the car was doing 58.4 mph with 0.09° sideslip. The mirrored run matched. An earlier tune could keep turning on W alone for several seconds.
+
+**With aids disabled, catch it early.** I tried shorter inputs on the same runway at 40 mph. D for 400 ms, W+D for 144 ms, A for 480 ms, W+A for 144 ms and D for 160 ms gave peaks of 8.33° and 8.29°. Each peak came about 0.14 s after lifting. With 112 ms taps the peaks were about 6.4° each, and with 176 ms taps about 10.7°. All three runs settled within 1.2 s. Holding W for a full second before correcting can spin the car with the aids off. The new assistance leaves these manual controls unchanged.
+
+**Why it works.** The steering aid used to give up front grip just as the first upshift reduced rear thrust. At medium speeds, the sports car now keeps more of the front tires available under power. Raising the stability threshold alone did little. Allowing more steering alone could lead to repeated swings on steady throttle. Stability control now compares yaw rate with the actual turn rate of the path and anticipates a growing slide by up to 2°. Under a steady W+D hold after turn-in at 30 mph, sideslip stays around 6–7° over the next two seconds. Centering or reversing the steering restores normal intervention progressively. No extra yaw torque, tire grip or engine power was added. Wet or loose surfaces, an unloaded tire, braking and a handbrake slide keep their existing limits.
+
+**Lagunitas Ridge.** I repeated the change of direction on a downhill section near Crest in free drive. Start at station 1,686 m, offset −2 m, heading 0.24 radians left of the centerline tangent, at 40 mph. Drive D for 304 ms, W+D for 800 ms, A for 304 ms and W+A for 896 ms. Coast for 800 ms. The two peaks were 6.72° and 5.85°. Holding W through the switch gave 6.72° and 5.01°. Both runs stayed on pavement with less than 0.2° left at the end of the coast. This is a short slalom within the track width. It does not measure lap time.
+
+Run `node docs/dynamics-lab/keyboard.mjs` from the repository root to reproduce the [flat-world inputs](../../specs/81-tire-model.md#steering-the-sports-car-with-the-throttle). They use exact 120 Hz intervals, so expect small differences from keyboard events timed to browser frames.
 
 ## What changed the turn
 
@@ -13,11 +44,11 @@ The [replay](keyboard.mjs) compares the same 50 mph entry on level pavement. Rea
 | Sports car input | Earlier turn | Current turn | Current exit | Earlier front use | Current front use |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | D, aided | 32.8° | 32.8° | 46.7 mph | 0.98 | 0.97 |
-| W+D, aided | 26.1° | 26.2° | 57.7 mph | 0.95 | 0.99 |
+| W+D, aided | 26.1° | 26.8° | 57.4 mph | 0.95 | 0.97 |
 | D, unaided | 23.7° | 31.1° | 47.0 mph | 7.49 | 1.08 |
 | W+D, unaided | 20.8° | 24.5° | 58.1 mph | 9.11 | 1.10 |
 
-At matched exit speed the assisted car turns 30.40° at 49.92 mph and the unaided car 29.04° at 49.89 mph. The replay searches 25 throttle duty cycles in five equal 200 ms intervals. The historical unaided car turned about 22° in the same comparison. The improvement is most apparent with the aids switched off.
+At matched exit speed the assisted car turns 30.50° at 49.90 mph and the unaided car 29.04° at 49.89 mph. The replay searches 25 throttle duty cycles in five equal 200 ms intervals. The historical unaided car turned about 22° in the same comparison. The improvement is most apparent with the aids switched off.
 
 **Isolating the changes.** This table holds W+D for a second. Direct commands bypass the player key range. The first three rows use the original 0.72 g launch limit. The last two add the measured [sports car gearing and pitch response](../../specs/81-tire-model.md#sports-car-calibration-after-review).
 
@@ -27,7 +58,7 @@ At matched exit speed the assisted car turns 30.40° at 49.92 mph and the unaide
 | Independent rotation, open rear | 25.31° | 18.49° | 51.52 mph | 28.82° |
 | Independent rotation, sport rear LSD | 25.29° | 18.15° | 51.02 mph | 30.83° |
 | Calibrated drivetrain, direct | 26.17° | 18.17° | 55.32 mph | 2.16° |
-| Calibrated drivetrain, player keys | 26.17° | 24.52° | 58.13 mph | 3.19° |
+| Calibrated drivetrain, player keys | 26.83° | 24.52° | 58.13 mph | 3.19° |
 
 Adding wheelspin alone made this corner worse. The limited-slip differential helps most when the two sides have unequal grip. The [split-surface test](../../tests/unit/tire-model.test.ts) measures both the impulse at the grippy contact and the speed difference across the axle. No extra yaw force is applied.
 
@@ -35,7 +66,7 @@ Adding wheelspin alone made this corner worse. The limited-slip differential hel
 
 ## A quick right-left turn from rest
 
-I drove five cars on the Bolinas Mesa runway with the same sequence of key presses in Chromium. Start with aids enabled, hold W to about 35.7 mph, then use W+D for 512 ms, W for 128 ms, W+A for 576 ms, W for 224 ms, S+D for 256 ms and W for 480 ms. Coast for 640 ms. The table uses samples every 80 ms and at each key change. Both turns stayed on pavement and all five cars finished at full condition.
+Before the throttle steering change, I drove five cars on the Bolinas Mesa runway with the same sequence of key presses in Chromium. Start with aids enabled, hold W to about 35.7 mph, then use W+D for 512 ms, W for 128 ms, W+A for 576 ms, W for 224 ms, S+D for 256 ms and W for 480 ms. Coast for 640 ms. The table uses samples every 80 ms and at each key change. Both turns stayed on pavement and all five cars finished at full condition.
 
 | Vehicle | Peak sideslip | Peak yaw rate | Exit speed | Sideslip after release |
 | --- | ---: | ---: | ---: | ---: |
@@ -77,7 +108,7 @@ Try these [timing variations](../../tests/unit/powered-slide.test.ts) on a wide 
 
 For the easiest first attempt aim for **30–32 mph**. A quick tap of about one eighth of a second works over the widest range of inputs there. Make the tap shorter as speed builds.
 
-**Without Space** from 31 mph the assisted sports car peaks at 4.3° with W+D held, or 3.1° with the repeated steering taps in the original study. With all aids off those same taps and a late correction can spin it. A steering correction that used to work at the very end of the slide can be too late once wheelspin has built up.
+**Without Space** from 31 mph the assisted sports car peaks at 6.4° with W+D held, or 3.2° with the repeated steering taps in the original study. With all aids off those same taps and a late correction can spin it. A steering correction that used to work at the very end of the slide can be too late once wheelspin has built up.
 
 ![The sports car on Bolinas Mesa pavement. The lab reports a 16° slide at 42 km/h.](sport-powered-slide.png)
 
@@ -89,7 +120,7 @@ The [catalog](../../src/gameplay/vehicles.ts) specifies inertia per wheel in kg�
 
 | Car | Inertia | Drive and differential | What to try |
 | --- | ---: | --- | --- |
-| Sports car | 1.20 | Rear sport LSD | Turn, tap Space and use power to maintain the slide |
+| Sports car | 1.20 | Rear sport LSD | Steer first and add W around 40 mph. Tap Space for a larger slide at 31 mph |
 | Coupe, Nightcar | 1.00, 1.50 | Rear sport LSD | W+D from 40 mph on dry pavement |
 | Hatchback | 1.25 | Front open | Four short locks while pulling through a dirt bend |
 | RS Wagon | 1.55 | Front open, rear mild LSD | Compare the same sequence on dirt |
@@ -239,7 +270,7 @@ The median 95th percentile increased from 11.5 to 11.7 ms, **+1.7%**, within the
 
 ## Recommendations
 
-1. **Keep the default aids for the first drive.** Try the sports car at 30–32 mph, then repeat the same corner in the coupe without Space. The sports car needs a definite input to start the slide. The coupe is easier to rotate with power alone. Check how early you can catch the slide and whether the car follows the intended exit.
+1. **Keep the default aids for the first drive.** Try the sports car at 35–40 mph, then repeat the same corner in the coupe without Space. The coupe carries more angle under power. Check how early you can catch the slide and whether the car follows the intended exit.
 2. **Compare the sedan and hatchback on the same bend with a lift and a short brake tap.** Their assisted 50 mph turns under full throttle stayed within half a degree of their earlier paths. The biggest change in ordinary steering comes with aids off. If the assisted cars still feel reluctant on entry, look at how quickly the front tires reach peak slip on a partial tap. Adding more steering at that peak risks bringing back front scrub.
 3. **Keep the long-travel vehicles as a reference.** Test a paved turn followed by a rough dirt exit in the pickup, then the off-roader. Their pitch and usable pulling force on rough ground are more informative than matching a sports car's steering speed.
 4. **Watch the transition back to grip.** At Lagunitas, compare a single tire on the curb, both outside tires on gravel and a full excursion. The loaded contacts can bring the car back, but a fast rejoin across a surface boundary can still rotate it. Check both left and right exits.

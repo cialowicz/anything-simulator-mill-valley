@@ -12,6 +12,8 @@
 
 ## Completed
 
+- [Sports car throttle steering](specs/81-tire-model.md#steering-the-sports-car-with-the-throttle) — Link dry bends with the default driving aids and no handbrake. [Compare the sports car and coupe](docs/dynamics-lab/rotation.md#steering-the-sports-car-with-w).
+
 - [Miller Avenue at speed](specs/35-graphics.md#streaming-on-miller-avenue) — Spread road and building construction over several frames and skip distant panels when fitting wheels to vehicle models. See the [WebKit results and iPad checklist](docs/performance-findings-2026-12-20.md).
 
 - [Handbrake and runoff](specs/68-vehicle-calibration.md#handbrake-and-runoff) — Countersteer as Space engages, recover grip at road edges and slow down in gravel and mud. The [keyboard driving study](docs/dynamics-lab/keyboard.md) covers understeer, slides and the proposed next tuning steps.

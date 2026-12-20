@@ -52,6 +52,12 @@ async function record(page: Page) {
   });
 }
 
+function drivingRearWheels(s: Sample) {
+  const rear = s.wheels.filter(w => !w.front);
+  return rear.every(w => w.loaded && w.tread !== 0) && rear[0].thrust + rear[1].thrust > 0.05
+    && rear.some(w => w.tread - w.u > 0.05 * Math.abs(w.u));
+}
+
 /** Count power within a continuous one-second slide. On dirt a lock is allowed
  * and we check the front tires' pull between locks separately. */
 function slideSeconds(samples: Sample[], mode: 'pilot' | 'power' | 'dirt') {
@@ -68,9 +74,7 @@ function slideSeconds(samples: Sample[], mode: 'pilot' | 'power' | 'dirt') {
       const dt = Math.min(1 - t, s.dt);
       const delta = s.heading - samples[i - 1].heading;
       travel += Math.atan2(Math.sin(delta), Math.cos(delta)) * (dt / s.dt);
-      const rear = s.wheels.filter(w => !w.front);
-      if (rear.every(w => w.loaded && w.tread !== 0) && rear[0].thrust + rear[1].thrust > 0.05 &&
-          rear.some(w => w.tread - w.u > 0.05 * Math.abs(w.u))) power += dt;
+      if (drivingRearWheels(s)) power += dt;
       t += dt;
     }
     if (t >= 1 - 1e-9 && travel >= 5 * Math.PI / 180) best = Math.max(best, mode === 'dirt' ? t : power);
@@ -133,6 +137,64 @@ test('an assisted sports car launches, slides under power and recovers on dry pa
   expect(exit.every(s => s.speed > 0)).toBe(true);
   expect(exit.filter(s => s.gas === 1).at(-1)!.speed).toBeGreaterThanOrEqual(8);
   expect(recovery, summary).toBeLessThan(3);
+});
+
+test('the assisted sports car links bends on throttle alone with and without a lift', async ({ page, browserName }, info) => {
+  await startPlaying(page, browserName, '?quality=low&traffic=off&lab');
+  await skipDrawing(page);
+  for (const lift of [true, false]) {
+    await page.evaluate(() => {
+      const { game, world } = (window as unknown as GamePage).simulator;
+      if (!game.car) game.enterVehicle('lab-sport');
+      const car = game.car!;
+      const [a, b] = world.airfields.find(f => f.military)!.centerline;
+      const yaw = Math.atan2(a.x - b.x, a.z - b.z);
+      car.place(game.world, a.x - 225 * Math.sin(yaw), a.z - 225 * Math.cos(yaw), yaw + 0.42);
+      car.resetState();
+      car.body.velocity = car.body.forward.scale(40 * 0.44704);
+      car.body.wake();
+    });
+    await record(page);
+    await page.keyboard.down('d');
+    await advanceTime(page, 400);
+    await page.keyboard.down('w');
+    await advanceTime(page, 1008);
+    if (lift) await page.keyboard.up('w');
+    await page.keyboard.up('d');
+    await page.keyboard.down('a');
+    await advanceTime(page, 304);
+    if (lift) await page.keyboard.down('w');
+    await advanceTime(page, 1104);
+    await page.keyboard.up('a');
+    await page.keyboard.up('w');
+    await advanceTime(page, 1200);
+
+    const samples = await page.evaluate(() => (window as unknown as GamePage).trace);
+    expect(samples.every(s => !s.handbrake && s.aidsEnabled && s.wheels.every(w => w.surface === 'pavement'))).toBe(true);
+    expect(samples.some(s => s.steer < 0 && !s.gas)).toBe(lift);
+    const bends = [1, -1].map(sign => {
+      const turn = samples.filter(s => s.steer === sign);
+      let run = 0, longest = 0;
+      for (const s of turn) {
+        run = s.gas && sign * s.slip >= 4 && sign * s.yaw > 5 && drivingRearWheels(s) ? run + s.dt : 0;
+        longest = Math.max(longest, run);
+      }
+      const delta = turn.at(-1)!.heading - turn[0].heading;
+      return { longest, travel: sign * Math.atan2(Math.sin(delta), Math.cos(delta)) * 180 / Math.PI,
+        peak: Math.max(...turn.map(s => sign * s.slip)) };
+    });
+    const recovery = samples.at(-1)!;
+    const report = JSON.stringify({ lift, bends, slip: recovery.slip, yaw: recovery.yaw });
+    await info.attach(lift ? 'lift.json' : 'held.json', { body: report, contentType: 'application/json' });
+    for (const bend of bends) {
+      expect(bend.travel, report).toBeGreaterThan(25);
+      expect(bend.longest, report).toBeGreaterThanOrEqual(0.5);
+      expect(bend.peak, report).toBeGreaterThan(5);
+      expect(bend.peak, report).toBeLessThan(8);
+    }
+    expect(Math.abs(recovery.slip), report).toBeLessThan(3);
+    expect(Math.abs(recovery.yaw), report).toBeLessThan(5);
+  }
 });
 
 test('the coupe and Nightcar slide under power and the hatchback and RS Wagon pull through dirt turns', async ({ page, browserName }, info) => {

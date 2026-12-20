@@ -1,0 +1,107 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="872" height="648" viewBox="0 0 872 648" role="img" aria-labelledby="title desc">
+<title id="title">Body sideslip through linked bends</title>
+<desc id="desc">Chromium keyboard test at 40 mph on pavement. Driving aids enabled. No handbrake. Positive angles correspond to the right bend and negative to the left. Peak angles in each direction follow. Lift for 304 ms at the steering change. Sports car, tuned +6.6° / −6.4°. Sports car, before +4.1° / −3.4°. Coupe +10.1° / −8.9°. Hold W through the steering change. Sports car, tuned +6.6° / −5.4°. Sports car, before +4.1° / −3.3°. Coupe +10.1° / −8.5°.</desc>
+<rect width="100%" height="100%" fill="#fff"/><g font-family="system-ui, sans-serif" fill="#142037">
+<text x="27" y="37" text-anchor="start" fill="#142037" font-size="25" font-weight="730">Body sideslip through linked bends</text>
+<text x="842" y="36" text-anchor="end" fill="#4c5b72" font-size="15" font-weight="600">Right bend (+)  ·  Left bend (−)</text>
+<text x="28" y="63" text-anchor="start" fill="#4c5b72" font-size="15" font-weight="480">40 mph entry  ·  Pavement  ·  Driving aids on  ·  No handbrake</text>
+<path d="M29 90h34" fill="none" stroke="#075fb6" stroke-width="3.3" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="74" y="95" text-anchor="start" fill="#142037" font-size="15" font-weight="620">Sports car, tuned</text>
+<path d="M259 90h34" fill="none" stroke="#ab5008" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="7 5"/>
+<text x="304" y="95" text-anchor="start" fill="#142037" font-size="15" font-weight="620">Sports car, before</text>
+<path d="M499 90h34" fill="none" stroke="#52617b" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="2 4"/>
+<text x="544" y="95" text-anchor="start" fill="#142037" font-size="15" font-weight="620">Coupe</text>
+<text x="28" y="126" text-anchor="start" fill="#142037" font-size="17" font-weight="680">Lift for 304 ms at the steering change</text>
+<text x="842" y="126" text-anchor="end" fill="#075fb6" font-size="14" font-weight="640">Tuned peaks   +6.6° / −6.4°</text>
+<path d="M64 171L64 349" stroke="#e6ebf2"/>
+<path d="M160.86 171L160.86 349" stroke="#e6ebf2"/>
+<path d="M257.73 171L257.73 349" stroke="#e6ebf2"/>
+<path d="M354.59 171L354.59 349" stroke="#e6ebf2"/>
+<path d="M451.45 171L451.45 349" stroke="#e6ebf2"/>
+<path d="M548.31 171L548.31 349" stroke="#e6ebf2"/>
+<path d="M645.18 171L645.18 349" stroke="#e6ebf2"/>
+<path d="M742.04 171L742.04 349" stroke="#e6ebf2"/>
+<path d="M838.9 171L838.9 349" stroke="#e6ebf2"/>
+<path d="M64 349L842 349" stroke="#e3e8f0"/>
+<text x="53" y="354" text-anchor="end" fill="#4c5b72" font-size="13" font-weight="540">−12°</text>
+<path d="M64 319.33L842 319.33" stroke="#e3e8f0"/>
+<text x="53" y="324.33" text-anchor="end" fill="#4c5b72" font-size="13" font-weight="540">−8°</text>
+<path d="M64 289.67L842 289.67" stroke="#e3e8f0"/>
+<text x="53" y="294.67" text-anchor="end" fill="#4c5b72" font-size="13" font-weight="540">−4°</text>
+<path d="M64 260L842 260" stroke="#7c8a9d"/>
+<text x="53" y="265" text-anchor="end" fill="#4c5b72" font-size="13" font-weight="540">0°</text>
+<path d="M64 230.33L842 230.33" stroke="#e3e8f0"/>
+<text x="53" y="235.33" text-anchor="end" fill="#4c5b72" font-size="13" font-weight="540">+4°</text>
+<path d="M64 200.67L842 200.67" stroke="#e3e8f0"/>
+<text x="53" y="205.67" text-anchor="end" fill="#4c5b72" font-size="13" font-weight="540">+8°</text>
+<path d="M64 171L842 171" stroke="#e3e8f0"/>
+<text x="53" y="176" text-anchor="end" fill="#4c5b72" font-size="13" font-weight="540">+12°</text>
+<text x="53" y="155" text-anchor="end" fill="#4c5b72" font-size="13" font-weight="560">Keys</text>
+<rect x="65" y="137" width="75.49" height="26" rx="3" fill="#edf0f4"/>
+<text x="102.75" y="155" text-anchor="middle" fill="#4c5b72" font-size="14" font-weight="680">D</text>
+<rect x="142.49" y="137" width="193.27" height="26" rx="3" fill="#dceafc"/>
+<text x="239.13" y="155" text-anchor="middle" fill="#104987" font-size="14" font-weight="680">W + D</text>
+<path d="M141.49 164L141.49 349" stroke="#a6b2c4" stroke-dasharray="3 4"/>
+<rect x="337.76" y="137" width="56.89" height="26" rx="3" fill="#edf0f4"/>
+<text x="366.21" y="155" text-anchor="middle" fill="#4c5b72" font-size="14" font-weight="680">A</text>
+<path d="M336.76 164L336.76 349" stroke="#a6b2c4" stroke-dasharray="3 4"/>
+<rect x="396.66" y="137" width="211.87" height="26" rx="3" fill="#dceafc"/>
+<text x="502.59" y="155" text-anchor="middle" fill="#104987" font-size="14" font-weight="680">W + A</text>
+<path d="M395.66 164L395.66 349" stroke="#a6b2c4" stroke-dasharray="3 4"/>
+<rect x="610.53" y="137" width="230.47" height="26" rx="3" fill="#edf0f4"/>
+<text x="725.76" y="155" text-anchor="middle" fill="#4c5b72" font-size="14" font-weight="680">Release</text>
+<path d="M609.53 164L609.53 349" stroke="#a6b2c4" stroke-dasharray="3 4"/>
+<path d="M65.29,260 70.46,260.8 79.5,263.6 83.37,264.37 88.54,264.34 91.12,263.92 95,262.87 101.45,260.17 107.91,256.58 114.37,252.36 132.45,239.7 137.62,236.52 142.78,233.65 154.41,226.42 163.45,221.8 176.36,216.39 206.07,205.08 228.02,197.47 240.94,193.77 256.43,189.87 269.35,187.29 279.68,185.94 291.3,185.45 300.34,185.72 309.39,186.48 319.72,187.87 329.02,189.59 336.76,191.38 341.93,193.16 352.26,195.93 357.43,197.95 361.3,200.15 365.18,202.88 369.05,206.47 372.93,211.05 376.8,216.48 381.97,224.86 387.91,235.5 396.95,252.58 404.7,268.17 408.57,275.36 411.16,279.86 413.74,284.05 416.32,287.92 420.2,293.1 424.07,297.48 427.94,301.09 430.53,303.09 434.4,305.51 436.99,306.68 439.57,307.53 460.23,312.03 465.4,313.48 477.02,317.26 487.35,319.95 497.69,322.13 508.02,323.8 519.64,325.09 532.56,325.85 545.47,325.95 558.39,325.36 570.01,324.2 581.63,322.43 595.84,319.56 609.53,316.26 617.28,313.55 623.74,310.49 630.19,306.87 648.27,296.15 657.32,291.08 667.65,285.76 677.98,281.01 688.31,276.88 699.93,272.96 711.56,269.78 723.18,267.26 733.51,265.5 745.14,263.96 756.76,262.81 769.68,261.88 800.67,260.64 842,260.09" fill="none" stroke="#52617b" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="2 4"/>
+<path d="M65.29,260 69.17,260.95 75.62,263.66 79.5,264.53 84.66,264.76 91.12,263.98 97.58,262.47 119.53,256.3 131.16,253.57 142.78,251.18 149.24,247.65 166.03,240.09 175.07,236.74 182.82,234.47 191.86,232.52 202.19,231.02 213.81,230.05 224.15,229.74 237.06,230.21 248.68,231.61 261.6,234.07 286.14,240.08 293.89,241.51 301.64,242.46 310.68,242.94 319.72,242.87 336.76,241.82 338.06,242 343.22,241.18 348.39,240.69 353.55,240.63 356.14,241.01 358.72,241.84 361.3,243.07 366.47,246.47 372.93,251.96 383.26,262.12 387.91,266.31 394.11,271 402.11,275.92 408.57,278.69 416.32,280.89 431.82,284.09 440.86,285.14 447.32,285.19 455.07,284.49 461.52,283.32 475.73,280.03 483.48,278.52 492.52,277.37 501.56,276.88 509.31,276.85 519.64,277.21 559.68,279.72 577.76,280.6 593.26,281.04 610.82,281.02 614.7,281.23 618.57,280.76 623.74,279.5 646.98,271.68 661.19,267.78 676.69,264.69 685.73,263.4 694.77,262.41 714.14,261.11 739.97,260.36 774.84,260.07 842,260" fill="none" stroke="#ab5008" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="7 5"/>
+<path d="M65.29,260 69.17,260.95 75.62,263.66 79.5,264.53 82.08,264.76 85.96,264.68 93.7,263.44 118.24,256.62 129.87,253.85 142.78,251.18 149.24,247.74 163.45,241.38 172.49,237.67 181.53,234.5 204.77,227.07 216.4,223.01 222.85,221.09 242.23,216.41 259.02,213.21 273.22,211.55 286.14,211.07 297.76,211.41 309.39,212.33 336.76,215.5 340.64,216.19 350.97,216.55 353.55,217 356.14,217.87 358.72,219.5 360.01,220.63 362.59,223.45 365.18,226.65 370.34,233.73 383.26,252.83 386.36,256.98 389.46,260.75 404.7,277.24 409.86,281.72 413.74,284.3 416.32,285.62 420.2,287.03 435.69,290.93 449.9,295.9 462.82,299.54 473.15,301.89 483.48,303.9 493.81,305.5 502.85,306.51 511.89,307.12 519.64,307.31 528.68,307.14 539.01,306.56 557.09,305 590.67,301.48 609.53,299.78 613.4,299.05 617.28,298.05 621.15,296.72 626.32,294.6 631.49,292.16 640.53,287.22 650.86,280.61 656.02,277.55 662.48,274.13 668.94,271.2 675.4,268.74 683.15,266.39 690.89,264.59 699.93,263.07 708.98,262.02 718.02,261.32 741.26,260.42 773.55,260.08 842,260" fill="none" stroke="#075fb6" stroke-width="3.3" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="28" y="377" text-anchor="start" fill="#142037" font-size="17" font-weight="680">Hold W through the steering change</text>
+<text x="842" y="377" text-anchor="end" fill="#075fb6" font-size="14" font-weight="640">Tuned peaks   +6.6° / −5.4°</text>
+<path d="M64 422L64 600" stroke="#e6ebf2"/>
+<text x="64" y="621" text-anchor="middle" fill="#4c5b72" font-size="13" font-weight="490">0.0</text>
+<path d="M160.86 422L160.86 600" stroke="#e6ebf2"/>
+<text x="160.86" y="621" text-anchor="middle" fill="#4c5b72" font-size="13" font-weight="490">0.5</text>
+<path d="M257.73 422L257.73 600" stroke="#e6ebf2"/>
+<text x="257.73" y="621" text-anchor="middle" fill="#4c5b72" font-size="13" font-weight="490">1.0</text>
+<path d="M354.59 422L354.59 600" stroke="#e6ebf2"/>
+<text x="354.59" y="621" text-anchor="middle" fill="#4c5b72" font-size="13" font-weight="490">1.5</text>
+<path d="M451.45 422L451.45 600" stroke="#e6ebf2"/>
+<text x="451.45" y="621" text-anchor="middle" fill="#4c5b72" font-size="13" font-weight="490">2.0</text>
+<path d="M548.31 422L548.31 600" stroke="#e6ebf2"/>
+<text x="548.31" y="621" text-anchor="middle" fill="#4c5b72" font-size="13" font-weight="490">2.5</text>
+<path d="M645.18 422L645.18 600" stroke="#e6ebf2"/>
+<text x="645.18" y="621" text-anchor="middle" fill="#4c5b72" font-size="13" font-weight="490">3.0</text>
+<path d="M742.04 422L742.04 600" stroke="#e6ebf2"/>
+<text x="742.04" y="621" text-anchor="middle" fill="#4c5b72" font-size="13" font-weight="490">3.5</text>
+<path d="M838.9 422L838.9 600" stroke="#e6ebf2"/>
+<text x="838.9" y="621" text-anchor="middle" fill="#4c5b72" font-size="13" font-weight="490">4.0</text>
+<path d="M64 600L842 600" stroke="#e3e8f0"/>
+<text x="53" y="605" text-anchor="end" fill="#4c5b72" font-size="13" font-weight="540">−12°</text>
+<path d="M64 570.33L842 570.33" stroke="#e3e8f0"/>
+<text x="53" y="575.33" text-anchor="end" fill="#4c5b72" font-size="13" font-weight="540">−8°</text>
+<path d="M64 540.67L842 540.67" stroke="#e3e8f0"/>
+<text x="53" y="545.67" text-anchor="end" fill="#4c5b72" font-size="13" font-weight="540">−4°</text>
+<path d="M64 511L842 511" stroke="#7c8a9d"/>
+<text x="53" y="516" text-anchor="end" fill="#4c5b72" font-size="13" font-weight="540">0°</text>
+<path d="M64 481.33L842 481.33" stroke="#e3e8f0"/>
+<text x="53" y="486.33" text-anchor="end" fill="#4c5b72" font-size="13" font-weight="540">+4°</text>
+<path d="M64 451.67L842 451.67" stroke="#e3e8f0"/>
+<text x="53" y="456.67" text-anchor="end" fill="#4c5b72" font-size="13" font-weight="540">+8°</text>
+<path d="M64 422L842 422" stroke="#e3e8f0"/>
+<text x="53" y="427" text-anchor="end" fill="#4c5b72" font-size="13" font-weight="540">+12°</text>
+<text x="53" y="406" text-anchor="end" fill="#4c5b72" font-size="13" font-weight="560">Keys</text>
+<rect x="65" y="388" width="75.49" height="26" rx="3" fill="#edf0f4"/>
+<text x="102.75" y="406" text-anchor="middle" fill="#4c5b72" font-size="14" font-weight="680">D</text>
+<rect x="142.49" y="388" width="193.27" height="26" rx="3" fill="#dceafc"/>
+<text x="239.13" y="406" text-anchor="middle" fill="#104987" font-size="14" font-weight="680">W + D</text>
+<path d="M141.49 415L141.49 600" stroke="#a6b2c4" stroke-dasharray="3 4"/>
+<rect x="337.76" y="388" width="270.76" height="26" rx="3" fill="#dceafc"/>
+<text x="473.15" y="406" text-anchor="middle" fill="#104987" font-size="14" font-weight="680">W + A</text>
+<path d="M336.76 415L336.76 600" stroke="#a6b2c4" stroke-dasharray="3 4"/>
+<rect x="610.53" y="388" width="230.47" height="26" rx="3" fill="#edf0f4"/>
+<text x="725.76" y="406" text-anchor="middle" fill="#4c5b72" font-size="14" font-weight="680">Release</text>
+<path d="M609.53 415L609.53 600" stroke="#a6b2c4" stroke-dasharray="3 4"/>
+<path d="M65.29,511 70.46,511.8 79.5,514.6 83.37,515.37 88.54,515.34 91.12,514.92 95,513.87 101.45,511.17 107.91,507.58 114.37,503.36 132.45,490.7 137.62,487.52 142.78,484.65 154.41,477.42 163.45,472.8 176.36,467.39 206.07,456.08 228.02,448.47 240.94,444.77 256.43,440.87 269.35,438.29 279.68,436.94 291.3,436.45 304.22,436.99 318.43,438.67 329.02,440.59 340.64,443.3 344.51,443.8 353.55,444.36 358.72,445.11 362.59,446.25 366.47,448.25 369.05,450.19 372.93,453.98 376.8,458.69 380.68,464.19 384.81,471.01 391.01,482.2 396.95,493.55 409.86,518.85 415.03,528.14 418.9,534.33 422.78,539.75 425.36,542.96 427.94,545.86 431.82,549.62 434.4,551.74 438.28,554.36 440.86,555.74 444.73,557.22 465.4,562.23 478.31,566.47 484.77,568.25 495.1,570.52 505.43,572.23 517.06,573.48 529.97,574.17 544.18,574.2 557.09,573.59 570.01,572.34 581.63,570.65 594.55,568.18 609.53,564.7 617.28,562.35 623.74,559.63 659.9,540.99 671.52,535.61 681.85,531.31 693.48,527.08 705.1,523.51 716.72,520.56 728.35,518.19 738.68,516.51 749.01,515.18 760.64,514.01 773.55,513.04 803.25,511.75 842,511.12" fill="none" stroke="#52617b" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="2 4"/>
+<path d="M65.29,511 69.17,511.95 75.62,514.66 79.5,515.53 84.66,515.76 91.12,514.98 97.58,513.47 119.53,507.3 131.16,504.57 142.78,502.18 149.24,498.65 166.03,491.09 175.07,487.74 182.82,485.47 191.86,483.52 202.19,482.02 213.81,481.05 224.15,480.74 237.06,481.21 248.68,482.61 261.6,485.07 287.43,491.34 296.47,492.88 305.51,493.75 311.97,493.96 319.72,493.87 338.06,492.73 343.22,490.73 348.39,489.38 352.26,488.94 356.14,489.2 358.72,489.99 361.3,491.22 363.89,492.82 367.76,495.77 374.22,501.71 384.81,512.91 389.46,517.47 394.11,521.25 396.95,523.1 399.53,524.48 403.41,526.04 407.28,527.11 435.69,532.74 444.73,534.26 453.77,535.1 460.23,535.2 466.69,534.89 474.44,534.05 498.98,530.73 508.02,529.99 517.06,529.68 533.85,529.96 585.51,532.53 614.7,533 618.57,532.49 623.74,531.22 646.98,523.46 662.48,519.19 670.23,517.49 679.27,515.85 688.31,514.55 697.35,513.56 716.72,512.21 742.55,511.41 777.42,511.08 842,511" fill="none" stroke="#ab5008" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="7 5"/>
+<path d="M65.29,511 69.17,511.95 75.62,514.66 79.5,515.53 82.08,515.76 85.96,515.68 93.7,514.44 118.24,507.62 129.87,504.85 142.78,502.18 149.24,498.74 163.45,492.38 172.49,488.67 181.53,485.5 204.77,478.07 216.4,474.01 222.85,472.09 242.23,467.41 259.02,464.21 273.22,462.55 286.14,462.07 295.18,462.28 305.51,462.97 339.35,466.72 343.22,466.36 352.26,464.69 354.85,464.62 357.43,465.15 360.01,466.51 362.59,468.58 365.18,471.33 369.05,476.25 374.22,483.68 384.81,500.7 389.46,507.92 394.11,514.67 396.95,518.35 400.82,522.56 403.41,524.86 405.99,526.77 409.86,528.99 412.45,530.08 416.32,531.17 433.11,534 452.48,539 470.56,542.68 480.9,544.37 493.81,546.1 523.52,549.24 546.76,550.82 568.72,551.38 600.23,550.92 609.53,550.54 614.7,549.79 619.86,548.56 625.03,546.94 636.65,542.37 645.69,537.95 657.32,531.24 663.77,527.79 671.52,524.13 677.98,521.53 685.73,518.94 693.48,516.89 702.52,515.09 711.56,513.8 729.64,512.27 751.59,511.46 782.59,511.1 842,511" fill="none" stroke="#075fb6" stroke-width="3.3" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="453" y="639" text-anchor="middle" fill="#4c5b72" font-size="14" font-weight="570">Elapsed time (s)</text>
+</g></svg>

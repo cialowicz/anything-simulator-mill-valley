@@ -136,7 +136,32 @@ try {
       });
     }
   }
-  table('Default aids, 3 s under power. Longest 8–25° slide and powered time in a qualifying second. Residual after 1.2 s coasting.', sustained);
+  table('Default aids, 3 s under power. The 8–25° drift check targets coupe and Nightcar. The sports car has a smaller target below.', sustained);
+
+  // Spec 81. A small powered arc in the sports car stays below the drift
+  // threshold above. Measure each bend separately, including the reversal.
+  const bends = [];
+  for (const model of ['sport', 'coupe']) for (const direction of [1, -1]) {
+    for (const [input, keys] of [
+      ['repeat', [['D', 500], ['WD', 1000], ['D', 400], ['WD', 1000]]],
+      ['link, lift', [['D', 400], ['WD', 1000], ['A', 300], ['WA', 1100]]],
+      ['link, hold', [['D', 400], ['WD', 1000], ['WA', 1400]]],
+    ]) {
+      const rows = drive(model, 'on', 'pavement', 40 * mph, [...keys, ['', 1200]], direction);
+      const split = (keys[0][1] + keys[1][1]) * hz / 1000;
+      const first = rows.slice(0, split), second = rows.slice(split, -144);
+      const sign = second[0].keys.includes('A') ? -1 : 1;
+      const time = (arc, side) => longestRun(arc, p => powered(p) && side * p.beta >= 4 && side * p.yaw > 5);
+      bends.push({
+        model, start: direction === 1 ? 'D' : 'A', input,
+        peak1: peak(first, 'beta'), peak2: Math.max(...second.filter(p => p.keys.includes('W')).map(p => sign * p.beta)),
+        powered1: time(first, 1), powered2: time(second, sign),
+        turn1: first.at(-1).turn, turn2: sign * (second.at(-1).turn - first.at(-1).turn),
+        exitMph: second.at(-1).speed / mph, residual: rows.at(-1).beta,
+      });
+    }
+  }
+  table('40 mph, default aids, no Space. Outward peak degrees, continuous powered seconds at 4° or above and path change per bend.', bends);
 
   // Isolate the tire, differential and steering changes under the same
   // full-power input. Keep the old gear limit for the first three variants.

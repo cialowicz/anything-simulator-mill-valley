@@ -26,6 +26,7 @@ function replay(model: Model, side: number, speed: number, surface: Surface = 'p
       heading = p.heading;
       return {
         beta: side * p.beta * deg, yaw: -side * p.yaw * deg, turn, speed: p.speed,
+        esc: (front[0].rotation!.esc + front[1].rotation!.esc) / (car.spec.wheelRadius * car.spec.mass * gravity),
         frontDrive: front[0].patch!.longitudinal + front[1].patch!.longitudinal,
         powered: throttle > 0 && !handbrake && rear.every(w => w.contact && w.load > 0)
           && rear.some(w => (w.rotation?.ratio ?? 0) > 0.05)
@@ -66,6 +67,19 @@ function settled(rows: Rows) {
 }
 
 describe.each([-1, 1])('sports car throttle steering, direction %i', side => {
+  it.each([30, 35, 40])('straightens on W alone after a sustained turn from %i mph', speed => {
+    const hold = replay('sport', side, speed * mph);
+    hold(48, 1, 0);
+    const turn = hold(2 * hz, 1, 1);
+    expect(sustained(turn)).toBe(true);
+    const exit = hold(144, 0, 1);
+    expect(exit.at(-1)!.speed).toBeGreaterThan(turn.at(-1)!.speed);
+    // Centering the steering should not stamp on the outside brake in a single tick.
+    const pressure = [turn.at(-1)!, ...exit].map(p => p.esc);
+    expect(Math.max(...pressure.slice(1).map((n, i) => n - pressure[i]))).toBeLessThan(0.04);
+    settled(exit);
+  });
+
   it('lets the driver adjust slip and corner radius by tapping W without changing steering', () => {
     const arc = (ticks: number) => {
       const hold = replay('sport', side, 40 * mph);
@@ -93,21 +107,21 @@ describe.each([-1, 1])('sports car throttle steering, direction %i', side => {
   });
 
   it('adds rotation twice on W and gathers the tail on lift with the same steering key held', () => {
-    const hold = replay('sport', side, 40 * mph);
-    const coast = replay('sport', side, 40 * mph);
-    hold(60, 1, 0);
-    coast(60, 1, 0);
-    const first = hold(hz, 1, 1), lift = hold(48, 1, 0), second = hold(hz, 1, 1);
-    const base = coast(hz, 1, 0);
-    coast(48, 1, 0);
-    for (const [power, control] of [[first, base], [second, coast(hz, 1, 0)]]) {
-      expect(peak(power)).toBeGreaterThanOrEqual(5);
-      expect(peak(power)).toBeLessThan(8);
-      expect(peak(power) - peak(control)).toBeGreaterThan(1.5);
-      expect(sustained(power)).toBe(true);
+    const bend = (throttle: number) => {
+      const hold = replay('sport', side, 40 * mph);
+      hold(60, 1, 0);
+      const first = hold(hz, 1, throttle), lift = hold(48, 1, 0), second = hold(hz, 1, throttle);
+      return { first, lift, second, exit: hold(144, 0, 0) };
+    };
+    const power = bend(1), coast = bend(0);
+    for (const phase of ['first', 'second'] as const) {
+      expect(peak(power[phase])).toBeGreaterThanOrEqual(5);
+      expect(peak(power[phase])).toBeLessThan(8);
+      expect(peak(power[phase]) - peak(coast[phase])).toBeGreaterThan(1.5);
+      expect(sustained(power[phase])).toBe(true);
     }
-    expect(first.at(-1)!.beta - lift.at(-1)!.beta).toBeGreaterThan(1);
-    settled(hold(144, 0, 0));
+    expect(power.first.at(-1)!.beta - power.lift.at(-1)!.beta).toBeGreaterThan(1);
+    settled(power.exit);
   });
 
   it.each([0, 1])('links two powered bends with throttle %i through the reversal', throttle => {
@@ -120,8 +134,9 @@ describe.each([-1, 1])('sports car throttle steering, direction %i', side => {
     const { first, second, exit } = link('sport'), reference = link('coupe');
     expect(sustained(first)).toBe(true);
     expect(sustained(second, -1)).toBe(true);
-    expect(peak(first)).toBeLessThan(peak(reference.first));
-    expect(peak(second)).toBeLessThan(peak(reference.second));
+    const outward = (rows: Rows, sign: number) => Math.max(...rows.map(p => sign * p.beta));
+    expect(outward(first, 1)).toBeLessThan(outward(reference.first, 1));
+    expect(outward(second, -1)).toBeLessThan(outward(reference.second, -1));
     expect(first.at(-1)!.turn).toBeGreaterThan(25);
     expect(first.at(-1)!.turn - second.at(-1)!.turn).toBeGreaterThan(25);
     expect(second[29].yaw).toBeLessThan(0);
