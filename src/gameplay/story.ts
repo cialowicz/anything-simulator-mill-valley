@@ -13,7 +13,7 @@ export interface PartyLink {
   send(progress: Progress): void;
   takeGoo(id: number): void;
 }
-import { healthRules, type Simulation } from './simulation';
+import type { Simulation } from './simulation';
 import { linesFor, storyTeller, type Line } from './dialogue';
 import { armed } from './garage';
 import { saveKeys } from './saves';
@@ -1020,7 +1020,7 @@ export class Story {
       if (Math.hypot(pick.x - a.x, pick.z - a.z) > reach) continue;
       const items = this.progress.items;
       if (pick.item === 'firstAid') {
-        if (sim.health < healthRules.max) sim.health = Math.min(healthRules.max, sim.health + storyRules.aid.heal);
+        if (sim.health < sim.maxHealth) sim.health = Math.min(sim.maxHealth, sim.health + storyRules.aid.heal);
         else if (items.firstAid < storyRules.aid.keep) items.firstAid++;
         else continue;
         sim.message('First-aid kit', 2);
@@ -1047,7 +1047,7 @@ export class Story {
     const items = this.progress.items;
     if (items.firstAid > 0 && sim.health > 0 && sim.health < storyRules.aid.auto && sim.knockedOut <= 0) {
       items.firstAid--;
-      sim.health = Math.min(healthRules.max, sim.health + storyRules.aid.heal);
+      sim.health = Math.min(sim.maxHealth, sim.health + storyRules.aid.heal);
       sim.message('Used a first-aid kit', 2);
       this.changed();
     }

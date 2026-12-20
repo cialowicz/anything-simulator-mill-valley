@@ -23,6 +23,7 @@ import { MapEdgeTags, type EdgeFriend } from './edge-tags';
 import { MAP_METERS_PER_PIXEL as METERS_PER_PIXEL, MapPictures } from './map-tiles';
 import { clockText } from '../gameplay/sky';
 import { Navigator, progress, type Route } from '../gameplay/navigation';
+import { petShops } from '../world/pet-sites';
 import { shopTitle } from '../gameplay/shops';
 import { mountStats } from '../gameplay/garage';
 import { turretWeapons } from '../gameplay/turrets';
@@ -101,12 +102,14 @@ export function createHud(
   const conditionValue = document.getElementById('condition-value')!;
   const breathRow = document.getElementById('breath-row')!;
   /** A 0–100 bar: its width, its value for screen readers, amber below 60 and red below 30. */
-  const meter = (id: string, value: number) => {
+  const meter = (id: string, current: number, max = 100) => {
+    const value = current / max * 100;
     const bar = document.getElementById(id)!;
     const span = bar.firstElementChild as HTMLElement;
     const width = Math.round(value) + '%';
     if (span.style.width !== width) span.style.width = width;
-    bar.setAttribute('aria-valuenow', String(Math.round(value)));
+    bar.setAttribute('aria-valuemax', String(max));
+    bar.setAttribute('aria-valuenow', String(Math.round(current)));
     bar.classList.toggle('hurt', value < 60 && value >= 30);
     bar.classList.toggle('low', value < 30);
   };
@@ -471,6 +474,7 @@ export function createHud(
       case 'gear':
         return a.on ? `E · Put on the ${gearNames[a.gear]}` : `E · Put the ${gearNames[a.gear]} back`;
       case 'visit':
+        if (a.spot.kind === 'pet') return 'E · Meet the pets at ' + shopTitle(a.spot);
         return (a.spot.kind === 'barber' ? 'E · Get a haircut at ' : 'E · Try on clothes at ') + shopTitle(a.spot);
       case 'mount':
         return game.horses!.wild(a.horse) ? `E · Swing up onto ${a.horse.name}` : `E · Ride ${a.horse.name}`;
@@ -736,7 +740,7 @@ export function createHud(
     showDial(boat?.spec.drive === 'sail' && c ? windDial(game.water?.wind?.() ?? { x: 0, z: 0 }, boat.body.forward) : null);
     // Your health, and above it the condition of the vehicle you drive: each its own labeled bar
     // (specs/08-player-and-carjacking.md#health, specs/14-car-damage.md#condition).
-    meter('health', game.health);
+    meter('health', game.health, game.maxHealth);
     conditionRow.hidden = !c;
     if (c) {
       const shown = Math.max(0, Math.round(c.condition));
@@ -1174,6 +1178,22 @@ export function createHud(
 
   function drawGarages(g: CanvasRenderingContext2D, scale: number, size: number) {
     const half = size / 2 / scale;
+    for (const shop of petShops) {
+      const x = px(shop.x), z = pz(shop.z);
+      g.fillStyle = '#15745f';
+      g.strokeStyle = '#fff';
+      g.lineWidth = 1.3 / scale;
+      g.beginPath();
+      g.arc(x,z,half*1.6,0,Math.PI*2);
+      g.fill();
+      g.stroke();
+      g.fillStyle = '#fff';
+      for (const a of [-1.2,-0.4,0.4,1.2,0]) {
+        g.beginPath();
+        g.arc(x+Math.sin(a)*half, z+half*(a ? 0.13-Math.cos(a) : 0.54),half*(a?0.29:0.65),0,2*Math.PI);
+        g.fill();
+      }
+    }
     for (const site of game.wash.sites) {
       const x = px(site.x), z = pz(site.z);
       g.strokeStyle = '#fff';
@@ -1227,7 +1247,7 @@ export function createHud(
     if (goal) star(g, px(goal.x), pz(goal.z), 9 / scale);
     g.font = `bold ${12 / scale}px system-ui`;
     g.textAlign = 'center';
-    const places = [...game.layout.places, ...game.wash.sites.map(place => ({ name: place.name, place }))];
+    const places = [...game.layout.places, ...[...game.wash.sites, ...petShops].map(place => ({ name: place.name, place }))];
     g.fillStyle = '#ffe68e';
     for (const { place } of game.layout.places) {
       g.beginPath();

@@ -1,3 +1,4 @@
+import { Companion } from '../gameplay/pets';
 import { dinosaurThreats, dinoStrike } from '../gameplay/dino-encounters';
 import { DinoTown } from '../gameplay/play-dino';
 import { Furniture } from '../gameplay/furniture';
@@ -73,6 +74,7 @@ export const townHostRules = {
 };
 
 interface Seat {
+  companion?: Companion;
   dinoSince?: number;
   lastDino?: number;
   pose: NetPose;
@@ -416,8 +418,15 @@ export class TownHost {
     // The first player in finds the town already busy around them, as in single player.
     if (!s.traffic.cars.length && !s.traffic.people.length) s.traffic.spawnAll(town.players[0], 25, 700);
     s.traffic.step(dt, town);
+    for (const owner of town.players) {
+      const seat = this.seats.get(owner.id)!;
+      const pose = seat.pose;
+      const pet = pose.k === 'foot' && !this.matching && !owner.helpless && !owner.hidden && !owner.dino && !pose.swim && !pose.hr && !pose.fall ? pose.pet : undefined;
+      if (pet || seat.companion) (seat.companion ??= new Companion()).begin(this.world, owner, pet, town.time);
+    }
     s.wildlife.step(dt, town);
     s.monsters.step(dt, town);
+    for (const owner of town.players) this.seats.get(owner.id)?.companion?.step(dt);
     s.police.step(dt, town);
     this.parkStory?.step(
       dt,
@@ -492,6 +501,11 @@ export class TownHost {
       t: r3(s.traffic.time),
       planes: (s.traffic.air?.planes ?? []).map((p) => ({ x: r2(p.x), y: r2(p.y), z: r2(p.z), h: r3(p.yaw), pi: r3(p.pitch), bk: r3(p.bank), pr: r2(p.propeller), ...(p.state === 'down' ? { st: 1 as const } : p.state === 'gone' ? { st: 2 as const } : {}) })),
     };
+    for (const [owner, other] of this.seats) {
+      const f = other.companion?.frame;
+      if (f && this.now - other.time <= presenceRules.stale && Math.hypot(f.x-x, f.z-z) < 160)
+        (out.pets ??= []).push({ id: owner, ...f, x: r2(f.x), y: r2(f.y), z: r2(f.z), yaw: r3(f.yaw), speed: r2(f.speed), distance: r2(f.distance), action: r2(f.action) });
+    }
     const effects = this.dinoTown.effects.filter((e) => e.id > (seat.dinoSince ?? 0) && this.dinoTimes.has(e.id) && Math.hypot(e.x - x, e.z - z) < 420);
     if (effects.length || this.fallen.size || this.dinoTown.food.length)
       out.dino = {

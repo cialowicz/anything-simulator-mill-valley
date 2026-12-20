@@ -1,3 +1,4 @@
+import { Companions } from './companions';
 import { WashRenderer } from './car-wash';
 import { carWashes, onWashLot } from '../world/wash-sites';
 import { PlayerDino, DinoSnacks } from './player-dino';
@@ -244,7 +245,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   const furniture = new Furniture(
     [
       ...roadPoles(world, control).filter(p => !onWashLot(p.x, p.z, 1)),
-      ...shops.map((s) => ({ kind: s.kind === 'barber' ? ('barberPole' as const) : ('clothesRack' as const), x: s.x, z: s.z, yaw: s.yaw })),
+      ...shops.filter(s => s.kind !== 'pet').map((s) => ({ kind: s.kind === 'barber' ? ('barberPole' as const) : ('clothesRack' as const), x: s.x, z: s.z, yaw: s.yaw })),
       ...garageList.map((g) => ({ kind: 'garageSign' as const, x: g.sign.x, z: g.sign.z, yaw: g.yaw })),
       ...(vehicleLab?.cones ?? []).map((c) => ({ kind: 'cone' as const, ...c })),
     ],
@@ -503,6 +504,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   // Barber poles and clothing racks outside the real shops, and garages at the repair shops,
   // tire shops and car dealers, each with a wrench sign (all street furniture, above).
   game.spots = shops;
+  const companions = new Companions(app, game);
   game.garages = garageList;
   game.wash.sites = carWashes;
   const washRenderer = new WashRenderer(app, carWashes, world.terrain);
@@ -538,6 +540,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   const walker = new WalkerActor(app, world, hero.look);
   // Playing as a superhero, picked in the menu (specs/37-superheroes.md).
   game.hero = hero.look.suit ?? null;
+  game.pet = hero.pet;
   if (hero.dino && game.changeDino(hero.dino)) hero = { ...hero, dino: undefined };
   /** Goggles come with your clothes, which a superhero's suit replaces. */
   const goggled = () => !hero.dino && hero.look.nvg === 'goggles' && !hero.look.suit && outsideGear(hero.look).helmet === undefined;
@@ -1084,6 +1087,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   const { listen } = installListening({ game, world, audio, camera, town, activities, npcs, remotes, othersFx, sentFx, fires, forest, furniture, weather, clock, ocean, rig, dinoActors, santa, winter, festiveNow, ticks, sky: () => sky, lastVulcan: weapons.lastVulcan, client: () => lobby.client, sharedClock });
   // The pause menu and the Settings tab: directions, your car, fast travel, the Activities tab,
   // where you start, and settings that apply at once.
+  game.timedRace = () => !!formula.running() || activities.running?.kind === 'trial' || activities.running?.kind === 'challenge' || winter.skiRacing() || !!autumn.mtbRunning();
   const menus = installMenus({ formula:formula.open, app, device, world, layout, game, storage, settings, gfx, flightPick, clock, weather, audio, camera, sun, post, nightSky, scenery, town, hud, activities, story, forest, parks, park, santa, winter, autumn, horses, rescues: rescues.rescues, dipsea: dipsea.day, toMissionRoom: rescues.toRoom, rememberCar, running, endRunning, client: () => lobby.client });
 
   // Arrows on the road to the island story's next step (specs/45-mesozoic-mountain.md#directions):
@@ -1496,6 +1500,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
       doubleGamma: post.active,
     });
     const focalPixels = device.height / (2 * Math.tan(((camera.camera!.fov ?? 60) * Math.PI) / 360));
+    companions.update(game.paused ? 0 : dt, walker, remotes, audio, sky.lightsOn, richScale > 0, creator.open);
     washRenderer.update(game.wash, vehicles.get(game.mode)?.root, eye, focalPixels, settings.quality === 'low');
     exhaustHeat.update(settings.quality, game.time, vehicles.values(), remotes);
     const detailedSea = settings.quality === 'high' || settings.quality === 'ultra';
@@ -1569,7 +1574,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
             rest: s.kind === 'car' ? s.height * 0.5 : 1.8,
           };
         }),
-      animals: wildlife.animals,
+      animals: companions.shadows.length ? [...wildlife.animals, ...companions.shadows] : wildlife.animals,
       monsters: monsters.monsters,
       horses: horses?.horses ?? [],
       standing: standingPeople,

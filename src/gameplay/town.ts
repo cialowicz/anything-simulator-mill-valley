@@ -46,6 +46,7 @@ export interface TownVehicle {
 }
 
 export interface TownPlayer {
+  companion?: import('./pets').Companion;
   dino?: import('./play-dino').PlayDino;
   id: string;
   /** Whatever the player controls: their vehicle's ground point, or their feet. */

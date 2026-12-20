@@ -105,6 +105,7 @@ export function localPose(game: Simulation, drawn: (id: string) => { position: V
   return {
     k: 'foot',
     ...(game.dino ? { dino: game.dinoFrame } : {}),
+    ...(game.activePet ? {pet:game.activePet} : {}),
     x: at.x,
     y: at.y,
     z: at.z,
@@ -545,6 +546,10 @@ export class RemotePlayers implements Rides {
   horses: Horses | null = null;
   saddle: (id: string) => Saddle | null = () => null;
   private readonly remotes = new Map<string, Remote>();
+
+  walkerFor(id: string) {
+    return this.remotes.get(id)?.walker;
+  }
   /** Others' own vehicles left where they got out, by the server's id for each. */
   private readonly left = new Map<string, { vehicle: RemoteVehicle; pose: RidePose; owner: string }>();
   private readonly tags: HTMLElement;

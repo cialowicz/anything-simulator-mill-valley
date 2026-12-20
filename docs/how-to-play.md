@@ -8,6 +8,7 @@ A player's guide to the game: getting around, the missions, the jobs, the monste
 
 - [Getting started](#getting-started)
 - [Staying alive](#staying-alive)
+- [Pet stores](#pet-stores)
 - [Driving and riding](#driving-and-riding)
 - [Horses](#horses)
 - [Flying](#flying)
@@ -60,10 +61,38 @@ With the goggles on, press **N** to flip them down and see in the dark, in brigh
 
 ## Staying alive
 
-- You have **100 health**, shown as the bar under your vehicle's name. After 5 seconds without getting hurt, it comes back by itself.
+- You normally have **100 health**, shown as the bar under your vehicle's name. After 5 seconds without getting hurt, it comes back by itself.
 - Things that hurt: jumping out of a moving car, getting hit by a car, crashing, falling, monsters, coyotes and mountain lions, and running out of breath underwater.
 - **First-aid kits** sit outside the fire stations, schools, the library and town hall. A kit heals 50 if you're hurt, or goes in your pocket (up to 3) and gets used by itself when your health drops below 30.
 - At zero you're knocked out. You wake up downtown 3 seconds later with full health.
+
+## Pet stores
+
+Choose **Activities → Around town → Adopt a pet → Go** to travel to the nearest
+pet store. You can also search **pet** in Activities and press **Enter**.
+To visit a specific shop, choose Depot Pets in downtown Mill Valley, Tam Valley
+Pets, Strawberry Pets or Larkspur Pets. A paw marks each shop on the map.
+
+Look for the dog and cat in the left window and the
+rabbit and parrot in the right. At the door under the striped awning, press
+**E** or tap **Use**. Every store offers the same five companions for free.
+
+![Depot Pets with a dog and a cat in one window and a rabbit and parrot in the other](screenshots/depot-pets.jpg)
+
+| Companion | How it helps |
+| --- | --- |
+| Dog | Runs at nearby attackers and bites them. Three bites can take down a zombie. |
+| Cat | Raises your health limit to 125 and halves the wait for healing. A human starts healing after 2½ seconds. |
+| Parrot | Rides on your shoulder. Its squawk stops attackers within 6 m for 2 seconds, once every 12 seconds. |
+| Fireflies in a jar | Light the ground up to 8 m around you at night. The jar hangs from your belt, leaving your hands free. |
+| Rabbit | Hops alongside you and makes you sprint 20% faster. |
+
+Choose **Adopt** to take one pet with you. You can switch companions or choose
+**Dismiss** at any store. Your choice stays with your character when you reload.
+Pets rejoin you when you get back on foot. The cat's health bonus stays with
+you while you travel. In a shared town, friends can see your pet and benefit
+when it stops an attacker. Health, speed and light bonuses stay with the owner.
+Pets sit out competitive matches, timed races and dinosaur play.
 
 ## Driving and riding
 

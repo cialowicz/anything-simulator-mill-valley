@@ -2,7 +2,7 @@
 
 **Status** — Approved and implemented
 
-Make the hero your own. A character creator in the menu sets your name, body, hair, face, clothes and army gear. The real barbers, hair salons and clothes shops around Mill Valley let you restyle on the go. The browser remembers your character.
+Make the hero your own. A character creator in the menu sets your name, body, hair, face, clothes and army gear. The real barbers, hair salons and clothes shops around Mill Valley let you restyle on the go. The browser remembers your character and your [pet](79-pets.md), including through outfit changes.
 
 ## The creator
 

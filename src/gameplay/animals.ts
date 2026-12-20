@@ -44,6 +44,7 @@ export interface Call {
 }
 
 export interface Animal {
+  startledUntil?: number;
   id: number;
   species: Species;
   /** Which model to draw. */
@@ -471,6 +472,7 @@ export class Wildlife {
       }
       return;
     }
+    if ((a.startledUntil ?? 0) > town.time) return;
     const danger = visibleDino(town, a);
     if (danger) {
       a.state = g.type === 'lion' ? 'retreat' : 'flee';
@@ -515,6 +517,7 @@ export class Wildlife {
           return this.move(a, away(player), 5, dt);
         }
         a.state = 'chase';
+        if (player.companion?.defend(a, () => this.hit(a, 20, { x: 0, z: 0 }))) return;
         if (toPlayer < 1.3 && inReach(player, a.y, r.reach.coyote) && town.time - a.lastBite >= r.biteEvery) {
           a.lastBite = town.time;
           this.call(a, 'attack');
@@ -536,6 +539,11 @@ export class Wildlife {
       a.state = 'retreat';
       const fast = g.timer > r.lionRest - 4;
       return this.move(a, toPlayer < 5 ? away(player) : a.heading, fast ? 8 : 1, dt);
+    }
+    if (onFoot && (a.state === 'pounce' || (!this.shy && toPlayer < r.lionSense && !aloft(player, a.y))) &&
+        player.companion?.defend(a, () => this.hit(a, 20, { x: 0, z: 0 }))) {
+      a.state = 'stalk';
+      return;
     }
     if (a.state === 'pounce') {
       a.timer -= dt;

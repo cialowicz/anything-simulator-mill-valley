@@ -2553,6 +2553,15 @@ export class SoundSystem {
     this.burst(0.2, 3500, 0.04, 'bandpass');
   }
 
+  squawk(at: Heard) {
+    if (!this.ctx) return;
+    const level = attenuate(this.distanceTo(at), 45);
+    if (level <= 0) return;
+    this.tone(1120,0.12*level,0.36,at);
+    this.tone(1410,0.08*level,0.32,at);
+    this.burst(0.12*level,2300,0.26,'bandpass',at);
+  }
+
   /** A short dropping tone, for thumps under shots. */
   private tone(frequency: number, level: number, duration: number, at: Heard | Bus | null = null) {
     const ctx = this.ctx!;

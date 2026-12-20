@@ -40,6 +40,8 @@ In **Racing & time trials**, the **Garage** button on [Formula racing](64-formul
 | | The Dipsea | Summer and best place or race hours | **Go** | Marshal June at Lytton Square |
 | Jobs | Pizza deliveries, Taxi, Ambulance, Fires, Wildfire, First Smoke, Backburn, Police missions, Seaplane tours, Cargo drops, Air attack, Danger Close, Burnover, Red Flag Day, Smokejumpers, You Have the Radio, each with who gives it | Runs done, once you've done one (Wildfire, Air attack and the Fire Season missions: contained, lines laid, crews brought out, days held, jumps, ridges or nights held, smokes found, and best stars, and **Clear, dry days only** while they aren't offered) | **Go** | The person who gives it |
 | Around town | Find Biscuit | Times found | **Go** | Maya |
+| | [Adopt a pet](79-pets.md) | Visit the nearest pet store | **Go** | On foot facing the closest shop door, measured from your position when you choose Go |
+| | [Pet stores](79-pets.md), one row for each of the four neighborhoods | Adopt a companion for free | **Go** | On foot within reach of the door |
 | | [Shineology and Mill Valley Car Wash](77-car-washes.md), one row each | Stop on the belt before the brushes for a free repair | **Go** | On foot beside the entrance |
 | | Photo spots | "3 of 45" | **Nearest new spot** (none once all are taken) | The nearest spot you haven't photographed, facing its subject |
 | | Presents, snowplow routes, Halloween and Bolinas events | Required season and progress | **Go** when unlocked | The selected event |

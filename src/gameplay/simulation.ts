@@ -1,3 +1,4 @@
+import { Companion, type Pet, type PetFrame } from './pets';
 import { CarWash } from './car-wash';
 import { dinosaurThreats, dinoStrike } from './dino-encounters';
 import { DinoControls, DinoTown, type PlayDino, type DinoMove, type DinoAction, type DinoFrame } from './play-dino';
@@ -758,6 +759,7 @@ export class Simulation {
   get inMatch() { return this.competing; }
   set inMatch(value: boolean) {
     this.competing = value;
+    this.health = Math.min(this.health, this.maxHealth);
     if (this.selectedDino) {
       this.dinoControls.reset();
       this.armory.select(null);
@@ -1020,6 +1022,39 @@ export class Simulation {
   glancePitch = 0;
   glancing = false;
   health = healthRules.max;
+  private chosenPet?: Pet;
+  readonly companion = new Companion();
+  sharedPets: (PetFrame & { id: string })[] = [];
+  timedRace?: () => boolean;
+
+  get pet() { return this.chosenPet; }
+  set pet(kind: Pet | undefined) {
+    this.chosenPet = kind;
+    this.health = Math.min(this.health, this.maxHealth);
+  }
+
+  get petsAllowed() {
+    return !this.inMatch && !this.selectedDino && !this.footRace && !this.timedRace?.();
+  }
+
+  get maxHealth() {
+    return this.pet === 'cat' && this.petsAllowed ? 125 : healthRules.max;
+  }
+
+  private get sprintSpeed() {
+    return this.body.run * (this.activePet === 'rabbit' ? 1.2 : 1);
+  }
+
+  get activePet() {
+    const w = this.walker;
+    if (!this.pet || !this.petsAllowed || this.mode !== 'foot' || this.helpless || this.horses?.riding || this.shelter || this.lift ||
+        w.zip || w.ladder || w.hold || w.swimming || w.flight || w.jet || w.glide || w.fall || w.swing || w.fling || w.launch || w.grapple) return;
+    return this.pet;
+  }
+
+  petLight(night: boolean) {
+    return night && this.activePet === 'fireflies' ? 8 : 0;
+  }
   /** Playing as a superhero, and his powers (specs/37-superheroes.md); `null` is Human. */
   private heroId: HeroId | null = null;
   powers = new Powers(null);
@@ -1552,7 +1587,9 @@ export class Simulation {
     let best: Spot | undefined,
       distance = 3;
     for (const s of this.spots) {
-      const d = Math.hypot(s.x - w.x, s.z - w.z);
+      if (s.kind === 'pet' && (!this.petsAllowed || w.swimming || w.airborne)) continue;
+      const door = s.kind === 'pet' && s.shop ? s.shop : s;
+      const d = Math.hypot(door.x - w.x, door.z - w.z);
       if (d <= distance) {
         best = s;
         distance = d;
@@ -5896,7 +5933,7 @@ export class Simulation {
     const dinosaur = this.dinosaurGotYou;
     this.dinosaurGotYou = false;
     this.passenger = null;
-    this.health = healthRules.max;
+    this.health = this.maxHealth;
     this.breath = breathRules.max;
     this.lastHurt = this.time;
     this.guard = { until: this.time + healthRules.grace, most: Infinity };
@@ -6590,7 +6627,12 @@ export class Simulation {
       const waited = this.knockedOutFor - this.knockedOut;
       if (this.knockedOutFor > healthRules.knockout && this.spacePressed && waited > 1) this.knockedOut = 0;
       if (this.knockedOut <= 0) this.wakeUp();
-    } else if (this.time - this.lastHurt > this.body.heal.delay) this.health = Math.min(healthRules.max, this.health + this.body.heal.rate * dt);
+    } else {
+      const max = this.maxHealth;
+      const { delay, rate } = this.body.heal;
+      const healing = this.time - this.lastHurt > (max > healthRules.max ? delay / 2 : delay);
+      this.health = Math.min(max, this.health + (healing ? rate * dt : 0));
+    }
     this.helpUp?.step(dt);
     const c = this.current;
     if (c) {
@@ -6709,9 +6751,11 @@ export class Simulation {
     // In a shared town the server steps the NPCs; this device mirrors them.
     if (this.shared) this.shared.step(dt, town);
     else {
+      this.companion.begin(this.world, town.players[0], this.activePet, this.time);
       this.npcs?.step(dt, town);
       this.wildlife?.step(dt, town);
       this.monsters?.step(dt, town);
+      this.companion.step(dt);
       for (const h of this.herds()) h.step(dt, town);
     }
     for (const shot of this.shots.slice(shotsBefore)) this.horses?.alarm(shot.from.x, shot.from.z);
@@ -7546,7 +7590,7 @@ export class Simulation {
       right = axis(keys, 'KeyD', 'KeyA');
     const length = Math.max(1, Math.hypot(forward, right));
     const shift = keys.has('ShiftLeft') || keys.has('ShiftRight');
-    const pace = (shift ? this.body.run : this.body.walk) / length;
+    const pace = (shift ? this.sprintSpeed : this.body.walk) / length;
     const rel = w.yaw - b.yaw;
     const s = Math.sin(rel),
       c = Math.cos(rel);
@@ -7915,7 +7959,7 @@ export class Simulation {
       wc = Math.cos(w.yaw);
     const pace = racing
       ? racing.pace(dt, forward !== 0 || right !== 0, shift, Math.atan2(right * wc - forward * ws, -right * ws - forward * wc)) / length
-      : ((w.underwater ? (shift ? breathRules.sprint : breathRules.swim) : w.swimming ? 2 : w.sneaking ? creepSpeed : shift ? this.body.run : this.body.walk) / length) * this.footing(w);
+      : ((w.underwater ? (shift ? breathRules.sprint : breathRules.swim) : w.swimming ? 2 : w.sneaking ? creepSpeed : shift ? this.sprintSpeed : this.body.walk) / length) * this.footing(w);
     const s = Math.sin(w.yaw),
       c = Math.cos(w.yaw);
     let x = w.x + (right * c - forward * s) * pace * dt;

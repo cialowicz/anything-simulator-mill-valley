@@ -25,6 +25,7 @@ import { heroIds } from '../../src/gameplay/heroes';
 import type { Medal } from '../../src/gameplay/activities';
 import type { RescueId } from '../../src/gameplay/rescues';
 import { readTerrain } from './map-files';
+import { petShops } from '../../src/world/pet-sites';
 import { carWashes, washPoint } from '../../src/world/wash-sites';
 import { fixedObstacles } from '../../src/world/obstacle-sources';
 import { obstacleContact, obstacleSpans } from '../../src/physics/world';
@@ -114,6 +115,63 @@ describe('the activities tab’s rows', () => {
       expect(s.rows.length, s.title).toBeGreaterThan(0);
     }
     expect(new Set(rows.map((r) => r.id)).size).toBe(rows.length);
+  });
+
+  it('takes you to the nearest pet store each time you choose Adopt a pet', () => {
+    const adopt = row('pet');
+    expect(adopt.name).toBe('Adopt a pet');
+    expect(adopt.button()).toBe('Go');
+    expect(activityIcon(adopt.id, 'town')).toBe('🐾');
+    const town = sections.find((s) => s.id === 'town')!.rows;
+    expect(town.filter((r) => r.id === 'pet' || r.id.startsWith('pet-'))[0]).toBe(adopt);
+    for (const { x, z, yaw } of petShops) {
+      expect(adopt.go({ x: x + 250, z: z - 300 })).toEqual({ x, z, yaw });
+    }
+    // At the midpoint of the first two doors the first store wins the tie.
+    const [depot, tam] = petShops;
+    const middle = { x: (depot.shop.x + tam.shop.x) / 2, z: (depot.shop.z + tam.shop.z) / 2 };
+    expect(adopt.go(middle)).toEqual({ x: depot.x, z: depot.z, yaw: depot.yaw });
+  });
+
+  it('fits all four pet stores to existing commercial walls with a clear approach and solid windows', () => {
+    const fixed = fixedObstacles(world);
+    const shops = rows.filter((r) => r.id.startsWith('pet-'));
+    expect(shops.map((r) => r.name)).toEqual(['Depot Pets', 'Tam Valley Pets', 'Strawberry Pets', 'Larkspur Pets']);
+    for (const shop of shops) {
+      expect(activityIcon(shop.id, 'town')).toBe('🐾');
+      const p = shop.go(layout.start)!;
+      const store = petShops.find((s) => s.name === shop.name)!;
+      const wall = world.buildings.some(
+        (b) =>
+          b.type === 'commercial' &&
+          b.ring.some((a, i) => {
+            const q = b.ring[(i + 1) % b.ring.length];
+            return a.x === store.a.x && a.z === store.a.z && q.x === store.b.x && q.z === store.b.z && dist(a, q) >= 8;
+          }),
+      );
+      expect(wall, shop.name).toBe(true);
+      for (const side of [-2.38, 2.38]) {
+        const x = store.shop.x + side * Math.cos(p.yaw) + 0.8 * Math.sin(p.yaw);
+        const z = store.shop.z - side * Math.sin(p.yaw) + 0.8 * Math.cos(p.yaw);
+        const y = world.ground(x, z, 1e4).y;
+        expect(fixed.near(x, z, 0.3).some((o) => obstacleSpans(o, y + 0.2, y + 1.7) && obstacleContact(o, x, z, 0.3))).toBe(true);
+      }
+      expect(dist(p, store.shop)).toBeLessThanOrEqual(3);
+      for (const d of [0, 0.8, 1.8]) {
+        const x = p.x - d * Math.sin(p.yaw),
+          z = p.z - d * Math.cos(p.yaw);
+        const y = world.ground(x, z, 1e4).y;
+        expect(fixed.near(x, z, 0.4).some((o) => obstacleSpans(o, y + 0.2, y + 1.7) && obstacleContact(o, x, z, 0.4))).toBe(false);
+        expect.soft(world.solid(x, z, 0.6, y + 0.2, y + 2.4), shop.name + ' ' + d).toBeNull();
+        expect.soft(forest.clutter(x, z, 0.6), shop.name + ' ' + d).toBe(false);
+        expect
+          .soft(
+            layout.vehicles.some((v) => Math.hypot(v.x - x, v.z - z) < 3),
+            shop.name + ' ' + d,
+          )
+          .toBe(false);
+      }
+    }
   });
 
   it('has two clear, driveable lanes at the requested coordinates', () => {

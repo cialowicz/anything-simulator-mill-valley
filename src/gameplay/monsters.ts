@@ -103,6 +103,7 @@ export interface SafeArea {
 }
 
 export interface Monster {
+  startledUntil?: number;
   id: number;
   /** Which story event it belongs to ('wave', 'nest', 'nestHelper'), if any. */
   tag?: string;
@@ -557,6 +558,7 @@ export class Monsters {
       }
       return;
     }
+    if ((m.startledUntil ?? 0) > town.time) return;
     const danger = visibleDino(town, m);
     if (danger) {
       m.state = 'wander';
@@ -601,6 +603,7 @@ export class Monsters {
       }
     }
     if (m.state === 'chase') {
+      if (!r.swims && player.companion?.defend(m, () => this.hit(m, 20, { x: 0, z: 0 }, false))) return;
       const reach = r.radius + monsterRules.reach + (player.foot ? 0 : 1.2);
       if (d <= reach) {
         m.speed = 0;

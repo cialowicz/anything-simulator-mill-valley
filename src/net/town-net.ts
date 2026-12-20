@@ -167,6 +167,7 @@ export interface PlaneNet {
 export type DogNet = [number, number, number, number, number, number, number, number?];
 
 export interface TownSnapshot {
+  pets?: (import('../gameplay/pets').PetFrame & { id: string })[];
   dino?: {
     food: DinoTown['food'];
     effects: DinoTown['effects'];
@@ -447,6 +448,11 @@ export class TownFeed {
     const t = b.time > a.time ? Math.max(0, Math.min(1, (time - a.time) / (b.time - a.time))) : 1;
     const out = emptySnapshot();
     if (b.s.dino) out.dino = b.s.dino;
+    if (b.s.pets) out.pets = b.s.pets.map(p => {
+      const prev = a.s.pets?.find(q => q.id === p.id && q.kind === p.kind);
+      if (!prev || Math.hypot(p.x-prev.x,p.z-prev.z)>5) return p;
+      return { ...p, x: lerp(prev.x,p.x,t), y: lerp(prev.y,p.y,t), z: lerp(prev.z,p.z,t), distance: lerp(prev.distance,p.distance,t) };
+    });
     out.t = lerp(a.s.t, b.s.t, t);
     if (this.pair?.a !== a.s || this.pair.b !== b.s) this.pair = matchSnapshots(a.s, b.s);
     for (const { kind, current, previous } of this.pair.groups) {

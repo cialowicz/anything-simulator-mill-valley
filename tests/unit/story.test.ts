@@ -1172,6 +1172,16 @@ describe('the second act (specs/49-the-tide-things.md)', () => {
 });
 
 describe('items and discoveries', () => {
+  it('uses a first-aid kit above 100 health with a cat', () => {
+    const { game, story } = setup();
+    game.pet = 'cat';
+    game.health = 110;
+    go(game, -20, -20);
+    run(game, 0.1);
+    expect(game.health).toBe(125);
+    expect(story.progress.items.firstAid).toBe(0);
+  });
+
   it('heals with first aid when hurt, keeps up to three, and uses one below 30', () => {
     const { game, story } = setup();
     game.health = 40;

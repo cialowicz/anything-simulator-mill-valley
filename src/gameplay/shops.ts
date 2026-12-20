@@ -1,8 +1,9 @@
+import { petShops } from '../world/pet-sites';
 // Shops you can walk into: a spot on the sidewalk in front of each real barber, hair salon
 // and clothes or shoe shop, where a barber pole or clothing rack stands.
 import { Kind, closestOnSegment, type MillValley } from '../world/map';
 
-export type ShopKind = 'barber' | 'clothes';
+export type ShopKind = 'barber' | 'clothes' | 'pet';
 
 export interface Spot {
   kind: ShopKind;
@@ -17,7 +18,7 @@ export interface Spot {
 
 const kindOf: Record<string, ShopKind> = { hairdresser: 'barber', barber: 'barber', clothes: 'clothes', shoes: 'clothes' };
 
-/** The sidewalk spot in front of each barber and clothes shop on the map. */
+/** The sidewalk spot in front of each barber, clothes shop and pet store on the map. */
 export function shopSpots(world: MillValley): Spot[] {
   const spots: Spot[] = [];
   for (const poi of world.pois) {
@@ -65,7 +66,7 @@ export function shopSpots(world: MillValley): Spot[] {
         }
       }
   }
-  return spots;
+  return [...spots, ...petShops];
 }
 
 /** What a shop's prompt calls it. */

@@ -11,6 +11,7 @@ import type { WalkerActor } from './actors';
 import type { browserStorage } from './settings-panel';
 import type { bindControls } from '../controls/input';
 import type { LobbyPanel } from './lobby-panel';
+import { visitPetShop } from './pet-shop';
 import { Creator } from './creator';
 import { GaragePanel } from './garage-panel';
 import { type Hero, sanitizeHero, saveHero } from '../gameplay/character';
@@ -68,7 +69,7 @@ export function installCharacter(setting: CharacterSetting) {
   /** Your character changed: kept, shown, saved and shared. */
   const heroChanged = (raw: Hero) => {
     // Cleaned, so the hero you play wears his own paints (specs/56-suit-station.md).
-    const changed = sanitizeHero(raw);
+    const changed = sanitizeHero({ ...raw, pet: game.pet });
     setting.setHero(changed);
     const hero = changed;
     story.heroName = hero.name;
@@ -173,6 +174,15 @@ export function installCharacter(setting: CharacterSetting) {
     setting.controls().release();
   };
   game.onVisit = (spot) => {
+    if (spot.kind === 'pet') {
+      game.pause();
+      setting.controls().release();
+      visitPetShop(spot.name, game.pet, (choice) => {
+        game.pet = choice;
+        heroChanged(setting.hero());
+      }, () => setting.controls().capture());
+      return;
+    }
     creator.load(setting.hero());
     creator.show(spot.kind === 'barber' ? 'hair' : 'clothes', spot.kind === 'barber' ? `Haircut at ${shopTitle(spot)}` : `Clothes at ${shopTitle(spot)}`, true);
     dress();

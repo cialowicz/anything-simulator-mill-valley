@@ -1557,3 +1557,76 @@ test('a stale touch page gets one reload warning and rejoins on the served build
   await join();
   await expect(warning).toBeHidden();
 });
+
+test('a friend sees the same companion at the pet shop and on patrol', async ({ browser }) => {
+  type PetWindow = {
+    simulator: {
+      game: import('../../src/gameplay/simulation').Simulation;
+      app: import('playcanvas').AppBase;
+      monsters: import('../../src/gameplay/monsters').Monsters;
+    };
+  };
+  const owner = await joinAs(browser, 'Pip', 'touch', false);
+  const friend = await joinAs(browser, 'Kit', 'touch', false);
+  for (const page of [friend, owner]) {
+    await page.bringToFront();
+    await page.getByRole('button', { name: 'Back' }).click();
+    await page.getByRole('button', { name: 'Play', exact: true }).click();
+    await expect.poll(() => page.evaluate(() => !!(window as unknown as PetWindow).simulator.game.shared), { timeout: 60000 }).toBe(true);
+  }
+  const visit = async (pet: string) => {
+    await owner.evaluate(() => {
+      const { game } = (window as unknown as PetWindow).simulator;
+      game.travel(game.spots.find((s) => s.kind === 'pet')!);
+    });
+    await owner.getByRole('button', { name: 'Use', exact: true }).click();
+    await owner.getByRole('button', { name: 'Adopt ' + pet, exact: true }).click();
+    for (const page of [owner, friend]) {
+      await expect
+        .poll(() =>
+          page.evaluate((name) => {
+            const { game, app } = (window as unknown as PetWindow).simulator;
+            return game.sharedPets.some((f) => f.kind === name) && !!app.root.findByName('Pet ' + name);
+          }, pet.toLowerCase()),
+        )
+        .toBe(true);
+    }
+  };
+  for (const pet of ['Dog', 'Parrot']) {
+    await visit(pet);
+    // Move together to the hills. The host spawns the monsters outside downtown.
+    for (const page of [friend, owner])
+      await page.evaluate(() => {
+        const { game } = (window as unknown as PetWindow).simulator;
+        game.place({ x: -850, z: -800, yaw: 0 });
+      });
+    const target = await owner.waitForFunction(
+      () => {
+        const { game, monsters } = (window as unknown as PetWindow).simulator;
+        const m = monsters.monsters.find(
+          (m) => !m.tag && m.state === 'wander' && ['zombie', 'brute', 'slime'].includes(m.kind) && !game.world.solid(m.x, m.z, 1.6, m.y + 0.1, m.y + 1.8),
+        );
+        return m && { x: m.x, z: m.z, yaw: 0 };
+      },
+      undefined,
+      { timeout: 60000 },
+    );
+    const point = await target.jsonValue();
+    const witnesses = [friend, owner].map((page) =>
+      page.waitForFunction(
+        (kind) => (window as unknown as PetWindow).simulator.game.sharedPets.some((f) => f.kind === kind && f.action > 0),
+        pet.toLowerCase(),
+        { timeout: 30000 },
+      ),
+    );
+    await friend.evaluate((p) => (window as unknown as PetWindow).simulator.game.place({ ...p, x: p.x + 12 }), point!);
+    await owner.evaluate((p) => (window as unknown as PetWindow).simulator.game.place(p), point!);
+    await Promise.all(witnesses);
+    // Both devices need to be near the store to see the next adoption.
+    for (const page of [friend, owner])
+      await page.evaluate(() => {
+        const { game } = (window as unknown as PetWindow).simulator;
+        game.place(game.layout.start);
+      });
+  }
+});

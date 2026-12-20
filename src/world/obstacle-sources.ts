@@ -3,6 +3,7 @@
 // (audit A2, docs/review-2026-12-08). It was wrapped seven times over, each wrapper copying
 // every list into a new one on every query, and the server had only the trunks and the parks.
 import { boxCollider, type Obstacle } from '../physics/world';
+import { petShops } from './pet-sites';
 import { carWashes, washLift, washPoint } from './wash-sites';
 import { seaplaneBeaconPoles } from './airfield-lights';
 import { lighthouseLayout, lighthouseObstacles } from './lighthouse';
@@ -59,6 +60,16 @@ export function fixedObstacles(world: MillValley): ObstacleGrid {
     ...(world.stable ? stableProps(world.stable, height) : []),
     ...(world.mesozoic ? mesozoicProps(world.mesozoic, height) : []),
   ]);
+  for (const s of petShops) {
+    const { x, z } = s.shop;
+    const y = height(x, z);
+    const sn = Math.sin(s.yaw), cs = Math.cos(s.yaw);
+    // Projecting window bays leave a recessed opening at the door.
+    for (const side of [-2.38, 2.38]) {
+      fixed.add(boxCollider(x+sn*0.55+cs*side, z+cs*0.55-sn*side, 3, 1.1, y+2.6, s.yaw));
+    }
+    fixed.add(boxCollider(x+sn*0.67, z+cs*0.67, 7.9, 1.34, y+3.55, s.yaw, y+2.45));
+  }
   for (const s of carWashes) {
     const y = height(s.x, s.z) + washLift;
     for (const side of [-1, 1]) {

@@ -68,6 +68,7 @@ export const sectionIcons: Record<SectionId, string> = {
 /** Rows' icons by id, or for ids that start with `prefix-`, by prefix. */
 const activityIcons: Record<string, string> = {
   wash: '🫧',
+  pet: '🐾',
   formula: '🏎️',
   'ridge-sport': '🛣️',
   'pit-bike-paddock-1': '🏍️',

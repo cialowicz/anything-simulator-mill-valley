@@ -4990,3 +4990,55 @@ body.touch-play :is(#scoreboard, #dipsea) {
   #gear-picker [data-piece] { padding: .35em; gap: .3em; min-height: 3.55em; }
   #gear-picker header button { max-width: 40%; }
 }
+
+/* Adoption counter */
+body:has(#pet-shop[open]) #menu { visibility: hidden; }
+#pet-shop {
+  background: #172f2c;
+  color: #fffae9;
+  border: 1px solid #72998a;
+  border-radius: 22px;
+  width: min(35rem, 95vw);
+  max-height: 94dvh;
+  padding: clamp(14px, 3vw, 26px);
+  box-shadow: 0 22px 66px #07191475;
+  overscroll-behavior: contain;
+}
+#pet-shop::backdrop { background: #0b181b88; }
+#pet-shop header, #pet-shop > div {
+  display: flex;
+  gap: clamp(8px, 2vw, 16px);
+  align-items: center;
+  justify-content: space-between;
+}
+#pet-shop h2 { margin: 0; font-size: 1.6rem; }
+#pet-shop p { margin: 6px 0 16px; color: #cde8d8; }
+#pet-shop > div {
+  padding: 9px 0;
+  border-top: 1px solid #ffffff26;
+  font-size: 0.9rem;
+  line-height: 1.35;
+}
+#pet-shop > div > div { flex: 1; }
+#pet-shop strong { display: block; font-size: 1.06rem; }
+#pet-shop canvas {
+  flex: none;
+  width: clamp(54px, 10vh, 78px);
+  border-radius: 18px;
+  background: radial-gradient(at 45% 20%, #fff1c2, #d0ac84);
+}
+#pet-shop > div:nth-of-type(4) canvas { background: radial-gradient(#527868, #102233); }
+#pet-shop button {
+  min-height: 44px;
+  min-width: 5.2rem;
+  padding: 6px 10px;
+  border-radius: 12px;
+  border: none;
+  font-weight: 700;
+  background: #ffda77;
+  color: #243223;
+}
+#pet-shop button:hover:enabled { background: #ffe7a3; }
+#pet-shop header button, #pet-shop > div:last-child button { background: #d2e8df; }
+#pet-shop button:disabled { background: #2e584c; color: #acffcf; cursor: default; }
+#pet-shop > div:last-child { padding-bottom: 0; }

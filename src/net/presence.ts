@@ -1,3 +1,4 @@
+import { isPet, type Pet } from '../gameplay/pets.ts';
 import { isPlayDino, validMove, type DinoFrame } from '../gameplay/play-dino.ts';
 // Where the other players are: the pose each device sends 15 times a second, the server's
 // check of it, blending between updates for smooth drawing, the server's clock, and each
@@ -50,6 +51,7 @@ export type Quaternion = [number, number, number, number];
 
 export interface FootPose {
   dino?: DinoFrame;
+  pet?: Pet;
   k: 'foot';
   /** What they're up to, for their name tag. */
   st?: PlayerStatus;
@@ -294,7 +296,7 @@ function parseKind(v: unknown): NetPose | null {
         : undefined;
     return {
       k: 'foot',
-      ...(dino ? { dino } : {}),
+      ...(dino ? { dino } : isPet(o.pet) ? { pet: o.pet } : {}),
       x: o.x,
       y: o.y,
       z: o.z,

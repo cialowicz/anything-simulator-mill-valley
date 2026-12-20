@@ -4,6 +4,7 @@
 // Keeping it current: a new giver or a new kind of saved progress won't typecheck until it has
 // a row here (`giverRows`, `progressRows`). Anything with neither, like the horses or the
 // story's acorns and discoveries, has to be added by hand in `activityList`.
+import { petShops } from '../world/pet-sites';
 import { carWashes, washPoint } from '../world/wash-sites';
 import type { MillValley, Place } from '../world/map';
 import { clutchState } from './last-clutch';
@@ -525,6 +526,27 @@ export function activityList({ world, layout, activities, story, objective, plan
     button: go,
     go: () => ({ ...washPoint(s, -13, -3), yaw: s.yaw - 0.45 }),
   }));
+  const petEntrance = ({ x, z, yaw }: Place) => ({ x, z, yaw });
+  townRows.push({
+    id: 'pet',
+    name: 'Adopt a pet',
+    status: () => 'Visit the nearest pet store',
+    button: go,
+    go: (from) => {
+      const nearest = petShops.reduce((best, spot) => (dist(from, spot.shop) < dist(from, best.shop) ? spot : best));
+      return petEntrance(nearest);
+    },
+  });
+  for (const spot of petShops) {
+    const { neighborhood } = spot;
+    townRows.push({
+      id: 'pet-' + neighborhood.toLowerCase().replaceAll(' ', '-'),
+      name: spot.name,
+      status: () => neighborhood + ' · Pet store · Adopt a companion for free',
+      button: go,
+      go: () => petEntrance(spot),
+    });
+  }
   // Santa's rescue, from Juniper at Pantoll: a story (its delivery rounds are activities).
   const santaRows: ActivityRow[] = [];
   if (santa) {

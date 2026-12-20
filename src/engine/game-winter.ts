@@ -657,6 +657,7 @@ export function installWinter(setting: WinterSetting) {
     frameSnow,
     frameWinter,
     skiObjective,
+    skiRacing: () => !!skiTry,
     carolers: festiveCarolers,
     /** How much snow the plow's blade is clearing now (0–1). */
     plowing: () => plowing,

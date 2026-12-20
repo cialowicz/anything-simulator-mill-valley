@@ -225,6 +225,11 @@ Everyone in the lobby shares one town clock, kept by the server, so the sun, the
 
 ## One town for everyone
 
+A player on foot can bring a [pet](79-pets.md). The owner sends the active
+species. The host moves each companion, resolves bites and squawks against
+the host's attackers, and sends nearby players the companion's pose and action.
+A player leaving takes their pet with them. Pets sit out matches.
+
 In the lobby, everyone shares one town. The server runs the townspeople, their dogs, the traffic and its police, the wildlife and the monsters, and every device draws the same ones in the same places. Playing alone, or from a copy of the game with no server, the device runs its own town as before.
 
 ### A town for a list of players

@@ -6,8 +6,10 @@ Your character can get hurt now. Jump out of a speeding car and you tuck and rol
 
 ## Health
 
-- You have 100 health, shown as the bar labeled **Health** in the top-left panel. In a vehicle you drive, the vehicle's [condition](14-car-damage.md#condition) is the bar labeled **Vehicle** just above it, so the two are never mixed up. A red flash shows each hit.
-- Health regenerates at 1.5 per second once you have gone 5 seconds without getting hurt.
+- You normally have 100 health, shown as the bar labeled **Health** in the top-left panel. In a vehicle you drive, the vehicle's [condition](14-car-damage.md#condition) is the bar labeled **Vehicle** just above it, so the two are never mixed up. A red flash shows each hit.
+- Health normally regenerates at 1.5 per second once you have gone 5 seconds without getting hurt.
+  A [pet cat](79-pets.md) raises the maximum to 125 and halves the current character's healing delay.
+  The bar and first-aid kits use the same maximum.
 - What hurts, with speeds in m/s:
 
 | Cause | Damage |

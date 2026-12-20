@@ -1,6 +1,7 @@
 // Low-poly buildings extruded from their OpenStreetMap footprints: gradient walls, a band of
 // windows per floor, hip roofs on rectangular houses, pyramid roofs on small convex ones and
 // flat roofs on everything else.
+import { petWall } from './pet-sites';
 import { MeshData, decalLayer, mix, type Color, type Vec3 } from './lowpoly';
 import type { Building, Point } from './map';
 import { signedArea, triangulate } from './triangulate';
@@ -93,7 +94,8 @@ export function addBuilding(mesh: MeshData, b: Building, seed: number, lit?: Lit
     const count = Math.floor(length / (house ? 4.6 : 3.6));
     if (count < 1 || windows >= 12) continue;
     const ground = top - b.height;
-    for (let f = 0; f < floors && windows < 12; f++) {
+    const display = b.type === 'commercial' && petWall(a, c);
+    for (let f = display ? 1 : 0; f < floors && windows < 12; f++) {
       const y0 = ground + 1.0 + f * 3.1;
       const h = house ? 1.15 : f === 0 && b.type === 'commercial' ? 2 : 1.4;
       if (y0 + h > top - 0.3) break;
@@ -502,7 +504,9 @@ export function addDetailedBuilding(
     if (w.length < 1) return;
     // The roof follows the highest corner. A downhill storefront instead
     // meets the sidewalk at the door, even on a deep, sloping parcel.
-    const front = i === door;
+    // Our adoption storefront supplies its own door, bays and awning.
+    const display = shop && petWall(w.a,w.c);
+    const front = i === door && !display;
     const middle = w.length / 2;
     const ground = shop && front && options.terrain
       ? Math.max(bottom, Math.min(floor, options.terrain.heightAt(w.a.x + w.ux * middle, w.a.z + w.uz * middle)))
@@ -657,7 +661,7 @@ export function addDetailedBuilding(
     const count = Math.floor(w.length / spacing);
     if (count < 1) return;
     for (let f = 0; f < floors && windows < maxWindows; f++) {
-      if (front && shop && f === 0) continue;
+      if ((front || display) && shop && f === 0) continue;
       const y0 = floor + 1.0 + f * 3.1;
       const h = house ? 1.2 : 1.45;
       if (y0 + h > top - 0.35) break;

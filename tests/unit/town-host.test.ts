@@ -521,3 +521,21 @@ it('shares a dinosaur roar and lunch with a late joiner without replaying the so
   h.event('a', { ...roar, move: 'stomp' });
   expect(zombie.health).toBe(48);
 });
+
+it('resolves companion attacks once on the host and shares the result with both players', () => {
+  const h = host();
+  const a = h.world.edges.find((e) => e.kind === Kind.Residential && !e.deck)!.points[0];
+  const p = foot(a.x, a.z, h.world.ground(a.x, a.z, 1e4).y);
+  const poses = { sam: { ...p, pet: 'dog' as const }, leo: foot(p.x + 10, p.z, p.y) };
+  const zombie = Object.assign(h.systems.monsters.addGroup('zombie', p.x, p.z, 1)[0], { x: p.x, y: p.y, z: p.z + 1 });
+  const t = run(h, poses, 0.5);
+  expect(zombie.health).toBe(40);
+  const dog = h.snapshot('sam')!.pets;
+  expect(dog).toMatchObject([{ id: 'sam', kind: 'dog' }]);
+  expect(h.snapshot('leo')!.pets).toEqual(dog);
+  run(h, { ...poses, sam: { ...p, pet: 'parrot' } }, 0.3, t);
+  expect(zombie.startledUntil).toBeGreaterThan(t + 1.9);
+  expect(h.snapshot('leo')!.pets?.[0].action).toBeGreaterThan(0);
+  h.leave('sam');
+  expect(h.snapshot('leo')!.pets).toBeUndefined();
+});

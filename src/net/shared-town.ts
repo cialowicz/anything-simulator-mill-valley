@@ -99,6 +99,7 @@ export class SharedTown implements Npcs, SharedTownLink {
   }
 
   private mirror(s: TownSnapshot, dt: number) {
+    this.sim.sharedPets = s.pets ?? [];
     if (s.dino || this.fallen.size || this.sim.dinoTown.food.length) this.mirrorDinos(s.dino);
     const frame = { dt, time: this.time, clock: s.t, boom: (b: Boom) => void this.explosions.push(b) };
     for (const k of this.kinds) k.mirror((s[k.name] ?? []) as Parameters<SharedKind['mirror']>[0], frame);

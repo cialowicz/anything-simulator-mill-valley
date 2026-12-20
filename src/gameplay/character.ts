@@ -1,3 +1,4 @@
+import { isPet, type Pet } from './pets';
 import { isPlayDino, type PlayDino } from './play-dino';
 // The player's character: a name and a look, chosen in the creator or at shops in town,
 // saved in local storage.
@@ -35,6 +36,7 @@ export const palettes = {
 };
 
 export interface Hero {
+  pet?: Pet;
   dino?: PlayDino;
   name: string;
   look: PersonLook &
@@ -95,7 +97,7 @@ export function cleanName(v: unknown) {
 }
 
 export function sanitizeHero(raw: unknown): Hero {
-  const r = (raw && typeof raw === 'object' ? raw : {}) as { dino?: unknown; name?: unknown; look?: Record<string, unknown>; paints?: unknown };
+  const r = (raw && typeof raw === 'object' ? raw : {}) as { pet?: unknown; dino?: unknown; name?: unknown; look?: Record<string, unknown>; paints?: unknown };
   const l = r.look && typeof r.look === 'object' ? r.look : {};
   const d = defaultHero.look;
   const paints = cleanPaints(r.paints);
@@ -106,6 +108,7 @@ export function sanitizeHero(raw: unknown): Hero {
   const paint = suit ? ('paints' in r ? (paints?.[suit] ?? null) : cleanPaint(l.paint)) : null;
   return {
     name: cleanName(r.name),
+    ...(isPet(r.pet) ? { pet: r.pet } : {}),
     ...(dino ? { dino } : {}),
     ...(paints ? { paints } : {}),
     look: {
