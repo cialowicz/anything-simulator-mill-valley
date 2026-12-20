@@ -60,6 +60,26 @@ describe('gearbox', () => {
     expect(box.gear).toBe(1);
   });
 
+  it('keeps revs climbing from rest through first gear at steady throttle', () => {
+    for (const spec of Object.values(specs)) {
+      if (spec.kind !== 'car') continue;
+      const engine = engineOf(spec);
+      if (!engine.cylinders || engine.cvt) continue;
+      for (const throttle of [0.5, 1]) {
+        const box = new Gearbox(spec.topSpeed, engine);
+        let last = box.update(0, throttle);
+        expect(last).toBeGreaterThan(engine.idle);
+        for (let step = 1; step <= 24; step++) {
+          const rpm = box.update(spec.topSpeed * step / 100, throttle);
+          expect(box.gear).toBe(1);
+          expect(rpm, `${spec.name} at ${step}% of top speed`).toBeGreaterThan(last);
+          last = rpm;
+        }
+        expect(last).toBeCloseTo(box.update(spec.topSpeed * 0.24, 0));
+      }
+    }
+  });
+
   it("holds the scooter's revs with its CVT instead of shifting", () => {
     const engine = engineOf(specs.scooter);
     expect(engine.cvt).toBe(true);

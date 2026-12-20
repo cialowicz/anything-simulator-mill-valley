@@ -74,7 +74,13 @@ test('sound starts with Play, recordings and the modeled engine load, downtown e
   const idle = await sound(page);
   expect(idle.engineGain).toBeGreaterThan(0);
   await page.keyboard.down('w');
-  await advanceTime(page, 2500);
+  // With W held, listen twice before the wheels could catch up to the old fixed launch RPM.
+  await advanceTime(page, 240);
+  const launch = await sound(page);
+  expect(launch.engineFreq).toBeGreaterThan(idle.engineFreq);
+  await advanceTime(page, 560);
+  expect((await sound(page)).engineFreq).toBeGreaterThan(launch.engineFreq * 1.05);
+  await advanceTime(page, 1700);
   const revving = await sound(page);
   await page.keyboard.up('w');
   expect(revving.engineFreq).toBeGreaterThan(idle.engineFreq * 1.5);

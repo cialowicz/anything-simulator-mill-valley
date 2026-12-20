@@ -12,6 +12,8 @@
 
 ## Completed
 
+- [Engine pitch in first gear](specs/10-sound.md#engines) — Hold the gas down and the engine note climbs as soon as the car starts moving, all the way to the first upshift.
+
 - [No smears on the water](specs/35-graphics.md#by-graphics-level) — On High and Ultra, ambient occlusion now sees the water's surface instead of the seabed under it, so shallows no longer show dark smears, and creeks no longer write their color as depth.
 
 - [Cornering across the fleet](specs/81-tire-model.md#assisted-cornering-across-the-fleet) — Quicker turn-in and steadier exits under power on dry pavement, with gentler changes for trucks and Formula. [Compare the first turn in five more cars](docs/dynamics-lab/rotation.md#cornering-across-the-fleet).

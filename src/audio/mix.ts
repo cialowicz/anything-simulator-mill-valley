@@ -271,8 +271,7 @@ export class Gearbox {
 
   private rpmIn(gear: number, speed: number) {
     const top = this.topSpeed * ratios[gear - 1];
-    const { idle, redline } = this.engine;
-    return Math.min(redline, Math.max(idle, (Math.abs(speed) / top) * redline));
+    return (Math.abs(speed) / top) * this.engine.redline;
   }
 
   /** Shifts as needed and returns the engine RPM at this road speed and throttle (0–1). */
@@ -290,9 +289,16 @@ export class Gearbox {
       this.shifting = shiftCut;
     }
     while (rpm < this.down && this.gear > 1 && this.rpmIn(this.gear - 1, speed) < this.up) rpm = this.rpmIn(--this.gear, speed);
-    // Pulling away, the clutch slips and lets the revs rise with the gas.
-    if (this.gear === 1) rpm = Math.max(rpm, idle + gas * 0.35 * (redline - idle));
-    return rpm;
+    const coasting = Math.min(redline, Math.max(idle, rpm));
+    // Use wheel RPM even below idle so the pitch rises with the first turn of the wheels.
+    // At full throttle the revs climb from launch RPM until the clutch fully engages.
+    const engaged = redline * 0.65;
+    if (this.gear === 1 && rpm < engaged) {
+      const launch = idle + 0.27 * (redline - idle);
+      const accelerating = launch + (engaged - launch) * (rpm / engaged);
+      return coasting + gas * (accelerating - coasting);
+    }
+    return coasting;
   }
 }
 
