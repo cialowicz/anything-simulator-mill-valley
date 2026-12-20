@@ -87,6 +87,27 @@ describe('every car at rest', () => {
 });
 
 describe('launching from a stop', () => {
+  it.each([0, 0.02])('keeps locked rear wheels from driving at %s m/s', (speed) => {
+    const world = flatWorld();
+    for (const spec of [specs.sport, specs.hatchback]) {
+      const car = launched(spec, speed, world);
+      const rear = car.wheels.filter(w => !w.front);
+      for (const w of rear) w.patch = { slip: 0, longitudinal: 0, lateral: 0, limit: 0 };
+      car.controls = { ...idle, throttle: 1, handbrake: true, brake: 0.02 };
+      car.step(dt, world);
+      for (const w of rear) {
+        expect(w.rate).toBe(0);
+        expect(w.patch!.longitudinal).toBeLessThanOrEqual(0);
+      }
+      if (spec.drive === 'front') expect(car.speed).toBeGreaterThan(speed);
+      else if (speed) expect(car.speed).toBeLessThan(speed);
+      else {
+        drive(car, world, 1, car.controls);
+        expect(car.body.position.z).toBeCloseTo(0, 6);
+      }
+    }
+  });
+
   // Real cars lose time to their gears and to wheelspin; the quick ones are held off the line by
   // a launch limit (specs/04-driving-physics.md#launch).
   const sixty = (spec: CarSpec) => {

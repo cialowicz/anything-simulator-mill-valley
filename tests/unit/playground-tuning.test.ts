@@ -4,7 +4,7 @@ import { physicalAids, physicalRaw } from '../../src/lab/aids';
 import { downhillBrake, rig, step } from '../../src/lab/maneuvers';
 import { labVehicles } from '../../src/lab/vehicles';
 import { proving } from '../../src/lab/worlds';
-import { flatWorld } from '../../src/physics/world';
+import { flatWorld, type Surface } from '../../src/physics/world';
 
 // Previous catalog watts, including pedal power and the tracked tank outside the lab.
 const original = {
@@ -129,24 +129,35 @@ it('can stop on a 30% dirt descent even on cold Formula slicks', () => {
   }
 });
 
-for (const surface of ['grass', 'dirt'] as const) {
-  it(`arrests slides and stops sporty cars on ${surface} with either aid setting`, () => {
+for (const [surface, maxStop, maxSlide] of [
+  ['grass', 44, 18], ['dirt', 30, 12.5], ['sand', 48, 21], ['mud', 48, 21],
+] as const) {
+  it.each(['braking', 'sliding sideways'])(`stops sporty cars on ${surface} while %s with either aid setting`, maneuver => {
+    const sideways = maneuver === 'sliding sideways';
     for (const mode of [physicalAids(), physicalRaw()]) {
-      const distance = (spec: CarSpec, sideways: boolean) => {
-        const r = rig(spec, mode, flatWorld({ surface }), 0, 0, 0, 40 * 0.44704, 1 / 120);
+      const distance = (spec: CarSpec, ground: Surface = surface, wetness = 0) => {
+        const r = rig(spec, mode, flatWorld({ surface: ground, wetness }), 0, 0, 0, 40 * 0.44704, 1 / 120);
         const { car } = r;
         if (sideways) car.body.velocity = car.body.right.scale(10);
         car.controls.brake = sideways ? 0.02 : 1;
-        while (car.body.velocity.length() >= 0.3 && r.t < 8) step(r);
-        expect(r.t).toBeLessThan(8);
+        const timeout = ground === 'ice' ? 15 : 8;
+        while (car.body.velocity.length() >= 0.3 && r.t < timeout) step(r);
+        expect(r.t, `${spec.name} on ${ground}`).toBeLessThan(timeout);
         return Math.hypot(car.body.position.x, car.body.position.z);
       };
-      const trailStop = distance(specs.offroad, false);
-      for (const key of ['sport', 'nightcar', 'formula'] as const) {
-        const stop = distance(specs[key], false);
-        expect(stop, key).toBeGreaterThan(trailStop);
-        expect(stop, key).toBeLessThan(surface === 'grass' ? 44 : 30);
-        expect(distance(specs[key], true), key).toBeLessThan(surface === 'grass' ? 18 : 12.5);
+      const trail = distance(specs.offroad);
+      for (const spec of [specs.sport, specs.nightcar, specs.formula]) {
+        const dry = distance(spec);
+        expect(dry, spec.name).toBeGreaterThan(trail);
+        expect(dry, spec.name).toBeLessThan(sideways ? maxSlide : maxStop);
+        if (surface !== 'sand' && surface !== 'mud') continue;
+        const ice = distance(spec, 'ice');
+        expect(dry, spec.name).toBeLessThan(ice);
+        if (surface === 'mud') {
+          const soaked = distance(spec, 'mud', 1);
+          expect(soaked, spec.name).toBeGreaterThan(dry);
+          expect(soaked, spec.name).toBeLessThan(ice);
+        }
       }
     }
   });
@@ -165,6 +176,17 @@ for (const surface of ['grass', 'dirt'] as const) {
     expect(-force(0, 0, true)).toBeGreaterThan(drive * 1.05);
   });
 }
+
+it('pulls away from rest in dry sand on road tires and cold slicks', () => {
+  for (const mode of [physicalAids(), physicalRaw()]) {
+    for (const spec of [specs.sport, specs.formula]) {
+      const r = rig(spec, mode, flatWorld({ surface: 'sand' }), 0, 0, 0, 0, 1 / 120);
+      r.car.controls = { throttle: 1, brake: 0.02, steer: 0, handbrake: false };
+      for (let i = 0; i < 720; i++) step(r);
+      expect(r.car.speed, spec.name).toBeGreaterThan(2);
+    }
+  }
+});
 
 // Use the lab's common 12 m/s downhill entry speed so even a farm tractor
 // or a bicycle can be compared on the level. Exclude the snowmobile's skis.

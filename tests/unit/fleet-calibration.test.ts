@@ -121,10 +121,11 @@ it.each(['rstron', 'webcar'] as const)('%s stays controllable between quarter an
   }
 });
 
-// Keep a pavement calibration from costing the trail vehicles their downhill ability.
+// Keep the existing clean descents, including the coupe's one unaided finish.
 // Use the same six fire-road attempts as the lab, without the six easier descents.
 const map = labTrails();
 it.each([
+  ['coupe', 2, 1],
   ['pickup', 4, 5],
   ['offroad', 4, 4],
   ['humvee', 6, 3],

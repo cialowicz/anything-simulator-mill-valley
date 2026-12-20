@@ -187,10 +187,12 @@ Its load relative to nominal is dfz = F/F₀ − 1, held between −0.8 and 1.5.
   The result r gives Fₓ = r · D and leaves √(1 − r²) of the pure side force. This keeps straight
   stops strong and lets a tire scrubbing sideways transmit less braking. Giving braking first
   claim to 90% at any angle used to push the car outward at full lock.
-- **Loose ground.** On exposed grass or dirt, a tread multiplier T below 1 gives a digging
-  effect d = (1 − T) × 0.75 on grass or (1 − T) × 0.50 on dirt. Keep D for drive and use
+- **Loose ground.** Sample all contacts before allocating forces. Use local wetness for rolling drag.
+  For tread multiplier T, use d = max(0, 1 − T) × k with k = 0.5 on exposed dirt, 0.75 on grass,
+  1 on sand or mud and 0 elsewhere. Snow layers bypass the tread penalty. Keep D for drive and use
   D × (1 + d) for the braking axis and locked slides. Multiply the pure side force by
   1 + d × min(1, |sideways speed| / 2 m/s). Combined slip still reduces both components.
+  Locked tires apply 85% of the braking limit against motion, fading linearly to zero below 0.5 m/s.
   Report the larger axis as the contact limit. See the [fleet tests](68-vehicle-calibration.md#recovering-a-slide-on-grass-and-dirt).
 - **Sustained cornering.** On cars with a sustained grip setting, filter signed path turn rate times
   absolute forward speed in g with a 1.2 s time constant. Clamp input to the base grip in either direction and let
@@ -201,7 +203,7 @@ Its load relative to nominal is dfz = F/F₀ − 1, held between −0.8 and 1.5.
  . This is a gameplay approximation for both Physical aid settings.
 - **All-wheel drive** starts at the static weight split. The change in front share is the vehicle's
   `frontBias` times positive throttle squared. The default is six percentage points forward.
-  The RS Tron shifts four points forward for better stability at partial lock. The RS Wagon
+  The Humvee shifts seven points forward and the RS Tron shifts four points forward for better stability at partial lock. The RS Wagon
   shifts four points rearward, freeing front grip under power. Both Physical modes use the same split.
 - **Launch** stays limited to the vehicle's rated pull regardless of steering. AWD vehicles without
   a rating use 0.8 g. A Physical launch rating below 0.4 g allows extra uphill pull up to
@@ -255,7 +257,10 @@ with less than 6° sideslip. Switching aids off restores the full pedal request.
 
 In a tight turn the center of mass moves toward the inside of the bend even when the rear tires track perfectly. When lateral velocity points inside, limit the slide signal to the rear axle's inward slip angle, floored at zero. Retain the full body slip signal when the tail steps outward. This applies to both brake and power intervention.
 
-The stability threshold is the rear tire's nominal peak slip, capped at 8°. Cut power progressively
+Use the mean nominal peak slip of contacting rear tires for the stability threshold, capped at 8°.
+Use the corresponding nominal front mean for stick travel and steering demand. If an axle is
+airborne, average its two nominal values. Slip limiting still uses the loaded peaks.
+At zero yaw use lateral motion to choose the brake side. Cut power progressively
 from there to full cut 6° later. Excess yaw also requests a cut, rising to full by 20% excess,
 scaled by the fraction of the sideslip threshold reached. Use the larger request. Apply the same
 fraction of 0.4 times vehicle weight at the outside front brake, subject to ABS. Restore power
@@ -266,7 +271,8 @@ over a third of a second. A bike keeps its wheelie limit and skips the outside b
 - Both physical aids can unwind a turn as far as center. Only the driver can reverse the steering.
   With the handbrake held the driver gets mechanical lock on keys or stick, with no stability
   braking or engine cut. Switching out of stability control drops pending intervention immediately.
-- On key release or reversal, unwind from the road-wheel angle reached. This avoids waiting for a
+- On key release or reversal, unwind from the road-wheel angle reached. Do the same for keys
+  and stick when applying the handbrake, including with steering help disabled. This avoids waiting for a
   full key ramp to fall back inside a much smaller steering limit. With steering help, full stick
   gets an extra peak slip angle of travel, scaled by the fourth power of stick input to keep small
   corrections precise.

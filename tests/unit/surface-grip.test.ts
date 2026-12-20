@@ -2,6 +2,8 @@
 // chains, and deep snow that bogs low cars down. Summer's grip stays exactly as it was.
 import { describe, expect, it } from 'vitest';
 import { Car, chainRules, type CarControls } from '../../src/physics/car';
+import { rig, step } from '../../src/lab/maneuvers';
+import { physicalAids } from '../../src/lab/aids';
 import { sanitizeCar, takesTires } from '../../src/gameplay/your-car';
 import { V3 } from '../../src/physics/math';
 import {
@@ -25,6 +27,49 @@ const tires: Tires[] = ['standard', 'snow', 'chains'];
 const on = (condition: Snow['condition'], depth = 0.05): Snow => ({ condition, depth });
 
 describe('grip by condition and tires', () => {
+  it('applies the knobby tire bonus on packed snow but never on ice, regardless of the underlying ground', () => {
+    const grip = (surface: Surface, snow?: Snow) => {
+      const r = rig(specs.rstron, physicalAids(), flatWorld({ surface, snow }), 0, 0, 0, 10, dt);
+      step(r);
+      const w = r.car.wheels[0];
+      return w.patch!.limit / w.physical!.grip(r.car.spec.grip, w.load);
+    };
+    expect(grip('pavement', on('packed'))).toBeCloseTo(snowGrip.packed.standard * specs.rstron.offroadGrip!);
+    for (const surface of ['pavement', 'grass', 'dirt'] as const) {
+      expect(grip(surface, on('ice'))).toBeCloseTo(snowGrip.ice.standard);
+    }
+    expect(grip('ice')).toBeCloseTo(snowGrip.ice.standard);
+  });
+
+  it('uses each wheel’s current surface for rolling drag and off-road grip in both directions', () => {
+    let loose = true;
+    const world = flatWorld({ surface: x => x > 0 && loose ? 'sand' : 'pavement', wetness: 1 });
+    const r = rig(specs.rstron, physicalAids(), world, 0, 0, 0, 15, dt);
+    const { car } = r;
+    for (const leaving of [true, false]) {
+      loose = leaving;
+      step(r);
+      for (const w of car.wheels) {
+        const sand = leaving && w.side === 1;
+        expect(w.surface).toBe(sand ? 'sand' : 'pavement');
+        const mu = car.spec.grip * w.surfaceGrip * (sand ? car.spec.offroadGrip! : 1);
+        expect(w.patch!.limit).toBeCloseTo(w.physical!.grip(mu, w.load), 4);
+        expect(-w.patch!.longitudinal / w.load).toBeCloseTo(rollingDragOn(w.surface, 1), 5);
+      }
+    }
+  });
+
+  it('applies dry rolling resistance immediately on a sheltered contact in the rain', () => {
+    const world = flatWorld({ surface: 'dirt', wetness: 1 });
+    const ground = world.ground;
+    world.ground = (x, z, y) => ({ ...ground(x, z, y), dry: x > 0 });
+    const r = rig(specs.sedan, physicalAids(), world, 0, 0, 0, 10, dt);
+    step(r);
+    for (const w of r.car.wheels) {
+      expect(-w.patch!.longitudinal / w.load).toBeCloseTo(rollingDragOn('dirt', w.side > 0 ? 0 : 1), 6);
+    }
+  });
+
   it("keeps summer's grip and drag exactly without snow on standard tires", () => {
     for (const s of surfaces)
       for (const w of [0, 0.3, 0.5, 1]) {

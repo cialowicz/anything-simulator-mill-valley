@@ -10,6 +10,8 @@
 
 ## Completed
 
+- [Handbrake and runoff](specs/68-vehicle-calibration.md#handbrake-and-runoff) — Countersteer as Space engages, recover grip at road edges and slow down in gravel and mud. The [keyboard driving study](docs/dynamics-lab/keyboard.md) covers understeer, slides and the proposed next tuning steps.
+
 - [Pet stores and companions](specs/79-pets.md) — Choose [Adopt a pet](docs/how-to-play.md#pet-stores) in Activities to visit the nearest shop, or pick a storefront in downtown Mill Valley, Tam Valley, Strawberry or Larkspur. Bring a companion along for protection, faster recovery, a burst of speed or light on a night hike.
 
 - [LAN town updates](specs/31-multiplayer.md#one-town-for-everyone) — Match nearby characters and traffic once per pair of server updates and blend their movement on every step. See the [Formula 88 performance measurements and device checklist](docs/performance-findings-2026-12-18.md).

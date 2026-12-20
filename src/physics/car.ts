@@ -82,9 +82,9 @@ export const chainRules = { top: 50 / 3.6 };
 /** A snowmobile off the snow: no faster than `bare` m/s, grinding (drag per m/s of speed, per kg). */
 export const snowmobileRules = { bare: 6, grind: 0.6 };
 
-const loose = (surface: string) => surface !== 'pavement' && surface !== 'water';
-/** Loose under a tire: off the pavement, or in snow or slush (not on ice), where all-wheel drive and knobby tires help. */
-const looseUnder = (w: Wheel) => loose(w.surface) || (w.snow !== null && w.snow.condition !== 'ice');
+/** A winter layer takes precedence over the surface beneath it. Ice gets no off-road bonus. */
+const looseUnder = (w: Wheel) => w.snow ? w.snow.condition !== 'ice'
+  : w.surface !== 'pavement' && w.surface !== 'water' && w.surface !== 'ice';
 
 /**
  * A powerful rear-drive car (over 90 W/kg): its traction control lets full throttle take grip
@@ -382,14 +382,17 @@ export class Car extends Vehicle {
     };
   }
 
-  /** Mean peak slip of the tires touching down on this axle, in radians. */
-  axlePeak(front: boolean) {
+  /** Mean peak slip of the tires touching down on this axle, in radians.
+   * Nominal slip includes the surface under each tire, before load and compliance. */
+  axlePeak(front: boolean, kind: 'loaded' | 'nominal' = 'loaded') {
     let peak = 0, count = 0;
     for (const w of this.wheels) if (w.front === front && w.contact) {
-      peak += w.physical ? w.physicalPeak : w.peakSlip;
+      peak += kind === 'loaded' && w.physical ? w.physicalPeak : w.peakSlip;
       count++;
     }
-    return count ? peak / count : this.wheels[front ? 0 : 2].peakSlip;
+    if (count) return peak / count;
+    const first = front ? 0 : 2;
+    return (this.wheels[first].peakSlip + this.wheels[first + 1].peakSlip) / 2;
   }
 
   /** Travel direction at the axle center, measured to the right of the nose. */
@@ -447,10 +450,11 @@ export class Car extends Vehicle {
       const across = body.velocity.dot(body.right);
       const beta = Math.atan2(across, Math.max(this.speed, 3));
       const slide = across * yaw < 0 ? clamp(Math.sign(across) * rearTrack, 0, Math.abs(beta)) : Math.abs(beta);
-      const threshold = Math.min(lightAids.slide, this.wheels[2].peakSlip);
+      const threshold = Math.min(lightAids.slide, this.axlePeak(false, 'nominal'));
       const yawCut = clamp(excess / lightAids.cutOver, 0, 1) * clamp(slide / threshold, 0, 1);
       cut = Math.max(yawCut, clamp((slide - threshold) / lightAids.cutSlide, 0, 1)) * assist;
-      this.escSide = yaw > 0 ? 1 : -1;
+      // With no yaw yet, brake on the side the car is sliding toward.
+      this.escSide = Math.sign(yaw || across);
     }
     this.escBrake = spec.bike ? 0 : cut;
     this.engineCut = Math.max(cut, approach(this.engineCut, cut, 3 * dt));
@@ -476,9 +480,10 @@ export class Car extends Vehicle {
     const response = spec.physical?.turnIn ?? 1;
     const turnIn = (spec.bike ? 0.15 + 0.3 * clamp(speed / 30, 0, 1) : 0.13 + 0.27 * clamp(speed / 30, 0, 1)) / (quick * response);
     const back = Math.sign(controls.steer) !== Math.sign(this.steerInput) || Math.abs(controls.steer) < Math.abs(this.steerInput);
-    // On release or reversal, unwind from the angle the aid actually allowed. Otherwise
-    // the key ramp can spend most of its return stroke with no change at the wheels.
-    if (!spec.tracks && this.aids.steering && back && !controls.byStick && !controls.handbrake) {
+    // On release or reversal, unwind from the angle the wheels actually reached.
+    // Space gives keys and stick mechanical lock. Reusing the old input ramp
+    // then would turn the wheels farther in the direction just released.
+    if (!spec.tracks && back && (controls.handbrake || (this.aids.steering && !controls.byStick))) {
       const active = this.steerAngle / spec.steer;
       if (Math.abs(controls.steer) < Math.abs(active) || controls.steer * this.steerInput <= 0) this.steerInput = active;
     }
@@ -502,7 +507,7 @@ export class Car extends Vehicle {
     if (spec.tracks) this.turnTracks();
     // Leave the stick precise around center. Near its edge, give the physical aid
     // enough travel to reach peak grip even beyond the nominal cornering rating.
-    const peakSlip = this.wheels[0].peakSlip;
+    const peakSlip = this.axlePeak(true, 'nominal');
     const manual = controls.handbrake;
     let lock = spec.steer;
     if (controls.byStick && !spec.tracks && !manual) {
@@ -528,7 +533,7 @@ export class Car extends Vehicle {
     this.steerAngle = approach(this.steerAngle, target, wheelRate * dt);
     // How much of the front tires' grip the steering asks for (0 to 1). A motorcycle rider eases
     // the throttle for a turn at once, and rolls it back on over about two thirds of a second.
-    const asking = assist > 0 ? Math.min(1, (Math.abs(this.steerAngle - track) / this.wheels[0].peakSlip) * assist) : 0;
+    const asking = assist > 0 ? Math.min(1, (Math.abs(this.steerAngle - track) / peakSlip) * assist) : 0;
     this.cornering = Math.max(asking, approach(this.cornering, asking, 1.5 * dt));
     // Ackermann steering: each front wheel points square to a line from one turning center
     // beside the rear axle, so the inside wheel turns further and neither scrubs sideways.

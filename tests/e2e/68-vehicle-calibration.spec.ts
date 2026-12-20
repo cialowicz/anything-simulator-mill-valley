@@ -307,6 +307,73 @@ function placeOnRunway(page: Page, key: string, speed = 0, offset = 0) {
   }, { key, speed, offset });
 }
 
+test('Space holds a rear-drive launch and lets the driver countersteer immediately', async ({ page, browserName }) => {
+  test.setTimeout(120_000);
+  await startPlaying(page, browserName, '?quality=low&traffic=off&lab');
+  await skipDrawing(page);
+  await placeOnRunway(page, 'sport', 0, -13);
+  const read = () => page.evaluate(() => {
+    const car = (window as unknown as { simulator: Sim }).simulator.game.car!;
+    return {
+      speed: car.speed, angle: car.steerAngle,
+      locked: car.controls.handbrake && car.wheels.filter(w => !w.front).every(w => w.rate === 0),
+    };
+  });
+  await page.keyboard.down('w');
+  await driveFor(page, ['Space'], 400);
+  expect((await read()).speed).toBeCloseTo(0, 4);
+  await advanceTime(page, 3520);
+  expect((await read()).speed).toBeGreaterThan(21);
+  await driveFor(page, ['d'], 480);
+  expect((await read()).angle).toBeGreaterThan(0);
+  // With D released, an unspent right steering request used to add lock
+  // for several frames as soon as Space disabled steering assistance.
+  await driveFor(page, ['a', 'Space'], 48);
+  const counter = await read();
+  expect(counter.locked).toBe(true);
+  expect(counter.angle).toBeLessThan(0);
+  await page.keyboard.up('w');
+});
+
+test('S and A scrub speed in the gravel at Lagunitas Ridge before the barrier', async ({ page, browserName }) => {
+  test.setTimeout(120_000);
+  await startPlaying(page, browserName, '?quality=low&traffic=off&lab');
+  await skipDrawing(page);
+  for (const model of ['sport', 'formula']) {
+    await page.evaluate(model => {
+      const { game, world } = (window as unknown as { simulator: Sim }).simulator;
+      if (game.current) game.goHome(game.current);
+      if (!game.enterVehicle('lab-' + model)) throw Error(model);
+      const car = game.car!;
+      const p = world.lagunitas!.lap.at(3800, 11.1);
+      car.place(game.world, p.x, p.z, p.yaw - 0.1);
+      car.resetState();
+      car.body.wake();
+      car.body.velocity = car.body.forward.scale(18);
+    }, model);
+    await page.keyboard.down('s');
+    await page.keyboard.down('a');
+    for (let i = 0; i < 5; i++) {
+      await advanceTime(page, 480);
+      const result = await page.evaluate(() => {
+        const { game, world } = (window as unknown as { simulator: Sim }).simulator;
+        const car = game.car!;
+        const { x, z } = car.body.position;
+        return {
+          sand: car.wheels.every(w => w.contact && w.surface === 'sand'),
+          offset: world.lagunitas!.lap.project(x, z)!.d, speed: car.body.velocity.length(),
+        };
+      });
+      if (i === 0) expect(result.sand, model).toBe(true);
+      // The barrier face is 21.1 m to the right of the centerline.
+      expect(result.offset, model).toBeLessThan(19.5);
+      if (i === 4) expect(result.speed, model).toBeLessThan(12);
+    }
+    await page.keyboard.up('a');
+    await page.keyboard.up('s');
+  }
+});
+
 test('large vehicles reach their rated mph on the runway with W', async ({ page, browserName }) => {
   test.setTimeout(180_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off&lab');

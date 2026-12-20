@@ -46,10 +46,10 @@ export const bikeStyles = ['bmx', 'roadBike', 'mountainBike', 'scooter', 'dirtBi
 export type BikeStyle = (typeof bikeStyles)[number];
 
 // Bare-ground tread multipliers on top of the surface, weather and existing
-// all-terrain rating. A slick loses the most on grass and loose sand.
+// all-terrain rating. Slicks still need enough pull to leave a gravel bed.
 export const treads = {
-  slick: { dirt: 0.42, grass: 0.31, sand: 0.21, mud: 0.22 },
-  performance: { dirt: 0.47, grass: 0.41, sand: 0.34, mud: 0.33 },
+  slick: { dirt: 0.42, grass: 0.31, sand: 0.31, mud: 0.31 },
+  performance: { dirt: 0.47, grass: 0.41, sand: 0.4, mud: 0.4 },
   touring: { dirt: 0.68, grass: 0.59, sand: 0.53, mud: 0.5 },
   street: { dirt: 0.82, grass: 0.72, sand: 0.65, mud: 0.6 },
   roadBike: { dirt: 1, grass: 1, sand: 0.87, mud: 0.8 },
@@ -800,6 +800,8 @@ export const specs = withoutPrototype({
     mass: 1350,
     power: 165000,
     tread: 'touring',
+    // A small reserve for steep dirt descents on the coupe's touring tires.
+    offroadGrip: 1.025,
     physical: { brakes: 0.96, frontBrake: 0.59, launch: 0.56, sustainedGrip: 1.12 },
     drive: 'rear',
     cgHeight: 0.48,
@@ -1470,7 +1472,8 @@ export const specs = withoutPrototype({
     mass: 2600,
     power: 140000,
     tread: 'knobby',
-    physical: { brakes: 0.75, frontBrake: 0.6, launch: 0.31, climb: 0.65, sustainedGrip: 1.06 },
+    // Leave a little more rear grip for turning when power comes back over a crest.
+    physical: { brakes: 0.75, frontBrake: 0.6, launch: 0.31, climb: 0.65, frontBias: 0.07, sustainedGrip: 1.06 },
     drive: 'all',
     cgHeight: 0.95,
     cgBehind: 0.1,
