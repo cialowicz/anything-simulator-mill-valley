@@ -236,7 +236,10 @@ export class Car extends Vehicle {
     // A rolling start can set the rack after placement, before the first steering update.
     if (this.drivetrain.needsSeed) this.alignFrontWheels();
     this.slide.update(this, dt, this.frontShare, lightAids.tip * this.spec.track / (2 * this.spec.cgHeight));
-    const allowance = this.drivetrain.profile.slide === 'power' ? this.slide.amount : 0;
+    // Contact and controls are current here. Drop a previous steering
+    // allowance before it can change gearing or TC on a new surface.
+    if (this.powerTurn && !this.canSteerOnPower()) this.powerTurn = 0;
+    const allowance = this.drivetrain.profile.slide === 'power' ? Math.max(this.slide.amount, 0.25 * this.powerTurn) : 0;
     // The AWD center bias and the rear-engine car's driveline reaction
     // build under power. Leave gentle speed corrections close to static balance.
     const progressive = this.spec.drive === 'all' || this.drivetrain.profile.progressiveReaction;
@@ -456,6 +459,17 @@ export class Car extends Vehicle {
     return Math.atan2(v.dot(body.right), v.dot(body.forward));
   }
 
+  private assistedCorner() {
+    const { controls, aids } = this;
+    return this.drivetrain?.profile.escOnset?.power !== undefined && controls.player
+      && aids.steering && aids.stability && aids.traction && !controls.handbrake && !this.slide.amount
+      && this.wheels.every(w => w.contact && w.load > 0 && w.surface === 'pavement' && !w.wetness && !w.snow);
+  }
+
+  private canSteerOnPower() {
+    return this.assistedCorner() && this.controls.brake <= minimumBrake && this.speed > 8 && this.speed < 34;
+  }
+
   /** Physical steering and stability control (specs/67-dynamics-lab.md#light-aids). */
   private lightAids(request: number, track: number, assist: number, dt: number) {
     const { spec, body } = this;
@@ -465,15 +479,16 @@ export class Car extends Vehicle {
     const rearSlip = this.aids.steering ? rearTrack / this.axlePeak(false) : 0;
     const tune = spec.physical?.rotation?.escOnset;
     const onset = tune && this.wheels.every(w => w.surface === 'pavement' && !w.wetness && !w.snow) ? tune : undefined;
-    // Preserve front grip through the upshift while steering into a powered
-    // bend. Centering or countersteering brings back normal ESC over 125 ms,
-    // even on W alone. Use the driver's demand before the rack unwinds.
+    // Preserve front grip through the upshift. Use the driver's demand before
+    // the rack unwinds. Allow a short pause between steering corrections,
+    // but give priority to a reversal or lift.
     let throttleAssist = 0;
-    if (onset?.power !== undefined && this.controls.player && this.aids.steering && this.aids.stability
-        && !this.slide.amount && this.controls.brake <= minimumBrake && this.wheels.every(w => w.contact && w.load > 0)) {
+    if (onset?.power !== undefined && this.canSteerOnPower()) {
       const turn = clamp(-this.controls.steer * rearSlip, 0, 1);
-      this.powerTurn = approach(this.powerTurn, turn, 8 * dt);
-      throttleAssist = this.powerTurn * Math.max(0, this.controls.throttle) * clamp(Math.min(this.speed - 8, 30 - this.speed) / 6, 0, 1);
+      const speed = clamp(Math.min(this.speed - 8, 34 - this.speed) / 6, 0, 1);
+      const pause = !this.controls.steer && this.controls.throttle > 0;
+      this.powerTurn = approach(this.powerTurn, turn * speed, dt / (pause ? 0.3 : 0.125));
+      throttleAssist = this.powerTurn * Math.max(0, this.controls.throttle);
     } else this.powerTurn = 0;
     let target = request;
     if (this.aids.steering) {
@@ -563,7 +578,11 @@ export class Car extends Vehicle {
     const byStick = controls.byStick && !keyboard;
     const trailBrake = this.trailAssist();
     const quick = spec.style === 'mountainBike' ? 1.45 : 1.1 + (this.drivetrain ? 4 : 3) * trailBrake;
-    const response = spec.physical?.turnIn ?? 1;
+    // Reach useful steering within a short key press, especially under
+    // braking. Retain the usual parking and high-speed tap response.
+    const road = keyboard && this.assistedCorner()
+      ? clamp(Math.min(speed - 12, 44 - speed) / 6, 0, 1) : 0;
+    const response = (spec.physical?.turnIn ?? 1) * (1 + road * (0.7 + 0.4 * controls.brake));
     const turnIn = (spec.bike ? 0.15 + 0.3 * clamp(speed / 30, 0, 1) : 0.13 + 0.27 * clamp(speed / 30, 0, 1)) / (quick * response);
     const back = Math.sign(controls.steer) !== Math.sign(this.steerInput) || Math.abs(controls.steer) < Math.abs(this.steerInput);
     // On release or reversal, unwind from the angle the wheels actually reached.
@@ -578,7 +597,11 @@ export class Car extends Vehicle {
       // Release and reversal unwind independently of turn-in. Reach center before
       // applying the opposite input so a quick correction can't kick past zero.
       const returnRate = (12 + speed / 8) * quick / 1.1;
-      this.steerInput = approach(this.steerInput, 0, returnRate * dt);
+      // A few degrees of lock can otherwise disappear in one tick. Only
+      // slow the release between powered taps in an established bend.
+      // Keep small corrections and countersteer immediate.
+      const ease = keyboard && !controls.steer && controls.throttle > 0 ? Math.max(0, 2 * this.powerTurn - 1) : 0;
+      this.steerInput = approach(this.steerInput, 0, returnRate * dt / (1 + returnRate * 5 * ease));
     } else {
       let travel = dt / (back ? turnIn * 0.6 : turnIn);
       if (!spec.tracks && !byStick && !controls.handbrake && Math.abs(controls.steer) === 1) {
@@ -964,7 +987,9 @@ export class Car extends Vehicle {
     const warm = spec.physical?.warmLaunch;
     const pull = warm === undefined ? launch + this.uphillPull : launch + (warm - launch) * this.heat;
     const shift = this.drivetrain?.profile.upshift;
-    const geared = shift ? pull + (shift.pull - pull) * clamp((speed - shift.speed) / 2, 0, 1) : pull;
+    if (!shift) return Math.min(force, pull * spec.mass * gravity);
+    const next = shift.pull + ((shift.cornerPull ?? shift.pull) - shift.pull) * this.powerTurn;
+    const geared = pull + (next - pull) * clamp((speed - shift.speed) / 2, 0, 1);
     return Math.min(force, geared * spec.mass * gravity);
   }
 

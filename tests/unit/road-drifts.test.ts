@@ -17,8 +17,8 @@ function replay(model: Model, side: number, speed: number, surface: Surface = 'p
   const front = car.wheels.filter(w => w.front), rear = car.wheels.filter(w => !w.front);
   let heading = 0, turn = 0;
   // Separate the direction the car travels from its rotation. Unwrap across ±π.
-  return (ticks: number, steer: number, throttle: number, handbrake = false) => {
-    car.controls = { player: true, playerKeys: true, throttle, brake: minimumBrake, steer: steer * side, handbrake };
+  return (ticks: number, steer: number, throttle: number, handbrake = false, brake = minimumBrake) => {
+    car.controls = { player: true, playerKeys: true, throttle, brake, steer: steer * side, handbrake };
     return Array.from({ length: ticks }, () => {
       const p = step(r);
       const delta = p.heading - heading;
@@ -52,11 +52,11 @@ function slides(rows: Rows, upper: number, powered: boolean) {
 
 const peak = (rows: Rows) => Math.max(...rows.map(p => Math.abs(p.beta)));
 
-function sustained(rows: Rows, sign = 1) {
+function sustained(rows: Rows, sign = 1, seconds = 0.5) {
   let ticks = 0;
   for (const p of rows) {
     ticks = p.powered && sign * p.beta >= 4 && sign * p.yaw > 5 ? ticks + 1 : 0;
-    if (ticks >= hz / 2) return true;
+    if (ticks >= hz * seconds) return true;
   }
   return false;
 }
@@ -66,7 +66,58 @@ function settled(rows: Rows) {
   expect(Math.abs(rows.at(-1)!.yaw)).toBeLessThan(5);
 }
 
+it('drops the shorter ratio on the very first wet or loose contact after a dry turn', () => {
+  const pull = (world: ReturnType<typeof flatWorld>, traction = true) => {
+    const r = rig(specs.sport, defaultAids(), flatWorld(), 0, 0, 0, 55 * mph, 1 / hz);
+    const { car } = r;
+    car.controls = { player: true, playerKeys: true, throttle: 0, brake: minimumBrake, steer: 1, handbrake: false };
+    for (let i = 0; i < hz / 4; i++) step(r);
+    r.world = world;
+    car.aids.traction = traction;
+    car.controls.throttle = 1;
+    step(r);
+    const torque = car.wheels.reduce((sum, w) => sum + w.rotation!.requestedDrive, 0);
+    return torque / (car.spec.wheelRadius * car.spec.mass * gravity);
+  };
+  const normal = specs.sport.physical!.rotation!.upshift!.pull;
+  expect(pull(flatWorld())).toBeGreaterThan(normal + 0.05);
+  expect(pull(flatWorld({ wetness: 0.5 }))).toBeCloseTo(normal);
+  expect(pull(flatWorld({ surface: 'grass' }))).toBeCloseTo(normal);
+  expect(pull(flatWorld(), false)).toBeCloseTo(normal);
+});
+
 describe.each([-1, 1])('sports car throttle steering, direction %i', side => {
+  it.each([35, 50])('lets go promptly after a short lane correction at %i mph', speed => {
+    const hold = replay('sport', side, speed * mph);
+    hold(18, 1, 1);
+    const straight = hold(144, 0, 1);
+    expect(straight.at(-1)!.turn).toBeLessThan(9);
+    settled(straight);
+  });
+
+  it.each([70, 80])('turns in under braking from %i mph and rotates when W arrives late', speed => {
+    const hold = replay('sport', side, speed * mph);
+    const approach = hold(60, 0, 0, false, 1);
+    const entry = hold(30, 1, 0, false, 1);
+    expect(entry.at(-1)!.speed).toBeLessThan(approach.at(-1)!.speed);
+    expect(entry.at(-1)!.turn).toBeGreaterThan(2.7);
+    hold(60, 1, 0);
+    const exit = hold(hz, 1, 1);
+    expect(peak(exit)).toBeGreaterThan(5);
+    expect(peak(exit)).toBeLessThan(9);
+    expect(sustained(exit, 1, 0.35)).toBe(true);
+    settled(hold(144, 0, 1));
+  });
+
+  it.each([45, 50, 55])('carries a slide between quarter-second steering corrections from %i mph', speed => {
+    const hold = replay('sport', side, speed * mph);
+    hold(30, 1, 0);
+    const exit = [...hold(30, 1, 1), ...hold(30, 0, 1), ...hold(30, 1, 1)];
+    expect(sustained(exit, 1, 0.35)).toBe(true);
+    expect(peak(exit)).toBeLessThan(9);
+    settled(hold(144, 0, 1));
+  });
+
   it.each([30, 35, 40])('straightens on W alone after a sustained turn from %i mph', speed => {
     const hold = replay('sport', side, speed * mph);
     hold(48, 1, 0);

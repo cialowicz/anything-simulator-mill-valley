@@ -59,20 +59,28 @@ try {
   // the readings so positive angles always mean travel into the intended turn.
   function drive(model, aids, surface, speed, sequence, direction = 1, source = 'keyboard', spec = specs[model]) {
     const r = rig(spec, modes[aids], flatWorld({ surface }), 0, 0, 0, speed, 1 / hz);
-    const { car } = r, rows = [];
-    const rear = car.wheels.filter(w => !w.front);
-    const front = car.wheels.filter(w => w.front);
-    const weight = car.spec.mass * 9.81;
-    let turn = 0, heading = 0;
     if (!speed) {
+      const { car } = r;
       car.controls = { player: true, playerKeys: true, steer: 0, throttle: 1, handbrake: false, brake: minimumBrake };
       while (car.speed < 31 * mph && r.t < 15) step(r);
       if (car.speed < 31 * mph) throw new Error(model + ' failed to reach 31 mph');
     }
+    return replay(r, sequence, direction, source);
+  }
+
+  function replay(r, sequence, direction = 1, source = 'keyboard') {
+    const { car } = r, rows = [];
+    const rear = car.wheels.filter(w => !w.front);
+    const front = car.wheels.filter(w => w.front);
+    const weight = car.spec.mass * 9.81;
+    const forward = car.body.forward;
+    let turn = 0, heading = Math.atan2(-forward.x, -forward.z);
     for (const [keys, ms] of sequence) {
       car.controls = {
         steer: direction * (+keys.includes('D') - +keys.includes('A')), throttle: +keys.includes('W'),
-        brake: minimumBrake, handbrake: keys.includes('B'),
+        // S starts on a straight in the braking approach below. The game
+        // keeps that full pressure when the steering key joins it.
+        brake: keys.includes('S') ? 1 : minimumBrake, handbrake: keys.includes('B'),
         player: source !== 'direct', playerKeys: source === 'keyboard', byStick: source === 'stick',
       };
       for (let i = 0; i < Math.round(ms * hz / 1000); i++) {
@@ -81,6 +89,7 @@ try {
         turn -= direction * Math.atan2(Math.sin(delta), Math.cos(delta)) * deg;
         heading = p.heading;
         rows.push({
+          x: p.x, z: p.z, heading, groundSpeed: p.groundSpeed,
           t: r.t, keys, speed, forward: p.speed, turn, beta: direction * p.beta * deg, yaw: -direction * p.yaw * deg,
           rack: -direction * p.roadWheel * deg, front: Math.abs(p.slipFront) / p.peakSlipFront,
           rear: Math.abs(p.slipRear) / p.peakSlipRear, cut: car.engineCut,
@@ -162,6 +171,22 @@ try {
     }
   }
   table('40 mph, default aids, no Space. Outward peak degrees, continuous powered seconds at 4° or above and path change per bend.', bends);
+
+  const approaches = [];
+  for (const entry of [45, 50, 55, 70, 80]) {
+    const braking = entry >= 70;
+    const sequence = braking
+      ? [['S', 500], ['SD', 250], ['D', 500], ['WD', 1000]]
+      : [['D', 250], ['WD', 250], ['W', 250], ['WD', 250]];
+    const run = drive('sport', 'on', 'pavement', entry * mph, [...sequence, ['W', 1200]]);
+    const exit = run.slice(run.findIndex(p => p.keys.includes('W')), -144);
+    approaches.push({
+      entry, braking, turn250: run[braking ? 89 : 29].turn, atPower: exit[0].speed / mph,
+      peak: peak(exit, 'beta'), powered: longestRun(exit, p => powered(p) && p.beta >= 4 && p.yaw > 5),
+      residual: run.at(-1).beta, yaw: run.at(-1).yaw,
+    });
+  }
+  table('Sports car, 250 ms corrections or braking approach. First 250 ms of turn, mph at W, exit slip and recovery on W alone.', approaches);
 
   // Isolate the tire, differential and steering changes under the same
   // full-power input. Keep the old gear limit for the first three variants.
@@ -305,6 +330,24 @@ try {
   const { readTerrain } = await load('tests/unit/map-files');
   const map = parseMap(JSON.parse(readFileSync('public/data/mill-valley.json', 'utf8')), readTerrain().slice().buffer);
   const { lap } = map.lagunitas;
+  const exits = [];
+  for (const model of ['sport', 'coupe']) {
+    const p = lap.at(1195, -1);
+    const r = rig(specs[model], modes.on, map, p.x, p.z, p.yaw - 0.12, 60 * mph, 1 / hz);
+    const approach = replay(r, [['W', 250], ['S', 250], ['D', 500], ['', 750], ['D', 250]]);
+    const exit = replay(r, [['WD', 250], ['W', 250], ['WD', 250], ['W', 750]]);
+    const offsets = approach.map(row => lap.project(row.x, row.z).d);
+    const apex = approach[offsets.indexOf(Math.max(...offsets))];
+    const end = exit.at(-1);
+    const error = end.heading - lap.at(lap.project(end.x, end.z).s).yaw;
+    exits.push({
+      model, delay: exit[0].t - apex.t, atPower: exit[0].groundSpeed / mph, peak: peak(exit, 'beta'),
+      powered: exit.filter(row => powered(row) && row.beta > 4 && row.yaw > 5).length / hz,
+      exitError: Math.abs(Math.atan2(Math.sin(error), Math.cos(error))) * deg, exitMph: end.groundSpeed / mph,
+    });
+  }
+  table('Lagunitas, 60 mph entry, default aids. Delay from apex to W, mph at W, peak slip, total powered seconds above 4°, exit error and mph.', exits);
+
   const surfaces = [], hits = [];
   for (const model of ['sport', 'formula']) {
     for (const surface of ['pavement', 'dirt', 'grass', 'sand', 'mud', 'ice']) {

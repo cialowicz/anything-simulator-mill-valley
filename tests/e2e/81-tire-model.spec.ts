@@ -3,6 +3,8 @@ import { advanceTime, driveFor, skipDrawing, startPlaying } from './controls';
 
 interface Sample {
   dt: number;
+  x: number;
+  z: number;
   speed: number;
   slip: number;
   yaw: number;
@@ -39,7 +41,8 @@ async function record(page: Page) {
       if (host.trace !== trace) return;
       const b = car.body, v = b.velocity;
       trace.push({
-        dt, speed: car.speed, slip: deg * Math.atan2(-v.dot(b.right), Math.max(0.1, car.speed)),
+        dt, x: b.position.x, z: b.position.z,
+        speed: car.speed, slip: deg * Math.atan2(-v.dot(b.right), Math.max(0.1, car.speed)),
         yaw: -deg * b.angular.dot(b.up), heading: Math.atan2(v.x, -v.z),
         gas: car.controls.throttle, steer: car.controls.steer, handbrake: car.controls.handbrake,
         aidsEnabled: Object.values(car.aids).every(Boolean),
@@ -56,6 +59,16 @@ function drivingRearWheels(s: Sample) {
   const rear = s.wheels.filter(w => !w.front);
   return rear.every(w => w.loaded && w.tread !== 0) && rear[0].thrust + rear[1].thrust > 0.05
     && rear.some(w => w.tread - w.u > 0.05 * Math.abs(w.u));
+}
+
+function poweredArc(samples: Sample[], sign: number) {
+  let run = 0, longest = 0, peak = 0;
+  for (const s of samples) {
+    peak = Math.max(peak, sign * s.slip);
+    run = s.gas && sign * s.slip >= 4 && sign * s.yaw > 5 && drivingRearWheels(s) ? run + s.dt : 0;
+    longest = Math.max(longest, run);
+  }
+  return { peak, longest };
 }
 
 /** Count power within a continuous one-second slide. On dirt a lock is allowed
@@ -174,14 +187,8 @@ test('the assisted sports car links bends on throttle alone with and without a l
     expect(samples.some(s => s.steer < 0 && !s.gas)).toBe(lift);
     const bends = [1, -1].map(sign => {
       const turn = samples.filter(s => s.steer === sign);
-      let run = 0, longest = 0;
-      for (const s of turn) {
-        run = s.gas && sign * s.slip >= 4 && sign * s.yaw > 5 && drivingRearWheels(s) ? run + s.dt : 0;
-        longest = Math.max(longest, run);
-      }
       const delta = turn.at(-1)!.heading - turn[0].heading;
-      return { longest, travel: sign * Math.atan2(Math.sin(delta), Math.cos(delta)) * 180 / Math.PI,
-        peak: Math.max(...turn.map(s => sign * s.slip)) };
+      return { ...poweredArc(turn, sign), travel: sign * Math.atan2(Math.sin(delta), Math.cos(delta)) * 180 / Math.PI };
     });
     const recovery = samples.at(-1)!;
     const report = JSON.stringify({ lift, bends, slip: recovery.slip, yaw: recovery.yaw });
@@ -195,6 +202,61 @@ test('the assisted sports car links bends on throttle alone with and without a l
     expect(Math.abs(recovery.slip), report).toBeLessThan(3);
     expect(Math.abs(recovery.yaw), report).toBeLessThan(5);
   }
+});
+
+test('at Lagunitas the sports car rotates on late throttle between steering taps', async ({ page, browserName }, info) => {
+  await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await skipDrawing(page);
+  await page.evaluate(() => {
+    const { game, world } = (window as unknown as GamePage).simulator;
+    game.enterVehicle('sport');
+    const p = world.lagunitas!.lap.at(1195, -1);
+    const car = game.car!;
+    car.place(game.world, p.x, p.z, p.yaw - 0.12);
+    car.resetState();
+    car.body.velocity = car.body.forward.scale(60 * 0.44704);
+    car.body.wake();
+  });
+  await record(page);
+  await driveFor(page, ['w'], 256);
+  await driveFor(page, ['s'], 256);
+  await driveFor(page, ['d'], 496);
+  await advanceTime(page, 752);
+  // Wait until after clipping the inside of the bend. Two steering
+  // corrections under power, with a quarter second to react between them.
+  await page.keyboard.down('d');
+  await advanceTime(page, 256);
+  await page.keyboard.down('w');
+  await advanceTime(page, 256);
+  await page.keyboard.up('d');
+  await advanceTime(page, 256);
+  await driveFor(page, ['d'], 256);
+  await advanceTime(page, 752);
+  await page.keyboard.up('w');
+  const { samples, error } = await page.evaluate(() => {
+    const { simulator, trace } = window as unknown as GamePage;
+    const lap = simulator.world.lagunitas!.lap;
+    const samples = trace.map(p => ({ ...p, offset: lap.project(p.x, p.z)!.d }));
+    const end = samples.at(-1)!;
+    const delta = end.heading + lap.at(lap.project(end.x, end.z)!.s).yaw;
+    return { samples, error: Math.atan2(Math.sin(delta), Math.cos(delta)) * 180 / Math.PI };
+  });
+  const gas = samples.findIndex(s => s.gas && s.steer);
+  const inside = Math.max(...samples.slice(0, gas).map(s => s.offset));
+  const apex = samples.findIndex(s => s.offset === inside);
+  const delay = samples.slice(apex, gas).reduce((t, s) => t + s.dt, 0);
+  const exit = samples.slice(gas);
+  const { peak, longest } = poweredArc(exit, 1);
+  const report = JSON.stringify({ inside, delay, peak, longest, error });
+  await info.attach('apex.json', { body: report, contentType: 'application/json' });
+  expect(samples.every(s => s.aidsEnabled && !s.handbrake && s.wheels.every(w => w.loaded && w.surface === 'pavement')), report).toBe(true);
+  expect(inside, report).toBeGreaterThan(2);
+  expect(delay, report).toBeGreaterThan(0.2);
+  expect(peak, report).toBeGreaterThan(5);
+  expect(peak, report).toBeLessThan(9);
+  expect(longest, report).toBeGreaterThan(0.4);
+  expect(Math.abs(error), report).toBeLessThan(6);
+  expect(Math.abs(exit.at(-1)!.slip), report).toBeLessThan(3);
 });
 
 test('the coupe and Nightcar slide under power and the hatchback and RS Wagon pull through dirt turns', async ({ page, browserName }, info) => {

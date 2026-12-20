@@ -1088,7 +1088,7 @@ export const specs = withoutPrototype({
       rotation: {
         inertia: 1.2, rearDiff: 'sport', slide: 'power', reaction: 0.65,
         escOnset: { power: 5 * Math.PI / 180, slide: 9.5 * Math.PI / 180, lateralSpeed: 1.92 },
-        upshift: { speed: 20.6, pull: 0.52 },
+        upshift: { speed: 20.6, pull: 0.52, cornerPull: 0.7 },
       },
     },
     drive: 'rear',
