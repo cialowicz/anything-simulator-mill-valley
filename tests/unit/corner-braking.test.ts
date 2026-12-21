@@ -26,7 +26,7 @@ it.each(fleet)('%s tightens a steady, sub-limit turn under light pedal pressure'
 
 function bend(model: typeof fleet[number][0], aids = true) {
   const game = testGame({}, [{ model, id: model, x: 0, z: 0, yaw: 0 }]);
-  game.drivingAids = aids ? 'enabled' : 'disabled';
+  game.drivingModel = aids ? 'realistic' : 'unassisted';
   game.resume();
   game.enterVehicle(model);
   const car = game.car!;

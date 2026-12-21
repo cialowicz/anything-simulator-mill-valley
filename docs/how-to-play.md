@@ -112,14 +112,16 @@ Walk up to any vehicle and press **E**. Between two vehicles, turn to face the o
 | Boats | Bowrider, Speedboat, Jet ski, Sailboat, Flybridge cruiser (at the marinas: see [Boats](#boats)) |
 
 - **W** is the gas, **S** brakes and then reverses, **A/D** steer, and **Space** is the handbrake. Tap it mid-turn to bring the rear around. Let go and steer briefly the other way to catch the slide. The arrow keys drive too, if you'd rather.
-- **Steer the sports car with the throttle.** Try wide, dry pavement at 35–40 mph with driving aids on. Lift, hold D for just under half a second, then add W to let the tail step out. To link a left bend, swap D for A. Keep W down for a faster, wider exit or lift briefly as you switch and press W again for a tighter line. Release the steering key to accelerate straight.
-- **For a bigger slide**, enter at 30–32 mph, lift off W and hold A or D for half a second. Keep turning and tap Space for about an eighth of a second, then release both keys and press W. The rear tires can keep spinning as you turn. Lift and straighten to recover. At 35 mph, shorten the tap. Holding Space longer or entering faster makes it easier to spin.
-- **Other ways to slide** include holding W and turning in the coupe or Nightcar from about 40 mph. On dirt in the hatchback or RS Wagon, try about 30 mph. Hold W, turn, tap Space, then briefly steer the other way before turning back in. Let the front wheels pull between taps.
-- **Settings → Driving Aids** starts **Enabled**. Pick **Disabled** to turn off steering, stability and traction help, including trail assistance on the mountain bike. All seven bikes use linked brakes in either setting. As the rear wheel gets light, more of the braking comes from the front. The wheels keep spinning over jumps. Release a rear lock before landing to help the tire grip again. Your choice takes effect immediately and is saved on this device.
+- **Flick it into a corner.** Lift off **W**, steer away from the bend for about a third of a second, then steer in and get back on **W**. The tail swings out, and full throttle holds it there. Catch it by easing off or steering into the slide. Lifting off mid-corner brings the tail round a little, a tap of **Space** steps it out, and braking late makes it light. Dirt and wet roads slide much sooner.
+- **Slides, near misses and jumps score [points](#driving-points).**
+- **Realistic: steer the sports car with the throttle.** Try wide, dry pavement at 35–40 mph. Lift, hold D for just under half a second, then add W to let the tail step out. To link a left bend, swap D for A. Keep W down for a faster, wider exit or lift briefly as you switch and press W again for a tighter line. Release the steering key to accelerate straight.
+- **Realistic: for a bigger slide**, enter at 30–32 mph, lift off W and hold A or D for half a second. Keep turning and tap Space for about an eighth of a second, then release both keys and press W. The rear tires can keep spinning as you turn. Lift and straighten to recover. At 35 mph, shorten the tap. Holding Space longer or entering faster makes it easier to spin.
+- **Realistic: other ways to slide** include holding W and turning in the coupe or Nightcar from about 40 mph. On dirt in the hatchback or RS Wagon, try about 30 mph. Hold W, turn, tap Space, then briefly steer the other way before turning back in. Let the front wheels pull between taps.
+- **Settings → Driving Model** starts on **Default**, where cars flick and slide. **Realistic** has the tire grip and driving aids the tips below are for, and **Realistic (No Aids)** turns off steering, stability and traction help too. Bikes, the 18-wheeler and the Formula 88 drive the same in Default and Realistic. Your choice takes effect immediately and is saved on this device.
 - In a bend, keep steering and tap **S** or **↓** to trim speed and tighten your line. Hold the key for full braking. On a bike, a tap works this way on pavement. On a loose trail, the brakes respond immediately. If you’re already at the limit, heavy braking can still push you wide.
 - Leave more braking room in the minivan. From 70 mph on level dry pavement it takes about 57 m to stop, compared with 50 m in the RS Wagon and 47 m in the sports car. Wet roads take longer.
-- **First turn at Lagunitas Ridge.** In the sports car, merge left out of the pits. Brake from about 130 mph, then hold **D** as you slow. Near 80 mph you can switch from **S** to **W** while steering right. Release **D** as the nose points toward the exit. With aids enabled, a small slide is easier to hold. With aids disabled, a held steering key still turns less sharply at speed. If the tail starts coming around under power, lift early and steer into the slide.
-- **Cornering with aids on.** On dry pavement, turn in before adding **W**. The sedan and hatchback respond to short taps. The RS Wagon meters power through a hard turn, then accelerates harder as you unwind. In the coupe, Nightcar or police cruiser, release the steering key and stay on **W** to let the rear tires hook up. Lift briefly for a tighter line.
+- **First turn at Lagunitas Ridge.** In the sports car, merge left out of the pits. Brake from about 130 mph, then hold **D** as you slow. Near 80 mph you can switch from **S** to **W** while steering right. Release **D** as the nose points toward the exit. In Realistic, a small slide is easier to hold than with no aids, where a held steering key still turns less sharply at speed. If the tail starts coming around under power, lift early and steer into the slide.
+- **Realistic: cornering.** On dry pavement, turn in before adding **W**. The sedan and hatchback respond to short taps. The RS Wagon meters power through a hard turn, then accelerates harder as you unwind. In the coupe, Nightcar or police cruiser, release the steering key and stay on **W** to let the rear tires hook up. Lift briefly for a tighter line.
 - On level pavement the city bus reaches 70 mph. The school bus and pumper reach 65 mph, the snowplow and wildland engine 60, and the farm tractor 30. Give the buses a long straight to get up to speed.
 - **Climbing trails.** The off-roader, trail pickup and wildland engine drive all four wheels automatically. Aim straight up the slope before accelerating so the tires can put their grip into climbing. The mountain bike and dirt bike can pull away on steep dirt too. The SUV can handle gentler tracks. Slow down before leaving pavement in the sports car or Formula 88. The tires dig in under braking on grass, dirt, sand and mud. Ease off the gas and use **S** early. Keep some momentum on an uphill stretch of gravel or in deep mud, where a road car can struggle to get moving again.
 - **Drivetrains feel different.** Front-wheel-drive cars (compact, hatchback, sedan, wagon, minivan) push wide a little when you floor it in a turn. Rear-wheel-drive cars (Maluch, coupe, sports car, police cruiser) can step out at the rear. All-wheel drive (RS Wagon, RS Tron, Webcar, SUV, off-roader, pickup) spreads power across both axles, which helps on loose ground and steep hills.
@@ -138,7 +140,9 @@ Walk up to any vehicle and press **E**. Between two vehicles, turn to face the o
 
 Choose **Lagunitas Ridge** in Locations or **Activities → Racing & time trials → Drive Lagunitas Ridge**. Press **E** or tap **Use** to get into the sports car. Drive past the numbered garages and merge left when the pit wall ends. The checkered stripe marks the start of a 5.24 km lap. Watch for the distance boards before the bends and the downhill turn just over the crest. If you run wide, lift off **W**, brake early with **S** and steer toward the road. As you slow down, release **S** and feed in power once you’re pointing back toward the track. The gravel slows you down and the green padded barriers soften the impact. A hard hit can still dent the car.
 
-To visit from town, turn off Phoenix Ridge Road onto Lagunitas Ridge Road. Follow the bridges and go under the straight to the visitor loop. **Ridge Paddock** brings you to three dirt bikes beside the tents. Follow the dirt spurs to the other stands and leave your bike at a trailhead to walk the last stretch. For timed laps or a race, open [Formula racing](#formula-racing) in the same section or visit garage 01.
+To visit from town, turn off Phoenix Ridge Road onto Lagunitas Ridge Road. Follow the bridges and go under the straight to the visitor loop. **Ridge Paddock** brings you to three dirt bikes beside the tents. Follow the dirt spurs to the other stands and leave your bike at a trailhead to walk the last stretch. For a race, open [Formula racing](#formula-racing) in the same section or visit garage 01.
+
+**Lap times.** Cross the checkered line in any vehicle and the clock starts by itself. Finish the lap and your time is saved for that vehicle, and from then on the **ghost** of your best lap drives with you. The clock shows how far ahead or behind it you are. Want to lap the city bus or the 18-wheeler? Walk up to the **ANY CAR** board by the pit lane, or choose **Activities → Racing & time trials → Lap times in any vehicle**, and pick anything with wheels or tracks.
 
 ### Driving the 18-wheeler
 
@@ -509,7 +513,7 @@ The menu's **Activities** tab lists everything else there is to do (the stories 
 
 You can do these any time, as often as you like. Only one runs at a time, and **X** quits it.
 
-**Time trials.** Drive into a green start arch in any car or on any bike and stop. After 3-2-1, race through every checkpoint in order. Beat the gold, silver or bronze time for a medal. Once you've set a time, each checkpoint shows how you compare with your best run ("1.2 s ahead of your best"). Press **R** (or **Retry** on a touch screen) to go straight back to the start and race it again, mid-run or for 30 s after the finish.
+**Time trials.** Drive into a green start arch in any car or on any bike and stop. After 3-2-1, race through every checkpoint in order. Beat the gold, silver or bronze time for a medal. Once you've set a time, each checkpoint shows how you compare with your best run ("1.2 s ahead of your best"). Press **Delete** (or **Retry** on a touch screen) to go straight back to the start and race it again, mid-run or for 30 s after the finish.
 
 | Trial | Road |
 | --- | --- |
@@ -517,6 +521,16 @@ You can do these any time, as often as you like. Only one runs at a time, and **
 | Panoramic Climb | Panoramic Highway, up the side of Mt. Tam |
 | Camino Alto Hill | Camino Alto |
 | Blithedale Ridge Run | Blithedale Ridge Fire Road (dirt!) |
+
+**Rally stages.** Three longer runs on the mountain roads near Lagunitas Ridge work the same way, with a car waiting at each start and pace notes at the top of the screen. "Left 3" is the next bend: 1 is the tightest, 6 the fastest, and orange means slow down.
+
+| Stage | Road |
+| --- | --- |
+| Alpine Dam Hairpins | Fairfax-Bolinas Road, from Bolinas Ridge down to the dam |
+| Rock Spring Drop | Lagunitas-Rock Spring Fire Road, down off the mountain (dirt!) |
+| Ridgecrest to Laurel Dell | Ridgecrest Boulevard, then the Laurel Dell Fire Road (tarmac, then dirt) |
+
+<a id="driving-points"></a>**Driving points.** Slide a car, pass close to traffic without touching it, or jump, and you score. Do another before the line under your score runs out and the chain multiplies, up to five times. Drive on cleanly for a moment to bank it. Crash or spin and it's gone. Your best chain and total are in **Activities → Racing & time trials**.
 
 ![The Maluch stopped under the green-and-white start arch of the Miller Avenue Sprint, the countdown on screen](screenshots/time-trial.jpg)
 

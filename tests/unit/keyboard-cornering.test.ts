@@ -33,7 +33,7 @@ it.each(['old', 'new'] as const)('unwinds a steering key while the %s stick stil
   const game = testGame({}, [{ id: 'sport', model: 'sport', x: 0, z: 0, yaw: 0 }]);
   game.resume();
   game.enterVehicle('sport');
-  game.drivingAids = 'disabled';
+  game.drivingModel = 'unassisted';
   game.stickScheme = scheme;
   game.stick = { x: 0, y: 0.15 };
   const car = game.car!;

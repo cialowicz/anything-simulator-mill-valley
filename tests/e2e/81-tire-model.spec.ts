@@ -96,7 +96,7 @@ function slideSeconds(samples: Sample[], mode: 'pilot' | 'power' | 'dirt') {
 }
 
 test('an assisted sports car launches, slides under power and recovers on dry pavement', async ({ page, browserName }, info) => {
-  await startPlaying(page, browserName, '?quality=low&traffic=off&lab');
+  await startPlaying(page, browserName, '?quality=low&traffic=off&lab&driving=realistic');
   await skipDrawing(page);
   await page.evaluate(() => {
     const { game, world } = (window as unknown as GamePage).simulator;
@@ -110,13 +110,14 @@ test('an assisted sports car launches, slides under power and recovers on dry pa
     car.body.wake();
   });
   for (const enabled of [false, true]) {
-    await page.keyboard.press('o');
+    // Off is the next model along; Realistic is two on from there, past Default.
+    for (let i = enabled ? 2 : 1; i > 0; i--) await page.keyboard.press('o');
     await advanceTime(page, 160);
     const setting = await page.evaluate(() => {
       const { game } = (window as unknown as GamePage).simulator;
-      return { saved: game.drivingAids, active: game.car!.aids.steering, rotation: game.car!.wheels.every(w => !!w.rotation) };
+      return { saved: game.drivingModel, active: game.car!.aids.steering, rotation: game.car!.wheels.every(w => !!w.rotation) };
     });
-    expect(setting).toEqual({ saved: 'enabled', active: enabled, rotation: true });
+    expect(setting).toEqual({ saved: 'realistic', active: enabled, rotation: true });
   }
   await driveFor(page, ['w', 'Space'], 800);
   const held = await page.evaluate(() => {
@@ -153,7 +154,7 @@ test('an assisted sports car launches, slides under power and recovers on dry pa
 });
 
 test('the assisted sports car links bends on throttle alone with and without a lift', async ({ page, browserName }, info) => {
-  await startPlaying(page, browserName, '?quality=low&traffic=off&lab');
+  await startPlaying(page, browserName, '?quality=low&traffic=off&lab&driving=realistic');
   await skipDrawing(page);
   for (const lift of [true, false]) {
     await page.evaluate(() => {
@@ -205,7 +206,7 @@ test('the assisted sports car links bends on throttle alone with and without a l
 });
 
 test('the sports car holds the first right from the pits on full throttle after braking from 130 mph', async ({ page, browserName }, info) => {
-  await startPlaying(page, browserName, '?quality=low&traffic=off&at=Lagunitas-Ridge');
+  await startPlaying(page, browserName, '?quality=low&traffic=off&driving=realistic&at=Lagunitas-Ridge');
   await skipDrawing(page);
   await advanceTime(page, 350);
   await page.keyboard.press('e');
@@ -269,7 +270,7 @@ test('the sports car holds the first right from the pits on full throttle after 
 });
 
 test('at Lagunitas the sports car rotates on late throttle between steering taps', async ({ page, browserName }, info) => {
-  await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await startPlaying(page, browserName, '?quality=low&traffic=off&driving=realistic');
   await skipDrawing(page);
   await page.evaluate(() => {
     const { game, world } = (window as unknown as GamePage).simulator;
@@ -324,7 +325,7 @@ test('at Lagunitas the sports car rotates on late throttle between steering taps
 });
 
 test('the coupe and Nightcar slide under power and the hatchback and RS Wagon pull through dirt turns', async ({ page, browserName }, info) => {
-  await startPlaying(page, browserName, '?quality=low&traffic=off&lab');
+  await startPlaying(page, browserName, '?quality=low&traffic=off&lab&driving=realistic');
   await skipDrawing(page);
   for (const model of ['coupe', 'nightcar', 'hatchback', 'rs6']) {
     const dirt = model === 'hatchback' || model === 'rs6';
@@ -394,7 +395,7 @@ test('the coupe and Nightcar slide under power and the hatchback and RS Wagon pu
 });
 
 test('the Maluch, sedan and AWD cars retain their own drive split through a lock and brake into a bend', async ({ page, browserName }, info) => {
-  await startPlaying(page, browserName, '?quality=low&traffic=off&lab');
+  await startPlaying(page, browserName, '?quality=low&traffic=off&lab&driving=realistic');
   await skipDrawing(page);
   const read = () => page.evaluate(() => {
     const car = (window as unknown as GamePage).simulator.game.car!;
@@ -472,7 +473,7 @@ test('the Maluch, sedan and AWD cars retain their own drive split through a lock
 });
 
 test('coasting into a bend with aids off keeps the sports car and Maluch controllable', async ({ page, browserName }) => {
-  await startPlaying(page, browserName, '?quality=low&traffic=off&lab');
+  await startPlaying(page, browserName, '?quality=low&traffic=off&lab&driving=realistic');
   await skipDrawing(page);
   for (const model of ['sport', 'maluch']) {
     await page.evaluate(model => {
@@ -509,7 +510,7 @@ test('coasting into a bend with aids off keeps the sports car and Maluch control
 });
 
 test('the off-roader and pickup pull through a dirt bend on both axles and straighten on release', async ({ page, browserName }, info) => {
-  await startPlaying(page, browserName, '?quality=low&traffic=off&lab');
+  await startPlaying(page, browserName, '?quality=low&traffic=off&lab&driving=realistic');
   await skipDrawing(page);
   for (const model of ['offroad', 'pickup']) {
     await page.evaluate(model => {
@@ -552,7 +553,7 @@ test('the off-roader and pickup pull through a dirt bend on both axles and strai
 });
 
 test('in free drive the sports car brakes on dirt and rejoins from the Lagunitas gravel without damage', async ({ page, browserName }, info) => {
-  await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await startPlaying(page, browserName, '?quality=low&traffic=off&driving=realistic');
   await skipDrawing(page);
   const place = (station: number, offset: number, angle: number, speed: number) => page.evaluate(({ station, offset, angle, speed }) => {
     const { game, world } = (window as unknown as GamePage).simulator;
@@ -575,22 +576,20 @@ test('in free drive the sports car brakes on dirt and rejoins from the Lagunitas
   expect(dirt.surfaces).toEqual(Array(4).fill('dirt'));
   expect(dirt.speed).toBeLessThan(13);
 
-  // Replay the original sequence from docs/dynamics-lab/keyboard.md, then hold
-  // A under power for another 1.28 s, keeping the total time at 9.76 s.
-  const recover = async (steerMs: number) => {
-    await place(3775, 3, -0.18, 0);
-    await driveFor(page, ['w'], 2640);
-    await driveFor(page, ['s', 'a'], 1760);
-    expect((await read()).surfaces).toContain('sand');
-    await driveFor(page, ['a'], 1280);
-    await driveFor(page, ['w', 'a'], steerMs);
-    await driveFor(page, ['w'], 4880 - steerMs);
-    return read();
-  };
-  const original = await recover(720);
-  const road = await recover(2000);
-  await info.attach('Lagunitas.json', { body: JSON.stringify({ dirt, original, road }), contentType: 'application/json' });
-  expect(original.condition).toBe(100);
+  // Replay the original sequence from docs/dynamics-lab/keyboard.md: into the bed under
+  // braking, then a short steer under power. The bed stops the car, and lets it drive out
+  // (specs/82-driving-model.md#the-circuits-edges).
+  await place(3775, 3, -0.18, 0);
+  await driveFor(page, ['w'], 2640);
+  await driveFor(page, ['s', 'a'], 1760);
+  const bed = await read();
+  expect(bed.surfaces).toContain('sand');
+  expect(bed.speed).toBeLessThan(6);
+  await driveFor(page, ['a'], 1280);
+  await driveFor(page, ['w', 'a'], 720);
+  await driveFor(page, ['w'], 4160);
+  const road = await read();
+  await info.attach('Lagunitas.json', { body: JSON.stringify({ dirt, bed, road }), contentType: 'application/json' });
   expect(road.condition).toBe(100);
   expect(road.speed).toBeGreaterThan(8);
   expect(road.surfaces).toEqual(Array(4).fill('pavement'));
@@ -640,7 +639,7 @@ test('a rolling traffic handoff starts with four rolling wheels and the touch st
 });
 
 test('road cars hold the first right at Lagunitas under power with default aids', async ({ page, browserName }, info) => {
-  await startPlaying(page, browserName, '?quality=low&traffic=off&lab');
+  await startPlaying(page, browserName, '?quality=low&traffic=off&lab&driving=realistic');
   await skipDrawing(page);
   for (const [model, station, mph, brake, turn, power, target] of [
     // Entry and throttle speeds in mph. Key durations in ms, including the final W+D hold.

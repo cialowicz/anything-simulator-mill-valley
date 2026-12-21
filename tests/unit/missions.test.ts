@@ -43,7 +43,7 @@ describe("the sergeant's missions", () => {
     const r = missions.run as Extract<SergeantMissions['run'], { id: 'getaway' }>;
     const robber = r.car;
     expect(game.vehicles).toContain(robber);
-    game.drivingAids = 'disabled';
+    game.drivingModel = 'unassisted';
     expect((robber.physics as Car).wheels.every(w => w.physical)).toBe(true);
     expect((robber.physics as Car).aids.stability).toBe(true);
     const from = robber.physics.body.position.clone();

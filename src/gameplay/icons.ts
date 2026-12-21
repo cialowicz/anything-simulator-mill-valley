@@ -70,6 +70,8 @@ const activityIcons: Record<string, string> = {
   wash: '🫧',
   pet: '🐾',
   formula: '🏎️',
+  laps: '⏱️',
+  points: '💯',
   'ridge-sport': '🛣️',
   'pit-bike-paddock-1': '🏍️',
   transporter: '🚛',

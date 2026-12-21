@@ -12,7 +12,7 @@ type Simulator = {
 
 test('?lab: the row and the cones, O toggles aids, and cones go down', async ({ page, browserName }) => {
   test.setTimeout(180_000);
-  await startPlaying(page, browserName, '?quality=low&traffic=off&lab');
+  await startPlaying(page, browserName, '?quality=low&traffic=off&lab&driving=realistic');
   await skipDrawing(page);
   const start = await page.evaluate(() => {
     const { game, furniture } = (window as unknown as { simulator: Simulator }).simulator;
@@ -37,16 +37,17 @@ test('?lab: the row and the cones, O toggles aids, and cones go down', async ({ 
   await advanceTime(page, 500);
   expect((await state(page)).mode).toBe('lab-sedan');
   const strip = page.locator('#vehicle-lab');
-  await expect(strip).toContainText('Physical');
+  await expect(strip).toContainText('Realistic');
   const handling = () =>
     page.evaluate(() => {
       const car = (window as unknown as { simulator: Simulator }).simulator.game.entry('lab-sedan')!.physics as import('../../src/physics/car').Car;
-      return { physical: car.wheels.every(w => w.physical), aids: Object.values(car.aids).filter(Boolean).length };
+      return { physical: car.wheels.every(w => w.physical), aids: Object.values(car.aids).filter(Boolean).length, handling: car.handling };
     });
-  expect(await handling()).toEqual({ physical: true, aids: 5 });
+  expect(await handling()).toEqual({ physical: true, aids: 5, handling: 'realistic' });
   for (const [label, want] of [
-    ['Physical, no aids', { physical: true, aids: 0 }],
-    ['Physical', { physical: true, aids: 5 }],
+    ['Realistic (No Aids)', { physical: true, aids: 0, handling: 'realistic' }],
+    ['Default', { physical: true, aids: 5, handling: 'arcade' }],
+    ['Realistic', { physical: true, aids: 5, handling: 'realistic' }],
   ] as const) {
     await page.keyboard.press('o');
     await advanceTime(page, 200);
@@ -90,7 +91,7 @@ test('?lab: the row and the cones, O toggles aids, and cones go down', async ({ 
   await expect(strip).toBeHidden();
   await page.keyboard.press('o');
   await advanceTime(page, 200);
-  expect(await page.evaluate(() => (window as unknown as { simulator: Simulator }).simulator.labPanel!.setup)).toBe('physical');
+  expect(await page.evaluate(() => (window as unknown as { simulator: Simulator }).simulator.labPanel!.setup)).toBe('realistic');
 });
 
 async function rollOnRunway(page: Page, mph: number) {
@@ -108,11 +109,11 @@ async function rollOnRunway(page: Page, mph: number) {
 
 test('?lab: full right stays right during a 100 mph handbrake slide', async ({ page, browserName }) => {
   test.setTimeout(120_000);
-  await startPlaying(page, browserName, '?quality=low&traffic=off&lab');
+  await startPlaying(page, browserName, '?quality=low&traffic=off&lab&driving=realistic');
   await skipDrawing(page);
   await page.evaluate(() => (window as unknown as { simulator: Simulator }).simulator.game.enterVehicle('lab-rstron'));
   await advanceTime(page, 200);
-  await expect(page.locator('#vehicle-lab')).toContainText('Physical');
+  await expect(page.locator('#vehicle-lab')).toContainText('Realistic');
   await rollOnRunway(page, 100);
   await page.keyboard.down('Space');
   await page.keyboard.down('d');
@@ -135,7 +136,7 @@ test('?lab: full right stays right during a 100 mph handbrake slide', async ({ p
 
 test('?lab: the Nightcar settles after a short steering tap at 135 mph under power', async ({ page, browserName }) => {
   test.setTimeout(120_000);
-  await startPlaying(page, browserName, '?quality=low&traffic=off&lab');
+  await startPlaying(page, browserName, '?quality=low&traffic=off&lab&driving=realistic');
   await skipDrawing(page);
   await page.evaluate(() => (window as unknown as { simulator: Simulator }).simulator.game.enterVehicle('lab-nightcar'));
   await advanceTime(page, 200);
@@ -143,7 +144,7 @@ test('?lab: the Nightcar settles after a short steering tap at 135 mph under pow
   for (const key of ['d', 'a']) {
     if (key === 'a') await page.keyboard.press('o');
     await advanceTime(page, 200);
-    await expect(page.locator('#vehicle-lab')).toContainText(key === 'd' ? 'Physical' : 'Physical, no aids');
+    await expect(page.locator('#vehicle-lab')).toContainText(key === 'd' ? 'Realistic' : 'Realistic (No Aids)');
     await rollOnRunway(page, 135);
     await page.keyboard.down(key);
     await advanceTime(page, 100);
@@ -166,7 +167,7 @@ test('?lab: the Nightcar settles after a short steering tap at 135 mph under pow
 
 test('?lab: Formula 88 in the row and Your car drives without starting a race', async ({ page, browserName }) => {
   test.setTimeout(120_000);
-  await startPlaying(page, browserName, '?quality=low&traffic=off&lab');
+  await startPlaying(page, browserName, '?quality=low&traffic=off&lab&driving=realistic');
   await skipDrawing(page);
   await page.keyboard.press('Escape');
   const picker = page.locator('#your-car');
@@ -196,7 +197,7 @@ test('?lab: Formula 88 in the row and Your car drives without starting a race', 
   await page.evaluate(() => (window as unknown as { simulator: Simulator }).simulator.game.enterVehicle('lab-formula'));
   await advanceTime(page, 200);
   await driveFor(page, ['w'], 1200);
-  await expect(page.locator('#vehicle-lab')).toContainText('Physical');
+  await expect(page.locator('#vehicle-lab')).toContainText('Realistic');
   await expect(page.locator('#formula-timing')).toBeHidden();
   const speed = await page.evaluate(() => (window as unknown as { simulator: Simulator }).simulator.game.car!.speed);
   expect(speed).toBeGreaterThan(5);

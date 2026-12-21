@@ -89,6 +89,10 @@ The approach from town gives a glimpse of the circuit through trees. Follow the 
 
 **Approach bends.** A first pass along the access CSV held the kingpin 1.75 m to the right of the centerline and projected the tandem 10.93 m behind it in both directions. The 2.6 m box extends just over 30 cm past the lane edge near km 1.33. At the last bend near km 2.19 the same estimate reaches 1.41 m past the outside of the pavement. Ease the bend into the loop and test local shoulder widening before moving trees. Under the straight, the axle estimate leaves just 1 cm of lane margin at the tightest point. Check the whole body including the rear swing on both approaches before setting the portal walls. This is a plan-view estimate and assumes a perfectly centered hitch.
 
+### Laps in any vehicle
+
+The pit lane's **ANY CAR** board hands over any vehicle in the game, and crossing the line starts a [timed lap with a ghost](83-ridge-lap-times.md). The race weekend's cars and timing are separate.
+
 ### Exploring the circuit on foot or by pit bike
 
 ![The five stands, four dirt roads, six additional walking paths and ten pit bikes](../docs/formula-racing/spectators.png)

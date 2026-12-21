@@ -2,7 +2,7 @@
 // See specs/81-tire-model.md#starts-handoffs-and-effects.
 import type { Wheel } from '../physics/vehicle';
 
-export type TireContact = Pick<Wheel, 'contact' | 'load' | 'preload' | 'stiffness' | 'skidding' | 'slide' | 'surface' | 'snow' | 'wetness'>;
+export type TireContact = Pick<Wheel, 'contact' | 'load' | 'preload' | 'stiffness' | 'skidding' | 'slide' | 'surface' | 'snow' | 'wetness'> & Partial<Pick<Wheel, 'effort'>>;
 
 /** A tire lifting off fades out below its static load. */
 function weight(w: TireContact) {
@@ -31,7 +31,8 @@ export function tireSound(wheels: readonly TireContact[], speed: number) {
   let tireCrunch = 0;
   for (const w of wheels) {
     if (w.snow || w.surface === 'water' || w.surface === 'ice') continue;
-    if (w.surface === 'pavement') skid += intensity(w) / 2;
+    // Under flick handling a tire sings as it nears its grip, before it slides (specs/82-driving-model.md#seeing-and-hearing-it).
+    if (w.surface === 'pavement') skid += Math.max(intensity(w), 0.3 * (w.effort ?? 0) ** 2 * weight(w)) / 2;
     else tireCrunch += intensity(w) / 2 + weight(w) * (speed / 30) / wheels.length;
   }
   return { skid: Math.min(1, skid), tireCrunch: Math.min(1, tireCrunch) };

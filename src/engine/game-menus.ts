@@ -83,6 +83,8 @@ export interface MenusSetting {
   /** The Dipsea, for its row on the Activities tab (specs/60-dipsea.md). */
   dipsea: DipseaDay;
   formula: () => void;
+  laps: { status(): string; open(): void };
+  points: { status(): string };
   /** Puts you at the Mission Room's door, up in the lounge. */
   toMissionRoom: () => void;
   /** Saves your car as chosen. */
@@ -226,7 +228,7 @@ export function installMenus(setting: MenusSetting) {
       return Math.hypot(door.x - at.x, door.z - at.z) <= 3;
     });
   };
-  const sections = activityList({ boatAvailable, world, layout, activities, story, objective: () => story.objective(game).target, plants: forest, pieces: parks.pieces, park: parkProgress, santa, ski: winter.birchAt ? { birch: winter.birchAt, bests: winter.skiBests } : undefined, mtb: autumn.birchAt ? { birch: autumn.birchAt, bests: autumn.mtbBests } : undefined, halloween: { best: autumn.halloweenBest, startRound: autumn.startTrickOrTreat, visitHaunted: autumn.visitHaunted }, bolinas: { haulBest: autumn.haulBest, mazeBest: autumn.mazeBest, startHaul: autumn.startPumpkinHaul, startMaze: autumn.startCornMaze, chunkinBest: autumn.chunkinBest, startChunkin: autumn.startChunkin }, plow: { hal: santa.places.hal, bests: winter.plowBests }, horses: horses ? { tamed: () => horses.tamed.length, total: horses.horses.filter((h) => h.presses !== undefined).length } : undefined, dipsea: setting.dipsea, rescues: { best: (id) => rescues.progress.best[id]?.medal ?? null, built: rescues.built, arrive: toMissionRoom } });
+  const sections = activityList({ boatAvailable, world, layout, activities, story, objective: () => story.objective(game).target, plants: forest, pieces: parks.pieces, park: parkProgress, santa, ski: winter.birchAt ? { birch: winter.birchAt, bests: winter.skiBests } : undefined, mtb: autumn.birchAt ? { birch: autumn.birchAt, bests: autumn.mtbBests } : undefined, halloween: { best: autumn.halloweenBest, startRound: autumn.startTrickOrTreat, visitHaunted: autumn.visitHaunted }, bolinas: { haulBest: autumn.haulBest, mazeBest: autumn.mazeBest, startHaul: autumn.startPumpkinHaul, startMaze: autumn.startCornMaze, chunkinBest: autumn.chunkinBest, startChunkin: autumn.startChunkin }, plow: { hal: santa.places.hal, bests: winter.plowBests }, horses: horses ? { tamed: () => horses.tamed.length, total: horses.horses.filter((h) => h.presses !== undefined).length } : undefined, dipsea: setting.dipsea, rescues: { best: (id) => rescues.progress.best[id]?.medal ?? null, built: rescues.built, arrive: toMissionRoom }, laps: setting.laps, points: setting.points });
   const role = (): SeasonRole => !lobby.client?.view ? 'solo' : lobby.client.host ? 'host' : 'guest';
   const action = (row: ActivityRow) => activityAction(row, clock.season, role());
 
@@ -393,7 +395,7 @@ export function installMenus(setting: MenusSetting) {
         traffic.clear();
       }
     } else if (changed === 'mouse') game.sensitivity = s.mouse;
-    else if (changed === 'drivingAids') game.drivingAids = s.drivingAids;
+    else if (changed === 'drivingModel') game.drivingModel = s.drivingModel;
     else if (changed === 'yoke') game.yoke = s.yoke;
     else if (changed === 'gore') game.gore = s.gore;
     else if (changed === 'fps') showFrameRate(s.fps);

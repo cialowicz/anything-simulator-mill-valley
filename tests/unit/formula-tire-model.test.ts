@@ -8,12 +8,12 @@ import { gravity } from '../../src/physics/rigid-body';
 import { flatWorld } from '../../src/physics/world';
 import { testGame } from './helpers';
 
-it.each(['enabled', 'disabled'] as const)('reaches rated speed with W held and aids %s', aids => {
+it.each(['realistic', 'unassisted'] as const)('reaches rated speed with W held and aids %s', aids => {
   // Leave room for a 40 s run within the test town's 6 km bounds.
   const game = testGame({}, [{ id: 'race', model: 'formula', x: 0, z: 1800, yaw: 0 }]);
   game.resume();
   game.enterVehicle('race');
-  game.drivingAids = aids;
+  game.drivingModel = aids;
   const car = game.car!;
   car.body.wake();
   car.heat = 1;

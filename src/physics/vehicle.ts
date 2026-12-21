@@ -121,6 +121,10 @@ export class Wheel {
    */
   rise = 0;
   skidding = false;
+  /** Share of sideways travel the tire feels: none while flick handling bends the path (specs/82-driving-model.md#flick-handling). */
+  sideShare = 1;
+  /** How near its grip it's working there, 0-1: it sings before it slides. */
+  effort = 0;
   /** Raised into the airplane (retractable gear up or moving): it touches nothing. */
   stowed = false;
   /** How fast the tire slides over the ground (sideways, or all of it when locked), m/s. */
@@ -143,6 +147,14 @@ export class Wheel {
   center = new V3();
   readonly brakeDrop: number;
   rotation?: WheelRotation;
+
+  /** The spot's own rolling drag, where it has one (a circuit's gravel bed). */
+  private ownDrag?: number;
+  /** Rolling drag at `speed`, m/s, as a share of the wheel's load. */
+  rollingDrag(speed: number, floats = false) {
+    if (this.ownDrag !== undefined) return this.ownDrag * clamp(speed / 10, 0.25, 1);
+    return rollingDragOn(this.surface, this.wetness, floats ? null : this.snow);
+  }
 
   get digging() {
     return Math.max(0, 1 - this.tread) * (digIn[this.surface] ?? 0);
@@ -186,6 +198,9 @@ export class Wheel {
     this.surfaceGrip = gripOn(hit.surface, this.wetness, this.snow, this.tires) * (world.gripAt?.(mount.x, mount.z) ?? 1);
     this.tread = this.snow ? 1 : this.physical?.terrain?.[hit.surface] ?? 1;
     this.surfaceGrip *= this.tread;
+    if (hit.grip !== undefined) this.surfaceGrip = hit.grip;
+    if (hit.tread !== undefined) this.tread = hit.tread;
+    this.ownDrag = hit.drag;
     const facing = -n.dot(down);
     const reach = this.travel + this.preload;
     // Distance from the mount to the wheel center along the strut.
@@ -545,7 +560,7 @@ export abstract class Vehicle {
   protected applyWheelForces(dt: number) {
     this.wheels.forEach((w, i) => {
       const input = this.wheelInput(w, i);
-      const rolling = rollingDragOn(w.surface, w.wetness, this.floatsOnSnow ? null : w.snow);
+      const rolling = w.rollingDrag(Math.abs(this.speed), this.floatsOnSnow);
       w.applyForces(this.body, dt, input.drive, input.brake, input.locked, input.grip, rolling, input.traction);
     });
   }

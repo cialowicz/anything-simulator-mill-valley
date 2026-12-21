@@ -12,6 +12,7 @@ import { Shake } from '../gameplay/shake';
 import { rush, rushRules } from '../gameplay/rush';
 import { fitFov } from '../gameplay/lens';
 import { clearReach, easeReach } from '../gameplay/camera-reach';
+import { FlickView } from '../gameplay/driving-model';
 import { easeGlance, glancePose, type Glance } from '../gameplay/glance';
 
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
@@ -125,6 +126,7 @@ export class CameraRig {
           : rush({ kind: 'foot', speed: f ? f.velocity.length() : 0, boost: f?.boost });
     if (!sim.paused) this.rush += (target - this.rush) * (1 - Math.exp(-dt * 3));
     this.widened = rushRules.fov * this.rush;
+    this.widened = Math.max(this.widened, sim.car?.arcade && !intro && !zoomed && !sim.firstPerson ? this.flick.fov : 0);
     lens.fov += this.widened;
     // On a phone held upright, as wide across as a square screen would see.
     const device = lens.system.app.graphicsDevice;
@@ -135,6 +137,9 @@ export class CameraRig {
     if (!intro && !this.shake.reduced && sim.plane?.buffet) this.camera.rotateLocal(0.2 * sim.plane.buffet * tremor(sim.time), 0, 0);
     if (!intro && (o.pitch || o.yaw || o.roll)) this.camera.rotateLocal(o.pitch, o.yaw, o.roll);
   }
+
+  /** What flick handling adds to the view behind a car (specs/82-driving-model.md#seeing-and-hearing-it). */
+  private readonly flick = new FlickView();
 
   private place(dt: number, sim: Simulation, intro: boolean) {
     // Kept only while the on-foot view goes on being used, frame after frame.
@@ -397,7 +402,12 @@ export class CameraRig {
       return;
     }
     // Chase camera: swing in behind the car's heading, a little lazily.
-    this.chaseYaw = angleLerp(this.chaseYaw, Math.atan2(-forward.x, -forward.z), 1 - Math.exp(-dt * 3.5));
+    const nose = Math.atan2(-forward.x, -forward.z);
+    const flick = this.flick;
+    const flicked = !!sim.car?.arcade && !!at.velocity;
+    const behind = flicked ? flick.behind(nose, at.velocity!) : nose;
+    this.chaseYaw = angleLerp(this.chaseYaw, behind, 1 - Math.exp(-dt * 3.5));
+    flick.step(sim.paused ? 0 : dt, flicked, flicked ? Math.hypot(at.velocity!.x, at.velocity!.z) : 0, behind - this.chaseYaw);
     const yaw = this.chaseYaw + sim.lookYaw;
     if (spec.turret) {
       // At a turret's gun: look along the aim over the top, the crosshair clear of the vehicle.
@@ -417,7 +427,7 @@ export class CameraRig {
     // A boat: from its own distance, looking at its deck rather than up its mast.
     const boat = spec.kind === 'boat' ? spec : null;
     const truck = spec.style === 'transporter';
-    const range = truck ? 27 : boat?.chase?.range ?? spec.length + 3.4;
+    const range = truck ? 27 : boat?.chase?.range ?? spec.length + 3.4 + flick.range;
     const focus = new Vec3(base.x, base.y + (boat ? boat.depth + 0.9 : spec.height * 0.75 + 0.3), base.z);
     // Frame both ends from the driver's rear quarter. Looking straight down
     // the box hid the cab and cut the rear doors off at the bottom of the view.
@@ -426,7 +436,7 @@ export class CameraRig {
       focus.z -= forward.z * 6;
     }
     const orbit = truck ? yaw - 0.46 : yaw;
-    const e = (truck ? 0.39 : boat?.chase?.rise ?? 0.2) - pitch * 0.65;
+    const e = (truck ? 0.39 : boat?.chase?.rise ?? 0.2 + flick.rise) - pitch * 0.65;
     const desired = new Vec3(
       focus.x + Math.sin(orbit) * range * Math.cos(e),
       focus.y + range * Math.sin(e),
@@ -440,6 +450,8 @@ export class CameraRig {
       this.carReach = easeReach(this.carReach, reach, dt);
       cam.setPosition(new Vec3().lerp(focus, desired, this.carReach));
       cam.lookAt(focus);
+      // Into the bend: the car moves to the outside and the road ahead opens up.
+      if (!truck && flick.into) cam.rotate(0, (flick.into * 180) / Math.PI, 0);
       this.pivot = focus;
       return;
     }

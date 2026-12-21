@@ -60,37 +60,37 @@ test('a first visit picks a graphics level before playing; lowering it and turni
   await expect(page.getByLabel('Helicopters')).toHaveValue('arcade');
 });
 
-test('Driving Aids changes the current car, persists across reloads and leaves physical handling on', async ({ page, browserName }) => {
+test('Driving Model changes the current car and persists across reloads', async ({ page, browserName }) => {
   test.setTimeout(180_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off');
   await skipDrawing(page);
-  const picker = page.getByRole('combobox', { name: 'Driving Aids' });
+  const picker = page.getByRole('combobox', { name: 'Driving Model' });
   const setup = () => page.evaluate(() => {
     const { game } = (window as unknown as { simulator: { game: import('../../src/gameplay/simulation').Simulation } }).simulator;
     const car = game.car!;
-    return { physical: car.wheels.every(w => w.physical), aids: Object.values(car.aids).filter(Boolean).length };
+    return { handling: car.handling, aids: Object.values(car.aids).filter(Boolean).length };
   });
   await page.keyboard.press('e');
   await advanceTime(page, 250);
-  expect(await setup()).toEqual({ physical: true, aids: 5 });
+  expect(await setup()).toEqual({ handling: 'arcade', aids: 5 });
   await page.keyboard.press('Escape');
   await openSettings(page);
-  await expect(picker).toHaveValue('enabled');
-  await expect(picker.locator('option')).toHaveText(['Enabled', 'Disabled']);
-  await picker.selectOption('disabled');
-  expect(await setup()).toEqual({ physical: true, aids: 0 });
+  await expect(picker).toHaveValue('default');
+  await expect(picker.locator('option')).toHaveText(['Default', 'Realistic', 'Realistic (No Aids)']);
+  await picker.selectOption('unassisted');
+  expect(await setup()).toEqual({ handling: 'realistic', aids: 0 });
   await expect(page.getByLabel('Airplanes')).toHaveValue('arcade');
 
   await startPlaying(page, browserName, '?quality=low&traffic=off');
   await skipDrawing(page);
   await page.keyboard.press('e');
   await advanceTime(page, 250);
-  expect(await setup()).toEqual({ physical: true, aids: 0 });
+  expect(await setup()).toEqual({ handling: 'realistic', aids: 0 });
   await page.keyboard.press('Escape');
   await openSettings(page);
-  await expect(picker).toHaveValue('disabled');
-  await picker.selectOption('enabled');
-  expect(await setup()).toEqual({ physical: true, aids: 5 });
+  await expect(picker).toHaveValue('unassisted');
+  await picker.selectOption('default');
+  expect(await setup()).toEqual({ handling: 'arcade', aids: 5 });
 });
 
 /** Whether the frame rate reads, at the top right, over none of what's in that corner. */

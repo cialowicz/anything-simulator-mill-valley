@@ -191,6 +191,9 @@ function fixtures(m: MeshData, course: Lagunitas) {
   }
   sign(m, access.at(25, 4.8), 'LAGUNITAS RIDGE', 0.087);
   sign(m, access.at(1855, -5.2), 'PADDOCK', 0.1);
+  // The board of vehicles, before an empty bay, turned to whoever arrives and the lane.
+  const board = lap.at(545, 22.1);
+  sign(m, { ...board, yaw: board.yaw - Math.PI / 3 }, 'ANY CAR', 0.075, gold, dark);
 
   const gate = new MeshData();
   for (let i = 0; i < 30; i++) for (let j = 0; j < 3; j++)

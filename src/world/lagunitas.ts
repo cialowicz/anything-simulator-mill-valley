@@ -22,6 +22,9 @@ function pitGround(s: number) {
   const extra = clamp(1 + Math.min(s - apron.start, apron.end - s) / 40);
   return Math.max(pitEdge(s) + 12 * pit(s), apron.edge * extra);
 }
+// Beside the asphalt: a hard-packed, swept verge, then gravel that holds a car (specs/82-driving-model.md#the-circuits-edges).
+const verge: Partial<GroundHit> = { dry: true, grip: 0.9 };
+const gravelBed: Partial<GroundHit> = { surface: 'sand', grip: 0.45, drag: 0.6, tread: 0.3 };
 const flat = (y: number): GroundHit => ({ y, normal: new V3(0, 1, 0), surface: 'pavement' });
 type Projection = NonNullable<ReturnType<Profile['project']>>;
 function road(p: Projection, paved = true): GroundHit {
@@ -114,6 +117,9 @@ export class Lagunitas {
   readonly bikes;
   readonly car = this.lap.at(540, 16);
   readonly arrival = this.lap.at(540, 18.5);
+  /** The board of vehicles by the pit lane, and where in the lane one waits for you, the first free (specs/83-ridge-lap-times.md#any-vehicle-in-the-pit-lane). */
+  readonly board = this.lap.at(545, 21);
+  readonly pitLane = [585, 608, 625, 562].map(s => this.lap.at(s, 14));
   private pads = new Grid<{ a: Point & { y: number }; b: Point & { y: number } }>(24);
   private fixtures = new Grid<Obstacle>(32);
   private walks = new Grid<{ a: Point; b: Point; r: number }>(24);
@@ -433,8 +439,7 @@ export class Lagunitas {
           if (panel) return panel;
         }
         const shoulder = road(p, false);
-        if (space > 6 && d > w + 2) shoulder.surface = 'sand';
-        return shoulder;
+        return Object.assign(shoulder, space > 6 && d > w + 2 ? gravelBed : verge);
       }
     }
     const a = this.access.project(x, z);

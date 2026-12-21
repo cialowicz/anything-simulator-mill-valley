@@ -227,10 +227,11 @@
               <label>Mouse sensitivity
                 <input type="range" name="mouse" min="0.25" max="2.5" step="0.05" /><output></output>
               </label>
-              <label>Driving Aids
-                <select name="drivingAids">
-                  <option value="enabled">Enabled</option>
-                  <option value="disabled">Disabled</option>
+              <label>Driving Model
+                <select name="drivingModel">
+                  <option value="default">Default</option>
+                  <option value="realistic">Realistic</option>
+                  <option value="unassisted">Realistic (No Aids)</option>
                 </select>
               </label>
               <label>Airplanes
@@ -333,6 +334,12 @@
         <p id="dialogue-text"></p>
         <div id="dialogue-choices"></div>
       </section>
+      <!-- Any vehicle in the pit lane at Lagunitas Ridge (specs/83-ridge-lap-times.md#any-vehicle-in-the-pit-lane). -->
+      <dialog id="pit-board" aria-label="Choose a vehicle to lap in">
+        <header><div><small>LAGUNITAS RIDGE / PIT LANE</small><h2>Choose a vehicle</h2></div><button type="button" class="pit-close">Cancel</button></header>
+        <p>It waits for you in the pit lane. The clock starts at the start/finish line.</p>
+        <div class="pit-vehicles"></div>
+      </dialog>
       <section id="rescue-board" aria-label="Rescue Board" hidden>
         <h2>Ops Chief Nova</h2>
         <p id="rescue-brief"></p>
@@ -430,6 +437,7 @@
         </div>
         <div class="instrument mission">
           <small id="activity"></small><strong id="objective"></strong><span id="record"></span>
+          <div id="laps" hidden><small class="vehicle"></small><strong class="clock"></strong><b class="gap"></b><span class="times"></span></div>
         </div>
         <div class="instrument map">
           <canvas id="map" role="img" width="180" height="130" aria-label="Local map"></canvas
@@ -452,6 +460,8 @@
         <div id="challenge-card" hidden aria-live="polite"><strong class="title"></strong><ul class="parts"></ul><strong class="total"></strong><span class="compare"></span></div>
         <div id="scoreboard" hidden aria-live="polite"><span class="clock"></span><span class="score"></span><span class="flags"></span><strong class="result"></strong></div>
         <div id="dipsea" hidden><strong class="place"></strong><span class="of"></span><span class="ahead"></span><span class="state"></span><div class="legs" role="meter" aria-label="Legs" aria-valuemin="0" aria-valuemax="100"><span></span></div></div>
+        <div id="pace" hidden><svg viewBox="0 0 32 32" aria-hidden="true"><path/></svg><strong></strong><b></b><small></small></div>
+        <div id="points" hidden aria-hidden="true"><b></b><strong></strong></div>
         <div id="cut" role="status" hidden><strong></strong></div>
         <div id="speech" aria-live="polite" hidden><strong></strong><span></span></div>
         <div id="prompt"></div>

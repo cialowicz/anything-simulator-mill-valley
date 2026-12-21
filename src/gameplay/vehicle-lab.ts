@@ -1,9 +1,10 @@
 // The drivable vehicle lab (specs/67-dynamics-lab.md#the-drivable-lab-lab): with ?lab, every
 // wheeled vehicle in a row on Bolinas Mesa Air Base's apron, cones for a slalom, a lane change and a
-// skidpad on its runway, and O toggling driving aids. Pure, so it's tested without a page.
+// skidpad on its runway, and O stepping through the driving models. Pure, so it's tested without a page.
 import type { Airfield, Place } from '../world/map';
 import { baseFrame } from '../world/military-base';
-import { Car, defaultAids, type Aids } from '../physics/car';
+import type { Car } from '../physics/car';
+import { drivingModels, type DrivingModel } from '../settings';
 import { gravity } from '../physics/rigid-body';
 import { hitch, trailerRear } from '../physics/trailer';
 import { elkLanes } from '../lab/maneuvers';
@@ -87,29 +88,8 @@ export function vehicleLabLayout(base: Airfield): VehicleLab {
   return { place: { ...frame.world(start.t, start.s), yaw: frame.facing + Math.PI }, vehicles, cones };
 }
 
-/** What O cycles through. */
-export const labSetups = [
-  { id: 'physical', label: 'Physical', aids: true },
-  { id: 'bare', label: 'Physical, no aids', aids: false },
-] as const satisfies readonly { id: string; label: string; aids: boolean }[];
-export type LabSetupId = (typeof labSetups)[number]['id'];
-
-export const labSetup = (id: LabSetupId) => labSetups.find((s) => s.id === id)!;
-export function nextLabSetup(id: LabSetupId): LabSetupId {
-  const i = labSetups.findIndex((s) => s.id === id);
-  return labSetups[(i + 1) % labSetups.length].id;
-}
-
-/** Puts a car on a setup; true if that changed anything. */
-export function applyLabSetup(car: Car, id: LabSetupId) {
-  if (car.spec.tracks) return false;
-  const setup = labSetup(id);
-  const aids = defaultAids(setup.aids);
-  const same = (Object.keys(aids) as (keyof Aids)[]).every((k) => car.aids[k] === aids[k]);
-  if (same) return false;
-  car.aids = aids;
-  return true;
-}
+/** What O steps to next: the Driving Model setting's choices, in its order (specs/82-driving-model.md#the-setting). */
+export const nextDrivingModel = (id: DrivingModel) => drivingModels[(drivingModels.indexOf(id) + 1) % drivingModels.length];
 
 export interface LabReading {
   kmh: number;

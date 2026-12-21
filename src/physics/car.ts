@@ -3,6 +3,7 @@ import { Quat, V3, approach, clamp } from './math';
 import { RigidBody, gravity } from './rigid-body';
 import { bodyCircles } from './body-circles';
 export { bodyCircles } from './body-circles';
+import { ArcadeHandling, arcadeTune } from './arcade';
 import { Drivetrain } from './drivetrain';
 import { SlideWindow } from './slide';
 import { Trailer } from './trailer';
@@ -158,7 +159,7 @@ export class Car extends Vehicle {
 
   private get compound() {
     const sustained = this.spec.physical?.sustainedGrip;
-    if (sustained !== undefined) {
+    if (sustained !== undefined && !this.arcade) {
       const blend = clamp((Math.abs(this.lateralLoad) - 0.8) / 0.25, 0, 1);
       return 1 + (sustained / this.spec.grip - 1) * blend;
     }
@@ -168,6 +169,18 @@ export class Car extends Vehicle {
   controls: CarControls = { throttle: 0, brake: 0, steer: 0, handbrake: false };
   /** Driver aids (see `Aids`), set independently of the tire model. */
   aids: Aids = defaultAids();
+  /** How it corners with a player at the wheel: on its tires, or by flick handling where it takes it (specs/82-driving-model.md). */
+  handling: 'realistic' | 'arcade' = 'realistic';
+  private readonly flick = new ArcadeHandling();
+  /** Whether flick handling suits it: four wheels, no trailer, and no handling of its own. */
+  get takesArcade() {
+    const { spec } = this;
+    return !spec.bike && !spec.tracks && !spec.formula && !this.trailer && spec.style !== 'snowmobile';
+  }
+  /** On flick handling now: only with a player driving. */
+  get arcade() {
+    return this.handling === 'arcade' && !!this.controls.player && this.takesArcade;
+  }
   /** Engine health: 1 is full power, 0 a dead engine. */
   power = 1;
   /** Current front-wheel angle in radians (positive is right). */
@@ -352,6 +365,7 @@ export class Car extends Vehicle {
   /** Reserve tire grip for turn-in under heavy braking. Keep the full pedal on
    * straights and at high speed, and leave light braking and direct inputs alone. */
   private trailAssist() {
+    if (this.arcade) return 0;
     const { controls, spec } = this;
     // In a settled bend allow trail braking at a slightly higher speed.
     // An abrupt steer-and-stop from the same speed still gets full pressure.
@@ -405,7 +419,10 @@ export class Car extends Vehicle {
         const front = clamp((spec.wheelbase / 2 - spec.cgBehind) / spec.wheelbase + bias * Math.max(0, controls.throttle) ** 2, 0, 1);
         share = (wheel.front ? front : 1 - front) / 2;
       }
-      if (controls.throttle >= 0) drive = controls.throttle * Math.min(available, limit) * chained * (stability && !this.drivetrain ? 1 - this.engineCut : 1) * share;
+      if (this.arcade && controls.throttle === 0 && !controls.handbrake && this.speed > 4) {
+        // Off the gas in gear, the engine holds the driven wheels back.
+        drive = -arcadeTune.engineBrake * spec.mass * gravity * share * Math.min(1, (this.speed - 4) / 4);
+      } else if (controls.throttle >= 0) drive = controls.throttle * Math.min(available, limit) * chained * (stability && !this.drivetrain ? 1 - this.engineCut : 1) * share;
       else {
         // Reverse gear: gentler than first, easing off over the last 1.5 m/s to its top speed.
         const ease = clamp(((this.trailer ? 4 : reverse.top) + this.speed) / 1.5, 0, 1);
@@ -440,6 +457,7 @@ export class Car extends Vehicle {
       grip: spec.grip * this.compound * offroad * (!wheel.front && (spec.bike || spec.tracks) ? rearGrip : 1)
         * (spec.tracks && Math.abs(this.steerInput) > 0.05 ? trackRules.scrub : 1),
       traction: this.aids.traction,
+      wheelspin: this.arcade ? arcadeTune.wheelspin : 1,
     };
   }
 
@@ -482,7 +500,7 @@ export class Car extends Vehicle {
 
   /** Reserve front grip using driver demand before the rack unwinds. */
   private updatePowerTurn(rearSlip: number, dt: number) {
-    if (!this.canSteerOnPower()) {
+    if (this.arcade || !this.canSteerOnPower()) {
       this.powerTurn = this.recoveryCut = 0;
       return 0;
     }
@@ -599,6 +617,7 @@ export class Car extends Vehicle {
 
   /** Shape driver input, apply steering and stability assistance, then move the rack. */
   private updateSteering(speed: number, dt: number) {
+    if (this.arcade) return this.arcadeSteering(speed, dt);
     const { spec, controls } = this;
     const keyboard = controls.playerKeys && spec.physical?.rotation && !spec.bike && !spec.tracks && spec.style !== 'snowmobile';
     const byStick = controls.byStick && !keyboard;
@@ -699,6 +718,17 @@ export class Car extends Vehicle {
     this.alignFrontWheels();
   }
 
+  /** Flick handling's front wheels: lock at a crawl; at speed the way the car is going, and a few degrees more. */
+  private arcadeSteering(speed: number, dt: number) {
+    const { spec, controls, flick } = this;
+    this.steerInput = flick.shape(clamp(controls.steer, -1, 1), speed, dt);
+    this.engineCut = this.escBrake = this.recoveryCut = this.powerTurn = this.cornering = 0;
+    const travel = flick.hold > 0 ? this.axleTrack(true) : 0;
+    const angle = this.steerInput * (spec.steer * (1 - flick.hold) + 0.12 * flick.hold) + travel * flick.hold;
+    this.steerAngle = approach(this.steerAngle, clamp(angle, -spec.steer, spec.steer), 9 * dt);
+    this.alignFrontWheels();
+  }
+
   /** Ackermann steering. Both front wheels turn around the same point on the rear axle line. */
   private alignFrontWheels() {
     const { spec } = this;
@@ -773,7 +803,8 @@ export class Car extends Vehicle {
     }
     const drag = this.governor ? this.governor.drag : this.drag;
     body.applyForce(v.scale(-drag * v.length()));
-    if (!spec.tracks && speed > 25) {
+    if (this.flick.hold > 0) this.flick.leanBody(this);
+    if (!spec.tracks && speed > 25 && !this.flick.hold) {
       // Approximate lateral air resistance half a wheelbase behind the CG.
       // Opposing the local sideways velocity damps both slip and yaw without
       // steering the wheels. Fade in from 25 to 40 m/s and include wing load.
@@ -853,6 +884,7 @@ export class Car extends Vehicle {
    */
   protected override afterIntegrate(dt: number) {
     if (this.trailer && this.stepWorld) this.trailer.follow(this.stepWorld, dt);
+    if (this.arcade || this.flick.hold) this.flick.step(this, dt);
     const { spec, body } = this;
     if (!spec.bike) return;
     // Absorb rotation from a single-wheel impact until both tires carry load.
@@ -1021,6 +1053,7 @@ export class Car extends Vehicle {
     // Cold racing slicks need a gentler launch. Recover the full rating as they warm.
     const warm = spec.physical?.warmLaunch;
     const pull = warm === undefined ? launch + this.uphillPull : launch + (warm - launch) * this.heat;
+    if (this.arcade) return Math.min(force, pull * spec.mass * gravity);
     const shift = this.drivetrain?.profile.upshift;
     const shifted = shift ? clamp((speed - shift.speed) / 2, 0, 1) : 0;
     if (this.powerTurn && shift?.cornerPull !== undefined) {

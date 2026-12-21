@@ -4052,8 +4052,11 @@ body.touch-play :is(#scoreboard, #dipsea) {
     height: 1.7rem;
   }
   /* Across the middle, now and then. */
-  body.touch-play :is(#scoreboard, #dipsea) {
+  body.touch-play :is(#scoreboard, #dipsea, #pace) {
     top: calc(var(--top) + 13.5rem);
+  }
+  body.touch-play #points {
+    top: calc(var(--top) + 18.5rem);
   }
   body.touch-play #threat {
     top: calc(var(--top) + 16rem);
@@ -4144,6 +4147,15 @@ body.touch-play :is(#scoreboard, #dipsea) {
     top: var(--top);
     right: calc(var(--hud-right) + var(--corner));
     max-width: calc(33vw - var(--corner));
+  }
+  body.touch-play #pace {
+    top: calc(var(--top) + 2.9rem);
+  }
+  body.touch-play #points {
+    top: calc(var(--top) + 6.6rem);
+  }
+  #points strong {
+    font-size: 1.5rem;
   }
   /* Between the status panel and the mission, whatever the width. */
   body.touch-play #direction {
@@ -4844,6 +4856,231 @@ body.touch-play :is(#scoreboard, #dipsea) {
 #hud.racing { z-index: 4; }
 #hud.racing :is(.mission, .map, .mode, #direction, #compass, #threat, #prompt:empty) {
   display: none;
+}
+/* A rally stage's pace notes (specs/85-rally-stages.md#pace-notes), in the direction arrow's place. */
+body.on-stage #direction {
+  display: none;
+}
+#pace {
+  position: absolute;
+  top: 1.4rem;
+  left: 50%;
+  transform: translateX(-50%);
+  display: grid;
+  grid-template: 'arrow say say' auto 'arrow far then' auto / auto auto 1fr;
+  align-items: center;
+  column-gap: 0.7rem;
+  padding: 0.35rem 1rem 0.35rem 0.7rem;
+  background: rgba(21, 34, 30, 0.9);
+  border: 1px solid #f9fde333;
+  border-radius: 7px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+#pace[hidden] {
+  display: none;
+}
+#pace svg {
+  grid-area: arrow;
+  width: 3rem;
+  height: 3rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+#pace svg.left {
+  transform: scaleX(-1);
+}
+#pace strong {
+  grid-area: say;
+  font-size: 1.5rem;
+  line-height: 1.1;
+}
+#pace.slow :is(svg, strong) {
+  color: #ffb870;
+}
+#pace :is(b, small) {
+  font-size: 0.85rem;
+}
+#pace small {
+  color: #c5e78a;
+}
+:where(body.touch-play) #pace {
+  top: 3.6rem;
+}
+/* The stage's name and times wrap clear of the notes. */
+@media (min-width: 521px) and (min-height: 501px), (min-width: 521px) and (pointer: fine) {
+  body.on-stage .mission {
+    box-sizing: border-box;
+    max-width: max(11rem, calc(50vw - 11rem));
+  }
+}
+@media (max-width: 1200px) and (min-height: 501px), (max-width: 1200px) and (pointer: fine) {
+  body.on-stage .mission strong {
+    font-size: 0.95rem;
+  }
+}
+@media (max-width: 900px) {
+  #pace {
+    column-gap: 0.4rem;
+    padding: 0.2rem 0.6rem 0.2rem 0.4rem;
+  }
+  #pace svg {
+    width: 2.1rem;
+    height: 2.1rem;
+  }
+  #pace strong {
+    font-size: 1.05rem;
+  }
+  #pace :is(b, small) {
+    font-size: 0.7rem;
+  }
+}
+/* Driving points (specs/84-driving-points.md#on-screen): the feat, the chain and a line that runs out as it's banked. */
+#points {
+  position: absolute;
+  top: 24%;
+  left: 50%;
+  transform: translateX(-50%);
+  display: grid;
+  justify-items: center;
+  gap: 0.05rem;
+  color: #fff9e8;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 1px 2px #000c, 0 0 10px #0009;
+  pointer-events: none;
+  white-space: nowrap;
+}
+#points[hidden] {
+  display: none;
+}
+#points b {
+  font-size: 1.05rem;
+}
+#points strong {
+  font-size: 2.1rem;
+  line-height: 1.05;
+}
+#points::after {
+  content: '';
+  width: 5.5rem;
+  height: 3px;
+  border-radius: 2px;
+  background: currentColor;
+  transform: scaleX(var(--left, 0));
+}
+#points[data-is='banked'] {
+  color: #a9ef8a;
+}
+#points[data-is='lost'] {
+  color: #ffb870;
+}
+/* The pit lane's board of vehicles, and the lap clock (specs/83-ridge-lap-times.md). */
+#pit-board {
+  background: #172723;
+  color: #fff9e8;
+  width: min(92vw, 900px);
+  max-height: 94dvh;
+  padding: clamp(12px, 2vw, 24px);
+  border: 1px solid #ffffff40;
+  border-top: 5px solid #f7ae42;
+  border-radius: 12px;
+}
+#pit-board[open] {
+  display: flex;
+  flex-direction: column;
+  gap: 0.7em;
+}
+#pit-board::backdrop {
+  background: #081414cf;
+}
+#pit-board header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+#pit-board header small {
+  display: block;
+  color: #f7c878;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+#pit-board :is(h2, h3, p) {
+  margin: 0;
+}
+#pit-board h2 {
+  font-size: 1.8em;
+}
+#pit-board h3 {
+  grid-column: 1 / -1;
+  color: #f7c878;
+  font-size: 0.95em;
+}
+.pit-vehicles {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.pit-vehicles section {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(11em, 1fr));
+  gap: 0.45em;
+  padding-bottom: 0.9em;
+}
+#pit-board button {
+  min-width: 0;
+  min-height: 44px;
+  padding: 0.45em 0.8em;
+  background: #293d36;
+  border: 1px solid #648173;
+  border-radius: 7px;
+  color: inherit;
+  font-size: inherit;
+}
+.pit-vehicles button {
+  display: grid;
+  justify-items: start;
+  gap: 0.15em;
+  text-align: left;
+}
+.pit-vehicles small {
+  font-weight: 400;
+  opacity: 0.8;
+  font-variant-numeric: tabular-nums;
+}
+#pit-board button:is(:hover, :focus-visible) {
+  background: #405847;
+  border-color: #f7ae42;
+}
+/* In the mission's place while you're on the circuit. */
+.instrument.mission:has(#laps:not([hidden])) > :not(#laps) {
+  display: none;
+}
+#laps {
+  display: grid;
+  grid-template-columns: auto auto;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.1rem 1rem;
+  font-variant-numeric: tabular-nums;
+}
+#laps[hidden] {
+  display: none;
+}
+/* The circuit says which way. */
+#hud:has(#laps:not([hidden])) #direction {
+  visibility: hidden;
+}
+#laps :is(.vehicle, .times) {
+  grid-column: 1 / -1;
+}
+#laps .gap[data-is='ahead'] {
+  color: #a9ef8a;
+}
+#laps .gap[data-is='behind'] {
+  color: #ffb870;
 }
 #formula-timing:not([hidden]),
 #formula-lights:not([hidden]) {

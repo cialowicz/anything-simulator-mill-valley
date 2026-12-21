@@ -17,6 +17,7 @@ import { pickBurnLine, type BurnLine } from './backburn';
 import { pickRadioLine } from './have-the-radio';
 import { pickSmokeSite, type SmokeSite } from './first-smoke';
 import { homecomingSite, type HomecomingSite } from './homecoming';
+import { paceNotes, stagePlan, stageRules, type PaceNote, type StagePlan } from './rally';
 
 export interface Gate extends Point {
   /** Pass within this distance of the gate's center. */
@@ -40,6 +41,8 @@ export interface Trial {
   gold: number;
   silver: number;
   bronze: number;
+  /** A rally stage's (specs/85-rally-stages.md#pace-notes). */
+  notes?: PaceNote[];
 }
 
 export interface PhotoSpot extends Point {
@@ -151,6 +154,9 @@ export const medalRules = { lateral: 6, accel: 3.5, brake: 6, paved: 28, dirt: 1
 const drivable = (e: Edge) => e.kind <= Kind.Track || e.kind === Kind.Link;
 const dist = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.z - b.z);
 
+/** A point on a route, with the road's width there. */
+export type RoutePoint = Point & { width: number; unpaved: boolean };
+
 /**
  * A route along the edges named `road`: from its end nearest downtown or its lowest end,
  * taking the straightest way on at each junction, up to `max` meters. Points carry the
@@ -169,7 +175,7 @@ export function trialRoute(world: MillValley, road: string, start: 'downtown' | 
   const candidates = ends.length ? ends : [...at.keys()];
   const score = (n: number) => (start === 'downtown' ? Math.hypot(world.nodes[n].x, world.nodes[n].z) : world.terrain.heightAt(world.nodes[n].x, world.nodes[n].z));
   let node = candidates.reduce((a, b) => (score(b) < score(a) ? b : a));
-  const points: (Point & { width: number; unpaved: boolean })[] = [];
+  const points: RoutePoint[] = [];
   const used = new Set<Edge>();
   let heading: Point | null = null;
   let length = 0;
@@ -207,7 +213,7 @@ export function trialRoute(world: MillValley, road: string, start: 'downtown' | 
 }
 
 /** Evenly spaced points `step` apart along a polyline, with cumulative distances. */
-function resample(points: Point[], step: number) {
+export function resample(points: Point[], step: number) {
   const out: Point[] = [points[0]];
   let carry = 0;
   for (let i = 1; i < points.length; i++) {
@@ -230,8 +236,7 @@ function resample(points: Point[], step: number) {
  * Seconds to drive a route at its limits: bends cap the speed at √(lateral × radius), the
  * road at `top` (per point); a forward pass accelerates and a backward pass brakes.
  */
-export function referenceTime(points: Point[], top: (i: number) => number = () => medalRules.paved) {
-  const R = medalRules;
+export function referenceTime(points: Point[], top: (i: number) => number = () => medalRules.paved, R: { lateral: number; accel: number; brake: number } = medalRules) {
   const step = 10;
   const p = resample(points, step);
   const n = p.length;
@@ -268,9 +273,31 @@ export function referenceTime(points: Point[], top: (i: number) => number = () =
 
 export function buildTrial(world: MillValley, plan: (typeof trialPlan)[number]): Trial | null {
   const route = trialRoute(world, plan.road, plan.start, plan.max);
-  if (!route) return null;
-  const { points, length } = route;
-  const R = medalRules;
+  return route && trialAlong(plan, route.points, medalRules);
+}
+
+/** A rally stage: its legs end to end, each the way it's driven (specs/85-rally-stages.md). */
+export function buildStage(world: MillValley, plan: StagePlan): Trial | null {
+  const points: RoutePoint[] = [];
+  for (const leg of plan.legs) {
+    const road = trialRoute(world, leg.road, 'low', Infinity)?.points;
+    if (!road) return null;
+    const near = (p: Point) => road.reduce((best, q, i) => (dist(q, p) < dist(road[best], p) ? i : best), 0);
+    const from = near(leg.from), to = near(leg.to);
+    const part = from < to ? road.slice(from, to + 1) : road.slice(to, from + 1).reverse();
+    for (const p of part) if (!points.length || dist(points[points.length - 1], p) > 0.5) points.push(p);
+  }
+  if (points.length < 2) return null;
+  return { ...trialAlong({ id: plan.id, name: plan.name, road: plan.legs[0].road }, points, stageRules), notes: paceNotes(points) };
+}
+
+/** Every time trial and rally stage, with the plan each came from. */
+export function allTrials(world: MillValley) {
+  return [...trialPlan.map((plan) => ({ plan, trial: buildTrial(world, plan) })), ...stagePlan.map((plan) => ({ plan, trial: buildStage(world, plan) }))].flatMap(({ plan, trial }) => (trial ? [{ plan, trial }] : []));
+}
+
+function trialAlong(plan: { id: string; name: string; road: string }, points: RoutePoint[], R: typeof medalRules): Trial {
+  const length = points.reduce((sum, p, i) => (i ? sum + dist(points[i - 1], p) : 0), 0);
   const along = (d: number) => {
     let acc = 0;
     for (let i = 1; i < points.length; i++) {
@@ -287,7 +314,7 @@ export function buildTrial(world: MillValley, plan: (typeof trialPlan)[number]):
   };
   const count = Math.ceil(length / R.gateSpacing);
   const gates = Array.from({ length: count }, (_, k) => along(((k + 1) * length) / count));
-  const reference = referenceTime(points, (i) => (points[i].unpaved ? R.dirt : R.paved));
+  const reference = referenceTime(points, (i) => (points[i].unpaved ? R.dirt : R.paved), R);
   const start = along(Math.min(10, length / 4));
   return {
     id: plan.id,
@@ -369,7 +396,7 @@ export function photoSpots(world: MillValley): PhotoSpot[] {
  * by the C-130 (without it, at the seaplane base's anchor and the airfield's apron).
  */
 export function activityMap(world: MillValley, layout?: Pick<Layout, 'vehicles' | 'seaplaneBase'> & Partial<Pick<Layout, 'places' | 'jetpackRacks' | 'marinas'>>): ActivityMap {
-  const trials = trialPlan.map((p) => buildTrial(world, p)).filter((t): t is Trial => t !== null);
+  const trials = allTrials(world).map((t) => t.trial);
   const centroid = (ring: Point[]) => ({ x: ring.reduce((s, p) => s + p.x, 0) / ring.length, z: ring.reduce((s, p) => s + p.z, 0) / ring.length });
   // Maya: by the playground nearest downtown (but not right where you start).
   const playgrounds = world.parks.playgrounds.map((g) => ({ ...centroid(g.ring), name: g.name })).filter((g) => Math.hypot(g.x, g.z) > 150);

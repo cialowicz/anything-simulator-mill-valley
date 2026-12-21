@@ -8,19 +8,19 @@ describe('driving settings in the game', () => {
   it.each(labVehicles())('%s starts with physical tires before a driver takes control', (_, spec) => {
     const car = new Car(spec);
     expect(car.wheels.every(w => w.physical !== null)).toBe(true);
-    expect(car).not.toHaveProperty('handling');
+    expect(car.handling).toBe('realistic');
   });
 
   it('uses physical handling with aids by default and applies the choice across the fleet', () => {
     const fleet = labVehicles();
     const game = testGame({}, fleet.map(([model], i) => ({ model, id: model, x: i * 20, z: 0, yaw: 0 })));
-    expect(game.drivingAids).toBe('enabled');
+    expect(game.drivingModel).toBe('realistic');
     for (const [id] of fleet) {
       const car = game.entry(id)!.physics as Car;
       expect(car.wheels.every(w => w.physical), id).toBe(true);
       expect(Object.values(car.aids), id).toEqual(Array(5).fill(true));
     }
-    game.drivingAids = 'disabled';
+    game.drivingModel = 'unassisted';
     for (const [id] of fleet) {
       expect(game.enterVehicle(id)).toBe(true);
       expect(Object.values(game.car!.aids), id).toEqual(Array(5).fill(false));
@@ -36,7 +36,7 @@ describe('driving settings in the game', () => {
     const speed = car.speed;
     const tire = car.wheels[0].physical;
     expect(tire).toBeTruthy();
-    game.drivingAids = 'disabled';
+    game.drivingModel = 'unassisted';
     expect(game.car).toBe(car);
     expect(car.speed).toBe(speed);
     expect(car.wheels[0].physical).toBe(tire);
@@ -48,7 +48,7 @@ describe('driving settings in the game', () => {
       expect(game.car!.wheels.every(w => w.physical)).toBe(true);
       expect(Object.values(game.car!.aids)).toEqual(Array(5).fill(false));
     }
-    game.drivingAids = 'enabled';
+    game.drivingModel = 'realistic';
     expect(Object.values(game.car!.aids)).toEqual(Array(5).fill(true));
     expect(game.car!.wheels.every(w => w.physical)).toBe(true);
   });
@@ -69,12 +69,12 @@ describe('sports car steering', () => {
 
   for (const input of ['keys', 'stick']) {
     it.each([
-      ['release', 'enabled'], ['reverse', 'enabled'],
-      ['release', 'disabled'], ['reverse', 'disabled'],
+      ['release', 'realistic'], ['reverse', 'realistic'],
+      ['release', 'unassisted'], ['reverse', 'unassisted'],
     ] as const)('unwinds immediately on %s with Space, aids %s, ' + input, (action, aids) => {
       for (const side of [-1, 1]) {
         const { game, car } = sportsCar();
-        game.drivingAids = aids;
+        game.drivingModel = aids;
         const keys = new Set(['KeyW']);
         for (let i = 0; i < 360 && car.speed < fiftyMph; i++) game.step(dt, keys);
         expect(car.speed).toBeGreaterThanOrEqual(fiftyMph);

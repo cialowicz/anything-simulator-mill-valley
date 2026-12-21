@@ -5,7 +5,7 @@ test.use({ deviceScaleFactor: 0.5 });
 
 test('the Maluch accelerates, brakes, reverses and stays upright on Miller Avenue', async ({ page, browserName }) => {
   test.setTimeout(120_000);
-  await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await startPlaying(page, browserName, '?quality=low&traffic=off&driving=realistic');
   await skipDrawing(page);
   await advanceTime(page, 160);
   await page.keyboard.press('e');
@@ -33,7 +33,7 @@ test('the Maluch accelerates, brakes, reverses and stays upright on Miller Avenu
 
 test('the arrow keys drive, steer, brake and reverse', async ({ page, browserName }) => {
   test.setTimeout(120_000);
-  await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await startPlaying(page, browserName, '?quality=low&traffic=off&driving=realistic');
   await skipDrawing(page);
   await advanceTime(page, 160);
   await page.keyboard.press('e');
@@ -57,7 +57,7 @@ type Sim = {
 
 test('D turns the wheel in quicker when slow than at speed, and the Maluch uses the available grip', async ({ page, browserName }) => {
   test.setTimeout(120_000);
-  await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await startPlaying(page, browserName, '?quality=low&traffic=off&driving=realistic');
   await skipDrawing(page);
   await advanceTime(page, 160);
   await page.keyboard.press('e');
@@ -96,7 +96,7 @@ test('D turns the wheel in quicker when slow than at speed, and the Maluch uses 
 
 test('the sports car squeals its rear tires in a slow corner while driving aids limit the slide', async ({ page, browserName }) => {
   test.setTimeout(120_000);
-  await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await startPlaying(page, browserName, '?quality=low&traffic=off&driving=realistic');
   await skipDrawing(page);
   await advanceTime(page, 160);
   // Into the sports car, then set down on the runway rolling at 10 m/s.
@@ -138,7 +138,7 @@ test('the sports car squeals its rear tires in a slow corner while driving aids 
 
 test('the sports car reaches 60 mph in about 4 s from a stop on W', async ({ page, browserName }) => {
   test.setTimeout(120_000);
-  await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await startPlaying(page, browserName, '?quality=low&traffic=off&driving=realistic');
   await skipDrawing(page);
   await advanceTime(page, 160);
   await page.evaluate(() => {
@@ -171,7 +171,7 @@ test('the sports car reaches 60 mph in about 4 s from a stop on W', async ({ pag
 
 test('in a storm the road gets wet: the details say so and the Maluch takes further to stop', async ({ page, browserName }) => {
   test.setTimeout(180_000);
-  await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await startPlaying(page, browserName, '?quality=low&traffic=off&driving=realistic');
   await skipDrawing(page);
   await advanceTime(page, 160);
   await page.keyboard.press('e');
@@ -226,7 +226,7 @@ test('in a storm the road gets wet: the details say so and the Maluch takes furt
 
 test('the sports car holds a right turn at Lagunitas Ridge through W, lift and W again', async ({ page, browserName }) => {
   test.setTimeout(180_000);
-  await startPlaying(page, browserName, '?quality=low&traffic=off&at=Lagunitas-Ridge');
+  await startPlaying(page, browserName, '?quality=low&traffic=off&driving=realistic&at=Lagunitas-Ridge');
   await skipDrawing(page);
   await advanceTime(page, 250);
   await page.keyboard.press('e');

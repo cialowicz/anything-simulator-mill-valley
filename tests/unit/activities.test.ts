@@ -9,6 +9,7 @@ import { specs } from '../../src/gameplay/vehicles';
 import { describe, expect, it } from 'vitest';
 import { parseMap, type MapJson } from '../../src/world/map';
 import { activityMap, medalRules, referenceTime, trialPlan } from '../../src/gameplay/activity-map';
+import { stagePlan } from '../../src/gameplay/rally';
 import { challengeRules } from '../../src/gameplay/challenges';
 import { Activities, activityRules, clockTime, giverIds, loadActivityProgress, type ActivityHost, type GiverId } from '../../src/gameplay/activities';
 import { namesKeys, touchSpeech } from '../../src/controls/touch-layout';
@@ -99,9 +100,12 @@ function run(a: Activities, host: Host, seconds: number, dt = 0.1) {
 }
 
 describe('time trial routes', () => {
+  // The rally stages after them have their own (rally.test.ts).
+  const trials = map.trials.slice(0, trialPlan.length);
+
   it('builds all four along their real roads', () => {
-    expect(map.trials.map((t) => t.id)).toEqual(trialPlan.map((p) => p.id));
-    for (const t of map.trials) {
+    expect(map.trials.map((t) => t.id)).toEqual([...trialPlan, ...stagePlan].map((p) => p.id));
+    for (const t of trials) {
       expect(t.length, t.name).toBeGreaterThan(1200);
       for (let i = 1; i < t.points.length; i++) expect(dist(t.points[i - 1], t.points[i])).toBeLessThan(400);
       const road = world.roadAt(t.start.x, t.start.z);
@@ -116,7 +120,7 @@ describe('time trial routes', () => {
   });
 
   it('starts the climbs at their lowest end', () => {
-    for (const t of map.trials.filter((t) => t.id !== 'miller')) {
+    for (const t of trials.filter((t) => t.id !== 'miller')) {
       const start = world.terrain.heightAt(t.start.x, t.start.z);
       const finish = world.terrain.heightAt(t.gates[t.gates.length - 1].x, t.gates[t.gates.length - 1].z);
       expect(finish, t.name).toBeGreaterThan(start + 20);

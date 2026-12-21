@@ -28,10 +28,12 @@ In **Racing & time trials**, the **Garage** button on [Formula racing](64-formul
 | | Field guide and ranger jobs | "3 of 9 dinosaurs · 1 of 4 jobs" | **Go** | Mesozoic Mountain Landing |
 | Flight challenges | Hang glider (Wren), Gyrocopter (Kestrel), Jet pack (Swift) | "1 of 3 medals" | **Go** | The instructor, who offers [their challenges](43-flight-challenges.md) |
 | Racing & time trials | 🏎️ Formula racing | Practice · AI race · LAN race | **Garage** | Garage 01 at Lagunitas Ridge |
+| | ⏱️ [Lap times in any vehicle](83-ridge-lap-times.md) | Vehicles timed and your best lap | **Choose** | The pit lane's board, open |
 | | 🛣️ Drive Lagunitas Ridge | Lagunitas Ridge Racetrack | **Go** | Beside the sports car |
 | | 🏍️ Ride a pit bike | Ridge Paddock | **Go** | Beside a pit bike |
+| | 💯 [Driving points](84-driving-points.md) | Best chain and total | **Go** | Beside the sports car at Lagunitas Ridge |
 | | 🚛 Drive the 18-wheeler | Richardson Bay Airfield | **Go** | Beside the transporter |
-| | Each [time trial](24-activities.md#time-trials) | "Gold · 1:42.3", "No medal · 2:10.0" or "Not raced" | **Go** | Beside the car waiting by its start gate |
+| | Each [time trial](24-activities.md#time-trials) and [rally stage](85-rally-stages.md) | "Gold · 1:42.3", "No medal · 2:10.0" or "Not raced" | **Go** | Beside the car waiting by its start gate |
 | | 🚤 Speedboat races and sugar run (Grandma Dot) | "1 of 3 medals" and any [dash record](71-grandma-dots-speedboat-trip.md) | **Go** | Grandma Dot on her dock in Tiburon, who offers [her challenges](47-speedboat-challenges.md) |
 | [Outdoors](69-outdoors-and-seasons.md#outdoors) | Mountain biking and skiing on Mt. Tam | Autumn or Winter and golds won | **Go** | Birch at Gardner Lookout |
 | | Ice skating and snowshoes | Winter | **Go** | The chosen rack |
@@ -98,5 +100,5 @@ Things to do with no person or activity progress, like riding the horses, the st
 | Travel (`activity-list.test.ts`) | Fast travel says whether it went, not in a match or knocked out. A parked car is fetched back to its spot, but not one you're in or one in a shared town. |
 | Chef Gio (`activities.test.ts`) | He stands within 12 m of a street, with nothing between. |
 | Icons (`icons.test.ts`, `activity-list.test.ts`) | Every row on the real map gets one emoji, each section has its own, and the named ones are right: the lost hiker 🥾, ski runs ⛷️, mountain biking 🚵, the taxi 🚕, a time trial 🏁. |
-| Layout (e2e, `46-activities-tab.spec.ts`) | The column names the eight sections in order with their counts, with no story among them. Racing & time trials has nine rows. Typing *speedboat* leaves only Grandma Dot there. Typing *taxi* leaves the Taxi row alone, under Jobs, with 🚕 before its name, and Enter goes to Lou. Pressing Jobs in the column lights it. |
+| Layout (e2e, `46-activities-tab.spec.ts`) | The column names the eight sections in order with their counts, with no story among them. Racing & time trials has fourteen rows. Typing *speedboat* leaves only Grandma Dot there. Typing *taxi* leaves the Taxi row alone, under Jobs, with 🚕 before its name, and Enter goes to Lou. Pressing Jobs in the column lights it. |
 | In the browser (e2e, `46-activities-tab.spec.ts`) | Paused, the Activities tab lists the sections. Go beside Taxi resumes the game on foot near Lou, and E talks to him. During the taxi shift, the pause menu offers End the taxi shift, and cancelling a ski trip keeps the shift and season. Accepting travel to a road trial lands you beside its car. |

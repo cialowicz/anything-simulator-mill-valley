@@ -146,7 +146,7 @@ export function renderReport(results: BenchResult[], descents: { label: string }
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Vehicle dynamics lab</title>
-<meta name="description" content="Driving dynamics measured with driving aids enabled and disabled across the fleet.">
+<meta name="description" content="Driving dynamics measured with and without driving aids across the fleet.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@700&family=Red+Hat+Text:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -197,7 +197,7 @@ th{font-weight:600;vertical-align:bottom}
 <body>
 <div class="band top"><div class="wrap">
 <h1>Vehicle dynamics lab</h1>
-<p>Every wheeled vehicle, driven through the same test-track maneuvers by the same scripted driver. <b>Physical</b> is the standard model for cars and bikes, with tire grip that falls off with load, drive and brake force that take cornering grip, realistic inertia, and light aids that can be turned off. Choose <b>Settings → Driving Aids</b> to switch between Enabled (the default) and Disabled. ${date ? `Run of ${esc(date)}.` : ''}</p>
+<p>Every wheeled vehicle, driven through the same test-track maneuvers by the same scripted driver. <b>Physical</b> is the standard model for cars and bikes, with tire grip that falls off with load, drive and brake force that take cornering grip, realistic inertia, and light aids that can be turned off. Choose <b>Settings → Driving Model</b> to drive it: Realistic has the aids on and Realistic (No Aids) has them off. The Default model isn’t measured here. ${date ? `Run of ${esc(date)}.` : ''}</p>
 <div class="figs" id="figs"></div>
 </div></div>
 <nav class="scroll"><a href="#findings">Findings</a><a href="#fleet">Fleet</a><a href="#road-tests">Road tests</a><a href="#balance">Balance</a><a href="#curves">Balance curves</a><a href="#power">Power and lift</a><a href="#limit">The limit</a><a href="#response">Response</a><a href="#trails">Real trails</a><a href="#lane">Lane change</a><a href="#table">All figures</a><a href="#method">Method</a></nav>
@@ -220,7 +220,7 @@ th{font-weight:600;vertical-align:bottom}
 <h2>Launch, braking and corner exits</h2>
 <p>Physical handling on dry pavement. Each vehicle starts from rest. The 40 mph launches for heavy vehicles and 20 mph launch for the tractor measure acceleration. On level pavement the city bus reaches 70 mph, the school bus and pumper 65, the snowplow and wildland engine 60, and the tractor 30. The brake test starts at the indicated speed with a fresh car.</p>
 <p class="note">For the slide, enter at 30 mph (tractor 20), hold full right and full power for 1.5 s, then release both for 1.5 s. Exit slip is the largest sideslip in the final quarter second. A separate full-lock turn targets the braking entry speed. Read the fourth-second radius alongside the actual speed.</p>
-${[false, true].map(raw => `<details${raw ? '' : ' open'}><summary>Driving Aids · ${raw ? 'Disabled' : 'Enabled'}</summary>
+${[false, true].map(raw => `<details${raw ? '' : ' open'}><summary>${raw ? 'Realistic (No Aids)' : 'Realistic'}</summary>
 <div class="scroll"><table><thead><tr><th>Vehicle</th><th>Launch mph</th><th>Time s</th><th>Brake mph</th><th>Stop m</th><th>Slide °</th><th>Exit slip °</th><th>Turn mph</th><th>Radius m</th></tr></thead>
 <tbody>${fleetRows(results, raw)}</tbody></table></div></details>`).join('')}
 </section>

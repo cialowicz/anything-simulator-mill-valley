@@ -13,7 +13,8 @@ export interface Settings {
   traffic: boolean;
   /** Mouse sensitivity multiplier, 0.25–2.5. */
   mouse: number;
-  drivingAids: 'enabled' | 'disabled';
+  /** How the vehicles you drive handle (specs/82-driving-model.md). */
+  drivingModel: DrivingModel;
   /** How the airplanes fly, and the helicopters (specs/59-flight-controls.md#steps). */
   planeFlight: FlightMode;
   heliFlight: FlightMode;
@@ -83,11 +84,19 @@ export const qualityLevels: QualityLevel[] = ['low', 'medium', 'high', 'ultra'];
 export type FlightMode = 'pro' | 'arcade' | 'aim';
 export const flightModes: readonly FlightMode[] = ['pro', 'arcade', 'aim'];
 
+/**
+ * How the vehicles you drive handle (specs/82-driving-model.md#the-setting): Default, flick
+ * handling on the four-wheelers; Realistic, physical handling with the driving aids; or the same
+ * without them.
+ */
+export type DrivingModel = 'default' | 'realistic' | 'unassisted';
+export const drivingModels: readonly DrivingModel[] = ['default', 'realistic', 'unassisted'];
+
 export const defaultSettings: Readonly<Settings> = Object.freeze({
   quality: 'high',
   traffic: true,
   mouse: 1,
-  drivingAids: 'enabled',
+  drivingModel: 'default',
   planeFlight: 'arcade',
   heliFlight: 'arcade',
   yoke: true,
@@ -123,7 +132,8 @@ export function sanitize(raw: unknown): Settings {
     quality: choice(r.quality, qualityLevels, d.quality),
     traffic: flag(r.traffic, d.traffic),
     mouse: number(r.mouse, d.mouse, 0.25, 2.5),
-    drivingAids: choice(r.drivingAids, ['enabled', 'disabled'], d.drivingAids),
+    // Saved as Driving Aids before there was a model to pick: off carries over, and on was only the default.
+    drivingModel: choice(r.drivingModel ?? (r.drivingAids === 'disabled' ? 'unassisted' : undefined), drivingModels, d.drivingModel),
     // Saved as one Flying setting, before airplanes and helicopters were apart: mouse aim
     // carries into both; Pro was the default then, not necessarily picked, so the rest start Arcade.
     planeFlight: choice(r.planeFlight ?? (r.flight === 'aim' ? 'aim' : undefined), flightModes, d.planeFlight),
@@ -164,6 +174,9 @@ export function loadSettings(storage: SettingsStorage | undefined, search: strin
     heli = params.get('heli');
   if (flightModes.includes(flying as FlightMode)) settings.planeFlight = settings.heliFlight = flying as FlightMode;
   if (flightModes.includes(heli as FlightMode)) settings.heliFlight = heli as FlightMode;
+  // ?driving= picks the driving model.
+  const driving = params.get('driving');
+  if (drivingModels.includes(driving as DrivingModel)) settings.drivingModel = driving as DrivingModel;
   const time = params.get('time'),
     weather = params.get('weather'),
     season = params.get('season');

@@ -1,9 +1,11 @@
 // The drivable lab's switch and readout (specs/67-dynamics-lab.md#the-switch-and-the-readout): with
-// ?lab, O toggles driving aids. A strip at the top shows the current setting, with its speed, lateral g, sideslip and
+// ?lab, O steps through the driving models. A strip at the top shows the current setting, with its speed, lateral g, sideslip and
 // which axle is sliding.
 import { Car } from '../physics/car';
 import type { Simulation } from '../gameplay/simulation';
-import { LabGauge, applyLabSetup, labSetup, nextLabSetup, type LabReading, type LabSetupId } from '../gameplay/vehicle-lab';
+import type { DrivingModel } from '../settings';
+import { driveAs, drivingModelNames } from '../gameplay/driving-model';
+import { LabGauge, nextDrivingModel, type LabReading } from '../gameplay/vehicle-lab';
 
 export function startVehicleLab(game: Simulation) {
   const strip = document.createElement('div');
@@ -11,9 +13,8 @@ export function startVehicleLab(game: Simulation) {
   strip.hidden = true;
   document.body.appendChild(strip);
   // O is a temporary comparison. Changing the saved setting overrides it.
-  const preferred = (): LabSetupId => game.drivingAids === 'enabled' ? 'physical' : 'bare';
-  let preference = preferred();
-  let setup = preference;
+  let preference = game.drivingModel;
+  let setup: DrivingModel = preference;
   let gauge = new LabGauge();
   let driving: Car | null = null;
   let reading: LabReading | null = null;
@@ -33,21 +34,21 @@ export function startVehicleLab(game: Simulation) {
     cycle() {
       const c = car();
       if (!c) return false;
-      setup = nextLabSetup(setup);
-      applyLabSetup(c, setup);
+      setup = nextDrivingModel(setup);
+      driveAs(c, setup);
       return true;
     },
     /** After each physics step: keeps the car you drive on the setup, and reads it. */
     step(dt: number) {
-      const changed = preferred() !== preference;
-      if (changed) setup = preference = preferred();
+      const changed = game.drivingModel !== preference;
+      if (changed) setup = preference = game.drivingModel;
       const c = car();
       if (!c) {
         driving = null;
         reading = null;
         return;
       }
-      if (changed || c !== driving) applyLabSetup(c, setup);
+      if (changed || c !== driving) driveAs(c, setup);
       if (c !== driving) {
         driving = c;
         gauge = new LabGauge();
@@ -61,7 +62,7 @@ export function startVehicleLab(game: Simulation) {
       let text = '';
       if (c && r) {
         const parts = [
-          `<b>${labSetup(setup).label}</b> <kbd>O</kbd>`,
+          `<b>${drivingModelNames[setup]}</b> <kbd>O</kbd>`,
           `${r.kmh.toFixed(0)} km/h`,
           `${r.g.toFixed(2)} g`,
           `slide ${r.slide.toFixed(0)}°`,

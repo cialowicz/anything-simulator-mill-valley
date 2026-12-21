@@ -193,7 +193,7 @@ describe('your car', () => {
 
   it('makes a car taken from traffic yours', () => {
     const game = testGame();
-    game.drivingAids = 'disabled';
+    game.drivingModel = 'unassisted';
     game.npcs = {
       step() {},
       obstacles: () => [],

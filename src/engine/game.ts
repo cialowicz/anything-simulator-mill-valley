@@ -6,6 +6,9 @@ import { outsideGear, racingGear } from '../gameplay/formula-gear';
 import { formulaRainLight } from '../gameplay/formula-effects';
 import { dressDriver, setFormulaLight } from './formula-actors';
 import { installFormula } from './game-formula';
+import { installLaps } from './game-laps';
+import { installPoints } from './game-points';
+import { installPaceNotes } from './pace-notes';
 import { Furniture } from '../gameplay/furniture';
 import { ParkScene } from './park';
 import { stormRules } from '../gameplay/storm';
@@ -217,7 +220,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     }
     return undefined;
   };
-  game.drivingAids = settings.drivingAids;
+  game.drivingModel = settings.drivingModel;
   // Your car, as the browser remembers it, waits at the start.
   const savedCar = loadCar(storage);
   if (savedCar) game.chooseCar(savedCar);
@@ -838,7 +841,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   };
   for (const e of emotes) extraKeys['Emote:' + e] = () => emote(e);
   const controls = bindControls(canvas, game, extraKeys, (code) => {
-    if (formula.intercept(code)) return true;
+    if (formula.intercept(code) || laps.intercept(code)) return true;
     // Delete starts a time trial or challenge again while one can be (specs/24-activities.md#time-trials);
     // otherwise it resets, in input.ts. Even when the start is blocked: it says so, and doesn't tow you home.
     if ((code === 'Backspace' || code === 'Delete') && !game.paused && dipsea.day.canRetry()) {
@@ -985,6 +988,14 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   const formula = installFormula(app, game, world.lagunitas, storage, () => lobby.client, pauseFor, {
     look: () => hero.look, creating: () => creator.open, setGear, liveDialog: controls.liveDialog,
   });
+  // Lap times in anything with wheels, and a ghost of each vehicle's best (specs/83-ridge-lap-times.md).
+  const laps = installLaps(app, game, world.lagunitas, storage, {
+    pauseFor, resume: backToGame, busy: () => game.inMatch || !!running(),
+    cheer: (at) => void audio.cue('crowdCheer', 0.6, at),
+  });
+  // Points for slides, near misses and jumps, except in a job or a mission (specs/84-driving-points.md#when).
+  const points = installPoints(game, storage, () => game.inMatch || (activities.running?.kind !== 'trial' && !!running()));
+  const pace = installPaceNotes(game, activities);
   // Who rides with you, unseen inside (specs/08-player-and-carjacking.md#whos-aboard).
   hud.aboard = () =>
     game.mode === 'foot'
@@ -1088,7 +1099,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   // The pause menu and the Settings tab: directions, your car, fast travel, the Activities tab,
   // where you start, and settings that apply at once.
   game.timedRace = () => !!formula.running() || activities.running?.kind === 'trial' || activities.running?.kind === 'challenge' || winter.skiRacing() || !!autumn.mtbRunning();
-  const menus = installMenus({ formula:formula.open, app, device, world, layout, game, storage, settings, gfx, flightPick, clock, weather, audio, camera, sun, post, nightSky, scenery, town, hud, activities, story, forest, parks, park, santa, winter, autumn, horses, rescues: rescues.rescues, dipsea: dipsea.day, toMissionRoom: rescues.toRoom, rememberCar, running, endRunning, client: () => lobby.client });
+  const menus = installMenus({ formula:formula.open, laps, points, app, device, world, layout, game, storage, settings, gfx, flightPick, clock, weather, audio, camera, sun, post, nightSky, scenery, town, hud, activities, story, forest, parks, park, santa, winter, autumn, horses, rescues: rescues.rescues, dipsea: dipsea.day, toMissionRoom: rescues.toRoom, rememberCar, running, endRunning, client: () => lobby.client });
 
   // Arrows on the road to the island story's next step (specs/45-mesozoic-mountain.md#directions):
   // laid once along each route the directions find, and the stretch ahead shown.
@@ -1105,7 +1116,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
 
   // ?drivelog: records how you drive, for playtesting the controls (specs/30-touch-controls.md#drive-log).
   const driveLog = new URLSearchParams(location.search).has('drivelog') ? startDriveLog(game, activities, touchControls) : null;
-  // ?lab: O toggles driving aids for this visit. The strip shows the setting and telemetry.
+  // ?lab: O steps through the driving models for this visit. The strip shows the setting and telemetry.
   const labPanel = vehicleLab ? startVehicleLab(game) : null;
   if (labPanel) extraKeys.KeyO = () => void labPanel.cycle();
   let played = false,
@@ -1139,6 +1150,8 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
       for (const h of frameSteps(dt)) {
         game.step(h, keys);
         formula.step();
+        laps.step();
+        points.step();
         driveLog?.step(h, keys);
         labPanel?.step(h);
         stepped();
@@ -1264,6 +1277,9 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     syncVehicles();
     const rainLight = formulaRainLight(sharedClock(), sky.lightsOn, weather.rain, world.wetness);
     formula.frame(dt, rainLight);
+    laps.frame(dt);
+    points.frame(dt);
+    pace.frame(dt);
     const viewer = camera.getPosition();
     const richScale = closeScale(settings.quality, camera.camera!.fov);
     for (const v of vehicles.values()) {
@@ -1607,6 +1623,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     if (hudTime >= 0.07) {
       hud.text();
       formula.hint();
+      laps.hint();
       labPanel?.frame();
       showForecast();
       showStoryArrows();
@@ -1621,5 +1638,5 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   if (new URLSearchParams(location.search).has('stats')) showFrameStats(app);
   app.start();
   if (import.meta.env.MODE === 'render-lab') Object.assign(window, { dinoActors });
-  Object.assign(window, { simulator: { formula, airfieldLights, dipsea, santa, santaPresents: winter.presents, santaRound: winter.round, santaFarewell: winter.farewell, plowed: winter.plowed, skiRuns: winter.skiRuns, autumn, park, horseActors, groundShadows, fires, fireActors, dangerActors, plume, plumes, clouds: cloudsNow, fog: fogNow, weatherClock, windshield, cameraRig: rig, exhaustHeat, post, nightSky, surfaceEffects, headlightShadows, matchPlay, game, walker, effects, animals, npcs, world, forest, furniture, traffic, control, scenery, app, settings, clock, ocean, wakes, swell: () => swell, sky: () => sky, nav: hud.nav, mapPictures: hud.pictures, remotes, othersFx, lobby, vehicles, audio, wildlife, monsters, sealife, weather, story, activities, hero: () => hero, creator, driveLog, labPanel, rescues: rescues.rescues } });
+  Object.assign(window, { simulator: { formula, laps, points, airfieldLights, dipsea, santa, santaPresents: winter.presents, santaRound: winter.round, santaFarewell: winter.farewell, plowed: winter.plowed, skiRuns: winter.skiRuns, autumn, park, horseActors, groundShadows, fires, fireActors, dangerActors, plume, plumes, clouds: cloudsNow, fog: fogNow, weatherClock, windshield, cameraRig: rig, exhaustHeat, post, nightSky, surfaceEffects, headlightShadows, matchPlay, game, walker, effects, animals, npcs, world, forest, furniture, traffic, control, scenery, app, settings, clock, ocean, wakes, swell: () => swell, sky: () => sky, nav: hud.nav, mapPictures: hud.pictures, remotes, othersFx, lobby, vehicles, audio, wildlife, monsters, sealife, weather, story, activities, hero: () => hero, creator, driveLog, labPanel, rescues: rescues.rescues } });
 }

@@ -1,5 +1,5 @@
 // The drivable lab at Bolinas Mesa Air Base (specs/67-dynamics-lab.md#the-drivable-lab-lab): its
-// row of vehicles and its cones on the real map, the setups O cycles, the readout's gauge, and the
+// row of vehicles and its cones on the real map, the driving models O steps through, the readout's gauge, and the
 // cones themselves.
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
@@ -7,7 +7,8 @@ import { parseMap, type MapJson } from '../../src/world/map';
 import { readTerrain } from './map-files';
 import { baseFrame, militaryBaseProps, militaryFootprint, militaryVehicleSpots, airfieldMilitarySpots } from '../../src/world/military-base';
 import { specs, type CarSpec } from '../../src/gameplay/vehicles';
-import { LabGauge, applyLabSetup, labDepth, labModels, labSearch, labSetups, nextLabSetup, vehicleLabLayout, vehicleLabRules, wantsLab } from '../../src/gameplay/vehicle-lab';
+import { LabGauge, labDepth, labModels, labSearch, nextDrivingModel, vehicleLabLayout, vehicleLabRules, wantsLab } from '../../src/gameplay/vehicle-lab';
+import { driveAs } from '../../src/gameplay/driving-model';
 import { Car } from '../../src/physics/car';
 import { Furniture, poleRules } from '../../src/gameplay/furniture';
 import { V3 } from '../../src/physics/math';
@@ -134,25 +135,24 @@ describe('the cones', () => {
   });
 });
 
-describe('the setups O cycles', () => {
+describe('the driving models O steps through', () => {
   it('leaves tracked vehicles on their own controls', () => {
     const tank = new Car(specs.tank);
     const aids = tank.aids;
-    expect(applyLabSetup(tank, 'bare')).toBe(false);
+    expect(driveAs(tank, 'unassisted')).toBe(false);
     expect(tank.aids).toBe(aids);
   });
 
-  it('toggles aids without rebuilding the tires or changing motion', () => {
-    expect(labSetups.map(s => s.id)).toEqual(['physical', 'bare']);
-    expect(nextLabSetup('physical')).toBe('bare');
-    expect(nextLabSetup('bare')).toBe('physical');
+  it('changes how the car handles without rebuilding the tires or changing motion', () => {
+    expect((['default', 'realistic', 'unassisted'] as const).map(nextDrivingModel)).toEqual(['realistic', 'unassisted', 'default']);
     const car = new Car(specs.sedan);
     const tire = car.wheels[0].physical;
     car.body.velocity = car.body.forward.scale(15);
-    expect(applyLabSetup(car, 'physical')).toBe(false);
-    expect(applyLabSetup(car, 'bare')).toBe(true);
+    expect(driveAs(car, 'realistic')).toBe(false);
+    expect(driveAs(car, 'unassisted')).toBe(true);
     expect(Object.values(car.aids).some(Boolean)).toBe(false);
-    expect(applyLabSetup(car, 'physical')).toBe(true);
+    expect(driveAs(car, 'default')).toBe(true);
+    expect(car.handling).toBe('arcade');
     expect(Object.values(car.aids).every(Boolean)).toBe(true);
     expect(car.wheels[0].physical).toBe(tire);
     expect(car.speed).toBeCloseTo(15);

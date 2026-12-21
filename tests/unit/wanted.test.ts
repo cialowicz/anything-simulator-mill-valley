@@ -174,7 +174,7 @@ describe('pulling you over', () => {
 
   it("starts a chase if you don't stop, with the patrol car that saw you as the first pursuer", () => {
     const t = town();
-    t.game.drivingAids = 'disabled';
+    t.game.drivingModel = 'unassisted';
     const car = patrol(t.traffic, t.edge, -40);
     drive(t.game);
     cruise(t.game, limit * 2.5, 0.6);

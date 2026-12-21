@@ -7,7 +7,7 @@ import { wildGround } from '../../src/gameplay/wildfire-map';
 import { redFlagSites } from '../../src/gameplay/red-flag';
 import { Car, minimumBrake } from '../../src/physics/car';
 import { V3 } from '../../src/physics/math';
-import type { PhysicsWorld } from '../../src/physics/world';
+import { flatWorld, type PhysicsWorld } from '../../src/physics/world';
 import { specs } from '../../src/gameplay/vehicles';
 import { runoff, widthAt } from '../../src/world/ridge-profile';
 import { Forest, crownRadiusOf } from '../../src/world/trees';
@@ -246,6 +246,30 @@ it('keeps a recovery strip and a tree setback beyond both edges with extra room 
     const margin = course.lap.at(s, side * (width + runoff(s, side) + 3.8));
     expect(course.clears(margin.x, margin.z)).toBe(true);
   }
+});
+
+it('sweeps the verge dry and grippy, and holds a car in the gravel (specs/82-driving-model.md#the-circuits-edges)', () => {
+  for (const side of [-1, 1] as const) {
+    const verge = course.lap.at(1250, side * (widthAt(1250) + 1.3));
+    expect(map.ground(verge.x, verge.z, verge.y + 1)).toMatchObject({ surface: 'dirt', dry: true, grip: 0.9 });
+  }
+  const bed = course.lap.at(1250, -(widthAt(1250) + 8));
+  const hit = map.ground(bed.x, bed.z, bed.y + 1);
+  expect(hit).toMatchObject({ surface: 'sand', grip: 0.45, drag: 0.6 });
+  // Braking on a wide bed of it, in the car players run wide in most.
+  const world = flatWorld({ surface: 'sand' });
+  const flat = world.ground;
+  world.ground = (x, z, y) => ({ ...flat(x, z, y), grip: hit.grip, drag: hit.drag, tread: hit.tread });
+  const car = new Car(specs.sport);
+  car.place(world, 0, 0, 0);
+  car.body.wake();
+  car.body.velocity = car.body.forward.scale(70 * 0.44704);
+  for (let i = 0; i < 120 * 12 && car.speed > 0.5; i++) {
+    car.controls = { player: true, playerKeys: true, steer: 0, brake: 1, throttle: 0, handbrake: false };
+    car.step(1 / 120, world);
+  }
+  expect(car.speed).toBeLessThan(0.6);
+  expect(-car.body.position.z).toBeLessThan(60);
 });
 
 it('raises only the red and white curb panels, leaving the straight, asphalt and gravel at survey height', () => {

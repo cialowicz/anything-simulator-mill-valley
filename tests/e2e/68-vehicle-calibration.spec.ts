@@ -80,9 +80,9 @@ test('the dirt bike stops upright on the first fire road and switching bikes pre
     expect(next).toEqual(['bmx', true, ...Array(5).fill(enabled)]);
     await page.keyboard.press('Escape');
     await openSettings(page);
-    const picker = page.getByRole('combobox', { name: 'Driving Aids' });
-    await expect(picker).toHaveValue(enabled ? 'enabled' : 'disabled');
-    if (enabled) await picker.selectOption('disabled');
+    const picker = page.getByRole('combobox', { name: 'Driving Model' });
+    await expect(picker).toHaveValue(enabled ? 'default' : 'unassisted');
+    if (enabled) await picker.selectOption('unassisted');
   }
 });
 
@@ -169,25 +169,26 @@ test('the offline report shows road-test sources, differences and all bike runs'
 
 test('only the lab lets a rider toggle aids without changing the saved preference', async ({ page, browserName }) => {
   test.setTimeout(120000);
-  await startPlaying(page, browserName, '?quality=low&traffic=off&lab');
+  await startPlaying(page, browserName, '?quality=low&traffic=off&lab&driving=realistic');
   await skipDrawing(page);
   await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.game.enterVehicle('lab-dirtBike'));
   await advanceTime(page, 250);
   const strip = page.locator('#vehicle-lab');
-  await expect(strip).toContainText('Physical');
-  for (const [label, aids] of [
-    ['Physical, no aids', false],
-    ['Physical', true],
+  await expect(strip).toContainText('Realistic');
+  // Default comes between them, on the way back round to Realistic.
+  for (const [label, aids, presses] of [
+    ['Realistic (No Aids)', false, 1],
+    ['Realistic', true, 2],
   ] as const) {
-    await page.keyboard.press('o');
+    for (let i = 0; i < presses; i++) await page.keyboard.press('o');
     await advanceTime(page, 200);
     await expect(strip).toContainText(label);
     await expect(strip).not.toContainText('aren’t tuned');
     const setup = await page.evaluate(() => {
       const { game } = (window as unknown as { simulator: Sim }).simulator;
-      return [game.car!.wheels.every(w => w.physical), game.car!.aids.steering, game.drivingAids];
+      return [game.car!.wheels.every(w => w.physical), game.car!.aids.steering, game.drivingModel];
     });
-    expect(setup).toEqual([true, aids, 'enabled']);
+    expect(setup).toEqual([true, aids, 'realistic']);
   }
 });
 
@@ -264,7 +265,7 @@ test('W launches the RS Wagon and S brakes all three road-test cars on the runwa
 
 test('the sports car settles into a sustained right turn and straightens on release', async ({ page, browserName }) => {
   test.setTimeout(150_000);
-  await startPlaying(page, browserName, '?quality=low&traffic=off&lab');
+  await startPlaying(page, browserName, '?quality=low&traffic=off&lab&driving=realistic');
   await skipDrawing(page);
   await page.evaluate(() => {
     const { game, world } = (window as unknown as { simulator: Sim }).simulator;
@@ -327,7 +328,7 @@ function placeOnRunway(page: Page, key: string, speed = 0, offset = 0) {
 
 test('Space holds a rear-drive launch and lets the driver countersteer immediately', async ({ page, browserName }) => {
   test.setTimeout(120_000);
-  await startPlaying(page, browserName, '?quality=low&traffic=off&lab');
+  await startPlaying(page, browserName, '?quality=low&traffic=off&lab&driving=realistic');
   await skipDrawing(page);
   await placeOnRunway(page, 'sport', 0, -13);
   const read = () => page.evaluate(() => {
@@ -355,7 +356,7 @@ test('Space holds a rear-drive launch and lets the driver countersteer immediate
 
 test('S and A scrub speed in the gravel at Lagunitas Ridge before the barrier', async ({ page, browserName }) => {
   test.setTimeout(120_000);
-  await startPlaying(page, browserName, '?quality=low&traffic=off&lab');
+  await startPlaying(page, browserName, '?quality=low&traffic=off&lab&driving=realistic');
   await skipDrawing(page);
   for (const model of ['sport', 'formula']) {
     await page.evaluate(model => {
@@ -394,7 +395,7 @@ test('S and A scrub speed in the gravel at Lagunitas Ridge before the barrier', 
 
 test('large vehicles reach their rated mph on the runway with W', async ({ page, browserName }) => {
   test.setTimeout(180_000);
-  await startPlaying(page, browserName, '?quality=low&traffic=off&lab');
+  await startPlaying(page, browserName, '?quality=low&traffic=off&lab&driving=realistic');
   await skipDrawing(page);
   // The unit test drives from rest. Use the last stretch here so the
   // city bus can reach the governor before running out of runway.
@@ -411,7 +412,7 @@ test('large vehicles reach their rated mph on the runway with W', async ({ page,
 
 test('S slows the sports car on grass beside the runway', async ({ page, browserName }) => {
   test.setTimeout(120_000);
-  await startPlaying(page, browserName, '?quality=low&traffic=off&lab');
+  await startPlaying(page, browserName, '?quality=low&traffic=off&lab&driving=realistic');
   await skipDrawing(page);
   await placeOnRunway(page, 'sport', 40 * 0.44704, 50);
   await page.keyboard.down('s');
@@ -428,7 +429,7 @@ test('S slows the sports car on grass beside the runway', async ({ page, browser
 
 test('fleet launch order and a recoverable coupe slide with keyboard controls', async ({ page, browserName }) => {
   test.setTimeout(180_000);
-  await startPlaying(page, browserName, '?quality=low&traffic=off&lab');
+  await startPlaying(page, browserName, '?quality=low&traffic=off&lab&driving=realistic');
   await skipDrawing(page);
   const read = () =>
     page.evaluate(() => {

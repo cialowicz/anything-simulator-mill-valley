@@ -200,11 +200,11 @@ describe('the activities tab’s rows', () => {
 
   it('lists the racing shortcuts, road trials and Grandma Dot’s speedboat challenges in order', () => {
     const racing = sections.find(s => s.id === 'trials')!;
-    const shortcuts = ['formula', 'ridge-sport', 'pit-bike-paddock-1', 'transporter'];
+    const shortcuts = ['formula', 'laps', 'ridge-sport', 'pit-bike-paddock-1', 'points', 'transporter'];
     expect(racing.rows.map(r => r.id)).toEqual([...shortcuts, ...map.trials.map(t => 'trial-' + t.id), 'dot']);
     expect(row('dot').name).toBe('Speedboat races and sugar run · Grandma Dot');
     expect(row('dot').status()).toBe('0 of 3 medals');
-    expect(shortcuts.map(id => row(id).button())).toEqual(['Garage', 'Go', 'Go', 'Go']);
+    expect(shortcuts.map(id => row(id).button())).toEqual(['Garage', 'Choose', 'Go', 'Go', 'Go', 'Go']);
   });
 
   it('takes the driver to the shared cab across Airfield Road without listing a truck in Locations', () => {
@@ -240,7 +240,9 @@ describe('the activities tab’s rows', () => {
   });
 
   it('reaches every time trial and flight challenge', () => {
-    for (const t of map.trials) expect(row(`trial-${t.id}`).name).toBe(t.name);
+    // The rally stages say so, so that searching for rally finds them.
+    for (const t of map.trials) expect(row(`trial-${t.id}`).name).toBe(t.notes ? `${t.name} · Rally stage` : t.name);
+    expect(map.trials.filter((t) => t.notes)).toHaveLength(3);
     const instructors = { glider: 'wren', gyro: 'kestrel', jetpack: 'swift', speedboat: 'dot' };
     for (const c of map.courses) expect(row(instructors[c.craft]).button(), c.name).toBe('Go');
   });
@@ -502,7 +504,7 @@ describe('where you land', () => {
   });
 
   it('has a car waiting by each time trial’s gate, and you beside it', () => {
-    expect(map.trials).toHaveLength(4);
+    expect(map.trials).toHaveLength(7);
     for (const t of map.trials) {
       const car = layout.vehicles.find((v) => v.id === `trial-${t.id}-car`);
       expect(car, t.name).toBeDefined();

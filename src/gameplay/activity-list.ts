@@ -156,6 +156,10 @@ interface Sources {
   horses?: { tamed(): number; total: number };
   /** The Dipsea (specs/60-dipsea.md): where Marshal June is met by the start, and your best place. */
   dipsea?: { beside(): Place | null; status(): string };
+  /** Lap times at Lagunitas Ridge (specs/83-ridge-lap-times.md): how many you've set, and the board of vehicles by the pit lane. */
+  laps?: { status(): string; open(): void };
+  /** Driving points (specs/84-driving-points.md): your best chain and total. */
+  points?: { status(): string };
   /** The heroes' rescues (specs/57-rescues.md): each one's best medal, and those built so far. */
   rescues?: { best(id: RescueId): Medal | null; built: readonly RescueId[]; arrive?: () => void };
 }
@@ -177,7 +181,7 @@ const facing = (at: Point, to: Point): Place => ({ x: at.x, z: at.z, yaw: toward
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const capital = (s: string) => s[0].toUpperCase() + s.slice(1);
 
-export function activityList({ world, layout, activities, story, objective, plants, pieces = [], park, horses, boatAvailable, santa, ski, mtb, halloween, bolinas, plow, dipsea, rescues }: Sources): ActivitySection[] {
+export function activityList({ world, layout, activities, story, objective, plants, pieces = [], park, horses, boatAvailable, santa, ski, mtb, halloween, bolinas, plow, dipsea, laps, points, rescues }: Sources): ActivitySection[] {
   const map = activities.map;
   const progress = () => activities.progress;
 
@@ -404,7 +408,7 @@ export function activityList({ world, layout, activities, story, objective, plan
     const car = layout.vehicles.find((v) => v.id === vehicle);
     return {
       id: `trial-${t.id}`,
-      name: t.name,
+      name: t.notes ? `${t.name} · Rally stage` : t.name,
       status: () => {
         const rec = progress().trials[t.id];
         return rec ? `${rec.medal ? capital(rec.medal) : 'No medal'} · ${clockTime(rec.best)}` : 'Not raced';
@@ -831,10 +835,22 @@ export function activityList({ world, layout, activities, story, objective, plan
   const circuitRows: ActivityRow[] = [];
   const pits = layout.places.find(p => p.name === 'Lagunitas Ridge Racetrack');
   if (pits) circuitRows.push({id:'formula',name:'Formula racing',status:()=> 'Practice · AI race · LAN race',button:()=> 'Garage', go:()=>pits.place});
+  if (pits && world.lagunitas) {
+    const { board } = world.lagunitas;
+    circuitRows.push({
+      id: 'laps', name: 'Lap times in any vehicle',
+      status: () => laps?.status() ?? 'Any vehicle · chase your own ghost',
+      button: () => 'Choose', go: () => ({ x: board.x, z: board.z, yaw: board.yaw - Math.PI / 2 }), onArrive: () => laps?.open(),
+    });
+  }
   for (const [place, name, id] of [['Lagunitas Ridge Racetrack', 'Drive Lagunitas Ridge', 'ridge-sport'], ['Ridge Paddock', 'Ride a pit bike', 'pit-bike-paddock-1']]) {
     const spot = layout.places.find(p => p.name === place);
     if (spot) circuitRows.push({ id, name, vehicle: id, status: () => place, button: go, go: () => spot.place });
   }
+  if (pits) circuitRows.push({
+    id: 'points', name: 'Driving points', vehicle: 'ridge-sport',
+    status: () => points?.status() ?? 'Slides, near misses and jumps', button: go, go: () => pits.place,
+  });
   const truck = layout.vehicles.find(v => v.id === 'transporter');
   if (truck) circuitRows.push({
     id: truck.id, name: 'Drive the 18-wheeler', vehicle: truck.id,

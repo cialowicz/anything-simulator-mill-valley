@@ -118,14 +118,17 @@ test('the Activities tab is laid out like the places: sections with their counts
     // The racing section leads with the garage and vehicles, then the timed road courses and Grandma Dot.
     await page.getByRole('tab', { name: 'Activities' }).click();
     await expect(panel).toBeVisible();
-    await rail.getByRole('button', { name: 'Racing & time trials, 9', exact: true }).click();
+    await rail.getByRole('button', { name: 'Racing & time trials, 14', exact: true }).click();
     const racing = panel.getByRole('region', { name: 'Racing & time trials' });
     for (const [name, icon] of [
       ['Formula racing', '🏎️'],
+      ['Lap times in any vehicle', '⏱️'],
       ['Drive Lagunitas Ridge', '🛣️'],
       ['Ride a pit bike', '🏍️'],
+      ['Driving points', '💯'],
       ['Drive the 18-wheeler', '🚛'],
       ['Miller Avenue Sprint', '🏁'],
+      ['Alpine Dam Hairpins', '🏁'],
       ['Speedboat races and sugar run · Grandma Dot', '🚤'],
     ]) {
       await expect(racing.getByRole('listitem').filter({ hasText: name }).locator('.activity-icon')).toHaveText(icon);

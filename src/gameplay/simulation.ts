@@ -15,7 +15,7 @@ import { cockpitKind, neverExceed, pullUpWanted, type Callout } from './cockpit-
 import { aimLaw, arcadeLaw, freshHold, gliderLaw, heliLaw, heliYokeLaw, leverLaw, pivotLaw, readPilot, throttleLaw, yokeLaw, type ArcadeHold, type Lever, type PilotInput } from './flight-laws';
 import { island } from '../world/mesozoic';
 import { isDinoRef, type Dinosaurs } from './dinosaurs';
-import { Car, bodyCircles, defaultAids, minimumBrake } from '../physics/car';
+import { Car, bodyCircles, minimumBrake } from '../physics/car';
 import { Quat, V3, clamp, degrees } from '../physics/math';
 import { Plane, mouseAim } from '../physics/plane';
 import { Helicopter } from '../physics/helicopter';
@@ -60,7 +60,8 @@ import { hangreenRules, type Fellable, type Pound } from './hangreen';
 import { Ragdoll, type DollMover, type DollWorld } from './ragdoll';
 import type { SharedTownLink, TargetRef, Town, TownPlayer, TownVehicle } from './town';
 import { horseRules, type Horse, type Horses, type RideEnv } from './horses';
-import type { FlightMode, Settings } from '../settings';
+import type { DrivingModel, FlightMode } from '../settings';
+import { driveAs } from './driving-model';
 import type { HelpUp } from './help-up';
 import type { MovingAir } from './air';
 import { holdFloor, holdRules, holdStep, rampEnd, type Hold } from './hold';
@@ -414,7 +415,7 @@ export interface VehicleEntry {
 const policeFuse = 2.5;
 
 /** Burnt out, burning, or worn to nothing. */
-const isWrecked = (e: VehicleEntry) => e.burnt || e.burning !== undefined || e.condition <= 0;
+export const isWrecked = (e: VehicleEntry) => e.burnt || e.burning !== undefined || e.condition <= 0;
 
 /** A rocket (or a shell) in flight. */
 export interface Rocket {
@@ -944,22 +945,24 @@ export class Simulation {
   private gunnerReload = 0;
   /** Mouse sensitivity multiplier from the settings. */
   sensitivity = 1;
-  private _drivingAids: Settings['drivingAids'] = 'enabled';
-  get drivingAids() {
-    return this._drivingAids;
+  private _drivingModel: DrivingModel = 'realistic';
+  /**
+   * How the vehicles you drive handle (specs/82-driving-model.md#the-setting). The game sets it
+   * from Settings (Default unless picked); a bare simulation, as in the tests, drives Realistic.
+   */
+  get drivingModel() {
+    return this._drivingModel;
   }
-  set drivingAids(value: Settings['drivingAids']) {
-    if (value === this._drivingAids) return;
-    this._drivingAids = value;
+  set drivingModel(value: DrivingModel) {
+    if (value === this._drivingModel) return;
+    this._drivingModel = value;
     for (const e of this.vehicles) {
       if (!e.pursuer && !e.mission && e.physics instanceof Car) this.configureDriving(e.physics);
     }
   }
 
-  /** The tracked vehicle steers by differential track speed. */
   private configureDriving(car: Car) {
-    if (car.spec.tracks) return;
-    car.aids = defaultAids(this.drivingAids === 'enabled');
+    driveAs(car, this.drivingModel);
   }
 
   /** Pull the mouse back (and press ↓) to climb. */
@@ -1125,6 +1128,8 @@ export class Simulation {
   /** A vehicle rolling up into a cargo plane's hold, or down out of it. */
   private transfer: { car: VehicleEntry; plane: VehicleEntry; t: number; out: boolean; from: V3; turn: Quat } | null = null;
   private takenCount = 0;
+  /** The vehicle last taken out of the pit lane (`takeOut`). */
+  private lent?: string;
   private npcNames = new Map<number, string>();
   private frameImpact = 0;
   /** The loudest crash of the player's vehicle in the last step: its closing speed, m/s. */
@@ -2531,6 +2536,36 @@ export class Simulation {
 
   dropVehicle(e: VehicleEntry) {
     this.removeVehicle(e);
+  }
+
+  /**
+   * Any car, truck or bike, with you at the wheel, at the first of `spots` with room for it
+   * (specs/83-ridge-lap-times.md#any-vehicle-in-the-pit-lane). It's yours as a taken car is, so
+   * it goes once you've left it behind; the one you had before goes now.
+   */
+  takeOut(model: ModelId, spots: readonly { x: number; y: number; z: number; yaw: number }[]): boolean {
+    const no = this.travelBlocked(), spec = specs[model];
+    if (no !== null) {
+      if (no) this.message(no);
+      return false;
+    }
+    if (spec.kind !== 'car') return false;
+    const old = this.lent && this.byId.get(this.lent);
+    const probe = new Car(spec);
+    const spot = spots.find((s) => {
+      probe.place(this.world, s.x, s.z, s.yaw, s.y + 1.5);
+      return !this.vehicles.some((v) => v !== old && Vehicle.touches(probe, v.physics)) && !this.others?.obstacles(s.x, s.z, 21).some((o) => Vehicle.touches(probe, o));
+    });
+    if (!spot) {
+      this.message(`No room for the ${spec.name} here`);
+      return false;
+    }
+    if (this.mode !== 'foot' && !this.travel(spot)) return false;
+    if (old) this.removeVehicle(old);
+    const e = this.parkExtra({ id: 'lent-' + ++this.takenCount, model, x: spot.x, y: spot.y, z: spot.z, yaw: spot.yaw })!;
+    e.taken = true;
+    this.lent = e.id;
+    return this.enterVehicle(e.id);
   }
 
   /** Sends a vehicle home now, wherever you are: a taken car back to traffic, others to their spot. */

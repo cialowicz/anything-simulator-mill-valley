@@ -4,7 +4,6 @@ import type { CarSpec } from '../gameplay/vehicles';
 import { clamp, V3 } from './math';
 import { gravity, type RigidBody } from './rigid-body';
 import type { Wheel } from './vehicle';
-import { rollingDragOn } from './world';
 import {
   couplingDissipates, slipTune, solveBikeWheel, solveWheel, splitTorque,
   type Differential, type RotationInput, type RotationResult,
@@ -65,6 +64,8 @@ interface Demand {
   esc: number;
   cut: number;
   traction: boolean;
+  /** Wheelspin the traction control allows, as a multiple of the usual. */
+  wheelspin?: number;
 }
 
 interface Contact extends RotationInput {
@@ -86,7 +87,7 @@ function measure(w: Wheel, demand: Demand, body: RigidBody, dt: number, seed: bo
   const forward = heading.reject(w.normal).normalize();
   const right = forward.cross(w.normal);
   const hub = body.pointVelocity(w.center);
-  const u = hub.dot(forward), v = hub.dot(right), radius = w.radius;
+  const u = hub.dot(forward), v = hub.dot(right) * w.sideShare, radius = w.radius;
   if (seed) w.rate = demand.locked ? 0 : u / radius;
   const limit = w.physical!.grip(demand.grip * w.surfaceGrip, w.load);
   w.physicalPeak = w.physical!.peakSlip(w.peakSlip, w.load);
@@ -102,7 +103,7 @@ function measure(w: Wheel, demand: Demand, body: RigidBody, dt: number, seed: bo
   // At walking pace the driver can change gear before the hub reverses.
   if (state.requestedDrive * demand.drive < 0) state.tc = 0;
   state.requestedDrive = demand.drive * radius;
-  state.requestedRolling = rollingDragOn(w.surface, w.wetness, w.snow) * w.load * radius * Math.min(1, speed / 0.3);
+  state.requestedRolling = w.rollingDrag(speed) * w.load * radius * Math.min(1, speed / 0.3);
   const braking = service || demand.esc > 0;
   const hold = service && limit > 0 && !demand.drive && speed < 0.3 && Math.abs(v) < 0.3 && Math.abs(w.rate * radius) < 0.3;
   return {
@@ -163,13 +164,14 @@ function traction(a: Contact, b: Contact, slide: number) {
   const direction = Math.sign(requestedDrive);
   const use = (c: Contact) => direction * (c.state.entryRatio ?? 0) / c.state.peak;
   const slip = Math.max(use(a), use(b));
+  const spin = a.demand.wheelspin ?? 1;
   const feedback = regulate(Math.max(a.state.tc, b.state.tc), slip,
-    1.05 + 0.55 * slide, 0.85 + 0.45 * slide, 0.06, 0.25, a.dt);
+    (1.05 + 0.55 * slide) * spin, (0.85 + 0.45 * slide) * spin, 0.06, 0.25, a.dt);
   const grip = (peakTorque(a, false) * reserve(a) + peakTorque(b, false) * reserve(b)) / 2;
   // Drive torque must overcome the rolling and idle torques before the
   // patch can push. On sand these can consume half the axle's grip.
   const resistance = (a.brake + b.brake + a.rolling + b.rolling) / 2;
-  const prediction = 1 - ((0.97 + slide * 0.15) * grip + resistance) / Math.abs(requestedDrive);
+  const prediction = 1 - ((0.97 + slide * 0.15) * spin * grip + resistance) / Math.abs(requestedDrive);
   return Math.max(prediction, feedback);
 }
 

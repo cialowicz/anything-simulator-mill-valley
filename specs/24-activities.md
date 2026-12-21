@@ -23,7 +23,7 @@ Anything running can be ended on purpose, and is never ended by surprise. That c
 
 ## Time trials
 
-Four routes follow real roads. Each is built from the edges with its road's name, walked from its start end, choosing the straightest continuation at every junction, up to a set length.
+Four routes follow real roads, and three longer [rally stages](85-rally-stages.md) run the same way near Lagunitas Ridge. Each is built from the edges with its road's name, walked from its start end, choosing the straightest continuation at every junction, up to a set length.
 
 | Trial | Road | Start | Length |
 | --- | --- | --- | --- |

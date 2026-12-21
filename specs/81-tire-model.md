@@ -12,7 +12,7 @@
 - **All-wheel drive.** A road wagon pulls through a bend. A trail truck with one wheel unloaded can still climb. Both have a finite torque budget. The handbrake locks the rears while the fronts remain available.
 - **Surfaces.** A driven tire can flare up on the wet shoulder, keep spinning over a crest and slow down as it bites again. Braking in the Lagunitas gravel should keep the recovery gained in [spec 68](68-vehicle-calibration.md#handbrake-and-runoff).
 
-Keep WASD, arrows, touch, Space, the saved **Driving Aids** switch and the lab's **O** shortcut. No extra drift button, difficulty setting, forced yaw, scripted arc or grip boost for detecting a maneuver.
+Keep WASD, arrows, touch, Space, the saved [**Driving Model**](82-driving-model.md) (this document covers its two Realistic choices) and the lab's **O** shortcut. No extra drift button, difficulty setting, forced yaw, scripted arc or grip boost for detecting a maneuver.
 
 ### Why these changes belong together
 
@@ -178,7 +178,7 @@ Retain the five [existing aid flags](67-dynamics-lab.md#light-aids). The saved s
 
 ### Slip-based ABS and traction control
 
-ABS remains active with either setting. Driving Aids disabled means no steering correction, stability intervention, traction control (TC), trail-braking assistance or mountain bike assistance. Mechanical limits, the tire curve, keyboard mapping and driver brake balance remain.
+ABS remains active in every driving model. Realistic (No Aids) means no steering correction, stability intervention, traction control (TC), trail-braking assistance or mountain bike assistance. Mechanical limits, the tire curve, keyboard mapping and driver brake balance remain.
 
 For |u| ≥ 3 m/s use signed travel slip λ = sign(u) κ. Positive λ means overspeed in the direction of travel. Negative λ means braking slip. Normalize by the wheel's current κp, so the same controller can target different surfaces. Below 1 m/s use the crawl and launch rules. Blend in between 1 and 3 m/s. Use requested drive direction for a launch. Treat opposite-direction wheel motion during braking as braking slip. Clear stale feedback on direction changes and loss of contact.
 

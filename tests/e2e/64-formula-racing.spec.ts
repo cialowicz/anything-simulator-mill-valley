@@ -280,15 +280,16 @@ test('the chase camera holds its distance on the main straight with uneven frame
   await skipDrawing(page);
   await page.keyboard.press('e');
   await advanceTime(page, 350);
-  const result = await page.evaluate(() => {
+  const drive = (model: 'realistic' | 'default') => page.evaluate((model) => {
     const { game, world, cameraRig } = (window as unknown as { simulator: Sim & { cameraRig: import('../../src/engine/camera').CameraRig } }).simulator;
+    game.drivingModel = model;
     const car = game.car!, lap = world.lagunitas!.lap;
     const start = lap.at(515);
     car.place(world, start.x, start.z, start.yaw);
     const b = car.body;
     b.velocity = b.forward.scale(45);
     b.wake();
-    const distances = [];
+    const distances: number[] = [], speeds: number[] = [];
     const keys = new Set(['KeyW']);
     const rates = [60, 60, 25, 120, 60, 90];
     for (let i = 0; i < 240; i++) {
@@ -299,12 +300,20 @@ test('the chase camera holds its distance on the main straight with uneven frame
       const eye = cameraRig.camera.getPosition();
       const focus = b.position.add(b.up.scale(-car.cgHeight));
       focus.y += car.spec.height * 0.75 + 0.3;
-      if (i >= 30) distances.push(Math.hypot(eye.x - focus.x, eye.y - focus.y, eye.z - focus.z));
+      if (i < 30) continue;
+      distances.push(Math.hypot(eye.x - focus.x, eye.y - focus.y, eye.z - focus.z));
+      if (distances.length > 1) speeds.push(Math.abs(distances.at(-1)! - distances.at(-2)!) / dt);
     }
-    return { spread: Math.max(...distances) - Math.min(...distances), station: lap.project(b.position.x, b.position.z)!.s };
-  });
-  expect(result.station).toBeGreaterThan(680);
-  expect(result.spread).toBeLessThan(0.01);
+    return { spread: Math.max(...distances) - Math.min(...distances), fastest: Math.max(...speeds), station: lap.project(b.position.x, b.position.z)!.s };
+  }, model);
+  const steady = await drive('realistic');
+  expect(steady.station).toBeGreaterThan(680);
+  expect(steady.spread).toBeLessThan(0.01);
+  // The Default model's view moves in and out with the speed, but gently (specs/82-driving-model.md#seeing-and-hearing-it).
+  const flick = await drive('default');
+  expect(flick.station).toBeGreaterThan(680);
+  expect(flick.spread).toBeLessThan(1.5);
+  expect(flick.fastest).toBeLessThan(1);
 });
 
 test('Formula rain lights blink on the grid at night and in daytime rain', async ({ page, browserName }) => {

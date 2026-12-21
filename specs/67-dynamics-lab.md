@@ -2,7 +2,7 @@
 
 **Status** — Phase 1 (measure) implemented on 16 December 2026: see [the baseline findings](#baseline-findings-16-december-2026) and the [report](../docs/dynamics-lab/index.html). Phase 2 ([physical handling](#phase-2-physical-handling)) is the game default for cars, trucks, buses and the snowmobile. All seven bikes now use Physical too. The [drivable lab](#the-drivable-lab-lab) (`?lab`), from phase 4, was brought forward the same day so the user can drive it. [Phase 3](68-vehicle-calibration.md) covers downhill riding and the first three road-test comparisons. The three cars meet the [launch and braking targets](68-vehicle-calibration.md#braking-and-launch-calibration) in both Physical modes. The [sports car](68-vehicle-calibration.md#sports-car-sustained-cornering) also meets the sustained cornering target. The [fleet calibration](68-vehicle-calibration.md#fleet-calibration) covers all 25 wheeled cars and utility vehicles. Phase 4 is planned. Each phase ends with a check-in.
 
-The lab measures all 33 wheeled vehicles using the same Physical model as gameplay. Each maneuver runs with Driving Aids enabled and disabled. The [current report](../docs/dynamics-lab/index.html) includes both. Classic was retired on 17 December 2026. Its [archived measurements](../docs/dynamics-lab/classic-archive.json) preserve the last steady-circle and step-steer figures with aids on (`asPlayed`) and off (`raw`). Earlier findings below describe historical comparisons.
+The lab measures all 33 wheeled vehicles using the same Physical model as gameplay. Each maneuver runs as in the [Driving Model](82-driving-model.md) setting's Realistic and Realistic (No Aids). The Default model's flick handling isn't measured here. The [current report](../docs/dynamics-lab/index.html) includes both. Classic was retired on 17 December 2026. Its [archived measurements](../docs/dynamics-lab/classic-archive.json) preserve the last steady-circle and step-steer figures with aids on (`asPlayed`) and off (`raw`). Earlier findings below describe historical comparisons.
 
 ## Phases
 
@@ -158,7 +158,7 @@ User decisions (16 December 2026):
 ### The switch
 
 Physical is the standard model for player cars, including the Formula 88, trucks, buses, bikes and
-the snowmobile. Select **Settings → Driving Aids** to change the assistance without changing
+the snowmobile. Select **Settings → Driving Model** to change the assistance without changing
 the tire model. The setting starts **Enabled**, applies to the current vehicle immediately,
 and follows the player into newly acquired vehicles. It is saved locally alongside the flight
 controls. See [settings](09-settings.md).
@@ -238,7 +238,7 @@ The tank keeps its box.
 
 ### Light aids
 
-All five flags in `Car.aids` follow the Driving Aids setting. The bench can also switch them individually.
+All five flags in `Car.aids` follow the Driving Model setting: off in Realistic (No Aids), on in the others. The bench can also switch them individually.
 
 | Aid | Behavior |
 | --- | --- |
@@ -402,7 +402,7 @@ The drivable lab opened for development on 16 December 2026, ahead of phase 4.
 - **Where:** Bolinas Mesa Air Base's runway (2.4 km × 45 m, level), past the flight line.
 - **Who:** only with `?lab` in the address. Players see nothing, and there's no Activities row
   until it becomes a real place (phase 4).
-- **The switch:** O toggles Driving Aids for the current visit.
+- **The switch:** O steps through the three driving models for the current visit.
 
 ### What's there
 
@@ -429,7 +429,7 @@ to 1100, s = ±22.5. The apron runs from t = −400 to 400 and s = 33 to 153.
 
 ### The switch and the readout
 
-The lab starts with the saved Driving Aids choice. **O** toggles the aids for the visit and carries the selection into the next wheeled vehicle. Changing the saved setting overrides the temporary selection. Neither action rebuilds the tires or resets motion. The strip and switch are inactive on tracks, in aircraft and in boats.
+The lab starts with the saved Driving Model. **O** steps to the next model for the visit and carries the selection into the next wheeled vehicle. Changing the saved setting overrides the temporary selection. Neither action rebuilds the tires or resets motion. The strip and switch are inactive on tracks, in aircraft and in boats.
 
 A strip at the top of the screen, only with `?lab`, shows the setup and its key while you drive. It
 also shows speed in km/h, lateral acceleration in g (smoothed over 0.25 s), sideslip in degrees with
