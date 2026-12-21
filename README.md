@@ -20,15 +20,31 @@ You can also be a T. rex. Try roaring in Lytton Square. People drop their sandwi
 
 You can play on a computer with a keyboard and mouse, or on an iPad. There's nothing to install. The first time you open the game, pick a **Graphics** setting.
 
+**WASD** walks, the mouse looks around, **E** gets you into a car and **Esc** pauses. On an iPad, use the stick and buttons on the screen. **Settings** lists every key.
+
 - For the sandwich thing, go to **You → Play as → Dinosaur**, pick **T. rex** and hit **Play**. Press **R** or tap **Roar**. There are [seven dinosaurs](docs/how-to-play.md#play-as-a-dinosaur) to choose from. The raptor can jump right over the car.
 - For a quick race, search **Activities** for **Formula racing** and pick **Garage → AI race**.
-- If you'd like a story, try **Stories → Fire Season → Start**. In winter, the game will offer to switch to summer.
+- If you'd like a story, start with **Stories → The Night Things → Start**. Mayor Rosa will tell you what's going on.
 
 If you're still a dinosaur when you're ready to race or start a mission, go back to **You** and pick **Human** or [**Superhero**](docs/how-to-play.md#superheroes).
 
 ![Depot Pets downtown, with a dog and a cat in one window and a rabbit and a parrot in the other, and a player at the door with their new dog](docs/screenshots/depot-pets.jpg)
 
 Before you head out, pick up a pet. [Depot Pets](docs/how-to-play.md#pet-stores) downtown gives them away. The dog bites zombies, the rabbit makes you run faster, and a jar of fireflies lights your way at night.
+
+## Something's creeping out of the hills
+
+Mr. Henderson's fence got flattened, and the dog park smells like old pickles. Mayor Rosa is waiting in Lytton Square and would like you to look into it.
+
+![The green car's headlights on four zombies on the Old Railroad Grade at dusk, with a fallen redwood and burnt-out cars blocking the road behind them](docs/screenshots/old-railroad-grade.jpg)
+
+That's how [**The Night Things**](docs/how-to-play.md#the-story-the-night-things) starts. Before long you're bolting weapons onto a car and fighting your way up the Old Railroad Grade, with Ranger Kai riding along, to find out what's living on Mt. Tam.
+
+Then Pilot Frank sees green lights on the beaches at night. In **The Tide Things**, Dee builds you a boat with a machine gun on the bow. She calls it the *Sea Pickle*. You're going to need it.
+
+![The Sea Pickle, a small green boat, facing the Tide Mother at night: a hill of green goo with one huge glowing eye, and the lights of Sausalito behind her](docs/screenshots/the-tide-mother.jpg)
+
+If you're a parent, you should know there are guns in the game, and you can hit anybody with them. It's all cartoon knockouts. People get back up and run away, and monsters tip over and fade out. The only blood is in the dinosaur park, and you can turn it off under **Settings → Blood and gore**.
 
 ## Racing at Lagunitas Ridge
 
@@ -44,7 +60,7 @@ If you'd like to try parking something a little bigger, the team's [18-wheeler](
 
 ## Fire Season
 
-Captain Hollis wants you to find a wisp of gray smoke on Mt. Tam. Get out your binoculars and have a look around. If you call in the white smoke, you might be reporting somebody's barbecue.
+Captain Hollis wants you to find a wisp of gray smoke on Mt. Tam. Pick **Stories → Fire Season → Start**, get out your binoculars and have a look around. In winter, the game will offer to switch to summer. If you call in the white smoke, you might be reporting somebody's barbecue.
 
 A couple of missions later, you're flying a C-130 with eight smokejumpers in the back. You line up over a clearing, hand the plane over to Vega and walk back to the ramp. When the light turns green, the crew jumps out in pairs and you jump after them.
 
@@ -124,10 +140,6 @@ Remember how fast everybody ran when you were the T. rex?
 
 ![A T. rex closing on a tour car at night in the rain, beside a lit lamp on a wooded road](docs/screenshots/blackout-chase.jpg)
 
-The dinosaurs' bites show cartoon blood. To turn it off, clear **Blood and gore** in **Settings**.
-
-If you make it back to town, Mayor Rosa wants to talk to you about something she saw up in the hills. That's where **The Night Things** starts. **The Tide Things** picks up out on the bay.
-
 **[▶ Play Anything Simulator](https://cialowicz.github.io/anything-simulator-mill-valley/)** · [Player's guide](docs/how-to-play.md) · [Play with friends](docs/how-to-play.md#playing-on-an-ipad-and-with-friends)
 
 ---
@@ -141,7 +153,7 @@ npm ci
 npm run dev
 ```
 
-Open the URL Vite prints and click **Play**. To play together, run `npm run lan` instead. It builds the game and serves it to computers and iPads on your home Wi-Fi, along with the multiplayer lobby, and prints a setup page to open once on each device. The game runs in a desktop browser with WebGL 2, a keyboard and a mouse, or on an iPad with touch. **WASD** walks, the mouse looks, **E** gets in, and **Esc** pauses. **Settings** in the menu lists every key, and the [player's guide](docs/how-to-play.md) has the details.
+Open the URL Vite prints and click **Play**. To play together, run `npm run lan` instead. It builds the game and serves it to computers and iPads on your home Wi-Fi, along with the multiplayer lobby, and prints a setup page to open once on each device. The game runs in a desktop browser with WebGL 2, a keyboard and a mouse, or on an iPad with touch. The [player's guide](docs/how-to-play.md) has the details.
 
 To build, test, retake the screenshots or rebuild the map, see [Developing Anything Simulator](docs/development.md). You can also browse the [roadmap](ROADMAP.md) and [specs](specs/).
 

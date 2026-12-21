@@ -12,6 +12,8 @@
 
 ## Completed
 
+- [Shared links and the main story up front](specs/00-project-scaffold.md#playing-on-the-web) — Links to the game now show a picture and a description. The [README](README.md#somethings-creeping-out-of-the-hills) opens with The Night Things and The Tide Things, the basic controls and a note for parents.
+
 - [Engine pitch in first gear](specs/10-sound.md#engines) — Hold the gas down and the engine note climbs as soon as the car starts moving, all the way to the first upshift.
 
 - [No smears on the water](specs/35-graphics.md#by-graphics-level) — On High and Ultra, ambient occlusion now sees the water's surface instead of the seabed under it, so shallows no longer show dark smears, and creeks no longer write their color as depth.

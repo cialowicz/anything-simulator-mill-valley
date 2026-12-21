@@ -351,6 +351,43 @@ async function stage(page, keepHud = false) {
   });
 }
 
+/** Roars as a T. rex in Lytton Square beside the green car, with a sandwich dropped in front. */
+async function roarDowntown(page) {
+  await page.getByRole('tab', { name: 'You' }).click();
+  await page.locator('#play-as [data-mode=dino]').click();
+  await page.locator('[data-dino=rex]').click();
+  await play(page);
+  await setSky(page, 16);
+  await stage(page, true);
+  await page.waitForFunction(() => window.simulator.traffic.people.some((p) => !p.cycle && !p.bench && !p.down));
+  await sim(page, () => {
+    const { game, traffic } = window.simulator;
+    const w = game.walker;
+    const b = game.entry('mine').physics.body;
+    const { x, z } = b.position;
+    const { x: fx, z: fz } = b.forward;
+    w.yaw = Math.atan2(-fx, -fz);
+    window.stage.hold([x + fx * 14 - fz * 5, w.y + 1.1, z + fz * 14 + fx * 5],
+      [w.x + fx, w.y + 3.4, w.z + fz], 39);
+    // Hold a pedestrian in the foreground until the first roar.
+    window.stage.each.push(() => {
+      if (game.dinoTown.food.length) return;
+      const p = traffic.people.find((p) => !p.cycle && !p.bench && !p.down);
+      if (p) Object.assign(p, { x: w.x + fx * 6, z: w.z + fz * 6, y: w.y, panic: 0, startledByDino: true });
+    });
+  });
+  await wait(page, 1500);
+  // After the first roar, let the pedestrians scatter. Catch the second roar over the dropped food.
+  await tap(page, 'r');
+  await page.waitForFunction(() => {
+    const { walker, dinoTown } = window.simulator.game;
+    return dinoTown.food.some((f) => Math.hypot(f.x - walker.x, f.z - walker.z) < 7);
+  }, null, { timeout: 5000 });
+  await wait(page, 1800);
+  await tap(page, 'r');
+  await wait(page, 250);
+}
+
 /** Walks up to someone in `activities.map` (Lou, Chief Ruiz…), talks, and says `yes`. */
 async function agree(page, who, yes) {
   const at = await sim(page, (who) => window.simulator.activities.map[who], who);
@@ -413,7 +450,7 @@ async function joinAs(ctx, name, options) {
 }
 
 /** Shots that open their own pages. */
-const ownPages = new Set(['ipad', 'lobby', 'friends', 'seasons', 'team']);
+const ownPages = new Set(['preview', 'ipad', 'lobby', 'friends', 'seasons', 'team']);
 
 async function formulaSession(page, mode) {
   await page.getByRole('tab', { name: 'Activities' }).click();
@@ -457,40 +494,18 @@ const shots = {
     await snap(page, 'first-car');
   },
   async roar(page) {
-    await page.getByRole('tab', { name: 'You' }).click();
-    await page.locator('#play-as [data-mode=dino]').click();
-    await page.locator('[data-dino=rex]').click();
-    await play(page);
-    await setSky(page, 16);
-    await stage(page, true);
-    await page.waitForFunction(() => window.simulator.traffic.people.some((p) => !p.cycle && !p.bench && !p.down));
-    await sim(page, () => {
-      const { game, traffic } = window.simulator;
-      const w = game.walker;
-      const b = game.entry('mine').physics.body;
-      const { x, z } = b.position;
-      const { x: fx, z: fz } = b.forward;
-      w.yaw = Math.atan2(-fx, -fz);
-      window.stage.hold([x + fx * 14 - fz * 5, w.y + 1.1, z + fz * 14 + fx * 5],
-        [w.x + fx, w.y + 3.4, w.z + fz], 39);
-      // Hold a pedestrian in the foreground until the first roar.
-      window.stage.each.push(() => {
-        if (game.dinoTown.food.length) return;
-        const p = traffic.people.find((p) => !p.cycle && !p.bench && !p.down);
-        if (p) Object.assign(p, { x: w.x + fx * 6, z: w.z + fz * 6, y: w.y, panic: 0, startledByDino: true });
-      });
-    });
-    await wait(page, 1500);
-    // After the first roar, let the pedestrians scatter. Catch the second roar over the dropped food.
-    await tap(page, 'r');
-    await page.waitForFunction(() => {
-      const { walker, dinoTown } = window.simulator.game;
-      return dinoTown.food.some((f) => Math.hypot(f.x - walker.x, f.z - walker.z) < 7);
-    }, null, { timeout: 5000 });
-    await wait(page, 1800);
-    await tap(page, 'r');
-    await wait(page, 250);
+    await roarDowntown(page);
     await snap(page, 'downtown-roar');
+  },
+  // The picture a shared link shows (specs/00-project-scaffold.md#playing-on-the-web).
+  async preview(_, ctx) {
+    // The page's whole width comes out 1200 wide.
+    const page = await open(ctx.browser, ctx.url, { context: { deviceScaleFactor: 0.75 } });
+    await roarDowntown(page);
+    await hideHud(page);
+    const clip = { x: 0, y: 30, width: 1600, height: 840 };
+    await page.screenshot({ path: join(root, 'public', 'link-preview.jpg'), type: 'jpeg', quality: 88, clip });
+    console.log('  saved public/link-preview.jpg');
   },
   async grid(page) {
     await formulaSession(page, /AI race/);
@@ -1725,6 +1740,67 @@ const shots = {
     await wait(page, 3500);
     await snap(page, 'the-wreck');
   },
+  async grade(page) {
+    await play(page);
+    // Just dark enough for headlights, with some light left in the sky.
+    await setSky(page, 19.85);
+    await sim(page, () => {
+      const { game, story } = window.simulator;
+      story.progress.step = 'nest';
+      const id = game.layout.yours;
+      Object.assign(game.walker, game.entryPoint(id, -1));
+      game.interact();
+      const k = story.map.characters.ranger;
+      game.entry(id).physics.place(game.world, k.x + 8, k.z + 8, 0);
+    });
+    // Kai hops in.
+    await wait(page, 1500);
+    await stage(page);
+    // 20 m down the road from the Wreck, facing up it.
+    await sim(page, () => {
+      const { game, story, world } = window.simulator;
+      const w = story.map.climb[0];
+      let road, k;
+      let near = Infinity;
+      for (const e of world.edges)
+        e.points.forEach((q, i) => {
+          const d = Math.hypot(q.x - w.x, q.z - w.z);
+          if (d < near) [near, road, k] = [d, e.points, i];
+        });
+      const up = (q) => (q ? (q.x - w.x) * w.dx + (q.z - w.z) * w.dz : Infinity);
+      const step = up(road[k + 1]) < up(road[k - 1]) ? 1 : -1;
+      let a = road[k],
+        b = road[(k += step)],
+        left = 20;
+      const gap = () => Math.hypot(b.x - a.x, b.z - a.z);
+      while (gap() < left && road[k + step]) {
+        left -= gap();
+        [a, b] = [b, road[(k += step)]];
+      }
+      const t = left / gap();
+      game.entry(game.layout.yours).physics.place(world, a.x + (b.x - a.x) * t, a.z + (b.z - a.z) * t, Math.atan2(b.x - a.x, b.z - a.z));
+      window.stage.orbit(game.layout.yours, { yaw: -0.45, rise: 0.22, range: 9, ahead: 7, lift: 0.4, fov: 32 });
+    });
+    // Stop the world with the zombies in the headlights, before they reach the car.
+    await page.waitForFunction(
+      () => {
+        const { app, game, monsters } = window.simulator;
+        const b = game.current.physics.body.position;
+        const gaps = monsters.monsters.filter((m) => m.kind === 'zombie').map((m) => Math.hypot(m.x - b.x, m.z - b.z));
+        if (gaps.filter((d) => d < 9).length < 3) return false;
+        app.timeScale = 0;
+        return true;
+      },
+      null,
+      { timeout: 20_000, polling: 30 },
+    );
+    // The puffs from Kai's shots glare in the headlights.
+    await sim(page, () => {
+      for (const puff of window.simulator.app.root.find((n) => n.name === 'Effect')) puff.enabled = false;
+    });
+    await wait(page, 1000);
+    await snap(page, 'old-railroad-grade');
+  },
   async gate(page) {
     await play(page);
     await setSky(page, 22, 'stormy');
@@ -1898,21 +1974,23 @@ const shots = {
       const { game, story } = window.simulator;
       const s = story.map.mother.spots[0];
       const e = game.entry('marina-0-seaPickle');
-      e.physics.place(game.world, s.x + 32, s.z + 14, Math.atan2(32, 14));
+      e.physics.place(game.world, s.x + 26, s.z + 11, Math.atan2(26, 11));
       e.physics.body.wake();
       game.center();
     });
+    await stage(page);
     await wait(page, 14000);
-    await hideHud(page);
-    // Low over the water behind the Sea Pickle, looking up at her and her glowing barnacles.
+    // Low over the water off the Sea Pickle's stern, looking past it at her, with Sausalito's lights behind.
     await sim(page, () => {
-      const { story, game } = window.simulator;
+      const { app, story, game } = window.simulator;
+      app.timeScale = 0;
       const s = story.map.mother.spots[0];
+      const b = game.current.physics.body.position;
       const w = game.world.waterLevel;
-      window.shotAt = { eye: [s.x + 50, w + 3, s.z + 26], at: [s.x, w + 8, s.z] };
+      const round = Math.atan2(b.x - s.x, b.z - s.z) + (35 * Math.PI) / 180;
+      window.stage.hold([b.x + Math.sin(round) * 18, w + 1.5, b.z + Math.cos(round) * 18], [b.x + (s.x - b.x) * 0.6, w + 5.4, b.z + (s.z - b.z) * 0.6], 35);
     });
-    await freeCam(page, ...(await sim(page, () => [window.shotAt.eye, window.shotAt.at])));
-    await wait(page, 1500);
+    await wait(page, 1000);
     await snap(page, 'the-tide-mother');
   },
   async ipad(_, ctx) {

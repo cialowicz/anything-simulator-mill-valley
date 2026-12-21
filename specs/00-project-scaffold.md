@@ -73,6 +73,12 @@ The game is at <https://cialowicz.github.io/anything-simulator-mill-valley/>, li
 - **No multiplayer.** Pages can't run the lobby server, so the page's `net` check gets a 404 and **Join game** stays hidden. Multiplayer stays on the home network.
 - **Saves** are in each player's own browser.
 - **Size.** A first visit downloads about 20 MB, mostly [the terrain file](03-mill-valley-map.md#the-terrain-file). Pages has a soft limit of 100 GB a month, around 5,000 first visits.
+- **Link preview.** The page's `<head>` has a one-sentence description, plus Open Graph and Twitter card tags, so a link shared in a chat or a post shows the T. rex roaring in Lytton Square with a line about the game. Sites that make previews don't resolve relative addresses, so the page and picture addresses are the full ones on Pages, even in a build served at home. The picture is `public/link-preview.jpg`, 1200×630 and under 300 KB. `npm run screenshots -- preview` retakes it. The game itself never downloads it.
+
+| Check | Pass condition |
+| --- | --- |
+| Link preview (unit, `link-preview.test.ts`) | The page has a description of 50–160 characters, and the preview tags repeat it with the title. The page address is the README's play link. The picture's address is under it, and the file is a 1200×630 JPEG under 300 KB. |
+| Link preview (e2e, `00-project-scaffold.spec.ts`) | Served from the Pages subfolder, the preview picture is at the address the page gives, and playing doesn't download it. |
 
 ## Playing on the home network
 

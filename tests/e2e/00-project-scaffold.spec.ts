@@ -101,6 +101,12 @@ test('the build plays from a subfolder, as on GitHub Pages', async ({ page }) =>
     // Nothing is asked for outside the folder, or missing from it, except the lobby check
     // (there is no lobby here) and the favicon browsers ask a site's root for by themselves.
     expect(missed.filter((path) => path !== folder + 'net' && path !== '/favicon.ico')).toEqual([]);
+    // A shared link's picture is where the page says it is on Pages, and players don't download it.
+    const picture = new URL((await page.locator('meta[property="og:image"]').getAttribute('content'))!).pathname;
+    expect(picture.startsWith(folder)).toBe(true);
+    const loaded = await page.evaluate(() => performance.getEntriesByType('resource').map((entry) => new URL(entry.name).pathname));
+    expect(loaded).not.toContain(picture);
+    expect((await page.request.get(new URL(picture, url).href)).ok()).toBe(true);
   } finally {
     server.closeAllConnections();
     server.close();
