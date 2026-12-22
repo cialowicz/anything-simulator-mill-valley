@@ -99,6 +99,8 @@ const glazing: Partial<Record<ModelId, number[]>> = {
   wagon: [-0.6, 1.0, -0.15, 1.31],
   rs6: [-0.7, 1.04, -0.2, 1.32],
   nightcar: [-0.48, 0.87, -0.06, 1.11],
+  grpb: [-0.56, 0.96, -0.04, 1.25],
+  wrc: [-0.72, 0.96, -0.04, 1.3],
 };
 export function landmarkErrors(id: ModelId | 'reindeer', m: VehicleModel) {
   // The Formula 88 uses the grid car's exact mesh, checked in formula.test.ts.

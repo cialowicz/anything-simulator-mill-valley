@@ -1,4 +1,6 @@
 import { BLEND_NORMAL, CULLFACE_NONE, Mesh, PRIMITIVE_TRIANGLES, type AppBase, type Entity, type StandardMaterial } from 'playcanvas';
+import { floorLoad, FormulaCues } from '../gameplay/formula-effects';
+import type { Car } from '../physics/car';
 import { exhaustTip } from '../world/models/formula';
 import { glowMaterial, meshEntity } from './meshes';
 
@@ -62,9 +64,10 @@ export class FormulaEffects {
     this.colors[4 * i + 3] = alpha;
   }
 
-  emit(root: Entity, speed: number, burst: boolean, flame: number) {
+  /** A burst of `count` sparks from under the floor, and the flames, `flame` m long. */
+  emit(root: Entity, speed: number, count: number, flame: number) {
     const m = root.getWorldTransform().data;
-    if (burst) for (let i = 0; i < 32; i++) {
+    for (let i = 0; i < count; i++) {
       const p = this.sparks[this.next];
       this.next = (this.next + 1) % capacity;
       const x = (this.random() - 0.5) * 0.78;
@@ -123,5 +126,42 @@ export class FormulaEffects {
   destroy() {
     this.entity.destroy();
     this.material.destroy();
+  }
+}
+
+/** Shows what `cues` call for on the car drawn at `root`. */
+export function showCues(pool: FormulaEffects, root: Entity, speed: number, cues: FormulaCues) {
+  const sparks = cues.sparks ? 32 : cues.scrape ? 20 : 0;
+  if (sparks || cues.flame > 0) pool.emit(root, speed, sparks, cues.flame);
+}
+
+/** Your Formula 88's flames and sparks out of any race: against the clock at the Ridge, or on the road (specs/73-formula-runoff-and-effects.md). */
+export class RoadFormulaEffects {
+  private drive: { id: string; cues: FormulaCues; pool: FormulaEffects } | null = null;
+  private load = -1;
+
+  constructor(private readonly app: AppBase) {}
+
+  /** After each physics step of the one you're driving. */
+  step(car: Car) {
+    this.load = floorLoad(car.wheels, this.load);
+  }
+
+  /** Once a frame, with the one you're driving and what it's drawn at, or null. */
+  draw(dt: number, driven: { id: string; root: Entity; car: Car } | null) {
+    if (this.drive && this.drive.id !== driven?.id) {
+      this.drive.pool.destroy();
+      this.drive = null;
+    }
+    if (driven) {
+      const { id, root, car } = driven;
+      const { cues, pool } = (this.drive ??= { id, cues: new FormulaCues(), pool: new FormulaEffects(this.app) });
+      if (dt > 0) {
+        cues.update(dt, car.speed, car.controls.brake, car.controls.throttle * car.power, this.load);
+        showCues(pool, root, car.speed, cues);
+        pool.draw(dt);
+      }
+    }
+    this.load = -1;
   }
 }

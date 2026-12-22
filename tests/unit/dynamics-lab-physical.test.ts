@@ -203,7 +203,7 @@ describe('physical steering and pedal response', () => {
 
   // Keep the previous clean lane changes as a check on how much steering the aids take away.
   it.each([
-    ['sport', 80, -1, 0.45],
+    ['sport', 80, 2, 0.4],
     ['rs6', 60, 3, 0.3],
     ['wildland', 50, 3, 0.45],
   ] as const)('%s clears the double lane change at %i km/h', (key, kmh, ease, reach) => {

@@ -45,7 +45,7 @@ describe('the row of vehicles', () => {
   it('has every wheeled vehicle including the Formula 88 once, excluding the tracked tank', () => {
     const models = labModels();
     expect(models).toContain('formula');
-    expect(models).toHaveLength(33);
+    expect(models).toHaveLength(35);
     expect(lab.vehicles.find((v) => v.model === 'formula')?.id).toBe('lab-formula');
     expect(models).not.toContain('tank');
     for (const m of ['sedan', 'sport', 'offroad', 'dirtBike', 'mountainBike', 'bus', 'transporter', 'snowmobile', 'maluch', 'nightcar'] as const) expect(models).toContain(m);

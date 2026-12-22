@@ -326,6 +326,29 @@ The [speed checks](../tests/unit/fleet-calibration.test.ts) run at 120 Hz. Both 
 
 With less drag the wildland engine carried more speed through the 50 km/h double lane change. Raising its tire grip from 1.10 to 1.16 kept it clear of the cones.
 
+### Top speeds against the real cars
+
+**Requested 2026-12-21.** The sports car ran out of speed at 162 mph and the RS Wagon at 174, and it took the wagon over a minute to get there. Neither was short of power: both matched the real cars to 100 and 150 mph. `topSpeed` is a rating that sets air drag from the engine's output. Rolling resistance and the standing brake demand take another 4 to 6 mph, so a car never reaches its rating. Both ratings were also below the real car's top speed.
+
+Every road car should reach its real counterpart's top speed on level, dry pavement in Default and both Realistic models. Set the rating high enough above the real figure to cover the difference. A car whose maker limits its speed (the RS Wagon, the minivan) gets a limiter: `physical.governed` is the share of spare power it takes over the last 5% of the rating. The rest goes to air drag, so a smaller share pulls harder up to the limit.
+
+| Car | Real car | Was | Now |
+| --- | --- | ---: | ---: |
+| Sports car | 718 Cayman GT4, [188 mph](https://newsroom.porsche.com:443/dam/jcr:a6e80e45-d9d7-4cb8-a43d-16a6da449e0b/2020_718_Cayman_GT4_and_718_Spyder_tech_specs.pdf.PDF) | 162 | 189 |
+| RS Wagon | RS 6 Avant with its raised limiter, [190 mph](https://www.audi.com/en/the-audi-rs-6-avant-and-the-new-audi-rs-6-avant-performance-12345/engine-12348) | 174 | 192 |
+| Hatchback | Golf GTI 16V, [124 to 126 mph](https://www.encycarpedia.com/volkswagen/86-golf-gti-16v-usa-halvkombi) | 111 | 126 |
+| Sedan | BMW 328i, limited to about 130 mph in the US | 119 | 130 |
+| Compact | Dodge Neon 2.0, [117](https://www.parkers.co.uk/chrysler/neon/saloon-1996/20-lx-4d/specs/) to 124 mph | 98 | 117 |
+| Minivan | Toyota Sienna, limited to [117 mph](https://autos.yahoo.com/2017-toyota-sienna-fwd-204500043.html) | 106 | 118 |
+
+The sports car passes 180 mph within 30 seconds of a standing start and the RS Wagon 185. Everything else already matched its counterpart or a deliberate game figure: coupe 141, police cruiser 128, SUV 118, wagon 115, pickup 113, off-roader 97, Maluch 69, RS Tron 135, Nightcar 195 (still the fastest car on the road), Webcar 131, Formula 88 209, sport bike 141, cruiser 108, dirt bike 78, scooter 53. The [rally cars](86-rally-cars.md) set their own.
+
+Aircraft and boats were checked the same day, level and flat out: Cessna 131 mph, Super Cub 103, Beaver 122, tanker 309, Iskra 469, F-16 1,055 at 900 feet with the afterburner lit. The bowrider and Sea Pickle do 45 mph, the speedboat 105, the jet ski 56 and the yacht 34. None needed changing.
+
+[The top speed checks](../tests/unit/top-speeds.test.ts) hold every wheeled vehicle to its figure within 2 mph.
+
+**Checks that moved with it.** The sports car now reaches the first right at Lagunitas Ridge about 7 mph faster, so it needs braking earlier. It can still be held to the apex, but fewer key timings work: in one style, 12 of the 315 tried against 51 before. On the Realistic model, three fire-road descents and one lane change were on the edge of failing both before and after, where a tenth of a m/s decided it. They moved to cases with some margin. Counting descents from 0 as the checks do, that's the hatchback on descent 1 at 12 m/s, the sports car on 3 at 8 m/s and the sedan on 1 at 12 m/s. The sports car's lane change stays at 80 km/h, on a line that spreads the swerve over a little more road.
+
 ### Recovering a slide on grass and dirt
 
 With either aid setting, brake from 40 mph to below 0.3 m/s on level dry grass and dirt. Also release the controls with 10 m/s of purely sideways velocity. For the sports car, Nightcar and Formula 88, target stops within 44 m on grass and 30 m on dirt, with sideways travel below 18 m and 12.5 m respectively. Keep the off-roader's shorter stops, and preserve the distinction between pulling uphill and braking downhill. At a tire's traction limit the service brake should develop more force than full drive even with traction control disabled. Keep the effect local to each exposed surface, including locked tires. Do not add grip to snow, ice or pavement.

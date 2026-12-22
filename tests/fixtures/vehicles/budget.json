@@ -250,5 +250,15 @@
     "body": 1958,
     "total": 3230,
     "passes": 17
+  },
+  "grpb": {
+    "body": 1793,
+    "total": 3453,
+    "passes": 9
+  },
+  "wrc": {
+    "body": 1789,
+    "total": 3441,
+    "passes": 9
   }
 }

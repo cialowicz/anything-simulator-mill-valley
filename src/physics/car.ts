@@ -336,11 +336,12 @@ export class Car extends Vehicle {
     this.drag = spec.style === 'mountainBike' ? 0.55 : (spec.basePower ?? spec.power) / spec.topSpeed ** 3;
     if (spec.physical?.governed) {
       // At rated speed the engine must also overcome rolling resistance and
-      // the small standing brake demand. Split the remaining power equally
-      // between air drag and the governor so the last few mph are reachable.
+      // the small standing brake demand. Share the remaining power between
+      // air drag and the governor so the last few mph are reachable.
       const roadLoad = spec.mass * gravity * (rollingDrag.pavement + minimumBrake * spec.physical.brakes);
-      const cutWatts = Math.max(0, (spec.basePower ?? spec.power) - roadLoad * spec.topSpeed) / 2;
-      this.governor = { drag: cutWatts / spec.topSpeed ** 3, cutWatts };
+      const spare = Math.max(0, (spec.basePower ?? spec.power) - roadLoad * spec.topSpeed);
+      const cutWatts = spare * (spec.physical.governed === true ? 0.5 : spec.physical.governed);
+      this.governor = { drag: (spare - cutWatts) / spec.topSpeed ** 3, cutWatts };
     }
     this.tricks = spec.style === 'mountainBike' ? new MtbTrickController() : null;
     // A snowmobile's skis and track grip like snow tires and float on powder (specs/48-seasons.md#snowmobiles).

@@ -4,7 +4,7 @@ import { washLane, washLocal, washPoint, type WashSite } from '../world/wash-sit
 import { Car } from '../physics/car';
 
 const styles = new Set<CarStyle>(['maluch', 'compact', 'coupe', 'hatchback', 'minivan', 'offroad', 'pickup',
-  'sedan', 'police', 'sport', 'suv', 'wagon', 'rs6', 'rstron', 'nightcar', 'webcar']);
+  'sedan', 'police', 'sport', 'suv', 'wagon', 'rs6', 'rstron', 'grpb', 'wrc', 'nightcar', 'webcar']);
 export const washable = (spec: VehicleSpec) => spec.kind === 'car' && !spec.formula && styles.has(spec.style);
 export const washStage = (t: number) => t < 2 ? 'foam' : t < 5 ? 'brushes' : t < 7 ? 'rinse' : 'dry';
 

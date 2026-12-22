@@ -280,7 +280,7 @@ describe('your car', () => {
   it('groups the list into sections, every car and bike in exactly one', () => {
     expect(carSections().map((s) => [s.label, s.cars.map((c) => c.model)])).toEqual([
       ['Everyday', ['maluch', 'compact', 'coupe', 'hatchback', 'minivan', 'sedan', 'wagon', 'suv']],
-      ['Performance', ['sport', 'rs6', 'formula']],
+      ['Performance', ['sport', 'rs6', 'grpb', 'wrc', 'formula']],
       ['Off Road and Trail', ['pickup', 'offroad', 'rstron']],
       ['Two Wheels', ['bmx', 'roadBike', 'mountainBike', 'scooter', 'dirtBike', 'cruiser', 'sportBike']],
       ['Specialty', ['police', 'snowmobile', 'plow', 'tractor', 'bus', 'schoolBus', 'fireEngine', 'wildland', 'transporter']],

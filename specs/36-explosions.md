@@ -19,7 +19,8 @@ Every vehicle has a number of damage points it can take. Its condition is the sh
 | Hatchback | 85 |
 | Coupe, sports car | 90 |
 | Sedan, wagon | 100 |
-| Minivan, RS Wagon | 120 |
+| GRP-B ([rally cars](86-rally-cars.md)) | 110 |
+| Minivan, RS Wagon, WR-C | 120 |
 | Nightcar ([superheroes](37-superheroes.md#the-nightcar)) | 250 |
 | SUV | 130 |
 | Off-roader, trail pickup | 140 |

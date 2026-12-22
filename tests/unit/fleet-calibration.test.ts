@@ -11,6 +11,8 @@ import { labTrails } from './lab-trails';
 // Launch target mph, min/max seconds, brake entry mph, min/max meters.
 const bands = {
   rstron: [60, 3.2, 3.6, 50, 23, 26],
+  grpb: [60, 2.8, 3.2, 50, 23, 26],
+  wrc: [60, 3.1, 3.6, 50, 23, 26],
   nightcar: [60, 3.5, 4.2, 50, 21, 24],
   coupe: [60, 5.2, 6.2, 50, 24, 27],
   webcar: [60, 3.5, 4, 50, 23, 26],
@@ -162,13 +164,15 @@ it.each([
   }
 });
 
-// The aggregate clean-run count can conceal a regression on a different route.
+// The aggregate clean-run count can conceal a regression on a different route. The hatchback's, sports
+// car's and sedan's routes are ones they keep clean from any entry speed within 0.2 m/s: on the first
+// three fire roads a tenth either way decides it (specs/68-vehicle-calibration.md#top-speeds-against-the-real-cars).
 it.each([
-  ['coupe', 0, 8, true], ['hatchback', 1, 8, false], ['rs6', 1, 8, true],
+  ['coupe', 0, 8, true], ['hatchback', 1, 12, false], ['rs6', 1, 8, true],
   ['rs6', 1, 8, false], ['nightcar', 5, 12, true], ['nightcar', 5, 12, false],
-  ['sport', 1, 8, true], ['nightcar', 1, 8, true],
+  ['sport', 3, 8, true], ['nightcar', 1, 8, true],
   ['compact', 0, 8, false], ['compact', 1, 8, false], ['minivan', 1, 8, false],
-  ['sedan', 0, 12, false], ['suv', 0, 12, false], ['wagon', 1, 8, false],
+  ['sedan', 1, 12, false], ['suv', 0, 12, false], ['wagon', 1, 8, false],
   ['webcar', 0, 8, false], ['webcar', 1, 12, false],
 ] as const)('%s retains its line on descent %i at %i m/s, aids %s', (key, route, speed, enabled) => {
   const result = trailRun(specs[key], enabled ? physicalAids() : physicalRaw(), map.world, map.descents[route].points, speed);

@@ -45,7 +45,7 @@ export type Group = 'road' | 'performance' | 'off-road' | 'heavy' | 'motorcycle'
 export const groupOf = (key: string, spec: CarSpec): Group => {
   if (spec.bike) return spec.bike;
   if (spec.style === 'snowmobile') return 'snow';
-  if (['sport', 'coupe', 'nightcar', 'rs6', 'rstron', 'webcar', 'formula'].includes(key)) return 'performance';
+  if (['sport', 'coupe', 'nightcar', 'rs6', 'rstron', 'grpb', 'wrc', 'webcar', 'formula'].includes(key)) return 'performance';
   if (['offroad', 'pickup', 'suv', 'humvee', 'wildland'].includes(key)) return 'off-road';
   if (spec.mass > 3000) return 'heavy';
   return 'road';

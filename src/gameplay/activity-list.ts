@@ -111,6 +111,8 @@ export interface ActivityRow {
   start?(host: ActivityHost): boolean;
   /** The parked vehicle that should be waiting when you arrive. */
   vehicle?: string;
+  /** Others that should be waiting with it (a rally stage's second car). */
+  alongside?: readonly string[];
   /** Preferred season for travel, and another season in which the activity works. */
   season?: Season;
   alternateSeason?: Season;
@@ -295,7 +297,9 @@ export function activityList({ world, layout, activities, story, objective, plan
   const besideCar = (car: { x: number; z: number; yaw: number }): Place => {
     const side = (turn: number) => ({ x: car.x - Math.cos(car.yaw + turn) * 2.6, z: car.z + Math.sin(car.yaw + turn) * 2.6 });
     const spots = [0, Math.PI, Math.PI / 2, -Math.PI / 2].map(side);
-    return facing(spots.find(standable) ?? spots[0], car);
+    // Not in the next car (a rally stage's two stand side by side).
+    const free = (q: Point) => layout.vehicles.every((v) => dist(v, car) < 0.1 || dist(v, q) > 2.2);
+    return facing(spots.find((q) => standable(q) && free(q)) ?? spots.find(standable) ?? spots[0], car);
   };
 
   // The rows ---------------------------------------------------------------------------------
@@ -406,6 +410,7 @@ export function activityList({ world, layout, activities, story, objective, plan
   const trialRows = map.trials.map((t): ActivityRow => {
     const vehicle = `trial-${t.id}-car`;
     const car = layout.vehicles.find((v) => v.id === vehicle);
+    const second = layout.vehicles.find((v) => v.id === `${vehicle}-2`);
     return {
       id: `trial-${t.id}`,
       name: t.notes ? `${t.name} · Rally stage` : t.name,
@@ -416,6 +421,7 @@ export function activityList({ world, layout, activities, story, objective, plan
       button: go,
       go: () => (car ? besideCar(car) : nearestPlace(t.start)),
       ...(car ? { vehicle } : {}),
+      ...(second ? { alongside: [second.id] } : {}),
     };
   });
 

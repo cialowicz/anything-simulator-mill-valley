@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { FormulaCues, formulaRainLight, RivalCues } from '../../src/gameplay/formula-effects';
+import { floorLoad, FormulaCues, formulaRainLight, RivalCues } from '../../src/gameplay/formula-effects';
 
 it('flashes the rear light twice per second at night, in rain and while the road dries', () => {
   const cycle = (night: boolean, rain: number, wetness: number) =>
@@ -29,6 +29,33 @@ it.each([30, 60])('triggers once per brake application or compression at %i fps'
   expect(tick(0, 0.9)).toBe(true);
 });
 
+it.each([30, 60, 120])('scrapes the floor every 35 m or so flat out on pavement at %i fps', hz => {
+  const scrapes = (speed: number, compression: number) => {
+    const cues = new FormulaCues();
+    let n = 0;
+    for (let i = 0; i < 10 * hz; i++) {
+      cues.update(1 / hz, speed, 0, 1, compression);
+      expect(cues.sparks).toBe(false);
+      if (cues.scrape) n++;
+    }
+    return n;
+  };
+  // 750 m at 75 m/s.
+  expect(scrapes(75, 0.2)).toBeGreaterThanOrEqual(18);
+  expect(scrapes(75, 0.2)).toBeLessThanOrEqual(24);
+  expect(scrapes(59, 0.2)).toBe(0);
+  expect(scrapes(75, -1)).toBe(0);
+});
+
+it('keeps the hardest compression on pavement between two drawn frames', () => {
+  const wheel = (compression: number, surface = 'pavement', contact = true) => ({ contact, surface, compression, travel: 0.05 });
+  expect(floorLoad([wheel(0.01), wheel(0.02)], -1)).toBeCloseTo(0.4);
+  expect(floorLoad([wheel(0.01), wheel(0.02)], 0.9)).toBe(0.9);
+  expect(floorLoad([wheel(0.04, 'dirt'), wheel(0.04, 'pavement', false)], -1)).toBe(-1);
+  // A wheel hanging on its springs still counts as on the road.
+  expect(floorLoad([wheel(-0.01)], -1)).toBe(0);
+});
+
 it('ignores gravel, airborne wheels, crawling, reverse, light brakes and steady loads', () => {
   for (const [speed, brake, load] of [[45, 1, -1], [19, 1, 1], [29, 1, 0], [-40, 1, 1], [40, 0.74, 0.84]]) {
     const cues = new FormulaCues();
@@ -47,13 +74,13 @@ it('uses the Formula sound gearing, fades a shift flash once and gives a smaller
   };
   expect(tick(20)).toBe(0);
   expect(tick(25, 0.49)).toBe(0);
-  expect(tick(40, 0.5)).toBeCloseTo(0.55);
-  expect(tick(40, 1, 0, 0)).toBeCloseTo(0.55);
-  expect(tick(40)).toBeLessThan(0.55);
-  expect(tick(40, 1, 0, 0.1)).toBe(0);
-  expect(tick(75)).toBeCloseTo(0.55);
-  expect(tick(33, 0, 1)).toBeCloseTo(0.3);
-  expect(tick(30, 0, 1, 0.08)).toBe(0);
+  expect(tick(40, 0.5)).toBeCloseTo(0.8);
+  expect(tick(40, 1, 0, 0)).toBeCloseTo(0.8);
+  expect(tick(40)).toBeLessThan(0.8);
+  expect(tick(40, 1, 0, 0.19)).toBe(0);
+  expect(tick(75)).toBeCloseTo(0.8);
+  expect(tick(33, 0, 1)).toBeCloseTo(0.45);
+  expect(tick(30, 0, 1, 0.14)).toBe(0);
 });
 
 it('does not replay shifts or strikes after a discontinuity or on initial placement', () => {

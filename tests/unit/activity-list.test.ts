@@ -13,7 +13,7 @@ import { Activities, activityRules, giverIds, loadActivityProgress } from '../..
 import { activityList, giverRows, progressRows } from '../../src/gameplay/activity-list';
 import { millValleyLayout } from '../../src/gameplay/fleet';
 import { garageSpots } from '../../src/gameplay/garage';
-import { specs } from '../../src/gameplay/vehicles';
+import { specs, type CarSpec } from '../../src/gameplay/vehicles';
 import { actOneOver, characterIds, Story, stepIds, type StepId } from '../../src/gameplay/story';
 import { storyMap, townSafeAreas } from '../../src/gameplay/story-map';
 import { Simulation } from '../../src/gameplay/simulation';
@@ -28,6 +28,7 @@ import { readTerrain } from './map-files';
 import { petShops } from '../../src/world/pet-sites';
 import { carWashes, washPoint } from '../../src/world/wash-sites';
 import { fixedObstacles } from '../../src/world/obstacle-sources';
+import { Car, minimumBrake } from '../../src/physics/car';
 import { obstacleContact, obstacleSpans } from '../../src/physics/world';
 
 const json = JSON.parse(readFileSync('public/data/mill-valley.json', 'utf8')) as MapJson;
@@ -538,6 +539,72 @@ describe('where you land', () => {
       expect(entry.vehicle).toBe(car!.id);
       const at = entry.go({ x: 0, z: 0 })!;
       expect(dist(at, car!), t.name).toBeLessThan(4);
+      expect(standable(at), t.name).toBe(true);
+    }
+  });
+});
+
+describe('the rally cars at each stage (specs/86-rally-cars.md)', () => {
+  const stages = map.trials.filter((t) => t.notes);
+
+  it('wait side by side, facing the start, on level ground clear of everything', () => {
+    expect(stages).toHaveLength(3);
+    for (const t of stages) {
+      const cars = [`trial-${t.id}-car`, `trial-${t.id}-car-2`].map((id) => layout.vehicles.find((v) => v.id === id)!);
+      expect(cars.map((c) => c?.model), t.name).toEqual(['grpb', 'wrc']);
+      const [b, c] = cars;
+      expect(dist(b, c), t.name).toBeGreaterThan(2.8);
+      expect(dist(b, c), t.name).toBeLessThan(8);
+      expect(angle(b.yaw - c.yaw), t.name).toBeLessThan(0.05);
+      for (const car of cars) {
+        const d = dist(car, t.start);
+        expect(d, t.name).toBeGreaterThanOrEqual(trialCarRules.min);
+        expect(d, t.name).toBeLessThanOrEqual(trialCarRules.max);
+        expect(off(car, t.start), t.name).toBeLessThan(0.6);
+        const y = world.ground(car.x, car.z, 1e4).y;
+        expect(world.solid(car.x, car.z, 1.8, y + 0.3, y + 1.6), t.name).toBeNull();
+        expect(forest.clutter(car.x, car.z, 2.17), t.name).toBe(false);
+        for (const other of layout.vehicles) if (!cars.includes(other as typeof car)) expect(dist(other, car), `${t.name} ${other.id}`).toBeGreaterThan(4.4);
+        // Within the length and width of either car, the ground is nearly level.
+        const h = [-1.3, 1.3].flatMap((a) => [-0.8, 0.8].map((s) => world.ground(car.x - Math.sin(car.yaw) * a + Math.cos(car.yaw) * s, car.z - Math.cos(car.yaw) * a - Math.sin(car.yaw) * s, 1e4).y));
+        expect(Math.max(...h) - Math.min(...h), t.name).toBeLessThan(0.75);
+      }
+    }
+  });
+
+  it('stay put when you get in, with a clear way to the start', () => {
+    for (const t of stages)
+      for (const id of [`trial-${t.id}-car`, `trial-${t.id}-car-2`]) {
+        const spot = layout.vehicles.find((v) => v.id === id)!;
+        const car = new Car(specs[spot.model] as CarSpec);
+        car.place(world, spot.x, spot.z, spot.yaw);
+        car.driven = true;
+        car.body.wake();
+        for (let i = 0; i < 1200; i++) {
+          car.controls = { throttle: 0, brake: minimumBrake, steer: 0, handbrake: false, player: true, playerKeys: true };
+          car.step(1 / 120, world);
+        }
+        expect(dist(car.body.position, spot), `${id} rolled in 10 s`).toBeLessThan(1);
+        expect(car.body.up.y, `${id} leans`).toBeGreaterThan(Math.cos((15 * Math.PI) / 180));
+
+        const d = dist(spot, t.start);
+        for (let s = 0; s < d; s++) {
+          const x = spot.x + ((t.start.x - spot.x) * s) / d, z = spot.z + ((t.start.z - spot.z) * s) / d;
+          const { y } = world.ground(x, z, 1e4);
+          expect(world.solid(x, z, 1.2, y + 0.2, y + 1.8) || forest.clutter(x, z, 1.2), `${id} blocked ${s} m along`).toBeFalsy();
+        }
+      }
+  });
+
+  it('both come back to their spots when you go there, with you by the GRP-B', () => {
+    const { row } = setUp();
+    for (const t of stages) {
+      const entry = row(`trial-${t.id}`);
+      expect([entry.vehicle, ...entry.alongside!]).toEqual([`trial-${t.id}-car`, `trial-${t.id}-car-2`]);
+      const [b, c] = [entry.vehicle, ...entry.alongside!].map((id) => layout.vehicles.find((v) => v.id === id)!);
+      const at = entry.go({ x: 0, z: 0 })!;
+      expect(dist(at, b), t.name).toBeLessThan(4);
+      expect(dist(at, b), t.name).toBeLessThan(dist(at, c));
       expect(standable(at), t.name).toBe(true);
     }
   });

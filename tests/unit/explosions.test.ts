@@ -30,6 +30,8 @@ describe('toughness', () => {
   it('gives every vehicle its listed points', () => {
     const listed: Record<ModelId, number> = {
       maluch: 60,
+      grpb: 110,
+      wrc: 120,
       snowmobile: 60,
       plow: 300,
       tractor: 220,

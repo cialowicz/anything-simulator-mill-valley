@@ -526,5 +526,37 @@
       "yawGain": 7.676,
       "responseTime": 0.1926
     }
+  },
+  "grpb": {
+    "physical": {
+      "skidpad": 1.15,
+      "gradient": 0.8351,
+      "steeringGradient": 0.8376,
+      "yawGain": 7.581,
+      "responseTime": 0.2746
+    },
+    "physicalRaw": {
+      "skidpad": 1.175,
+      "gradient": 0.8351,
+      "steeringGradient": 0.8376,
+      "yawGain": 7.581,
+      "responseTime": 0.2746
+    }
+  },
+  "wrc": {
+    "physical": {
+      "skidpad": 1.123,
+      "gradient": 0.9309,
+      "steeringGradient": 0.9358,
+      "yawGain": 6.695,
+      "responseTime": 0.285
+    },
+    "physicalRaw": {
+      "skidpad": 1.146,
+      "gradient": 0.9309,
+      "steeringGradient": 0.9358,
+      "yawGain": 6.695,
+      "responseTime": 0.285
+    }
   }
 }

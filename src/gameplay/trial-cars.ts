@@ -2,6 +2,7 @@
 // so the Activities tab can put you beside one.
 import { Kind, type MillValley, type Place } from '../world/map';
 import { allTrials } from './activity-map';
+import { stageCars } from './rally';
 import type { ModelId } from './vehicles';
 
 /** How far a trial's car waits from its gate, m (a car starts a trial only from 20 m or more away), and the steepest way in, rise per meter. */
@@ -62,6 +63,8 @@ function streetSides(world: MillValley, gate: { x: number; z: number }) {
  */
 export function trialCars(world: MillValley, park: Spot, taken: { x: number; z: number }[], plants?: Clutter) {
   return allTrials(world).flatMap(({ plan, trial }) => {
+    // A rally stage has its own two, at spots of their own (specs/86-rally-cars.md#where-they-are).
+    if ('cars' in plan) return plan.cars.map((spot, i) => ({ id: `trial-${plan.id}-car${i ? `-${i + 1}` : ''}`, model: stageCars[i] as ModelId, ...spot }));
     const { x, z, dx, dz } = trial.start;
     const at = (along: number, across: number): Place => ({ x: x + dx * along - dz * across, z: z + dz * along + dx * across, yaw: 0 });
     const reachable = (px: number, pz: number) => {
@@ -74,7 +77,7 @@ export function trialCars(world: MillValley, park: Spot, taken: { x: number; z: 
       // No room behind it: anywhere around.
       ...[at(0, 30), at(0, -30), at(30, 0), at(45, 0), at(-45, 0)].map((near) => [near, reachable] as [Place, typeof reachable]),
     ];
-    const car = (spot: Place, yaw: number) => [{ id: `trial-${plan.id}-car`, model: 'car' in plan ? plan.car : (models[plan.id] ?? ('hatchback' as ModelId)), x: spot.x, z: spot.z, yaw }];
+    const car = (spot: Place, yaw: number) => [{ id: `trial-${plan.id}-car`, model: models[plan.id] ?? ('hatchback' as ModelId), x: spot.x, z: spot.z, yaw }];
     for (const [near, ok] of search) {
       const spot = park(near, ok);
       if (spot) return car(spot, Math.atan2(spot.x - x, spot.z - z));

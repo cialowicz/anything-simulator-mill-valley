@@ -352,23 +352,24 @@ it.each(['approach', 'apex'])('takes the uphill first right from the pits with p
     drive('WA', 30);
     drive('W', 30);
     drive('WD', 30);
-    drive('W', 300);
+    drive('W', 240);
   } else {
-    drive('WA', 48);
+    drive('WA', 52);
     drive('W', 313);
     drive('WD', 23);
-    drive('W', 346);
+    drive('W', 280);
   }
-  expect(speed()).toBeGreaterThan(128);
-  expect(speed()).toBeLessThan(134);
+  expect(speed()).toBeGreaterThan(135);
+  expect(speed()).toBeLessThan(140);
   expect(location().d).toBeLessThan(-2);
   if (timing === 'approach') {
-    drive('S', 30);
+    drive('S', 70);
     drive('SD', 185);
     expect(location().s).toBeLessThan(1200);
   } else {
-    drive('SD', 180);
-    drive('D', 150);
+    drive('S', 35);
+    drive('SD', 185);
+    drive('D', 145);
     expect(location().s).toBeGreaterThan(1230);
   }
   expect(speed()).toBeGreaterThan(78);
@@ -383,7 +384,7 @@ it.each(['approach', 'apex'])('takes the uphill first right from the pits with p
 // used to send both RS cars into the wall and the coupe across the edge.
 it.each([
   // model, station, mph, ticks braking straight, ticks braking into turn, mph on W
-  ['rs6', 1104, 130, 31, 188, 79],
+  ['rs6', 1104, 130, 31, 194, 79],
   ['rstron', 1118, 123, 31, 156, 76],
   ['coupe', 1140, 100, 29, 90, 75],
   ['sedan', 1147, 92, 29, 58, 74],

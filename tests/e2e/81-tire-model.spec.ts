@@ -205,7 +205,7 @@ test('the assisted sports car links bends on throttle alone with and without a l
   }
 });
 
-test('the sports car holds the first right from the pits on full throttle after braking from 130 mph', async ({ page, browserName }, info) => {
+test('the sports car holds the first right from the pits on full throttle after braking from 137 mph', async ({ page, browserName }, info) => {
   await startPlaying(page, browserName, '?quality=low&traffic=off&driving=realistic&at=Lagunitas-Ridge');
   await skipDrawing(page);
   await advanceTime(page, 350);
@@ -224,10 +224,10 @@ test('the sports car holds the first right from the pits on full throttle after 
   await driveFor(page, ['a'], 256);
   await advanceTime(page, 240);
   await driveFor(page, ['d'], 256);
-  await advanceTime(page, 2496);
+  await advanceTime(page, 2000);
   await page.keyboard.up('w');
   await page.keyboard.down('s');
-  await advanceTime(page, 256);
+  await advanceTime(page, 576);
   await page.keyboard.down('d');
   await advanceTime(page, 1536);
   await page.keyboard.up('s');
@@ -258,8 +258,8 @@ test('the sports car holds the first right from the pits on full throttle after 
   });
   const report = JSON.stringify(result);
   await info.attach('first-right.json', { body: report, contentType: 'application/json' });
-  expect(result.brakeMph, report).toBeGreaterThan(128);
-  expect(result.brakeMph, report).toBeLessThan(134);
+  expect(result.brakeMph, report).toBeGreaterThan(135);
+  expect(result.brakeMph, report).toBeLessThan(140);
   expect(result.powerMph, report).toBeGreaterThan(78);
   expect(result.powerMph, report).toBeLessThan(82);
   expect(result.inside, report).toBeGreaterThan(2);

@@ -11,6 +11,7 @@ import { frontOf, headTailHalos, headlightPool, rearLamps } from './headlight-po
 import { busModel, fireEngineModel, humveeModel, plowTruckModel, tankModel, tractorModel, wildlandModel } from './armor';
 import { webCarModel } from './webcar';
 import { rstronModel } from './rstron';
+import { archDepth, grpbParts, grpbShape, wrcParts, wrcShape } from './rally-cars';
 import { snowmobileModel } from './snowmobile';
 import { apacheModel } from './apache';
 import { hangGliderModel } from './glider';
@@ -288,7 +289,7 @@ export function wheelRoom(shell: MeshData, center: Vec3, radius: number, width: 
 // Cars
 // ---------------------------------------------------------------------------------------------
 
-interface Frame {
+export interface Frame {
   L: number;
   W: number;
   H: number;
@@ -895,6 +896,9 @@ const shapes: Record<Exclude<CarStyle, BikeStyle | 'humvee' | 'tank' | 'webcar' 
     lampsAt: { front: [f.zF + 0.36, 0.69, 0.6], back: [f.zR - 0.06, 0.76, 0.66] },
     rim: 0x2f3236,
   }),
+  // The rally cars, drawn from photos, with their own parts (./rally-cars.ts, specs/86-rally-cars.md).
+  grpb: grpbShape,
+  wrc: wrcShape,
   // The 2016 Toyota Sienna, measured off its sheet in its real dimensions (spec 50, closer fit):
   // a short rounded nose, a long raked windshield, a long roof under rails and a near-upright
   // tailgate. Black frames round the side glass, whose belt rises toward the back.
@@ -1304,7 +1308,8 @@ function frameOf(spec: CarSpec): Frame {
   const zF = fa - spec.frontOverhang;
   return {
     L: spec.length,
-    W: spec.width,
+    // The rally cars' arches stand out from the shell to the full width.
+    W: spec.width - 2 * (archDepth[spec.style] ?? 0),
     H: spec.height,
     clr: spec.clearance,
     r: spec.wheelRadius,
@@ -1327,7 +1332,7 @@ export function carShape(spec: CarSpec, paint: Color = spec.paint): CarShape {
 }
 
 export function closeRoadWheel(spec: CarSpec, paint = spec.paint) {
-  const spokes = spec.style === 'offroad' || spec.style === 'pickup' ? 6 : 5;
+  const spokes = ['offroad', 'pickup', 'wrc'].includes(spec.style) ? 6 : 5;
   return wheelMesh(spec.wheelRadius, spec.wheelWidth, carShape(spec, paint).rim, rubber, spokes, 24).smooth(36);
 }
 
@@ -2162,6 +2167,8 @@ function caymanLamp(body: MeshData, lamps: MeshData | undefined, side: number) {
 /** Lights, bumpers, grille and plate. */
 function trim(m: MeshData, f: Frame, s: CarShape, style: CarStyle, lamps?: MeshData, halos?: MeshData, brakes?: MeshData, paint?: Color) {
   const hw = f.W / 2;
+  const rally = () => ({ m, f, s, paint: paint ?? 0, half: endRounding(f, s).half, glassX: greenhouseFit(f, s).sideX, lamps, halos, brakes });
+  if (style === 'grpb') return grpbParts(rally());
   const noseTop = interp(s.top, s.front),
     tailTop = interp(s.top, s.back);
   const zf = s.lampsAt?.front?.[0] ?? s.front - 0.012;
@@ -2175,6 +2182,7 @@ function trim(m: MeshData, f: Frame, s: CarShape, style: CarStyle, lamps?: MeshD
   const bumperColor = s.bumperPaint && paint !== undefined ? paint : s.bumper;
   bumper(m, f, s, 'front', fy, fh, bumperColor);
   if (style !== 'offroad') bumper(m, f, s, 'back', ry, rh, bumperColor);
+  if (style === 'wrc') return wrcParts(rally());
   if (s.lips) {
     // Panels on the nose's and tail's faces, a couple of centimeters proud: the front one a
     // lower intake set into the valance, the rear one the full width of the face.
@@ -2865,9 +2873,9 @@ export function carModel(spec: CarSpec, paint: Color = spec.paint): VehicleModel
     halos = new MeshData(),
     brakes = new MeshData();
   trim(body, f, s, spec.style, lamps, halos, brakes, paint);
-  const wheel = wheelMesh(spec.wheelRadius, spec.wheelWidth, s.rim, rubber, spec.style === 'offroad' || spec.style === 'pickup' ? 6 : 5);
+  const wheel = wheelMesh(spec.wheelRadius, spec.wheelWidth, s.rim, rubber, ['offroad', 'pickup', 'wrc'].includes(spec.style) ? 6 : 5);
   details(body, f, s, spec.style, paint, wheel, gh);
-  if (['coupe', 'sport', 'rs6', 'compact', 'suv', 'minivan'].includes(spec.style) && s.mirrors) {
+  if (['coupe', 'sport', 'rs6', 'compact', 'suv', 'minivan', 'wrc'].includes(spec.style) && s.mirrors) {
     // Moulded mirrors grow out of the side window sail. The
     // outer shell tapers towards the glass, with a dark reveal behind it.
     const [z, y, color] = s.mirrors;

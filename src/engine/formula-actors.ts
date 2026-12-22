@@ -7,7 +7,7 @@ import { MeshData } from '../world/lowpoly';
 import type { Driver, Location } from '../gameplay/formula';
 import { widthAt, type Profile } from '../world/ridge-profile';
 import { RivalCues } from '../gameplay/formula-effects';
-import type { FormulaEffects } from './formula-effects';
+import { showCues, type FormulaEffects } from './formula-effects';
 import type { Car } from '../physics/car';
 import { glowMaterial, haloMaterial, letGoOfCopy, lowPolyMaterial, meshEntity, toMesh } from './meshes';
 
@@ -216,7 +216,7 @@ export class FormulaActor {
     this.hit = hit;
     if (car) cues.update(dt, car.speed, car.controls.brake, car.controls.throttle * car.power, compression);
     else cues.observe(dt, d.x, d.z, d.speed, this.grade, this.paved);
-    if (cues.sparks || cues.flame > 0) pool.emit(this.root, car?.speed ?? d.speed, cues.sparks, cues.flame);
+    showCues(pool, this.root, car?.speed ?? d.speed, cues);
   }
 
   draw(d: Driver, lap: Profile, dt: number, car: Car | null, overlap: boolean, networked: boolean) {

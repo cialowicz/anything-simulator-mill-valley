@@ -107,6 +107,39 @@ export const engines = {
     intake: 0.6,
     level: 1.1,
   }),
+  // The rally cars' (specs/86-rally-cars.md). The GRP-B's turbocharged five: its firings fall 144°
+  // apart, never in step with the crank's turns, for the off-beat warble that rises to a howl.
+  five: engine({
+    name: 'five',
+    firing: [0, 144, 288, 432, 576],
+    idle: 1300,
+    redline: 8000,
+    pipe: [1.1, 1.1],
+    muffler: 3000,
+    rough: 0.13,
+    crackle: 0.12,
+    intake: 0.85,
+    level: 1.12,
+    clatter: 0.12,
+    response: 0.022,
+  }),
+  // The WR-C's flat four: each side's pair of firings comes round together down its own pipe, one
+  // much longer than the other, so every other beat lags: the burble.
+  boxer: engine({
+    name: 'boxer',
+    firing: fourFiring,
+    bank: [0, 0, 1, 1],
+    idle: 1000,
+    redline: 7200,
+    pipe: [1.15, 1.95],
+    muffler: 1900,
+    rough: 0.18,
+    crackle: 0.08,
+    intake: 0.65,
+    level: 1.1,
+    clatter: 0.15,
+    response: 0.026,
+  }),
   // Motorcycles: short, open pipes, the engine right under you, and light flywheels that rev quickly.
   scooter: engine({ name: 'scooter', firing: [0], idle: 1600, redline: 8000, cvt: true, pipe: [0.55, 0.55], muffler: 3200, rough: 0.22, intake: 0.4, level: 0.8, clatter: 0.3, response: 0.025 }),
   // The dirt bike's "braap": a rough, loud single that crackles off the gas.
@@ -223,6 +256,10 @@ export function engineForStyle(style: CarStyle): EngineProfile {
     case 'nightcar':
     case 'webcar':
       return engines.v8;
+    case 'grpb':
+      return engines.five;
+    case 'wrc':
+      return engines.boxer;
     case 'scooter':
       return engines.scooter;
     // The snowmobile's two-stroke shares the dirt bike's single and its recording.

@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { buildStage, resample } from '../../src/gameplay/activity-map';
 import { driveAs } from '../../src/gameplay/driving-model';
-import { calls, paceNotes, stagePlan, StageProgress, type PaceNote } from '../../src/gameplay/rally';
+import { calls, paceNotes, stageCars, stagePlan, StageProgress, type PaceNote } from '../../src/gameplay/rally';
 import { specs, type CarSpec } from '../../src/gameplay/vehicles';
 import { Car } from '../../src/physics/car';
 import { parseMap, type Point } from '../../src/world/map';
@@ -45,14 +45,14 @@ describe('the stages', () => {
     }
   });
 
-  it('are driven in the car waiting there within the silver time, by a careful driver', () => {
-    stages.forEach((s, k) => {
-      const time = drive(s.points, specs[stagePlan[k].car] as CarSpec, s.silver);
+  it.each(stageCars)('are driven in the %s waiting there within the silver time, by a careful driver', (id) => {
+    for (const s of stages) {
+      const time = drive(s.points, specs[id] as CarSpec, s.silver);
       expect(time, s.name).toBeLessThan(s.silver);
       expect(time, s.name).toBeGreaterThan(s.reference);
       expect(s.gold).toBeLessThan(s.silver);
       expect(s.silver).toBeLessThan(s.bronze);
-    });
+    }
   }, 60_000);
 });
 

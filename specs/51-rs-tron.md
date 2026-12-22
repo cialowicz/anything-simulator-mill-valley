@@ -22,9 +22,9 @@ The real car runs about 300 kW of electric motors on every wheel; the game gives
 | Clearance, travel | 0.33 m, 0.40 m | The longest travel in town: 40 cm, as the rules allow a T1 car. |
 | Springs, shocks | 0.8 Hz, 0.55 of critical | The softest springs in town, to keep its wheels down at speed over whoops; shocks firm enough that it doesn't wallow. Stiffer springs or firmer shocks both left it in the air more. |
 | Center of gravity | 0.62 m up | Low for its height, the battery in its floor: on 0.72 m it rocked back more than 3° coming out of a full-lock turn. |
-| Mass, power | 2,100 kg, 552 kW | The Physical launch limit is 0.87 g. It reaches 60 mph in 3.2–3.6 s, the quickest car in town. |
+| Mass, power | 2,100 kg, 552 kW | The Physical launch limit is 0.87 g. It reaches 60 mph in 3.2–3.6 s, second only to the GRP-B [rally car](86-rally-cars.md). |
 | Drive | All four wheels | The knobby tread provides 40% more grip on loose ground. AWD distributes torque between the axles. |
-| Grip, cornering | 1.55, 1.05 g | Corners like the sports cars on pavement, and harder than anything else on dirt. |
+| Grip, cornering | 1.55, 1.05 g | Corners like the sports cars on pavement. On dirt only the GRP-B holds as much. |
 | Top speed | 62 m/s (139 mph) | |
 | Steering | 0.6 rad at full lock | Quick, with the off-roaders' wide lock. |
 | Seats | 2 | Driver and co-driver. |

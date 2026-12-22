@@ -40,6 +40,7 @@ import {
   type PersonModel,
 } from '../../src/world/models';
 import { parkBadge, parkPaint } from '../../src/world/models/liveries';
+import { archDepth } from '../../src/world/models/rally-cars';
 
 // The open-wheel Formula 88 has no road lamps, fenders or glazed cabin. Its race mesh
 // and staggered wheel mounts are checked in formula.test.ts.
@@ -98,7 +99,7 @@ describe('car models', () => {
     const shaped = !['humvee', 'webcar', 'rstron', 'fireEngine', 'wildland', 'bus', 'schoolBus', 'transporter', 'snowmobile', 'plow', 'tractor'].includes(spec.style);
     if (shaped) expect(model.wheel.triangleCount).toBeLessThan(300);
     // Alloy rims: spokes in the rim color stand proud of a darker dish, on both faces.
-    const spokes = spec.style === 'offroad' || spec.style === 'pickup' ? 6 : 5;
+    const spokes = ['offroad', 'pickup', 'wrc'].includes(spec.style) ? 6 : 5;
     const n = model.wheel.positions;
     const proud = new Set<string>();
     for (let i = 0; i < n.length; i += 9) {
@@ -518,7 +519,8 @@ describe('car form (specs/07-low-poly-look.md#cars)', () => {
       n = m.normals;
     const byPlace = new Map<string, number[]>();
     for (let v = 0; v < m.vertexCount; v++) {
-      if (Math.abs(p[v * 3]) < spec.width / 2 - 0.002) continue;
+      // The rally cars' sides stand in behind their arches (specs/86-rally-cars.md).
+      if (Math.abs(p[v * 3]) < spec.width / 2 - (archDepth[spec.style] ? 0.06 : 0.002)) continue;
       const key = p.slice(v * 3, v * 3 + 3).map((x) => x.toFixed(4)).join();
       byPlace.set(key, [...(byPlace.get(key) ?? []), v]);
     }

@@ -100,7 +100,7 @@ Walk up to any vehicle and press **E**. Between two vehicles, turn to face the o
 
 | Kind | Vehicles |
 | --- | --- |
-| Cars | Fiat 126p Maluch, Compact, Coupe, Hatchback, Sedan, Wagon, RS Wagon (downtown, a 600 hp V8 wagon), RS Tron, Minivan, SUV, Sports car, Formula 88 |
+| Cars | Fiat 126p Maluch, Compact, Coupe, Hatchback, Sedan, Wagon, RS Wagon (downtown, a 600 hp V8 wagon), RS Tron, Minivan, SUV, Sports car, GRP-B and WR-C rally cars, Formula 88 |
 | Trucks | Off-roader, Trail pickup |
 | Police and fire | Police cruiser and fire engine (press **L** for lights and siren; see [Jobs](#jobs) for the fire engine's water cannon) |
 | Bicycles | BMX, Road bike, Mountain bike |
@@ -120,7 +120,7 @@ Walk up to any vehicle and press **E**. Between two vehicles, turn to face the o
 - **Settings → Driving Model** starts on **Default**, where cars flick and slide. **Realistic** has the tire grip and driving aids the tips below are for, and **Realistic (No Aids)** turns off steering, stability and traction help too. Bikes, the 18-wheeler and the Formula 88 drive the same in Default and Realistic. Your choice takes effect immediately and is saved on this device.
 - In a bend, keep steering and tap **S** or **↓** to trim speed and tighten your line. Hold the key for full braking. On a bike, a tap works this way on pavement. On a loose trail, the brakes respond immediately. If you’re already at the limit, heavy braking can still push you wide.
 - Leave more braking room in the minivan. From 70 mph on level dry pavement it takes about 57 m to stop, compared with 50 m in the RS Wagon and 47 m in the sports car. Wet roads take longer.
-- **First turn at Lagunitas Ridge.** In the sports car, merge left out of the pits. Brake from about 130 mph, then hold **D** as you slow. Near 80 mph you can switch from **S** to **W** while steering right. Release **D** as the nose points toward the exit. In Realistic, a small slide is easier to hold than with no aids, where a held steering key still turns less sharply at speed. If the tail starts coming around under power, lift early and steer into the slide.
+- **First turn at Lagunitas Ridge.** In the sports car, merge left out of the pits. Brake from about 135 mph, a little before you think you need to, then hold **D** as you slow. Near 80 mph you can switch from **S** to **W** while steering right. Release **D** as the nose points toward the exit. In Realistic, a small slide is easier to hold than with no aids, where a held steering key still turns less sharply at speed. If the tail starts coming around under power, lift early and steer into the slide.
 - **Realistic: cornering.** On dry pavement, turn in before adding **W**. The sedan and hatchback respond to short taps. The RS Wagon meters power through a hard turn, then accelerates harder as you unwind. In the coupe, Nightcar or police cruiser, release the steering key and stay on **W** to let the rear tires hook up. Lift briefly for a tighter line.
 - On level pavement the city bus reaches 70 mph. The school bus and pumper reach 65 mph, the snowplow and wildland engine 60, and the farm tractor 30. Give the buses a long straight to get up to speed.
 - **Climbing trails.** The off-roader, trail pickup and wildland engine drive all four wheels automatically. Aim straight up the slope before accelerating so the tires can put their grip into climbing. The mountain bike and dirt bike can pull away on steep dirt too. The SUV can handle gentler tracks. Slow down before leaving pavement in the sports car or Formula 88. The tires dig in under braking on grass, dirt, sand and mud. Ease off the gas and use **S** early. Keep some momentum on an uphill stretch of gravel or in deep mud, where a road car can struggle to get moving again.
@@ -522,7 +522,7 @@ You can do these any time, as often as you like. Only one runs at a time, and **
 | Camino Alto Hill | Camino Alto |
 | Blithedale Ridge Run | Blithedale Ridge Fire Road (dirt!) |
 
-**Rally stages.** Three longer runs on the mountain roads near Lagunitas Ridge work the same way, with a car waiting at each start and pace notes at the top of the screen. "Left 3" is the next bend: 1 is the tightest, 6 the fastest, and orange means slow down.
+**Rally stages.** Three longer runs on the mountain roads near Lagunitas Ridge work the same way, with two rally cars waiting at each start and pace notes at the top of the screen. The white **GRP-B** is short, light and hugely powerful. The blue **WR-C** is a little calmer and easier to place. "Left 3" is the next bend: 1 is the tightest, 6 the fastest, and orange means slow down.
 
 | Stage | Road |
 | --- | --- |
@@ -558,7 +558,7 @@ While driving a session, press **G** or tap **Racing gear** in the timing panel.
 - **AI race** puts you fourth on an eight-car grid. Race three laps on Rookie, Club or Pro. Go when the five red lights go out. Rivals launch in their lanes on cold tires. Rookie gives you the most time to react, Club picks up the pace and Pro brakes later into corners.
 - **LAN race** requires a shared town. Each player joins through the garage. With 2–12 people ready, the organizer presses **E** or **Use** to start. Leave **Fill grid with AI** checked for Club rivals up to eight cars. A duplicate paint choice gets a different number.
 
-Cold slicks give less grip. Braking, accelerating and cornering warm them up. More speed adds downforce. In AI and LAN races, cars can bump each other. Leave space alongside and brake early in a crowd. A recovering car fades until it has room to rejoin safely. In chase view, watch for sparks beneath the floor during hard braking and over bumps, and a flash from the twin exhausts as the car shifts.
+Cold slicks give less grip. Braking, accelerating and cornering warm them up. More speed adds downforce. In AI and LAN races, cars can bump each other. Leave space alongside and brake early in a crowd. A recovering car fades until it has room to rejoin safely. In chase view, watch for sparks beneath the floor during hard braking and over bumps, and a flash from the twin exhausts as the car shifts. You'll see both on a free drive too.
 
 **Run wide in a race?** Keep going. The gates reach across the runoff, so you can steer back onto the circuit without losing a lap. The gravel costs you speed. **No best time this lap** means the lap still counts toward the finish. Practice keeps the tighter limits for timing and your ghost.
 

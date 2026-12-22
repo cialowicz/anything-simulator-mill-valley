@@ -2,15 +2,15 @@
 
 **Status** — Implemented
 
-Three timed stages on the mountain roads round [Lagunitas Ridge](64-formula-racing.md), with a co-driver's pace notes on screen. They're long, narrow and mostly downhill, and they're made for the [Default driving model](82-driving-model.md).
+Three timed stages on the mountain roads round [Lagunitas Ridge](64-formula-racing.md), with a co-driver's pace notes on screen. They're long, narrow and mostly downhill, and they're made for the [Default driving model](82-driving-model.md). Two [rally cars](86-rally-cars.md), the GRP-B and the WR-C, wait side by side at the start of each.
 
 ## The stages
 
-| Stage | Roads | Surface | Length | Waiting at the start |
-| --- | --- | --- | --- | --- |
-| Alpine Dam Hairpins | Fairfax-Bolinas Road, down from Bolinas Ridge and over the long bridge to the dam | Tarmac | 4.0 km | Sports car |
-| Rock Spring Drop | Lagunitas-Rock Spring Fire Road, down to the edge of the circuit | Dirt | 4.0 km | RS Wagon |
-| Ridgecrest to Laurel Dell | Ridgecrest Boulevard along the ridge, then off it onto the Laurel Dell Fire Road | Tarmac, then dirt | 5.8 km | RS Wagon |
+| Stage | Roads | Surface | Length |
+| --- | --- | --- | --- |
+| Alpine Dam Hairpins | Fairfax-Bolinas Road, down from Bolinas Ridge and over the long bridge to the dam | Tarmac | 4.0 km |
+| Rock Spring Drop | Lagunitas-Rock Spring Fire Road, down to the edge of the circuit | Dirt | 4.0 km |
+| Ridgecrest to Laurel Dell | Ridgecrest Boulevard along the ridge, then off it onto the Laurel Dell Fire Road | Tarmac, then dirt | 5.8 km |
 
 A stage is a [time trial](24-activities.md#time-trials), and starts, saves, shows splits, ends and races again (**Delete**) the same way, in any car, truck or bike. These are different:
 
@@ -33,12 +33,12 @@ A stage is a [time trial](24-activities.md#time-trials), and starts, saves, show
 
 ## Finding them
 
-The Activities tab's **Racing & time trials** section lists each stage ("Alpine Dam Hairpins · Rally stage", so searching for *rally* finds all three) with your medal and best time, and puts you beside its car. The minimap shows a checkered flag at each start.
+The Activities tab's **Racing & time trials** section lists each stage ("Alpine Dam Hairpins · Rally stage", so searching for *rally* finds all three) with your medal and best time. It brings both cars back to the start and puts you beside the GRP-B, with the WR-C next to it. The minimap shows a checkered flag at each start.
 
 [Driving points](84-driving-points.md) count on a stage.
 
 ## Verification
 
-- `tests/unit/rally.test.ts` checks each route (its roads, length, surface and that nothing stands in it), the medal times' order, that a simple driver on the Default model finishes each stage in the car that waits there within the silver time, and the pace notes: a bend's side and number, hairpins, surface changes and what's called when.
-- `tests/unit/activity-list.test.ts` checks the car waiting at each start and the rows.
+- `tests/unit/rally.test.ts` checks each route (its roads, length, surface and that nothing stands in it), the medal times' order, that a simple driver on the Default model finishes each stage in both rally cars within the silver time, and the pace notes: a bend's side and number, hairpins, surface changes and what's called when.
+- `tests/unit/activity-list.test.ts` checks that both cars stand at each start, off the road, clear of each other and of bushes, and that the row brings both back.
 - `tests/e2e/85-rally-stages.spec.ts` goes to a stage from the Activities tab, starts it, and reads its pace notes and first checkpoint.

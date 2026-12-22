@@ -279,6 +279,7 @@ export function installMenus(setting: MenusSetting) {
     }
     if (!to || !(await goTo(to, button))) return;
     if (row.vehicle) game.bringHome(row.vehicle);
+    for (const id of row.alongside ?? []) game.bringHome(id);
     if (row.id === 'formula') return setting.formula();
     row.onArrive?.();
     play.click();

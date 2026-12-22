@@ -2,7 +2,7 @@
 
 **Status** — Phase 1 (measure) implemented on 16 December 2026: see [the baseline findings](#baseline-findings-16-december-2026) and the [report](../docs/dynamics-lab/index.html). Phase 2 ([physical handling](#phase-2-physical-handling)) is the game default for cars, trucks, buses and the snowmobile. All seven bikes now use Physical too. The [drivable lab](#the-drivable-lab-lab) (`?lab`), from phase 4, was brought forward the same day so the user can drive it. [Phase 3](68-vehicle-calibration.md) covers downhill riding and the first three road-test comparisons. The three cars meet the [launch and braking targets](68-vehicle-calibration.md#braking-and-launch-calibration) in both Physical modes. The [sports car](68-vehicle-calibration.md#sports-car-sustained-cornering) also meets the sustained cornering target. The [fleet calibration](68-vehicle-calibration.md#fleet-calibration) covers all 25 wheeled cars and utility vehicles. Phase 4 is planned. Each phase ends with a check-in.
 
-The lab measures all 33 wheeled vehicles using the same Physical model as gameplay. Each maneuver runs as in the [Driving Model](82-driving-model.md) setting's Realistic and Realistic (No Aids). The Default model's flick handling isn't measured here. The [current report](../docs/dynamics-lab/index.html) includes both. Classic was retired on 17 December 2026. Its [archived measurements](../docs/dynamics-lab/classic-archive.json) preserve the last steady-circle and step-steer figures with aids on (`asPlayed`) and off (`raw`). Earlier findings below describe historical comparisons.
+The lab measures all 35 wheeled vehicles using the same Physical model as gameplay. Each maneuver runs as in the [Driving Model](82-driving-model.md) setting's Realistic and Realistic (No Aids). The Default model's flick handling isn't measured here. The [current report](../docs/dynamics-lab/index.html) includes both. Classic was retired on 17 December 2026. Its [archived measurements](../docs/dynamics-lab/classic-archive.json) preserve the last steady-circle and step-steer figures with aids on (`asPlayed`) and off (`raw`). Earlier findings below describe historical comparisons.
 
 ## Phases
 
@@ -299,7 +299,7 @@ the driver straightens on the gas. Direct lab commands bypass these player adjus
   heading alone. The effect fades in from 25 to 40 m/s, scales with side area and speed, and
   includes the Formula car's wing load. This is game tuning pending real vehicle data.
 - In both physical modes, tap right for 100 ms at the lower of 135 mph and 90% of top speed
-  on each of the 33 bench vehicles, coasting and at full throttle. The wheels must center in
+  on each of the 35 bench vehicles, coasting and at full throttle. The wheels must center in
   50 ms and yaw and path turn rates stay below 2°/s from 1.5 to 2 s after release.
   At 135 mph in the Nightcar, test both directions. Require center within 25 ms, both rates
   below 1°/s after 600 ms and a net turn of 0.3–3°. From the same angle it must unwind
@@ -412,7 +412,7 @@ to 1100, s = ±22.5. The apron runs from t = −400 to 400 and s = 33 to 153.
 
 - **The place.** Address `?lab` starts you, on foot, at **Vehicle Lab** (t 385, s 38), facing the
   row of vehicles. `?at=` still wins if it's given. With `?lab` the place is also in fast travel.
-- **The row.** All 33 bench vehicles, including the Formula 88 (`lab-formula`), have ids
+- **The row.** All 35 bench vehicles, including the Formula 88 (`lab-formula`), have ids
   `lab-<model>`. The tank steers its tracks and stays out of the row. They stand side by side on the apron's east end,
   1.8 m apart, front bumpers on the line s = 46, nosed toward the runway. Cars come first from t = 392 (the base's fence runs up the apron's east end at t = 395),
   then the off-roaders, the bikes, the snowmobile, and the trucks and buses last. The row stays clear of

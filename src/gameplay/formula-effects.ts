@@ -6,6 +6,19 @@ export function formulaRainLight(time: number, night: boolean, rain: number, wet
   return (night || rain > 0 || wetness > 0) && time % 0.5 < 0.25;
 }
 
+/** How long a flash reaches behind the tailpipes, m, and lasts, s; and how the floor scrapes at speed. */
+export const cueRules = { upshift: [0.8, 0.2], downshift: [0.45, 0.13], scrape: { speed: 60, every: 35 } } as const;
+
+/**
+ * How hard the car is down on the road: the most any wheel on pavement has used of its travel, 0-1,
+ * or -1 with none on it. Fold in the last value (`before`): a sharp bump can load and unload a
+ * wheel between two rendered frames.
+ */
+export function floorLoad(wheels: readonly { contact: boolean; surface: string; compression: number; travel: number }[], before: number) {
+  for (const w of wheels) if (w.contact && w.surface === 'pavement') before = Math.max(before, 0, w.compression / w.travel);
+  return before;
+}
+
 // Use the sound model's shift points even when audio is disabled.
 export class FormulaCues {
   private box = new Gearbox(specs.formula.topSpeed, engineOf(specs.formula));
@@ -15,21 +28,26 @@ export class FormulaCues {
   private cooldown = 0;
   private remaining = 0;
   private upshift = false;
+  /** Meters run with the floor on the road since it last threw sparks. */
+  private run = 0;
   sparks = false;
+  /** A small burst off the floor, held down on the road by the downforce. */
+  scrape = false;
 
   get flame() {
-    return this.remaining * (this.upshift ? 0.55 / 0.12 : 0.3 / 0.08);
+    const [length, time] = this.upshift ? cueRules.upshift : cueRules.downshift;
+    return (this.remaining * length) / time;
   }
 
   reset() {
-    this.ready = this.sparks = false;
-    this.remaining = this.cooldown = 0;
+    this.ready = this.sparks = this.scrape = false;
+    this.remaining = this.cooldown = this.run = 0;
     this.box.gear = 1;
   }
 
   /** Compression is a fraction of suspension travel, or -1 without pavement contact. */
   update(dt: number, speed: number, brake: number, throttle: number, compression: number) {
-    this.sparks = false;
+    this.sparks = this.scrape = false;
     if (dt <= 0) return;
     if (dt > 0.5) this.reset();
     this.cooldown = Math.max(0, this.cooldown - dt);
@@ -39,15 +57,20 @@ export class FormulaCues {
     if (this.ready) {
       if (speed > 0 && gear < this.box.gear && throttle >= 0.5) {
         this.upshift = true;
-        this.remaining = 0.12;
+        this.remaining = cueRules.upshift[1];
       } else if (gear > this.box.gear && brake > 0.1 && speed > 20) {
         this.upshift = false;
-        this.remaining = 0.08;
+        this.remaining = cueRules.downshift[1];
       }
       const dive = !this.braking && brake >= 0.75 && speed >= 30;
       const bump = !this.compressed && compression >= 0.85 && speed >= 20;
       this.sparks = compression >= 0 && this.cooldown < 1e-6 && (dive || bump);
       if (this.sparks) this.cooldown = 0.3;
+      this.run = compression >= 0 && speed >= cueRules.scrape.speed ? this.run + speed * dt : 0;
+      if (this.run >= cueRules.scrape.every) {
+        this.run -= cueRules.scrape.every;
+        this.scrape = !this.sparks;
+      }
     }
     this.braking = brake >= 0.75 || (this.ready && this.braking && brake >= 0.5);
     this.compressed = compression >= 0.85 || (this.ready && this.compressed && compression >= 0.65);

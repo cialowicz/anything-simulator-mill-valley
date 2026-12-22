@@ -27,7 +27,7 @@ test('?lab: the row and the cones, O toggles aids, and cones go down', async ({ 
     };
   });
   // Started at the lab, on foot, a few meters from the row.
-  expect(start.lab).toBe(33);
+  expect(start.lab).toBe(35);
   expect(start.cones).toBeGreaterThan(50);
   expect(Math.hypot(start.x - start.sedan.x, start.z - start.sedan.z)).toBeLessThan(80);
   await expect(page.locator('#vehicle-lab')).toBeHidden();

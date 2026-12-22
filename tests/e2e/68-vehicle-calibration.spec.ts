@@ -118,7 +118,7 @@ test('the drawn dirt bike changes lean with the path and recovers on exit', asyn
 
 test('the offline report shows road-test sources, differences and all bike runs', async ({ page }) => {
   await page.setContent(readFileSync('docs/dynamics-lab/index.html', 'utf8'), { waitUntil: 'domcontentloaded' });
-  await expect(page.locator('#t tbody tr')).toHaveCount(33);
+  await expect(page.locator('#t tbody tr')).toHaveCount(35);
   await expect(page.locator('#c-balance circle').first()).toBeAttached();
   await expect(page.locator('#table')).not.toContainText(/Classic|NaN|Infinity/);
   const fleet = page.locator('#fleet details');
@@ -126,7 +126,7 @@ test('the offline report shows road-test sources, differences and all bike runs'
   for (const table of await fleet.all()) {
     if (!(await table.locator('table').isVisible())) await table.locator('summary').click();
     const rows = table.locator('tbody tr');
-    await expect(rows).toHaveCount(25);
+    await expect(rows).toHaveCount(27);
     await expect(table).not.toContainText(/Failed|NaN|Infinity/);
     for (const row of await rows.all()) {
       const [name, , seconds, , stop, , exitSlip, , radius] = await row.locator('td').allTextContents();

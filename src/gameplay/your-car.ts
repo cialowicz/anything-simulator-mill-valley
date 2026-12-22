@@ -50,7 +50,7 @@ export function carChoices(): { model: ModelId; name: string }[] {
 /** The Your car list's sections, in menu order. A new car or bike goes in one of them (the unit test checks). */
 const sections: readonly { label: string; models: readonly ModelId[] }[] = [
   { label: 'Everyday', models: ['maluch', 'compact', 'coupe', 'hatchback', 'minivan', 'sedan', 'wagon', 'suv'] },
-  { label: 'Performance', models: ['sport', 'rs6', 'formula'] },
+  { label: 'Performance', models: ['sport', 'rs6', 'grpb', 'wrc', 'formula'] },
   { label: 'Off Road and Trail', models: ['pickup', 'offroad', 'rstron'] },
   { label: 'Two Wheels', models: ['bmx', 'roadBike', 'mountainBike', 'scooter', 'dirtBike', 'cruiser', 'sportBike'] },
   { label: 'Specialty', models: ['police', 'snowmobile', 'plow', 'tractor', 'bus', 'schoolBus', 'fireEngine', 'wildland', 'transporter'] },

@@ -28,6 +28,8 @@ export type CarStyle =
   | 'police'
   | 'rs6'
   | 'rstron'
+  | 'grpb'
+  | 'wrc'
   | 'nightcar'
   | 'webcar'
   | 'humvee'
@@ -92,8 +94,11 @@ export interface CarSpec {
     warmLaunch?: number;
     /** Maximum first-gear push on a climb, in multiples of weight. */
     climb?: number;
-    /** Ease off the engine near the rated road speed on heavy vehicles. */
-    governed?: boolean;
+    /**
+     * Ease off the engine near the rated road speed: heavy vehicles, and cars whose maker limits
+     * them. A number is the share of spare power it takes (half unless set): less pulls harder up to it.
+     */
+    governed?: boolean | number;
     /** Rack response multiplier while steering into a bend. */
     turnIn?: number;
     /** Dry-road tuning. Standard assistance starts metering drive at 18 m/s. */
@@ -127,7 +132,11 @@ export interface CarSpec {
   grip: number;
   /** How hard it corners at full steering on dry pavement, in g: the steering holds it there. */
   cornering: number;
-  /** Top speed on flat pavement in m/s; sets aerodynamic drag. */
+  /**
+   * The speed in m/s where air drag alone would take all the engine's power. Rolling resistance
+   * keeps a car 4 to 6 mph under it on the flat, unless it's `governed`, which reaches it
+   * (specs/68-vehicle-calibration.md#top-speeds-against-the-real-cars).
+   */
   topSpeed: number;
   /** Maximum front-wheel steering angle in radians. */
   steer: number;
@@ -820,7 +829,7 @@ export const specs = withoutPrototype({
     offroadGrip: 1.025,
     grip: 1.31,
     cornering: 0.91,
-    topSpeed: 46,
+    topSpeed: 56,
     steer: 0.6,
     seats: 4,
     // The driver's eye where the real car's sits (specs/07-low-poly-look.md#cars).
@@ -893,7 +902,7 @@ export const specs = withoutPrototype({
     travel: 0.14,
     grip: 1.3,
     cornering: 1.0,
-    topSpeed: 52,
+    topSpeed: 59,
     steer: 0.58,
     seats: 5,
     // The driver's eye where the real car's sits (specs/07-low-poly-look.md#cars).
@@ -917,7 +926,7 @@ export const specs = withoutPrototype({
     power: 140000,
     tread: 'street',
     physical: {
-      brakes: 0.85, frontBrake: 0.7, launch: 0.51, sustainedGrip: 1.06,
+      governed: 0.3, brakes: 0.85, frontBrake: 0.7, launch: 0.51, sustainedGrip: 1.06,
       rotation: { inertia: 1.45, frontDiff: 'open', looseRearReserve: true },
     },
     drive: 'front',
@@ -928,7 +937,7 @@ export const specs = withoutPrototype({
     damping: 0.4,
     grip: 1.235,
     cornering: 0.83,
-    topSpeed: 50,
+    topSpeed: 52.6,
     steer: 0.55,
     seats: 7,
     // The driver's eye where the real car's sits (specs/07-low-poly-look.md#cars).
@@ -1038,7 +1047,7 @@ export const specs = withoutPrototype({
     travel: 0.14,
     grip: 1.3,
     cornering: 0.94,
-    topSpeed: 56,
+    topSpeed: 61.3,
     steer: 0.55,
     seats: 5,
     // The driver's eye where the real car's sits (specs/07-low-poly-look.md#cars).
@@ -1113,7 +1122,7 @@ export const specs = withoutPrototype({
     travel: 0.1,
     grip: 1.495,
     cornering: 1.06,
-    topSpeed: 75,
+    topSpeed: 87.6,
     steer: 0.52,
     seats: 2,
     // The driver's eye where the real car's sits (specs/07-low-poly-look.md#cars).
@@ -1211,7 +1220,7 @@ export const specs = withoutPrototype({
     physical: {
       // This AWD tune sends more power rearward as the pedal goes down.
       cornerAssist: { transient: 4 },
-      brakes: 0.99, frontBrake: 0.62, launch: 0.83, frontBias: -0.075, sustainedGrip: 1.19,
+      governed: 0.25, brakes: 0.99, frontBrake: 0.62, launch: 0.83, frontBias: -0.075, sustainedGrip: 1.19,
       rotation: {
         inertia: 1.55, reaction: 0.45, frontDiff: 'open', rearDiff: 'mild', slide: 'loose',
         upshift: { speed: 18.5, pull: 0.70 },
@@ -1225,7 +1234,7 @@ export const specs = withoutPrototype({
     damping: 0.4,
     grip: 1.52,
     cornering: 1.04,
-    topSpeed: 80,
+    topSpeed: 86,
     steer: 0.55,
     seats: 5,
     // The driver's eye where the real car's sits (specs/07-low-poly-look.md#cars).
@@ -1233,8 +1242,8 @@ export const specs = withoutPrototype({
     seatBack: 0.45,
   }),
   // The RS Tron (specs/51-rs-tron.md), after the Audi RS Q e-tron rally-raid car: long-travel
-  // suspension on 39-inch tires, a motor at every wheel and a wide stance, so it is the quickest car
-  // off the line and the most capable off the road.
+  // suspension on 39-inch tires, a motor at every wheel and a wide stance, so it is the most
+  // capable car off the road and second only to the GRP-B off the line.
   rstron: car('rstron', {
     name: 'RS Tron',
     paint: 0x6e7277,
@@ -1273,6 +1282,79 @@ export const specs = withoutPrototype({
     seats: 2,
     seat: 1.47,
     seatBack: 0.4,
+  }),
+  // The two rally cars at every stage's start (specs/86-rally-cars.md). The GRP-B is after the Audi
+  // Sport quattro S1 E2 of 1985: hugely powerful, light and very short, on firm gravel suspension.
+  grpb: car('grpb', {
+    name: 'GRP-B',
+    paint: 0xf3f1ea,
+    length: 4.24,
+    width: 1.86,
+    // The real car's 1.344 m, standing a little higher on gravel suspension.
+    height: 1.36,
+    wheelbase: 2.224,
+    track: 1.5,
+    wheelRadius: 0.325,
+    wheelWidth: 0.24,
+    frontOverhang: 1.07,
+    clearance: 0.19,
+    mass: 1090,
+    power: 400000,
+    tread: 'knobby',
+    physical: {
+      brakes: 1.02, frontBrake: 0.6, launch: 1, sustainedGrip: 1.24, frontBias: -0.08,
+      rotation: { inertia: 1.2, frontDiff: 'open', rearDiff: 'sport', slide: 'loose' },
+    },
+    drive: 'all',
+    cgHeight: 0.43,
+    // A little nose-heavy: its engine hangs out ahead of the front axle.
+    cgBehind: -0.05,
+    springHz: 1.8,
+    travel: 0.22,
+    damping: 0.55,
+    grip: 1.55,
+    cornering: 1.08,
+    topSpeed: 70,
+    steer: 0.62,
+    offroadGrip: 1.25,
+    seats: 2,
+    seat: 1.04,
+    seatBack: 0.6,
+  }),
+  // The WR-C is after the mid-1990s Subaru Impreza world rally car: the same idea, toned down a step.
+  wrc: car('wrc', {
+    name: 'WR-C',
+    paint: 0x23347f,
+    length: 4.34,
+    width: 1.77,
+    height: 1.42,
+    wheelbase: 2.52,
+    track: 1.5,
+    wheelRadius: 0.32,
+    wheelWidth: 0.225,
+    frontOverhang: 0.87,
+    clearance: 0.18,
+    mass: 1230,
+    power: 260000,
+    tread: 'knobby',
+    physical: {
+      brakes: 1, frontBrake: 0.61, launch: 0.9, sustainedGrip: 1.22, frontBias: -0.07,
+      rotation: { inertia: 1.2, frontDiff: 'open', rearDiff: 'sport', slide: 'loose' },
+    },
+    drive: 'all',
+    cgHeight: 0.45,
+    cgBehind: -0.08,
+    springHz: 1.8,
+    travel: 0.2,
+    damping: 0.5,
+    grip: 1.5,
+    cornering: 1.04,
+    topSpeed: 65,
+    steer: 0.6,
+    offroadGrip: 1.2,
+    seats: 2,
+    seat: 1.11,
+    seatBack: 0.52,
   }),
   // Brooding Benevolent Billionaire's car (specs/37-superheroes.md): long, low and armored, with a big V8 to the rear
   // wheels and grip like a race car. It only comes when Brooding Benevolent Billionaire calls it.

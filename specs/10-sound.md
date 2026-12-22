@@ -16,6 +16,8 @@ Car and motorcycle engines, tires, wind, rain and horns are synthesized live wit
 | Air-cooled twin | Maluch | 2 cylinders, evenly every 360° | 800–5500 |
 | Inline four | Compact, coupe, hatchback, minivan, sedan, SUV, wagon | 4, every 180° | 900–6000 |
 | Cross-plane V8 | Trail pickup, off-roader, sports car, police cruiser, RS Wagon, RS Tron (electric, really: [spec 51](51-rs-tron.md)) | 8, every 90°, into two exhaust banks that each fire unevenly, which makes the burble | 800–6000 |
+| Turbo five | GRP-B ([rally cars](86-rally-cars.md)) | 5, every 144°: an off-beat warble rising to a howl, with pops off the gas | 1300–8000 |
+| Flat four | WR-C ([rally cars](86-rally-cars.md)) | 4, into two uneven exhaust banks, which makes the burble | 1000–7200 |
 | V8 diesel | Humvee, fire engine, city bus and school bus, under a recorded diesel ([military vehicles](39-military-vehicles.md#sounds)) | 8, as the V8, slow and clattering | 640–3400 |
 | Gas turbine | Tank, a low rumble under its recorded whine ([military vehicles](39-military-vehicles.md#sounds)) | 4 | 1000–3000 |
 | Scooter single | Scooter | 1, with a CVT that holds the revs | 1600–8000 |

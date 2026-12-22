@@ -1,28 +1,44 @@
 // Rally stages on the roads round Lagunitas Ridge (specs/85-rally-stages.md): where each runs,
 // what its times allow, and the pace notes that call its bends. activity-map.ts builds them.
-import type { Point } from '../world/map';
+import type { Place, Point } from '../world/map';
 import type { ModelId } from './vehicles';
 
-/** Each stage: the roads it takes in order, from near one point to near another, and the car that waits at its start. */
+/** The cars that wait side by side at every stage's start (specs/86-rally-cars.md). */
+export const stageCars = ['grpb', 'wrc'] as const satisfies readonly ModelId[];
+
+/**
+ * Each stage: the roads it takes in order, from near one point to near another, and where each of
+ * `stageCars` waits. The spots are the flattest pair near the gate with a clear way in, chosen
+ * offline: searching the hillsides for them takes seconds.
+ */
 export interface StagePlan {
   id: string;
   name: string;
-  car: ModelId;
   legs: readonly { road: string; from: Point; to: Point }[];
+  cars: readonly [Place, Place];
 }
 
 export const stagePlan: readonly StagePlan[] = [
   // Tarmac: down the hairpins from Bolinas Ridge to the dam.
-  { id: 'alpine', name: 'Alpine Dam Hairpins', car: 'sport', legs: [{ road: 'Fairfax-Bolinas Road', from: { x: -9766, z: -3734 }, to: { x: -7499, z: -4010 } }] },
+  {
+    id: 'alpine', name: 'Alpine Dam Hairpins',
+    legs: [{ road: 'Fairfax-Bolinas Road', from: { x: -9766, z: -3734 }, to: { x: -7499, z: -4010 } }],
+    cars: [{ x: -9736.2, z: -3716.6, yaw: 1.03 }, { x: -9736.4, z: -3720.2, yaw: 1.03 }],
+  },
   // Dirt: down off the mountain to the edge of the circuit.
-  { id: 'rockspring', name: 'Rock Spring Drop', car: 'rs6', legs: [{ road: 'Lagunitas-Rock Spring Fire Road', from: { x: -5463, z: -996 }, to: { x: -4801, z: -3823 } }] },
+  {
+    id: 'rockspring', name: 'Rock Spring Drop',
+    legs: [{ road: 'Lagunitas-Rock Spring Fire Road', from: { x: -5463, z: -996 }, to: { x: -4801, z: -3823 } }],
+    cars: [{ x: -5491.8, z: -992.3, yaw: -1.142 }, { x: -5493.2, z: -995.4, yaw: -1.142 }],
+  },
   // Both: along the ridge on tarmac, then off it onto dirt.
   {
-    id: 'laureldell', name: 'Ridgecrest to Laurel Dell', car: 'rs6',
+    id: 'laureldell', name: 'Ridgecrest to Laurel Dell',
     legs: [
       { road: 'Ridgecrest Boulevard', from: { x: -8596, z: -2909 }, to: { x: -7104, z: -1413 } },
       { road: 'Laurel Dell Fire Road', from: { x: -7104, z: -1413 }, to: { x: -5281, z: -1962 } },
     ],
+    cars: [{ x: -8600, z: -2938.1, yaw: -2.939 }, { x: -8603.5, z: -2938.4, yaw: -2.939 }],
   },
 ];
 

@@ -6,6 +6,7 @@ import { formulaRaceId as id } from '../gameplay/vehicles';
 import type { Simulation } from '../gameplay/simulation';
 import { FormulaRace, garage, gridOffer, gridSpot, order, paints, recovery, storedPaint, type Grid, type Pace } from '../gameplay/formula';
 import { applyImpacts } from '../gameplay/formula-contact';
+import { floorLoad } from '../gameplay/formula-effects';
 import { PracticeGhost } from '../gameplay/formula-ghost';
 import type { SettingsStorage } from '../settings';
 import type { LobbyClient } from '../net/client';
@@ -339,10 +340,7 @@ export function installFormula(
       local.move(d, { x: b.position.x, y: b.position.y, z: b.position.z, yaw: b.yaw }, time, b.velocity);
       local.step(time);
     }
-    // A sharp bump can load and unload a wheel between two rendered frames.
-    for (const w of car.wheels) {
-      if (w.contact && w.surface === 'pavement') compression = Math.max(compression, 0, w.compression / w.travel);
-    }
+    compression = floorLoad(car.wheels, compression);
     if (!d.finish) lastImpact = applyImpacts(car, d.impacts, lastImpact, time);
     if (d.finish && !dialog.open) {
       // Finish the remaining AI laps while the offline game is stopped.

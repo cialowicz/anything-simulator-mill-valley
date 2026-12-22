@@ -25,15 +25,18 @@ directors. Leave tire grip, vehicle handling and recovery controls unchanged.
 ## 2. Make the car's movement visible
 
 Use short bursts on the player's Formula 88 and nearby rivals in Practice,
-AI and LAN races. The following values are initial in-game tuning.
+AI and LAN races. Your own car has them everywhere else too: from the board by the
+[pit lane](83-ridge-lap-times.md), as Your car, or on any road in town. (Until 2026-12-21 only the
+events had them, so laps against the clock showed none.) The following values are initial in-game tuning.
 
 | Input | Expected result |
 | --- | --- |
 | Brake at 75% or more from at least 30 m/s on pavement | A short spray of white-hot sparks fans back from the floor as the nose loads up. Holding the brake produces no continuous stream. Re-arm below 50% brake. |
 | Hit a bump or compression on pavement at 20 m/s or more, with a wheel reaching 85% of suspension travel | Trigger a burst even off the brakes. Re-arm below 65% travel. Allow at most one combined burst per car every 0.30 s. |
-| Cruise on smooth pavement, crawl in the pits, drive on gravel or go airborne | No new sparks. Existing flecks fall, cool to amber and fade within 0.45 s in world space. |
-| Upshift under power at 50% throttle or more | One flash from both modeled tailpipes, with a bright core and orange tips reaching up to 0.55 m behind the outlets. Fade within 0.12 s. Match the engine's gear change even with sound muted. |
-| Downshift under braking above 20 m/s | One smaller backfire, up to 0.3 m for 0.08 s. Steady gear, idle and reverse produce no flame. |
+| Run at 60 m/s (134 mph) or more on pavement | Downforce holds the floor down on the road, and it scrapes: a small burst every 35 m or so, two a second flat out. |
+| Cruise below that on smooth pavement, crawl in the pits, drive on gravel or go airborne | No new sparks. Existing flecks fall, cool to amber and fade within 0.45 s in world space. |
+| Upshift under power at 50% throttle or more | One flash from both modeled tailpipes, with a bright core and orange tips reaching up to 0.8 m behind the outlets. Fade within 0.2 s. Match the engine's gear change even with sound muted. |
+| Downshift under braking above 20 m/s | One smaller backfire, up to 0.45 m for 0.13 s. Steady gear, idle and reverse produce no flame. |
 | Spawn, recover, resume after a stale LAN pose or change views | No false burst or replay of old shifts. Pause freezes effects. Leaving the event clears them. |
 
 Follow the car's orientation and pitch. Keep flames attached to the exhausts
@@ -53,6 +56,7 @@ avoid shadow casters, dynamic lights and per-frame mesh creation.
 - [x] After implementation, exercise an AI sprint and a two-client LAN crossing through runoff. Verify a clean Practice record survives a wide lap.
 - [x] Check chase and cockpit views under braking and shifting, including a rival, muted sound, pause and recovery. Verify bounded effects at 30 and 60 fps and release after repeated exits on a mobile WebKit profile.
 - [x] Update the racing guide, original timing spec and roadmap with the shipped behavior.
+- [x] Take a Formula 88 from the pit board outside any event: it flashes on an upshift and sparks under braking, and both stop when you get out.
 
 ### Mobile memory check
 
