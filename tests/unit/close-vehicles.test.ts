@@ -1,13 +1,16 @@
 // The detailed bodies of the vehicles that aren't cars (specs/50-vehicle-silhouettes.md#other-vehicles-up-close).
 import { describe, expect, it } from 'vitest';
-import { specs, type CarSpec, type ModelId } from '../../src/gameplay/vehicles';
+import { specs, type CarSpec, type ModelId, type PlaneSpec } from '../../src/gameplay/vehicles';
 import type { MeshData, Vec3 } from '../../src/world/lowpoly';
 import { closeCar } from '../../src/world/models/close-car';
+import { hasPlaneBody } from '../../src/world/models/close-planes';
 import { hasTruckBody } from '../../src/world/models/close-trucks';
+import type { Panel } from '../../src/world/models/flight-surfaces';
 import { isGlass, painted, snowless } from '../../src/world/models/glass';
 import { parkPaint } from '../../src/world/models/liveries';
 import type { VehicleModel } from '../../src/world/models/types';
-import { carModel } from '../../src/world/models/vehicles';
+import { carModel, planeModel } from '../../src/world/models/vehicles';
+import { closerFit, denseScores, limitFor, scoringSpec } from '../fixtures/vehicles/sheets';
 import { expectWellFormed } from './well-formed';
 
 const trucks: ModelId[] = ['fireEngine', 'wildland', 'bus', 'schoolBus'];
@@ -23,6 +26,10 @@ function meshes(m: VehicleModel): [string, MeshData][] {
     ['blue', m.beacons?.blue],
     ['turret', m.turret?.mesh],
     ['gun', m.turret?.gun.mesh],
+    ['propeller', m.propeller?.mesh ?? m.propellers?.mesh],
+    ['rotor', m.rotor?.mesh],
+    ['tail rotor', m.tailRotor?.mesh],
+    ...(m.gear ?? []).map((g, i): [string, MeshData] => ['leg ' + i, g.mesh]),
   ];
   return all.filter((p): p is [string, MeshData] => !!p[1]?.vertexCount);
 }
@@ -148,5 +155,124 @@ describe('close-up trucks and buses', () => {
         expect(inside, `wheel ${x} ${z}`).toBe(0);
       }
     });
+  });
+});
+
+const aircraft: ModelId[] = ['plane', 'cub', 'beaver', 'f16', 'jet', 'spooky', 'tanker', 'md500', 'apache'];
+
+describe('close-up aircraft', () => {
+  it('cover these and no others', () => {
+    for (const [id, spec] of Object.entries(specs)) if (spec.kind === 'plane') expect(hasPlaneBody(spec), id).toBe(aircraft.includes(id as ModelId));
+  });
+
+  it('shine, but for the military ones\u2019 flat paint, near and far alike', () => {
+    for (const id of aircraft) {
+      const spec = specs[id] as PlaneSpec;
+      for (const rich of [false, true]) expect(planeModel(spec, undefined, rich).paint, id).toBe(['f16', 'spooky', 'apache'].includes(id) ? undefined : spec.paint);
+    }
+  });
+
+  describe.each(aircraft)('%s', (id) => {
+    const spec = specs[id] as PlaneSpec,
+      plain = planeModel(spec),
+      close = planeModel(spec, undefined, true);
+
+    it('keeps the plain one\u2019s size, mounts and lights', () => {
+      const [a, b] = [plain.body.bounds(), close.body.bounds()];
+      for (const k of [0, 1, 2]) {
+        expect(Math.abs(a.min[k] - b.min[k]), `min ${k}`).toBeLessThan(0.18);
+        expect(Math.abs(a.max[k] - b.max[k]), `max ${k}`).toBeLessThan(0.18);
+      }
+      for (const part of ['wheels', 'navLights', 'cockpit', 'ramp', 'flaps'] as const) expect(close[part] && Object.keys(close[part]).length, part).toBe(plain[part] && Object.keys(plain[part]).length);
+      expect(close.gear?.map(({ pivot, axis, angle }) => ({ pivot, axis, angle }))).toEqual(plain.gear?.map(({ pivot, axis, angle }) => ({ pivot, axis, angle })));
+      expect(close.turret?.ring).toEqual(plain.turret?.ring);
+      expect(close.turret?.gun.pivot).toEqual(plain.turret?.gun.pivot);
+      const [w, pw] = [close.wheel.bounds(), plain.wheel.bounds()];
+      for (const k of [1, 2]) expect(w.max[k]).toBeCloseTo(pw.max[k], 2);
+    });
+
+    it('is well formed, detailed, and within its budget', () => {
+      for (const [name, m] of meshes(close)) expectWellFormed(m, name);
+      expect(close.body.triangleCount).toBeGreaterThan(6000);
+      expect(close.body.triangleCount).toBeLessThan(14_000);
+      for (const [name, m] of meshes(close).slice(1)) expect(m.triangleCount, name).toBeLessThan(1500);
+    });
+
+    it('turns its blades about the same hubs through the same disc', () => {
+      for (const part of ['propeller', 'propellers', 'rotor', 'tailRotor'] as const) {
+        const [a, b] = [plain[part], close[part]];
+        expect(!!a, part).toBe(!!b);
+        if (!a || !b) continue;
+        expect({ ...b.sweep, bladeVertices: 0 }).toEqual({ ...a.sweep, bladeVertices: 0 });
+        // Every blade's tip is a tip's width or less from the edge of the disc.
+        const p = b.mesh.positions,
+          axis = 'xyz'.indexOf(b.sweep.axis);
+        let far = 0;
+        for (let v = 0; v < b.sweep.bladeVertices; v++) far = Math.max(far, Math.hypot(...[0, 1, 2].filter((k) => k !== axis).map((k) => p[v * 3 + k])));
+        expect(Math.abs(far - b.sweep.radius)).toBeLessThan(0.06);
+      }
+    });
+
+    it('cuts the same moving surfaces out of its wings and tail, on the same hinges', () => {
+      const [a, b]: Panel[][] = [[], []];
+      planeModel(spec, a);
+      const { body } = planeModel(spec, b, true);
+      expect(b.map((p) => p.kind + p.side).sort()).toEqual(a.map((p) => p.kind + p.side).sort());
+      for (const p of b) {
+        const q = a.find((o) => o.kind === p.kind && o.side === p.side)!;
+        // The tips past the surfaces are fixed, so a hinge may end a little short.
+        for (const [x, y] of [[p.from, q.from], [p.to, q.to]]) expect(Math.hypot(...x.map((v, k) => v - y[k])), p.kind).toBeLessThan(0.5);
+        // All of a surface but a tailplane that turns whole lies behind its hinge.
+        if (p.kind === 'stabilator' || p.kind === 'water') continue;
+        const span = p.kind === 'rudder' ? 1 : 0;
+        for (let v = p.first; v < p.end; v++) {
+          const at = body.positions.slice(v * 3, v * 3 + 3),
+            t = (at[span] - p.from[span]) / (p.to[span] - p.from[span]);
+          expect(at[2], p.kind).toBeGreaterThan(p.from[2] + (p.to[2] - p.from[2]) * t - 0.03);
+        }
+      }
+    });
+
+    it('lets the pilot see out: glass ahead and to each side of the eye, but for a post or two', () => {
+      const [x, y, z] = spec.eye,
+        c = close.body.colors;
+      const blocked: number[] = [];
+      for (let yaw = -42; yaw <= 42; yaw += 6) {
+        const a = (yaw * Math.PI) / 180,
+          to: Vec3 = [x + Math.sin(a) * 30, y + 0.6, z - Math.cos(a) * 30];
+        // Faces that look away from the eye aren't drawn, so the cabin's own skin counts only if it's glass or faces it.
+        const p = close.body.positions,
+          n = close.body.normals;
+        const solid = hits(close.body, [x, y, z], to).filter((t) => {
+          const v = t * 3;
+          const facing = n[v * 3] * (x - p[v * 3]) + n[v * 3 + 1] * (y - p[v * 3 + 1]) + n[v * 3 + 2] * (z - p[v * 3 + 2]) > 0;
+          return facing && !isGlass(c[v * 4], c[v * 4 + 1], c[v * 4 + 2]) && Math.hypot(p[v * 3] - x, p[v * 3 + 2] - z) < 2.5;
+        });
+        if (solid.length) blocked.push(yaw);
+      }
+      expect(blocked.length, blocked.join(' ')).toBeLessThanOrEqual(3);
+    });
+
+    it('fits its sheet as closely as the plain one must', () => {
+      if (id === 'md500' || id === 'apache' || id === 'tanker') return; // scored as things, in fleet-shapes.test.ts; the tanker is Spooky's airframe
+      const fit = closerFit[id];
+      denseScores(id, planeModel(scoringSpec(spec) as PlaneSpec, undefined, true), fit).forEach((view, i) => {
+        for (const k of ['outline', 'glass'] as const) {
+          const limit = limitFor(fit[k], i);
+          if (limit !== null) expect(view[k], view.view + ' ' + k).toBeGreaterThanOrEqual(limit);
+        }
+      });
+    });
+  });
+
+  it.each(['spooky', 'tanker'] as const)('%s leaves its hold open over the ramp', (id) => {
+    const spec = specs[id] as PlaneSpec,
+      { floor, front, back } = spec.hold!,
+      { body } = planeModel(spec, undefined, true);
+    // Up the lowered ramp and in to the bulkhead, at the height of a car's roof and out to its sides.
+    for (const x of [-1.2, 0, 1.2]) for (const y of [0.3, 1.2, 1.9]) expect(hits(body, [x, floor + y - 0.8, back + 4], [x, floor + y, back - 1])).toEqual([]);
+    for (const x of [-1.2, 0, 1.2]) expect(hits(body, [x, floor + 1, back - 0.5], [x, floor + 1, front + 0.2])).toEqual([]);
+    // And from above, below and beside, nothing shows through the skin.
+    for (let z = front - 4; z < back - 0.2; z += 1.1) for (const x of [0.1, 0.9]) expect(hits(body, [x, 9, z], [x, 4.6, z]).length, `${x} ${z}`).toBeGreaterThan(0);
   });
 });

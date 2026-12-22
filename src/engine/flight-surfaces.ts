@@ -1,9 +1,8 @@
 import { Entity, type Mesh, Quat, SkinInstance, Vec3 } from 'playcanvas';
 import type { PlaneSpec } from '../gameplay/vehicles';
 import type { PlaneControls } from '../physics/plane';
-import { closeCessna } from '../world/models/close-vehicle';
 import { deflection, type Panel } from '../world/models/flight-surfaces';
-import { keepSnowOffGlass } from '../world/models/glass';
+import { keepSnowOffGlass, shinePaint } from '../world/models/glass';
 import { planeModel } from '../world/models/vehicles';
 import { toSkinnedMesh } from './meshes';
 
@@ -14,9 +13,9 @@ const rotation = new Quat();
 
 function build(original: Mesh, spec: PlaneSpec, rich: boolean) {
   const panels: Panel[] = [];
-  const base = planeModel(spec, panels, rich);
-  const model = rich && spec.style === 'cessna' ? closeCessna(base) : base;
+  const model = planeModel(spec, panels, rich);
   keepSnowOffGlass(model);
+  shinePaint(model);
   const mesh = model.body;
   const joints = new Array<number>(mesh.vertexCount * 4).fill(0);
   const weights = new Array<number>(joints.length).fill(0);

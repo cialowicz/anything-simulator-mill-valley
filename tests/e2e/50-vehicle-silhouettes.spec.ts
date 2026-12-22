@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import { gunOf, modelIds, specs, type ModelId } from '../../src/gameplay/vehicles';
 import { vehicleModel } from '../../src/world/models/vehicles';
 import { closerFit, things } from '../fixtures/vehicles/sheets';
-import { advanceTime, startPlaying } from './controls';
+import { advanceTime, skipDrawing, startPlaying } from './controls';
 
 test('every vehicle uploads its fitted default mesh and keeps its moving parts', async ({ page, browserName }) => {
   test.setTimeout(90000);
@@ -313,4 +313,55 @@ test('the fire engines and buses wear their detailed bodies, lights and cannons 
   });
   expect(near.filter((v) => v.parts.gun).map((v) => v.id)).toEqual(['fireEngine', 'wildland']);
   expect(near.filter((v) => v.parts.red).map((v) => v.id)).toEqual(['fireEngine', 'wildland', 'schoolBus']);
+});
+
+test('the aircraft wear their detailed bodies, blades and legs up close, and an ejected canopy stays gone', async ({ page, browserName }) => {
+  test.setTimeout(150_000);
+  type Sim = {
+    game: import('../../src/gameplay/simulation').Simulation;
+    vehicles: Map<string, import('../../src/engine/actors').PlayerVehicleActor>;
+  };
+  const ids: ModelId[] = ['plane', 'cub', 'beaver', 'f16', 'jet', 'spooky', 'tanker', 'md500', 'apache'];
+  await startPlaying(page, browserName, '?quality=high&traffic=off');
+  await skipDrawing(page);
+  await page.evaluate((ids) => {
+    const { game } = (window as unknown as { simulator: Sim }).simulator;
+    ids.forEach((model, i) => game.parkExtra({ id: 'close-' + model, model, x: 100 + i * 60, z: 100, yaw: 0 }));
+  }, ids);
+  await advanceTime(page, 300);
+  const { seen, canopy } = await page.evaluate((ids) => {
+    const { vehicles } = (window as unknown as { simulator: Sim }).simulator;
+    type Entity = import('playcanvas').Entity;
+    const triangles = (root: Entity, name: string) => {
+      const e = root.children.find((c) => c.name === name) as Entity | undefined;
+      return e?.render ? e.render.meshInstances[0].mesh!.primitive[0].count / 3 : null;
+    };
+    const look = (id: string, away: number) => {
+      const a = vehicles.get('close-' + id)!,
+        eye = a.root.getPosition().clone();
+      eye.x += away;
+      a.update(0, eye, 1);
+      return { body: triangles(a.root, 'Body')!, propeller: triangles(a.root, 'Propeller'), rotor: triangles(a.root, 'Rotor'), leg: triangles(a.root, 'Gear leg') };
+    };
+    const seen = ids.map((id) => ({ id, near: look(id, 6), far: look(id, 400), again: look(id, 6) }));
+    // Off goes the F-16's canopy up close; it's still gone seen from far off and near again.
+    const p = vehicles.get('close-f16')!.entry.physics as import('../../src/physics/plane').Plane;
+    const shut = look('f16', 6).body;
+    p.canopyGone = true;
+    const gone = [look('f16', 6), look('f16', 400), look('f16', 6)].map((l) => l.body);
+    p.canopyGone = false;
+    look('f16', 400);
+    return { seen, canopy: { shut, gone, back: look('f16', 6).body } };
+  }, ids);
+  for (const { id, near, far, again } of seen) {
+    expect(near.body, id).toBeGreaterThan(6000);
+    expect(far.body, id).toBeLessThan(2500);
+    expect(again, id).toEqual(near);
+    for (const part of ['propeller', 'rotor', 'leg'] as const) {
+      expect(near[part] === null, `${id} ${part}`).toBe(far[part] === null);
+      if (near[part]) expect(near[part], `${id} ${part}`).toBeGreaterThan(far[part]!);
+    }
+  }
+  for (const body of canopy.gone) expect(body).toBeLessThan(2500);
+  expect(canopy.back).toBe(canopy.shut);
 });

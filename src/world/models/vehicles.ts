@@ -4,6 +4,7 @@ import { transporterModel } from './transporter';
 // src/gameplay/vehicles.ts, so the visible body always matches the simulated one.
 import { pixelText } from '../pixel-font';
 import { isLivery, parkLivery } from './liveries';
+import { closePlane, hasPlaneBody } from './close-planes';
 import type { Pane } from '../../gameplay/damage';
 import type { BikeStyle, CarSpec, CarStyle, PlaneSpec, VehicleSpec } from '../../gameplay/vehicles';
 import { bikeModel } from './bikes';
@@ -4298,6 +4299,7 @@ function md500(spec: PlaneSpec, rich: boolean): VehicleModel {
 }
 
 export function planeModel(spec: PlaneSpec, panels?: Panel[], rich = false, released?: MeshData): VehicleModel {
+  if (rich && !released && hasPlaneBody(spec)) return closePlane(spec, planeModel(spec), panels);
   const model =
     spec.style === 'glider'
       ? hangGliderModel(spec)
@@ -4318,8 +4320,9 @@ export function planeModel(spec: PlaneSpec, panels?: Panel[], rich = false, rele
           : spec.style === 'cub' || spec.style === 'beaver'
             ? floatplane(spec, panels, rich)
             : iskra(spec, panels, released);
-  // The hang glider has no lights to draw.
-  return spec.nav ? { ...model, navLights: navLightModel(spec) } : model;
+  // The hang glider has no lights to draw. Military paint is flat and doesn't shine.
+  const shines = hasPlaneBody(spec) && !spec.fighter && !spec.gun;
+  return { ...model, ...(shines ? { paint: spec.paint } : {}), ...(spec.nav ? { navLights: navLightModel(spec) } : {}) };
 }
 
 /** Lit lens colors: brighter than paint, since they glow. */

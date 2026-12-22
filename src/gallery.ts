@@ -40,7 +40,6 @@ import { glowMaterial, lowPolyMaterial, meshEntity as plainMeshEntity, seatMater
 import { usePaintSky } from './engine/car-paint';
 import { setSoft } from './engine/soft';
 import { closeCar } from './world/models/close-car';
-import { closeCessna } from './world/models/close-vehicle';
 import { boatModel } from './world/models/boats';
 import { keepSnowOffGlass, shinePaint } from './world/models/glass';
 import { seatInterior } from './world/models/interior';
@@ -246,7 +245,7 @@ async function start() {
     const spec: VehicleSpec = specs[id];
     const plainModel = vehicleModel(spec);
     // &close=1: the detailed body, on a vehicle that has one.
-    const model = (params.get('close') === '1' && (spec.kind === 'car' ? closeCar(spec, spec.paint, plainModel) : spec.kind === 'boat' ? boatModel(spec, true) : spec.style === 'cessna' ? closeCessna(plainModel) : planeModel(spec, undefined, true))) || plainModel;
+    const model = (params.get('close') === '1' && (spec.kind === 'car' ? closeCar(spec, spec.paint, plainModel) : spec.kind === 'boat' ? boatModel(spec, true) : planeModel(spec, undefined, true))) || plainModel;
     // &seat=1: drawn as from its own seat, without its glass (specs/58-seat-view.md#glass).
     if (seatView) keepSnowOffGlass(model);
     // &shine=1: paint and glass as on High and Ultra.

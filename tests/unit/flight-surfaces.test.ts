@@ -1,9 +1,7 @@
-import { budget } from '../fixtures/vehicles/project';
 import { closerFit, denseScores, limitFor, scoringSpec } from '../fixtures/vehicles/sheets';
 import { expect, it } from 'vitest';
 import { Quat, Vec3 } from 'playcanvas';
 import { expectWellFormed } from './well-formed';
-import { closeCessna } from '../../src/world/models/close-vehicle';
 import { specs } from '../../src/gameplay/vehicles';
 import { planeModel } from '../../src/world/models/vehicles';
 import { deflection, type Panel } from '../../src/world/models/flight-surfaces';
@@ -70,14 +68,14 @@ it.each(['tanker', 'spooky'] as const)('%s frames the flight deck and rounds fou
   for (const [x, y, z] of spec.propellers!) {
     expect(points((a, b, c) => Math.abs(a - x) < 0.7 && b < y - 0.45 && c > z && c < z + 1)).toBeGreaterThan(20);
   }
-  expect(close.body.triangleCount - base.body.triangleCount).toBeLessThan(1100);
-  expect(close.propellers).toEqual(base.propellers);
+  expect(close.body.triangleCount).toBeLessThan(14_000);
+  expect(close.propellers!.hubs).toEqual(base.propellers!.hubs);
+  expect({ ...close.propellers!.sweep, bladeVertices: 0 }).toEqual({ ...base.propellers!.sweep, bladeVertices: 0 });
   expectWellFormed(close.body);
 });
 
 it('fairs the Cessna lift struts and frames the rear window on both sides up close', () => {
-  const plain = planeModel(specs.plane);
-  const close = closeCessna(plain);
+  const close = planeModel(specs.plane, undefined, true);
   for (const side of [-1, 1]) {
     const count = (test: (x: number, y: number, z: number) => boolean) => {
       const v = close.body.positions;
@@ -98,7 +96,8 @@ it('keeps 122 ahead of the rudder hinge, with no floating digits on deflection',
     let clearance = Infinity;
     for (let i = end * 3; i < body.positions.length; i += 3) {
       const [, y, z] = body.positions.slice(i, i + 3);
-      if (y < 7 || z < 10) continue;
+      // The digits are white; the fixed tip over the rudder is red.
+      if (y < 7 || z < 10 || body.colors[(i / 3) * 4 + 1] < 200) continue;
       const hinge = from[2] + (to[2] - from[2]) * (y - from[1]) / (to[1] - from[1]);
       clearance = Math.min(clearance, hinge - z);
     }
@@ -125,9 +124,8 @@ it('narrows the Hercules nose cap and tapers the main gear fairings at both ends
 it.each(['plane', 'spooky', 'cub', 'beaver'] as const)('%s keeps the close piloted aircraft within its three reference views', id => {
   const spec = scoringSpec(specs[id]);
   if (spec.kind !== 'plane') throw Error(id);
-  const fitted = planeModel(spec, [], true);
-  const model = id === 'plane' ? closeCessna(fitted) : fitted;
-  if (id === 'plane') expect(budget(model).total).toBeLessThan(3100);
+  const model = planeModel(spec, [], true);
+  expect(model.body.triangleCount).toBeLessThan(14_000);
   const fit = closerFit[id];
   denseScores(id, model, fit).forEach((view, i) => {
     for (const k of ['outline', 'glass'] as const) {
@@ -139,10 +137,9 @@ it.each(['plane', 'spooky', 'cub', 'beaver'] as const)('%s keeps the close pilot
 
 it.each(['cub', 'beaver'] as const)('%s carries its tip trim on the aileron and connects each float rudder to the stern', id => {
   const spec = specs[id], panels: Panel[] = [];
-  const base = planeModel(spec);
   const { body } = planeModel(spec, panels, true);
   expectWellFormed(body);
-  expect(body.triangleCount - base.body.triangleCount).toBeLessThan(680);
+  expect(body.triangleCount).toBeLessThan(14_000);
   for (const p of panels.filter(p => p.kind === 'aileron')) {
     const span = body.positions.slice(p.first * 3, p.end * 3).filter((_, i) => i % 3 === 0);
     expect(new Set(span).size).toBeGreaterThanOrEqual(4);

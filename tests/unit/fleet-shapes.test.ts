@@ -23,7 +23,7 @@ it('seats the Apache mast into the roof and flags both windscreens for snow', ()
   expect(panes.has(-3.3)).toBe(true);
 });
 
-it.each(['md500', 'apache'] as const)('%s frames the close canopy without changing either rotor or adding draws', id => {
+it.each(['md500', 'apache'] as const)('%s frames the close canopy and keeps both rotors\u2019 hubs and discs without adding draws', id => {
   const spec = specs[id], base = planeModel(spec), close = planeModel(spec, undefined, true);
   const p = close.body.positions;
   const z = id === 'md500' ? -1.34 : -4.15;
@@ -31,10 +31,14 @@ it.each(['md500', 'apache'] as const)('%s frames the close canopy without changi
   const nearCrown = (v: number[]) => v.filter((_,i) => i%3 === 0 && Math.abs(v[i+2]-z)<0.05 && Math.abs(v[i+1]-y)<0.055);
   expect(nearCrown(p).length).toBeGreaterThan(nearCrown(base.body.positions).length);
   expectWellFormed(close.body);
-  expect(close.rotor).toEqual(base.rotor);
-  expect(close.tailRotor).toEqual(base.tailRotor);
+  for (const part of ['rotor', 'tailRotor'] as const) {
+    const [a, b] = [close[part]!, base[part]!];
+    expect(a.hub).toEqual(b.hub);
+    expect({ ...a.sweep, bladeVertices: 0 }).toEqual({ ...b.sweep, bladeVertices: 0 });
+    expect(a.mesh.triangleCount).toBeLessThan(1500);
+  }
   expect(budget(close).passes).toBe(budget(base).passes);
-  expect(budget(close).body - budget(base).body).toBeLessThan(640);
+  expect(close.body.triangleCount).toBeLessThan(14_000);
   thingScores(id, planeModel({...spec,paint:0xc83c3c}, undefined, true)).forEach((view, i) => {
     expect(view.outline).toBeGreaterThanOrEqual(limitFor(closerFit[id].outline, i)!);
   });

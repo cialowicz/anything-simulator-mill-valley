@@ -10,7 +10,7 @@ import { CloseGroup, closeEnough } from './close-models';
 import { tremor } from '../gameplay/flight-effects';
 import { Burner } from './flight-effects';
 import { FlightSurfaces } from './flight-surfaces';
-import { closeCessna } from '../world/models/close-vehicle';
+import { hasPlaneBody } from '../world/models/close-planes';
 import { closeRoadWheel, shapeStyles } from '../world/models/vehicles';
 import { BladeMotion } from './blade-motion';
 import { bladeSweep, propRate, type Sweep } from '../world/models/blade-sweep';
@@ -571,16 +571,33 @@ export class VehicleRig {
     } else {
       const id = rich ? key + ':close' : key;
       const model = rich ? vehicleModelFor(id, () => {
-        const close = spec.kind === 'boat' ? boatModel(spec, true) : spec.style === 'cessna' ? closeCessna(this.model) : planeModel(spec, undefined, true);
+        const close = spec.kind === 'boat' ? boatModel(spec, true) : planeModel(spec, undefined, true);
         keepSnowOffGlass(close);
+        shinePaint(close);
         return close;
       }) : this.model;
-      const body = this.root.findByName('Body') as Entity;
-      body.render!.meshInstances[0].mesh = cached(app, id + ':body', () => model.body);
-      if (spec.style !== 'cessna') return;
-      const prop = model.propeller!;
-      this.blades![0].replace(cached(app, id + ':prop', () => prop.mesh),
-        () => cached(app, id + ':sweep:z', () => bladeSweep(prop.mesh, prop.sweep)));
+      // A part it doesn't bring its own of keeps the plain one's mesh.
+      const mesh = (part: string, data: MeshData, plain: MeshData) => cached(app, (data === plain ? key : id) + ':' + part, () => data);
+      const put = (e: Entity | undefined, part: string, data?: MeshData, plain?: MeshData) => {
+        if (e && data && plain) e.render!.meshInstances[0].mesh = mesh(part, data, plain);
+      };
+      put(this.root.findByName('Body') as Entity, 'body', model.body, this.model.body);
+      for (const holder of this.wheels) put(holder.children[0] as Entity, 'wheel', model.wheel, this.model.wheel);
+      this.legs.forEach((leg, i) => put(leg, 'leg' + i, model.gear?.[i].mesh, this.model.gear?.[i].mesh));
+      put(this.turret?.yaw, 'turret', model.turret?.mesh, this.model.turret?.mesh);
+      put(this.turret?.gun, 'gun', model.turret?.gun.mesh, this.model.turret?.gun.mesh);
+      // In the order they were built: propellers, then a helicopter's rotors.
+      const turning = (m: VehicleModel) => [
+        ...(m.propeller ? [['prop', m.propeller] as const] : []),
+        ...(m.propellers?.hubs.map(() => ['props', m.propellers!] as const) ?? []),
+        ...(m.rotor ? [['rotor', m.rotor] as const] : []),
+        ...(m.tailRotor ? [['tailRotor', m.tailRotor] as const] : []),
+      ];
+      const plain = turning(this.model);
+      turning(model).forEach(([part, now], i) => {
+        const was = plain[i][1];
+        this.blades![i].replace(mesh(part, now.mesh, was.mesh), () => cached(app, (now === was ? key : id) + ':sweep:' + now.sweep.axis, () => bladeSweep(now.mesh, now.sweep)));
+      });
     }
   }
 
@@ -788,7 +805,7 @@ export class PlayerVehicleActor {
   ) {
     const spec = entry.spec;
     this.device = app.graphicsDevice;
-    this.detailSize = spec.kind === 'plane' && (spec.style === 'cessna' || spec.floats || spec.style === 'cargo' || spec.style === 'md500' || spec.style === 'apache')
+    this.detailSize = spec.kind === 'plane' && hasPlaneBody(spec)
       ? spec.wingspan * 0.5 :
       spec.kind === 'boat' ? spec.length * 0.5 :
       spec.kind === 'car' && !spec.formula && (hasCloseBody(spec) || Object.hasOwn(shapeStyles, spec.style)) ? (hasCloseBody(spec) ? spec.length * 0.5 : spec.wheelRadius * 5) : 0;
@@ -1006,6 +1023,8 @@ export class PlayerVehicleActor {
         this.surfaces?.release();
         this.surfaces = undefined;
         this.rig.exterior(this.app, this.entry, close);
+        // A jet that has let its canopy go opens the new body, below.
+        this.closedCockpit = undefined;
         this.rich = close;
         this.showBody(close);
       }

@@ -159,7 +159,7 @@ test('the active fleet binds only the appropriate panels, including float steeri
       expect(level.draws).toBe(1);
       expect(level.joints, id).toBe(joints);
     }
-    expect(levels[0].mesh !== levels[1].mesh).toBe(helicopter || floats || id === 'plane' || id === 'spooky' || id === 'tanker');
+    expect(levels[0].mesh !== levels[1].mesh).toBe(id !== 'gyro' && id !== 'glider');
     if (floats) expect(water).toBeGreaterThan(0);
     if (joints) expect(yaw).toBeLessThan(0);
   }

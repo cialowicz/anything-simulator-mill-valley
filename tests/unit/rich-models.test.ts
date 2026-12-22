@@ -1,7 +1,6 @@
 import { expect, it } from 'vitest';
 import { closeScale, closeEnough, CloseGroup } from '../../src/engine/close-models';
-import { closeCessna } from '../../src/world/models/close-vehicle';
-import { carModel, closeRoadWheel, vehicleModel } from '../../src/world/models/vehicles';
+import { carModel, closeRoadWheel, planeModel, vehicleModel } from '../../src/world/models/vehicles';
 import { bladeSweep } from '../../src/world/models/blade-sweep';
 import { specs } from '../../src/gameplay/vehicles';
 import { budget } from '../fixtures/vehicles/project';
@@ -35,13 +34,12 @@ it('reserves close detail for the most prominent actors and clears stale choices
   expect(group.has(3)).toBe(false);
 });
 
-it('keeps sharp and blurred Rich spinners on the same shaft and reuses stock wheels', () => {
-  const base = vehicleModel(specs.plane), rich = closeCessna(base);
-  expect(rich.wheel).toBe(base.wheel);
-  expect(rich.propeller!.hub).toBe(base.propeller!.hub);
+it('keeps sharp and blurred Rich spinners on the same shaft', () => {
+  const base = vehicleModel(specs.plane), rich = planeModel(specs.plane, undefined, true);
+  expect(rich.propeller!.hub).toEqual(base.propeller!.hub);
   expect(budget(rich).passes).toBe(budget(base).passes);
   expect(budget(rich).total).toBeGreaterThan(budget(base).total);
-  expect(budget(rich).total).toBeLessThan(3100);
+  expect(rich.body.triangleCount).toBeLessThan(14_000);
   expectWellFormed(rich.body);
   const sweep = rich.propeller!.sweep;
   const blur = bladeSweep(rich.propeller!.mesh, sweep);

@@ -1,12 +1,12 @@
 import { expect, it } from 'vitest';
 import { studyParts } from '../../src/geometry-study';
 import { animalModel } from '../../src/world/models/animals';
-import { vehicleModel } from '../../src/world/models/vehicles';
-import { specs } from '../../src/gameplay/vehicles';
+import { planeModel } from '../../src/world/models/vehicles';
+import { specs, type PlaneSpec } from '../../src/gameplay/vehicles';
 import { expectWellFormed } from './well-formed';
 
 for (const [subject, current, limit] of [
-  ['rex', 1554, 6000], ['brachio', 546, 3500], ['chestnut', 810, 3500], ['plane', 1352, 6000],
+  ['rex', 1554, 6000], ['brachio', 546, 3500], ['chestnut', 810, 3500], ['plane', 1352, 14_000],
 ] as const) {
   it(`keeps the ${subject} rig and draw groups through both close levels`, () => {
     const base = studyParts(subject, 'current');
@@ -18,7 +18,9 @@ for (const [subject, current, limit] of [
       const parts = studyParts(subject, level);
       expect(parts.map(({ mesh: _, ...anchor }) => anchor)).toEqual(anchors);
       const total = parts.reduce((n, p) => n + p.mesh.triangleCount, 0);
-      expect(total).toBeGreaterThan(previous);
+      // The plane has the one detailed body, the game's own (specs/50-vehicle-silhouettes.md#other-vehicles-up-close).
+      if (subject === 'plane' && level === 'maximum') expect(total).toBe(previous);
+      else expect(total).toBeGreaterThan(previous);
       expect(total).toBeLessThanOrEqual(limit);
       for (const part of parts) {
         expectWellFormed(part.mesh, part.name);
@@ -43,14 +45,22 @@ for (const [subject, current, limit] of [
 
 it('preserves the moving ear spans and the blades before the fixed spinner', () => {
   const horse = animalModel('chestnut');
-  const prop = vehicleModel(specs.plane).propeller!;
+  const prop = planeModel(specs.plane as PlaneSpec, undefined, true).propeller!;
+  const { radius, bladeVertices } = prop.sweep;
   for (const level of ['rich', 'maximum'] as const) {
     const head = studyParts('chestnut', level).find(p => p.name === 'head')!.mesh;
     for (const { first, end } of horse.ears) {
       expect(head.positions.slice(3 * first, 3 * end)).toEqual(horse.parts.head.mesh.positions.slice(3 * first, 3 * end));
     }
     const rotor = studyParts('plane', level).find(p => p.name === 'blade')!.mesh;
-    const end = prop.sweep.bladeVertices * 3;
-    expect(rotor.positions.slice(0, end)).toEqual(prop.mesh.positions.slice(0, end));
+    expect(rotor.positions).toEqual(prop.mesh.positions);
+    // The blades come first and reach the disc's edge; the spinner after them stays near the hub.
+    const reach = (from: number, to: number) => {
+      let far = 0;
+      for (let v = from; v < to; v++) far = Math.max(far, Math.hypot(rotor.positions[v * 3], rotor.positions[v * 3 + 1]));
+      return far;
+    };
+    expect(reach(0, bladeVertices)).toBeCloseTo(radius, 1);
+    expect(reach(bladeVertices, rotor.vertexCount)).toBeLessThan(radius * 0.3);
   }
 });
