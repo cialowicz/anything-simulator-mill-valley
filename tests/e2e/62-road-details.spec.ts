@@ -95,7 +95,7 @@ test('the fleet review shows paired, full-size views for each vehicle', async ({
   expect(pairs).toBeGreaterThanOrEqual(132);
 });
 
-test('nearby boats swap only the hull and motorcycles keep their own damage mesh', async ({ page, browserName }) => {
+test('nearby boats swap only the hull, and cars and bikes their body and lamps, all but the cruiser', async ({ page, browserName }) => {
   test.setTimeout(150_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off');
   await skipDrawing(page);
@@ -132,10 +132,12 @@ test('nearby boats swap only the hull and motorcycles keep their own damage mesh
     expect(low, id).toEqual(distant);
     expect(low, id).toEqual(restored);
     expect(high, id).toEqual(again);
-    expect(high.lamps, id).toBe(low.lamps);
     expect(high.sails, id).toEqual(low.sails);
-    if (boat) expect(high.vertices, id).toBeGreaterThan(low.vertices);
-    else expect(high.body, id).toBe(low.body);
+    // The cruiser has no close-up body: it keeps its one damage mesh (specs/50-vehicle-silhouettes.md#close-up-cars).
+    if (id === 'cruiser') expect(high, id).toEqual(low);
+    else expect(high.vertices, id).toBeGreaterThan(low.vertices);
+    if (boat) expect(high.lamps, id).toBe(low.lamps);
+    else if (id !== 'cruiser') expect(high.lamps, id).not.toBe(low.lamps);
   }
 });
 

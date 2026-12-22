@@ -50,10 +50,10 @@ A finished lap shows its time and how it compares for a few seconds. The grandst
 - One at a time: picking another takes the last one away. Left behind, it goes when you're out of sight, like a car taken from traffic. In a LAN town the others see it like one of those.
 - Not while the police are after you or a mission has you, by the rules of [fast travel](13-navigation.md).
 
-The Activities tab's **Racing & time trials** section has a **Lap times in any vehicle** row, with how many vehicles you've set a time in and your quickest. Its button takes you there and opens the board.
+The Activities tab's **Racing & time trials** section has a **Lap times in any vehicle** row, with how many vehicles you've set a time in and your quickest. Its button takes you there and opens the board. The game stays paused, with the mouse free to pick, until you choose a vehicle or cancel.
 
 ## Verification
 
 - Unit tests (`tests/unit/hot-laps.test.ts`) drive the tracker around the real circuit: starting, finishing and restarting, the pit lane, each way to lose a lap, both frame rates, the split at each gate, one best per vehicle and per kind of handling, the saved size, damaged saves, and playback within 20 cm of the lap that was driven.
 - Unit tests on the real map check that every vehicle on the board fits in the pit lane clear of the walls and parked cars, and drives out of it.
-- `tests/e2e/83-ridge-lap-times.spec.ts` opens the board from the Activities tab, picks the bus and starts a lap.
+- `tests/e2e/83-ridge-lap-times.spec.ts` opens the board from the Activities tab with the mouse free, picks the bus and starts a lap, and does the same on a touch screen before Play was ever pressed.

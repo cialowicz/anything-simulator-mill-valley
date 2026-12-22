@@ -62,7 +62,9 @@ test('fast-travel to Bolinas, at the mouth of the lagoon', async ({ page, browse
 
 test('a car runs smoothly along main roads, through the junctions that used to jolt it', async ({ page, browserName }) => {
   test.setTimeout(180_000);
-  await startPlaying(page, browserName, '?quality=low&traffic=off');
+  // Realistic holds the autopilot's line along the middle of the street, where the grading is
+  // measured. Default's flick handling takes the bends a meter wide, over the side streets' mouths.
+  await startPlaying(page, browserName, '?quality=low&traffic=off&driving=realistic');
   await skipDrawing(page);
   await advanceTime(page, 160);
   await page.keyboard.press('e');

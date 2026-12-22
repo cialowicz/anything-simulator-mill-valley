@@ -20,8 +20,6 @@ export function installLaps(
   storage: SettingsStorage | undefined,
   hooks: {
     pauseFor(show: () => void): void;
-    /** Back into the game from the board. */
-    resume(): void;
     /** Something else is running that keeps its own time. */
     busy(): boolean;
     /** The stand cheers a new best. */
@@ -120,7 +118,8 @@ export function installLaps(
     list.scrollTop = 0;
   }
   dialog.querySelector<HTMLButtonElement>('.pit-close')!.onclick = () => dialog.close();
-  dialog.addEventListener('close', () => hooks.resume());
+  // Back into the game as Play does: the board can open from the start menu, before the sound or touch controls have started.
+  dialog.addEventListener('close', () => document.getElementById('play')!.click());
 
   return {
     open,

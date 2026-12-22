@@ -995,7 +995,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   });
   // Lap times in anything with wheels, and a ghost of each vehicle's best (specs/83-ridge-lap-times.md).
   const laps = installLaps(app, game, world.lagunitas, storage, {
-    pauseFor, resume: backToGame, busy: () => game.inMatch || !!running(),
+    pauseFor, busy: () => game.inMatch || !!running(),
     cheer: (at) => void audio.cue('crowdCheer', 0.6, at),
   });
   // Points for slides, near misses and jumps, except in a job or a mission (specs/84-driving-points.md#when).

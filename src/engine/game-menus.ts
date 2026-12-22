@@ -282,6 +282,8 @@ export function installMenus(setting: MenusSetting) {
     for (const id of row.alongside ?? []) game.bringHome(id);
     if (row.id === 'formula') return setting.formula();
     row.onArrive?.();
+    // The pit lane's board needs the mouse; closing it goes into the game (specs/83-ridge-lap-times.md#any-vehicle-in-the-pit-lane).
+    if (row.id === 'laps') return;
     play.click();
   };
   // The stories on their own tab (specs/41-menus.md#stories), everything else on Activities.
