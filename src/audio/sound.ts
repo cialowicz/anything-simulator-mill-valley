@@ -2131,12 +2131,16 @@ export class SoundSystem {
     this.burst(thud * 0.5, 260, 0.3 + 0.3 * thud, 'lowpass', 'own');
   }
 
-  /** A bang out of your car's exhaust on a shift (specs/86-rally-cars.md#flames-on-the-shift), `size` 0-1 as big as its flame: a crack, the burst behind it and a thump. */
-  backfire(size: number) {
+  /**
+   * A bang out of your car's exhaust on a shift or a lift (specs/86-rally-cars.md#flames-on-the-shift),
+   * `size` 0-1 as big as its flame: a crack, the burst behind it and a thump. The Formula 88's is
+   * `sharp`: higher and shorter.
+   */
+  backfire(size: number, sharp = false) {
     if (!this.ctx || size <= 0) return;
-    this.burst(0.8 * size, 2600, 0.05, 'bandpass', 'own');
-    this.burst(1.1 * size, 750, 0.16, 'lowpass', 'own');
-    this.tone(95, 0.5 * size, 0.14, 'own');
+    this.burst((sharp ? 1.1 : 0.8) * size, sharp ? 3600 : 2600, sharp ? 0.04 : 0.05, 'bandpass', 'own');
+    this.burst((sharp ? 1.4 : 1.1) * size, sharp ? 1300 : 750, sharp ? 0.12 : 0.16, 'lowpass', 'own');
+    this.tone(sharp ? 150 : 95, (sharp ? 0.65 : 0.5) * size, sharp ? 0.11 : 0.14, 'own');
   }
 
   /**

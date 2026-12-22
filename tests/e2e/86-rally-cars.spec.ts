@@ -6,7 +6,7 @@ import { specs } from '../../src/gameplay/vehicles';
 import type { MillValley } from '../../src/world/map';
 import { advanceTime, drawNow, driveFor, openSettings, skipDrawing, startPlaying, state } from './controls';
 
-type GamePage = { simulator: { app: import('playcanvas').AppBase; game: Simulation; world: MillValley } };
+type GamePage = { simulator: { app: import('playcanvas').AppBase; audio: import('../../src/audio/sound').SoundSystem; game: Simulation; world: MillValley } };
 
 /** How far each stage car stands from its spot, and its condition. */
 const cars = (page: Page) =>
@@ -77,7 +77,7 @@ test('both rally cars wait at a stage’s start and come back to it', async ({ p
 });
 
 for (const model of ['grpb', 'wrc'] as const)
-  test(`the ${specs[model].name} barks a flame out of its exhaust at a shift`, async ({ page, browserName }) => {
+  test(`the ${specs[model].name} barks flames out of its exhaust at a shift and off the gas`, async ({ page, browserName }) => {
     test.setTimeout(120_000);
     await startPlaying(page, browserName, '?quality=low&traffic=off&at=Lagunitas-Ridge');
     await skipDrawing(page);
@@ -109,8 +109,23 @@ for (const model of ['grpb', 'wrc'] as const)
     expect(seen.speed).toBeLessThan(20);
     await drawNow(page);
     await page.screenshot({ path: test.info().outputPath(`${model}-flame.png`) });
-    // Out again well before the next shift.
+    // Out again well before the next shift, but for an ember or two.
     await advanceTime(page, 450);
-    expect((await now()).flame).toBe(0);
+    expect((await now()).flame).toBeLessThan(60);
+    // Let go high in second gear, and it pops a few more times.
+    const high = 0.45 * specs[model].topSpeed * 0.75;
+    for (let i = 0; i < 60 && (await now()).speed < high; i++) await advanceTime(page, 48);
     await page.keyboard.up('w');
+    await page.evaluate(() => {
+      const w = window as unknown as GamePage & { bangs: number[] }, { audio } = w.simulator, play = audio.backfire.bind(audio);
+      w.bangs = [];
+      audio.backfire = (size, sharp) => {
+        if (size > 0) w.bangs.push(size);
+        play(size, sharp);
+      };
+    });
+    // Long enough for the last ember to go out as well.
+    await advanceTime(page, 1600);
+    expect((await page.evaluate(() => (window as unknown as { bangs: number[] }).bangs)).length).toBeGreaterThanOrEqual(2);
+    expect((await now()).flame).toBe(0);
   });

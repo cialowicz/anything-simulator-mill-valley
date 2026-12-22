@@ -16,6 +16,9 @@
 - [Softer, leafier, livelier scenery](specs/35-graphics.md#soft-smoke-spray-and-clouds) — On High and Ultra smoke, spray, dust, fire and clouds are soft and wispy instead of faceted, [close trees](specs/23-parks-and-trees.md#leafy-edges) have ragged leafy outlines, [grass tufts](specs/35-graphics.md#grass-tufts) grow round you, town streets have [curbs](specs/07-low-poly-look.md#curbs), [shops](specs/35-graphics.md#shop-windows) show goods behind the glass, and the [water](specs/35-graphics.md#water-reflections) mirrors the sky. Frame time on an M1 Max rose 2–5%. The iPad check is open.
 - [Car paint, glass and close-up cars](specs/50-vehicle-silhouettes.md#close-up-cars) — On High and Ultra every vehicle's paint and glass reflect the sky, and all 16 kinds of car, both rally cars and the Nightcar among them, have a detailed body up close.
 
+- [Pops off the gas](specs/86-rally-cars.md#lifting-off) — Lift at high revs in the GRP-B, the WR-C or the Formula 88 and the exhaust spits a few uneven flames and bangs.
+- [A rawer Formula 88](specs/73-formula-runoff-and-effects.md#2-make-the-cars-movement-visible) — A screaming [V12](specs/10-sound.md#your-vehicle) in place of the turbo whistle, blips on the way down the gears, a bang with every flame, ragged fireballs, and showers of sparks that rake back and bounce.
+- [A quicker scooter](specs/17-bikes.md) — 30% more power, and 60 mph flat out.
 - [Reverse lights](specs/35-graphics.md#headlights) — Every car, truck and bus lights white lamps at the back while it reverses.
 - [LAN race gates over Wi-Fi](specs/64-formula-racing.md) — Updates held up on the network no longer show a false "Missed gate" or lose laps.
 - [A turbocharged five for the GRP-B](specs/86-rally-cars.md#how-they-drive) — A growling, howling inline five with a big turbo that lags, whistles and flutters.

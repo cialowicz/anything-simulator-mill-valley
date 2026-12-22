@@ -45,12 +45,23 @@ The WR-C has a flat four whose uneven exhausts give it a low burble. Both are sy
 | --- | --- | --- |
 | Upshift, on half throttle or more | Three pops in a quarter of a second, the first 1.3 m long, each smaller than the last | Two pops, the first 0.95 m long |
 | Downshift, above 8 m/s (18 mph) | Two pops, up to 0.9 m | Two pops, up to 0.6 m |
+| [Lifting off](#lifting-off) at high revs | Three or four uneven pops in half a second, up to 1.2 m | Two or three, up to 0.7 m |
 
-- **You hear every pop you see.** Each is a sharp bang from the tailpipe over the engine's note, louder for a bigger flame and muffled from inside the cabin like the rest of the car ([spec 10](10-sound.md#engines)).
+- **You hear every pop you see.** Each is a sharp bang from the tailpipe over the engine's note, louder for a bigger flame and muffled from inside the cabin like the rest of the car ([spec 10](10-sound.md#your-vehicle)).
 - The shifts are the ones the engine's sound makes, so flames and revs agree, sound on or off.
 - Each is a fat, ragged fireball with a white-hot core, different every frame. It comes out of the tailpipe as drawn, bulges and licks up behind the car where the chase camera sees it, and moves with the car. It lights nothing, burns nothing and changes nothing about how the car drives.
+- Embers spit out of the pipe with each pop, and the flame throws a soft glow round itself and on the road under it.
 - Nothing on easing up through the gears, in reverse, standing still, with a dead engine or in a burnt-out car. Getting in at speed or being moved sets nothing off. Pausing freezes it.
 - Only the car you're driving does it. In LAN play you don't see them on someone else's.
+
+### Lifting off
+
+**Requested 2026-12-21**, for both rally cars and the [Formula 88](73-formula-runoff-and-effects.md#2-make-the-cars-movement-visible). Come off the gas at high revs and the fuel left over goes off in the exhaust.
+
+- It takes at least 60% gas for 0.3 s, then off it within 0.4 s (the W key is off at once; a trigger or the touch stick may take a moment), at 65% of the redline or more, driving forward faster than 8 m/s.
+- The pops are uneven in time and size. Each car has three patterns and takes them in turn, so no two lifts running sound alike.
+- Back on the gas, the rest of them stop. A gear change meanwhile takes over with its own.
+- Easing off, dabbing the gas and lifting at low revs set nothing off.
 
 They're drawn the way the [Formula 88's flames](73-formula-runoff-and-effects.md#2-make-the-cars-movement-visible) are, in one mesh that's drawn only while something burns.
 
@@ -80,7 +91,7 @@ Up close on High and Ultra each has a [detailed body](50-vehicle-silhouettes.md#
 
 ## Verification
 
-- `tests/unit/shift-flames.test.ts`: the pops at each shift, how they fade, the same at 30, 60 and 120 frames a second, agreement with the engine's gearbox, and everything that must set nothing off. `rally-cars.test.ts` finds each drawn tailpipe where its flame starts. `sound-routing.test.ts` sends the bang through your own car's sounds. `engine-dsp.test.ts` measures the GRP-B's growl, turbo lag, whistle and flutter.
+- `tests/unit/exhaust-flames.test.ts`: the pops at each shift and on lifting off, how they fade, the same at 30, 60 and 120 frames a second, agreement with the engine's gearbox, and everything that must set nothing off. `rally-cars.test.ts` finds each drawn tailpipe where its flame starts. `sound-routing.test.ts` sends the bang through your own car's sounds. `engine-dsp.test.ts` measures the GRP-B's growl, turbo lag, whistle and flutter.
 - `tests/unit/rally-cars.test.ts`: sizes, the launch times and their order, top speeds, clearance and travel against the sports car, that each settles within a second of landing from a drop, dirt grip against the sports car and RS Tron, how far a flick swings each on dirt, the engines, the picker, and each model's lamps, arches, wing, wheels and livery in stock and other paint.
 - Every shared check runs on both: models, seats, sound, damage, explosions, silhouettes and triangle budgets, driving models and aids.
 - `tests/unit/rally.test.ts`: a careful driver finishes each stage in both cars within the silver time, and a tidy run is needed for gold. `tests/unit/activity-list.test.ts`: both stand at every stage start, close together, clear of each other and the road, with a clear run to the gate.

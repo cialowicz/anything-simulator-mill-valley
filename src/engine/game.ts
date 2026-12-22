@@ -5,7 +5,8 @@ import { PlayerDino, DinoSnacks } from './player-dino';
 import { outsideGear, racingGear } from '../gameplay/formula-gear';
 import { formulaRainLight } from '../gameplay/formula-effects';
 import { dressDriver, setFormulaLight } from './formula-actors';
-import { hasRoadEffects, RoadEffects, type Driven } from './formula-effects';
+import { RoadEffects, type Driven } from './formula-effects';
+import { throwsFlames } from '../gameplay/exhaust-flames';
 import { installFormula } from './game-formula';
 import { installLaps } from './game-laps';
 import { installPoints } from './game-points';
@@ -1281,7 +1282,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     }
     syncVehicles();
     const rainLight = formulaRainLight(sharedClock(), sky.lightsOn, weather.rain, world.wetness);
-    formula.frame(dt, rainLight);
+    const raceBang = formula.frame(dt, rainLight);
     laps.frame(dt);
     points.frame(dt);
     pace.frame(dt);
@@ -1301,11 +1302,11 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
         dressDriver(app, v.root, driving ? racingGear(hero.look, 0) : null, game.firstPerson);
         setFormulaLight(app, v.root, rainLight && driving && !v.entry.burnt);
       }
-      if (v.entry.id === game.mode && !v.entry.burnt && game.car && hasRoadEffects(v.entry.model)) driven = { id: v.entry.id, model: v.entry.model, root: v.root, car: game.car };
+      if (v.entry.id === game.mode && !v.entry.burnt && game.car && throwsFlames(v.entry.model)) driven = { id: v.entry.id, model: v.entry.model, root: v.root, car: game.car };
       // From your own seat, in first person, its glass isn't drawn (specs/58-seat-view.md#glass).
       v.seatView(!creator.open && game.firstPerson && v.entry.id === game.mode);
     }
-    audio.backfire(roadEffects.draw(game.paused ? 0 : dt, driven));
+    audio.backfire(Math.max(raceBang, roadEffects.draw(game.paused ? 0 : dt, driven)), !!game.car?.spec.formula);
     // The herd first, so riders (you and others) sit on it as drawn.
     horseActors?.update(dt, camera.getPosition(), gfx.quality.detail > 1000 ? 500 : 280, richScale);
     // Others in the town, and where you are for them, 15 times a second.

@@ -285,13 +285,12 @@ export class EngineSynth {
     }
   }
 
-  /** Turns the turbo's shaft, and gives the engine's `note` with the air a big one moves mixed in. */
+  /** Turns the turbo's shaft, and gives the engine's `note` with the air it moves mixed in. */
   private spool(t: TurboSound, note: number, revs: number) {
     const rate = this.rate;
     // Turbine inertia: it spools up behind the gas, and runs on after a lift.
-    const target = revs ** (t.lag ?? 1) * this.load;
+    const target = revs ** t.lag * this.load;
     this.boost += ((target - this.boost) * (target > this.boost ? t.up : t.down)) / rate;
-    if (t.rush === undefined || t.flutter === undefined) return note;
     if (this.sample % 32 === 0) {
       this.rushTone.set('bandpass', 1500 + 2600 * this.boost, 1.1, rate);
       this.flutterTone.set('bandpass', 900 + 1500 * this.boost, 1.6, rate);
@@ -343,7 +342,7 @@ export class EngineSynth {
     }
     // The pulse lasts about a third of the gap between firings, and is sharper under load.
     const interval = 120 / (Math.max(this.rpm, 1) * p.cylinders);
-    const width = Math.max(1, Math.min(0.005, Math.max(0.0006, interval * 0.3)) * (1.15 - 0.3 * this.load) * this.rate);
+    const width = Math.max(1, Math.min(0.005, Math.max(p.crisp ?? 0.0006, interval * 0.3)) * (1.15 - 0.3 * this.load) * this.rate);
     const bank = this.banks[p.bank[cylinder]];
     let slot = bank.pulses.find((q) => !q.active);
     if (!slot) slot = bank.pulses.reduce((oldest, q) => (q.age > oldest.age ? q : oldest));

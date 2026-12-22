@@ -165,7 +165,7 @@ type Inside = Record<string, unknown> & {
   boom(at: Heard, big?: boolean, shell?: boolean): void;
   crashAt(at: Heard, impact: number): void;
   thump(impact: number): void;
-  backfire(size: number): void;
+  backfire(size: number, sharp?: boolean): void;
   own: Node;
 };
 
@@ -403,9 +403,9 @@ describe('the way out to the speakers (specs/10-sound.md#recorded-sounds)', () =
 describe('a backfire (specs/86-rally-cars.md#flames-on-the-shift)', () => {
   it('bangs from your own car, so the cabin muffles it, and louder for a bigger flame', async () => {
     const { inside, ctx } = await built();
-    const bang = (size: number) => {
+    const bang = (size: number, sharp = false) => {
       const before = ctx.made.length;
-      inside.backfire(size);
+      inside.backfire(size, sharp);
       return ctx.made.slice(before);
     };
     const loudest = (nodes: Node[]) => Math.max(...nodes.filter((n) => n.kind === 'gain').map((n) => n.gain.value));
@@ -417,6 +417,9 @@ describe('a backfire (specs/86-rally-cars.md#flames-on-the-shift)', () => {
       expect(heard(s, inside.own), `${s.kind} skips your car's own sounds`).toBe(false);
     }
     expect(loudest(bang(0.4))).toBeLessThan(loudest(big));
+    // The Formula 88's cracks higher.
+    const highest = (nodes: Node[]) => Math.max(...nodes.filter((n) => n.kind === 'filter').map((n) => (n as Node & { frequency: Param }).frequency.value));
+    expect(highest(bang(1, true))).toBeGreaterThan(highest(big));
     expect(bang(0)).toHaveLength(0);
   });
 });

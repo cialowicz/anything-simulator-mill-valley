@@ -522,7 +522,7 @@ You can do these any time, as often as you like. Only one runs at a time, and **
 | Camino Alto Hill | Camino Alto |
 | Blithedale Ridge Run | Blithedale Ridge Fire Road (dirt!) |
 
-**Rally stages.** Three longer runs on the mountain roads near Lagunitas Ridge work the same way, with two rally cars waiting at each start and pace notes at the top of the screen. The white **GRP-B** is short, light and hugely powerful. The blue **WR-C** is a little calmer and easier to place. Both bark flames out of the exhaust when they change gear. "Left 3" is the next bend: 1 is the tightest, 6 the fastest, and orange means slow down.
+**Rally stages.** Three longer runs on the mountain roads near Lagunitas Ridge work the same way, with two rally cars waiting at each start and pace notes at the top of the screen. The white **GRP-B** is short, light and hugely powerful. The blue **WR-C** is a little calmer and easier to place. Both bark flames out of the exhaust when they change gear, or when you let off the gas at high revs. "Left 3" is the next bend: 1 is the tightest, 6 the fastest, and orange means slow down.
 
 | Stage | Road |
 | --- | --- |
@@ -558,7 +558,7 @@ While driving a session, press **G** or tap **Racing gear** in the timing panel.
 - **AI race** puts you fourth on an eight-car grid. Race three laps on Rookie, Club or Pro. Go when the five red lights go out. Rivals launch in their lanes on cold tires. Rookie gives you the most time to react, Club picks up the pace and Pro brakes later into corners.
 - **LAN race** requires a shared town. Each player joins through the garage. With 2–12 people ready, the organizer presses **E** or **Use** to start. Leave **Fill grid with AI** checked for Club rivals up to eight cars. A duplicate paint choice gets a different number.
 
-Cold slicks give less grip. Braking, accelerating and cornering warm them up. More speed adds downforce. In AI and LAN races, cars can bump each other. Leave space alongside and brake early in a crowd. A recovering car fades until it has room to rejoin safely. In chase view, watch for sparks beneath the floor during hard braking and over bumps, and a flash from the twin exhausts as the car shifts. You'll see both on a free drive too.
+Cold slicks give less grip. Braking, accelerating and cornering warm them up. More speed adds downforce. In AI and LAN races, cars can bump each other. Leave space alongside and brake early in a crowd. A recovering car fades until it has room to rejoin safely. In chase view, watch for sparks beneath the floor during hard braking and over bumps, and flames from the twin exhausts, each with a bang, as the car shifts or you let off the gas at high revs. You'll see both on a free drive too.
 
 **Run wide in a race?** Keep going. The gates reach across the runoff, so you can steer back onto the circuit without losing a lap. The gravel costs you speed. **No best time this lap** means the lap still counts toward the finish. Practice keeps the tighter limits for timing and your ghost.
 

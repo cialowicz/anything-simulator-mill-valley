@@ -1,13 +1,15 @@
-import { engineOf, Gearbox } from '../audio/mix';
-import { specs } from './vehicles';
+import { ExhaustFlames } from './exhaust-flames';
 
 // Use the shared simulation clock so all drivers see the same two flashes per second.
 export function formulaRainLight(time: number, night: boolean, rain: number, wetness: number) {
   return (night || rain > 0 || wetness > 0) && time % 0.5 < 0.25;
 }
 
-/** How long a flash reaches behind the tailpipes, m, and lasts, s; and how the floor scrapes at speed. */
-export const cueRules = { upshift: [0.8, 0.2], downshift: [0.45, 0.13], scrape: { speed: 60, every: 35 } } as const;
+/**
+ * How the floor strikes the road under hard braking or over a bump, and scrapes along it at speed,
+ * every so many meters: the sparks each throws, and how long that takes, s.
+ */
+export const cueRules = { strike: { sparks: 160, time: 0.28 }, scrape: { speed: 60, every: 35, sparks: 40, time: 0.14 } } as const;
 
 /**
  * How hard the car is down on the road: the most any wheel on pavement has used of its travel, 0-1,
@@ -19,49 +21,50 @@ export function floorLoad(wheels: readonly { contact: boolean; surface: string; 
   return before;
 }
 
-// Use the sound model's shift points even when audio is disabled.
 export class FormulaCues {
-  private box = new Gearbox(specs.formula.topSpeed, engineOf(specs.formula));
+  private readonly exhaust = new ExhaustFlames('formula');
   private ready = false;
   private braking = false;
   private compressed = false;
   private cooldown = 0;
-  private remaining = 0;
-  private upshift = false;
   /** Meters run with the floor on the road since it last threw sparks. */
   private run = 0;
+  /** What the floor is doing now, and for how much longer, s. */
+  private contact: { readonly sparks: number; readonly time: number } = cueRules.strike;
+  private left = 0;
   sparks = false;
   /** A small burst off the floor, held down on the road by the downforce. */
   scrape = false;
+  /** How many sparks, and what's left over of one, to throw for the last update: most at first, dying away. */
+  shower = 0;
 
+  /** How far the flames reach behind the tailpipes, m, and the size, 0-1, of a bang in the last update. */
   get flame() {
-    const [length, time] = this.upshift ? cueRules.upshift : cueRules.downshift;
-    return (this.remaining * length) / time;
+    return this.exhaust.flame;
+  }
+  get bark() {
+    return this.exhaust.bark;
+  }
+  /** How hard the floor is grinding on the road, 0-1, for its glow. */
+  get grind() {
+    return this.left / cueRules.strike.time;
   }
 
   reset() {
     this.ready = this.sparks = this.scrape = false;
-    this.remaining = this.cooldown = this.run = 0;
-    this.box.gear = 1;
+    this.cooldown = this.run = this.left = this.shower = 0;
+    this.exhaust.reset();
   }
 
   /** Compression is a fraction of suspension travel, or -1 without pavement contact. */
   update(dt: number, speed: number, brake: number, throttle: number, compression: number) {
     this.sparks = this.scrape = false;
+    this.shower = 0;
+    this.exhaust.update(dt, speed, throttle);
     if (dt <= 0) return;
     if (dt > 0.5) this.reset();
     this.cooldown = Math.max(0, this.cooldown - dt);
-    this.remaining = Math.max(0, this.remaining - dt);
-    const gear = this.box.gear;
-    this.box.update(speed, throttle, dt);
     if (this.ready) {
-      if (speed > 0 && gear < this.box.gear && throttle >= 0.5) {
-        this.upshift = true;
-        this.remaining = cueRules.upshift[1];
-      } else if (gear > this.box.gear && brake > 0.1 && speed > 20) {
-        this.upshift = false;
-        this.remaining = cueRules.downshift[1];
-      }
       const dive = !this.braking && brake >= 0.75 && speed >= 30;
       const bump = !this.compressed && compression >= 0.85 && speed >= 20;
       this.sparks = compression >= 0 && this.cooldown < 1e-6 && (dive || bump);
@@ -72,6 +75,15 @@ export class FormulaCues {
         this.scrape = !this.sparks;
       }
     }
+    if (this.sparks || this.scrape) {
+      this.contact = this.sparks ? cueRules.strike : cueRules.scrape;
+      this.left = this.contact.time;
+    }
+    // Off the road, the floor has nothing to grind on.
+    if (compression < 0) this.left = 0;
+    const { sparks, time } = this.contact, before = (this.left / time) ** 2;
+    this.left = Math.max(0, this.left - dt);
+    this.shower = sparks * (before - (this.left / time) ** 2);
     this.braking = brake >= 0.75 || (this.ready && this.braking && brake >= 0.5);
     this.compressed = compression >= 0.85 || (this.ready && this.compressed && compression >= 0.65);
     this.ready = true;
@@ -104,6 +116,7 @@ export class RivalCues extends FormulaCues {
       this.speed = speed;
       this.elapsed = 0;
     }
-    this.update(dt, speed, this.brake, this.brake === 0 ? 1 : 0, paved ? Math.max(0, this.load) : -1);
+    // Off the gas once it slows faster than its speed merely wavers.
+    this.update(dt, speed, this.brake, this.brake < 0.2 ? 1 : 0, paved ? Math.max(0, this.load) : -1);
   }
 }

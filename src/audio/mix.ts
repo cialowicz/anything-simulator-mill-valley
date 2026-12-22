@@ -25,15 +25,15 @@ export interface TurboSound {
   up: number;
   down: number;
   /** Over 1, a big turbo that needs revs before it does much. */
-  lag?: number;
+  lag: number;
   /** The whistle's pitch at rest, Hz, and how much higher it is at full speed. */
   pitch: [number, number];
   whistle: number;
   /** The hiss as the pressure lets go on lifting off. */
   hiss: number;
   /** The rush of air at full boost, and its chatter back through the compressor on lifting off. */
-  rush?: number;
-  flutter?: number;
+  rush: number;
+  flutter: number;
 }
 
 export interface EngineProfile {
@@ -73,6 +73,10 @@ export interface EngineProfile {
   rasp?: number;
   /** How much longer each cylinder's exhaust runner is than the shortest, m: their pulses arrive unevenly, which growls. */
   runners?: number[];
+  /** The shortest a firing's pulse gets as the revs rise, s; 0.6 ms if not given. Shorter keeps a high-revving engine sharp. */
+  crisp?: number;
+  /** Blips the gas on each downshift off the gas, as a race engine does. */
+  blip?: boolean;
   /** How hard the note is overdriven, for a hard edge; 2.2 if not given. */
   drive?: number;
   turbo?: TurboSound;
@@ -97,23 +101,32 @@ const engine = (p: Partial<EngineProfile> & Pick<EngineProfile, 'name' | 'firing
   ...p,
 });
 
+// The Formula 88's V12 (specs/10-sound.md#your-vehicle): six cylinders into each of two open pipes,
+// firing in turn. One side's longer runners let the lower note growl through under the scream.
 const formulaEngine = engine({
   name: 'formula',
   firing: Array.from({ length: 12 }, (_, i) => i * 60),
   bank: [0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1],
-  idle: 2850,
-  redline: 12600,
-  pipe: [0.64, 0.68],
-  muffler: 5600,
-  rough: 0.04,
-  crackle: 0.095,
+  idle: 3600,
+  redline: 14500,
+  pipe: [0.64, 0.74],
+  muffler: 8000,
+  rough: 0.13,
+  crackle: 0.03,
   intake: 0.8,
-  level: 1.02,
-  response: 0.018,
-  turbo: { up: 9, down: 9, pitch: [950, 2350], whistle: 0.07, hiss: 0.28 },
+  level: 0.74,
+  clatter: 0.1,
+  response: 0.014,
+  roar: 0.4,
+  rasp: 0.5,
+  runners: [0, 0.08, 0.05, 0.13, 0.015, 0.09, 0.07, 0.15, 0.02, 0.1, 0.06, 0.115],
+  crisp: 0.00022,
+  blip: true,
+  drive: 1.9,
 });
 
 export const engines = {
+  formula: formulaEngine,
   none: engine({ name: 'none', firing: [], level: 0, intake: 0 }),
   twin: engine({ name: 'twin', firing: [0, 360], idle: 800, redline: 5500, pipe: [0.9, 0.9], muffler: 1800, rough: 0.35, intake: 0.5 }),
   four: engine({ name: 'four', firing: fourFiring, rough: 0.08 }),
@@ -320,16 +333,20 @@ export const cylindersOf = (spec: VehicleSpec) => engineOf(spec).cylinders;
 const ratios = [0.28, 0.45, 0.63, 0.82, 1.05];
 /** Seconds the engine cuts at an upshift. */
 export const shiftCut = 0.15;
+/** A race engine's blip on a downshift: how long, s, and how much gas. */
+export const blipRules = { time: 0.12, gas: 0.75 };
 
 export class Gearbox {
   gear = 1;
   /** Seconds left of the cut at the last upshift. */
   shifting = 0;
+  /** Seconds left of a race engine's blip on a downshift. */
+  blipping = 0;
   private readonly up: number;
   private readonly down: number;
   constructor(
     private readonly topSpeed: number,
-    private readonly engine: EngineProfile = engines.four,
+    readonly engine: EngineProfile = engines.four,
   ) {
     this.up = (engine.redline * 52) / 60;
     this.down = (engine.redline * 22) / 60;
@@ -345,6 +362,7 @@ export class Gearbox {
     const { idle, redline } = this.engine;
     const gas = Math.min(1, Math.max(0, throttle));
     this.shifting = Math.max(0, this.shifting - dt);
+    this.blipping = Math.max(0, this.blipping - dt);
     if (this.engine.cvt) {
       const share = Math.min(0.95, gas * 0.65 + (Math.abs(speed) / this.topSpeed) * 0.3);
       return idle + (redline - idle) * share;
@@ -354,7 +372,10 @@ export class Gearbox {
       rpm = this.rpmIn(++this.gear, speed);
       this.shifting = shiftCut;
     }
-    while (rpm < this.down && this.gear > 1 && this.rpmIn(this.gear - 1, speed) < this.up) rpm = this.rpmIn(--this.gear, speed);
+    while (rpm < this.down && this.gear > 1 && this.rpmIn(this.gear - 1, speed) < this.up) {
+      rpm = this.rpmIn(--this.gear, speed);
+      if (this.engine.blip && gas < 0.5) this.blipping = blipRules.time;
+    }
     const coasting = Math.min(redline, Math.max(idle, rpm));
     // Use wheel RPM even below idle so the pitch rises with the first turn of the wheels.
     // At full throttle the revs climb from launch RPM until the clutch fully engages.

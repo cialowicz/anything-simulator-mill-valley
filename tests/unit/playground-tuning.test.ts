@@ -8,11 +8,12 @@ import { slipTune, solveWheel } from '../../src/physics/wheel-rotation';
 import { flatWorld, type Surface } from '../../src/physics/world';
 
 // Previous catalog watts, including pedal power and the tracked tank outside the lab.
+// (The scooter's 6,500 became 8,500 on 2026-12-21, by request: specs/17-bikes.md.)
 const original = {
   maluch: 18000, compact: 60000, coupe: 165000, hatchback: 85000, minivan: 140000,
   offroad: 130000, pickup: 250000, sedan: 125000, police: 150000, sport: 290000,
   suv: 190000, wagon: 115000, rs6: 441000, rstron: 480000, nightcar: 520000, webcar: 260000,
-  bmx: 1100, roadBike: 1300, mountainBike: 1200, scooter: 6500, dirtBike: 34000, sportBike: 80000, cruiser: 52000,
+  bmx: 1100, roadBike: 1300, mountainBike: 1200, scooter: 8500, dirtBike: 34000, sportBike: 80000, cruiser: 52000,
   snowmobile: 67000, humvee: 140000, tank: 1100000, fireEngine: 300000, wildland: 220000,
   plow: 300000, tractor: 195000, bus: 220000, transporter: 1550000, schoolBus: 190000, formula: 445000,
 };

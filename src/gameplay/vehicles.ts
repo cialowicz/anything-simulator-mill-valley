@@ -1518,7 +1518,7 @@ export const specs = withoutPrototype({
     wheelRadius: 0.22,
     clearance: 0.2,
     mass: 190,
-    power: 6500,
+    power: 8500,
     tread: 'roadBike',
     cgHeight: 0.85,
     springHz: 2,
@@ -1526,7 +1526,8 @@ export const specs = withoutPrototype({
     damping: 0.45,
     grip: 0.96,
     cornering: 0.7,
-    topSpeed: 25,
+    // Reaches 60 mph on the flat.
+    topSpeed: 28,
     seats: 2,
   }),
   dirtBike: bike('dirtBike', {

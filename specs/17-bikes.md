@@ -11,7 +11,7 @@ Three bicycles and four motorcycles join the fleet. You ride them like cars, wit
 | BMX | Bicycle | 9 m/s | Small and nimble, tight steering |
 | Road bike | Bicycle | 13 m/s | Thin tires, fastest on pavement |
 | Mountain bike | Bicycle | 11 m/s | Knobby tires, suspension fork, best grip on dirt |
-| Scooter | Motorcycle | 25 m/s | Gentle and easy |
+| Scooter | Motorcycle | 27 m/s (60 mph) | Gentle and easy. Since 2026-12-21 (by request) it has 30% more power and does 60 mph, not 53, so it can keep up on the highway and pull a hill |
 | Dirt bike | Motorcycle | 36 m/s | 39.1 kW, long-travel suspension, strong acceleration on trails |
 | Sport bike | Motorcycle | 65 m/s | Very fast, rider tucked low |
 | Cruiser | Motorcycle | 50 m/s | Heavy and relaxed, feet forward |

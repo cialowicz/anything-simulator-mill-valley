@@ -204,10 +204,11 @@ export class FormulaActor {
     this.root.setPosition(p.x, p.y - car.cgHeight, p.z);
     this.root.setEulerAngles(Math.atan(grade) * deg, p.yaw * deg, 0);
   }
+  /** Its sparks and flames. Returns the size, 0-1, of a bang out of its exhaust. */
   effects(pool: FormulaEffects | undefined, d: Driver, dt: number, car: Car | null, compression: number) {
     if (!pool || d.protected || d.out || d.finish) {
       this.cues?.reset();
-      return;
+      return 0;
     }
     const cues = this.cues ??= new RivalCues();
     const hit = d.impacts?.at(-1)?.sequence ?? this.hit;
@@ -216,7 +217,8 @@ export class FormulaActor {
     this.hit = hit;
     if (car) cues.update(dt, car.speed, car.controls.brake, car.controls.throttle * car.power, compression);
     else cues.observe(dt, d.x, d.z, d.speed, this.grade, this.paved);
-    showCues(pool, this.root, car?.speed ?? d.speed, cues);
+    showCues(pool, this.root, car?.speed ?? d.speed, cues, dt);
+    return cues.bark;
   }
 
   draw(d: Driver, lap: Profile, dt: number, car: Car | null, overlap: boolean, networked: boolean) {

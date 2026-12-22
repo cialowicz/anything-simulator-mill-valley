@@ -415,8 +415,10 @@ export function installFormula(
       }
   }
   let sinceTiming = 0;
+  /** Draws the race. Returns the size, 0-1, of a bang out of your own car's exhaust. */
   function frame(dt: number, rainLight = false) {
-    if (!course) return;
+    let bang = 0;
+    if (!course) return bang;
     if (game.entry(id) && game.mode !== id) leave();
     const active = game.mode === id;
     if (dialog.open && !active) updateGarage();
@@ -426,7 +428,7 @@ export function installFormula(
     const g = online && dialog.open && lastGrid && live?.start !== lastGrid.start ? lastGrid : (live ?? (online ? lastGrid : client()?.town.formula));
     if (!g) {
       if (actors.size) destroy();
-      return;
+      return bang;
     }
     if (dialog.open && active) {
       standings(g);
@@ -469,7 +471,10 @@ export function installFormula(
       a.dress(racingGear(look ?? {}, d.paint), own && game.firstPerson);
       a.draw(d, course.lap, dt, car, fade, !local);
       setFormulaLight(app, a.root, rainLight && !fade);
-      if (!game.paused) a.effects(own || dist <= 120 ? effects : undefined, d, dt, car, compression);
+      if (!game.paused) {
+        const bark = a.effects(own || dist <= 120 ? effects : undefined, d, dt, car, compression);
+        if (own) bang = bark;
+      }
     }
     if (!game.paused) effects?.draw(dt);
     compression = -1;
@@ -478,6 +483,7 @@ export function installFormula(
         a.destroy();
         actors.delete(k);
       }
+    return bang;
   }
   function hint() {
     if (game.mode === id) {

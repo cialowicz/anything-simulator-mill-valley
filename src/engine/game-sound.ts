@@ -34,7 +34,7 @@ import { type AcousticWorld, doppler, echoFor, type Heard, survey, Motion } from
 import { Boat } from '../physics/boat';
 import { Car } from '../physics/car';
 import { type EngineSource, nearestEngine, rideSound } from '../audio/remote-sound';
-import { aircraftRange, boatRpm, cabinHeard, engineForStyle, engineOf, engines, engineUp, Gearbox, hushOf, propStartPitch, silentState, sirenRange, snowHush, type SoundState } from '../audio/mix';
+import { aircraftRange, blipRules, boatRpm, cabinHeard, engineForStyle, engineOf, engines, engineUp, Gearbox, hushOf, propStartPitch, silentState, sirenRange, snowHush, type SoundState } from '../audio/mix';
 import { ambientRules, ambientSounds, hoofBeats, ridingCalls } from '../gameplay/ambient';
 import { dinoAmbient } from '../gameplay/dino-voice';
 import { animalCall, dogCry, personCry, voiceOf } from '../audio/events';
@@ -456,11 +456,12 @@ export function installListening(setting: ListeningSetting) {
       const bicycle = c.spec.kind === 'car' && c.spec.bike === 'bicycle';
       // Braking on a bicycle isn't pedaling; reversing a car still revs the engine.
       const throttle = p.power > 0 ? (bicycle ? Math.max(0, p.controls.throttle) : Math.abs(p.controls.throttle)) * p.power : 0;
+      const rpm = gearbox.box.update(p.speed, throttle, dt);
       Object.assign(state, {
         mode: 'car',
         speed: Math.abs(p.speed),
-        throttle,
-        rpm: gearbox.box.update(p.speed, throttle, dt),
+        throttle: gearbox.box.blipping > 0 ? Math.max(throttle, blipRules.gas) : throttle,
+        rpm,
         engine,
         shift: gearbox.box.shifting > 0,
         ...(p.wheels[0]?.rotation ? tireSound(p.wheels, Math.abs(p.speed)) : { skid: p.wheels.filter((w) => w.skidding).length / 2 }),

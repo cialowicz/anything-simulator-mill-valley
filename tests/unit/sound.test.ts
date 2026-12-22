@@ -53,6 +53,29 @@ describe('gearbox', () => {
     expect(cut.engine.gain).toBeLessThan(mixFor(car).engine.gain);
   });
 
+  it('blips the gas as a race engine changes down off the gas, and only then', () => {
+    const blips = (id: 'formula' | 'sport', gas: number) => {
+      const box = new Gearbox(specs[id].topSpeed, engineOf(specs[id]));
+      for (let v = 0; v < 70; v += 0.5) box.update(v, 1, 1 / 60);
+      expect(box.blipping).toBe(0);
+      let n = 0, longest = 0, now = 0;
+      for (let v = 70; v > 5; v -= 0.5) {
+        const before = box.gear;
+        box.update(v, gas, 1 / 60);
+        if (box.gear < before && box.blipping > 0) n++;
+        now = box.blipping > 0 ? now + 1 / 60 : 0;
+        longest = Math.max(longest, now);
+      }
+      return { n, longest };
+    };
+    const { n, longest } = blips('formula', 0);
+    expect(n).toBe(4);
+    expect(longest).toBeGreaterThan(0.09);
+    expect(longest).toBeLessThan(0.16);
+    expect(blips('formula', 1).n).toBe(0);
+    expect(blips('sport', 0).n).toBe(0);
+  });
+
   it('slips the clutch pulling away, so the gas lifts the revs before the car moves', () => {
     const box = new Gearbox(specs.sedan.topSpeed);
     expect(box.update(0, 0)).toBe(engines.four.idle);

@@ -180,7 +180,7 @@ it('admits only known commands and liveries, never client positions or results',
 it('uses a high-revving V12 with a stepped transmission', () => {
   const engine = engineOf(formulaSpec);
   expect(engine.cylinders).toBe(12);
-  expect(engine.redline).toBeGreaterThan(11000);
+  expect(engine.redline).toBeGreaterThan(14000);
   expect(new Gearbox(formulaSpec.topSpeed, engine).gear).toBe(1);
 });
 

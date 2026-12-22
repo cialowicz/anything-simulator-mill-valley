@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
-import { floorLoad, FormulaCues, formulaRainLight, RivalCues } from '../../src/gameplay/formula-effects';
+import { flameRules } from '../../src/gameplay/exhaust-flames';
+import { cueRules, floorLoad, FormulaCues, formulaRainLight, RivalCues } from '../../src/gameplay/formula-effects';
 
 it('flashes the rear light twice per second at night, in rain and while the road dries', () => {
   const cycle = (night: boolean, rain: number, wetness: number) =>
@@ -66,7 +67,47 @@ it('ignores gravel, airborne wheels, crawling, reverse, light brakes and steady 
   }
 });
 
-it('uses the Formula sound gearing, fades a shift flash once and gives a smaller braking backfire', () => {
+it.each([30, 60, 120])('streams a strike’s sparks over a quarter of a second, as many at %i fps', hz => {
+  const thrown = (brake: number, speed: number, seconds = 0.34, load = 0.2) => {
+    const cues = new FormulaCues(), frames: number[] = [];
+    cues.update(1 / hz, speed, 0, 0, load);
+    for (let i = 0; i < Math.round(seconds * hz); i++) {
+      cues.update(1 / hz, speed, brake, 0, i > 0.1 * hz && load < 0 ? -1 : 0.2);
+      frames.push(cues.shower);
+    }
+    return { total: frames.reduce((s, n) => s + n, 0), frames };
+  };
+  const { total, frames } = thrown(1, 40);
+  expect(total).toBeCloseTo(cueRules.strike.sparks);
+  // Hardest first, over several frames, then done.
+  expect(frames[0]).toBe(Math.max(...frames));
+  expect(frames[0]).toBeLessThan(total / 2);
+  expect(frames.filter((n) => n > 0).length).toBeGreaterThanOrEqual(0.2 * hz);
+  expect(frames[frames.length - 1]).toBe(0);
+  expect(thrown(0, 40).total).toBe(0);
+});
+
+it('stops the shower when the wheels leave the pavement, and on a reset', () => {
+  const cues = new FormulaCues();
+  const tick = (load = 0) => {
+    cues.update(0.02, 40, 1, 0, load);
+    return cues.shower;
+  };
+  cues.update(0.02, 40, 0, 0, 0);
+  expect(tick()).toBeGreaterThan(0);
+  expect(tick(-1)).toBe(0);
+  expect(tick()).toBe(0);
+  cues.reset();
+  cues.update(0.02, 40, 0, 0, 0);
+  expect(tick()).toBeGreaterThan(0);
+  cues.reset();
+  expect(cues.shower).toBe(0);
+  // A paused frame throws none.
+  cues.update(0, 40, 1, 0, 0);
+  expect(cues.shower).toBe(0);
+});
+
+it('uses the Formula sound gearing, pops on a shift and gives smaller ones slowing down', () => {
   const cues = new FormulaCues();
   const tick = (speed: number, gas = 1, brake = 0, dt = 0.02) => {
     cues.update(dt, speed, brake, gas, 0);
@@ -74,13 +115,43 @@ it('uses the Formula sound gearing, fades a shift flash once and gives a smaller
   };
   expect(tick(20)).toBe(0);
   expect(tick(25, 0.49)).toBe(0);
-  expect(tick(40, 0.5)).toBeCloseTo(0.8);
-  expect(tick(40, 1, 0, 0)).toBeCloseTo(0.8);
-  expect(tick(40)).toBeLessThan(0.8);
-  expect(tick(40, 1, 0, 0.19)).toBe(0);
-  expect(tick(75)).toBeCloseTo(0.8);
-  expect(tick(33, 0, 1)).toBeCloseTo(0.45);
-  expect(tick(30, 0, 1, 0.14)).toBe(0);
+  const { length, down } = flameRules.formula;
+  expect(tick(40, 0.5)).toBeCloseTo(length);
+  expect(cues.bark).toBe(1);
+  // Paused, the flame hangs there and isn't heard again.
+  expect(tick(40, 1, 0, 0)).toBeCloseTo(length);
+  expect(cues.bark).toBe(0);
+  expect(tick(40)).toBeLessThan(length);
+  expect(tick(40, 1, 0, 0.4)).toBe(0);
+  expect(tick(75)).toBeCloseTo(length);
+  expect(tick(75, 0.4, 0, 0.45)).toBe(0);
+  expect(tick(33, 0, 1)).toBeCloseTo(length * down[0][1]);
+  expect(cues.bark).toBe(down[0][1]);
+  expect(tick(30, 0, 1, 0.4)).toBe(0);
+});
+
+it('pops off the gas at high revs, and a rival does as it brakes for a bend, not as its speed wavers', () => {
+  const cues = new FormulaCues();
+  let barks = 0;
+  for (let i = 0; i < 120; i++) {
+    cues.update(1 / 60, 80, 0, i < 60 ? 1 : 0, 0);
+    if (cues.bark) barks++;
+  }
+  expect(barks).toBe(flameRules.formula.lift[0].length);
+  const pops = (slowing: number, wave = 0) => {
+    const rival = new RivalCues();
+    let x = 0, speed = 80, n = 0;
+    for (let i = 0; i < 60; i++) {
+      speed = i < 30 ? 80 + wave * (i % 2) : speed - slowing / 20;
+      x += speed / 20;
+      rival.observe(1 / 20, x, 0, speed, 0, true);
+      if (i > 3 && rival.bark) n++;
+    }
+    return n;
+  };
+  expect(pops(12)).toBeGreaterThan(1);
+  expect(pops(0, 0.1)).toBe(0);
+  expect(pops(1)).toBe(0);
 });
 
 it('does not replay shifts or strikes after a discontinuity or on initial placement', () => {

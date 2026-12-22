@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Biquad, EngineSynth, type EngineInput } from '../../src/audio/engine-dsp';
-import { engines, type EngineProfile } from '../../src/audio/mix';
+import { engines, mixFor, silentState, type EngineProfile } from '../../src/audio/mix';
 
 const rate = 48000;
 
@@ -254,6 +254,58 @@ function tone(x: Float32Array, f: number) {
   }
   return (4 * Math.hypot(re, im)) / x.length;
 }
+
+describe('the Formula 88’s V12 (specs/10-sound.md#your-vehicle)', () => {
+  const v12 = engines.formula, flat = (rpm: number, load = 1) => ({ rpm, load, gain: 0.5 });
+  /** The note of the engine at `order` notes a turn. */
+  const orders = (profile: EngineProfile, rpm: number, load = 1) => {
+    const x = run(make(profile, 3), 1.2, flat(rpm, load)).subarray(rate / 4);
+    return (order: number) => tone(x, (order * rpm) / 60);
+  };
+
+  it('screams: its twelve firings a cycle stay sharp to the redline', () => {
+    const bright = (profile: EngineProfile) => {
+      const at = orders(profile, 12500);
+      return (at(9) + at(12) + at(15) + at(18)) / (at(3) + at(6));
+    };
+    expect(v12.cylinders).toBe(12);
+    expect(v12.turbo).toBeUndefined();
+    expect(bright(v12)).toBeGreaterThan(0.25);
+    expect(bright(v12)).toBeGreaterThan(1.3 * bright({ ...v12, crisp: undefined }));
+  });
+
+  it('growls through the scream, one bank’s runners longer than the other’s', () => {
+    const growl = (profile: EngineProfile) => {
+      const at = orders(profile, 12500);
+      return (at(3) + at(4.5)) / at(6);
+    };
+    expect(growl(v12)).toBeGreaterThan(0.4);
+    expect(growl(v12)).toBeGreaterThan(2 * growl({ ...v12, runners: undefined, pipe: [v12.pipe[0], v12.pipe[0]] }));
+  });
+
+  it('climbs in loudness with the revs flat out, as a road car doesn’t, and drops away off the gas', () => {
+    const heard = (engine: EngineProfile) => {
+      const state = { ...silentState, mode: 'car' as const, engine };
+      return (share: number, throttle: number) => {
+        const rpm = engine.idle + share * (engine.redline - engine.idle), { gain, load } = mixFor({ ...state, rpm, throttle }).engine;
+        return rms(run(make(engine, 3), 0.8, { rpm, load, gain }).subarray(rate / 4));
+      };
+    };
+    const race = heard(v12), road = heard(engines.four);
+    expect(race(0.9, 1) / race(0.35, 1)).toBeGreaterThan(1.25);
+    expect(road(0.9, 1) / road(0.35, 1)).toBeLessThan(1.1);
+    expect(race(0.85, 1) / race(0.85, 0)).toBeGreaterThan(2);
+    expect(race(0.85, 1) / race(0.1, 0)).toBeGreaterThan(5);
+  });
+
+  it('crackles off the gas at high revs, never on it', () => {
+    const synth = make(v12);
+    run(synth, 0.5, flat(12500));
+    expect(synth.pops).toBe(0);
+    run(synth, 0.5, flat(12000, 0));
+    expect(synth.pops).toBeGreaterThan(5);
+  });
+});
 
 describe('the GRP-B’s turbo five (specs/86-rally-cars.md)', () => {
   const five = engines.five, flat = (rpm: number) => ({ rpm, load: 1, gain: 0.5 });

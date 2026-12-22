@@ -341,7 +341,7 @@ Every road car should reach its real counterpart's top speed on level, dry pavem
 | Compact | Dodge Neon 2.0, [117](https://www.parkers.co.uk/chrysler/neon/saloon-1996/20-lx-4d/specs/) to 124 mph | 98 | 117 |
 | Minivan | Toyota Sienna, limited to [117 mph](https://autos.yahoo.com/2017-toyota-sienna-fwd-204500043.html) | 106 | 118 |
 
-The sports car passes 180 mph within 30 seconds of a standing start and the RS Wagon 185. Everything else already matched its counterpart or a deliberate game figure: coupe 141, police cruiser 128, SUV 118, wagon 115, pickup 113, off-roader 97, Maluch 69, RS Tron 135, Nightcar 195 (still the fastest car on the road), Webcar 131, Formula 88 209, sport bike 141, cruiser 108, dirt bike 78, scooter 53. The [rally cars](86-rally-cars.md) set their own.
+The sports car passes 180 mph within 30 seconds of a standing start and the RS Wagon 185. Everything else already matched its counterpart or a deliberate game figure: coupe 141, police cruiser 128, SUV 118, wagon 115, pickup 113, off-roader 97, Maluch 69, RS Tron 135, Nightcar 195 (still the fastest car on the road), Webcar 131, Formula 88 209, sport bike 141, cruiser 108, dirt bike 78, scooter 53 (60 since 2026-12-21, by request, with 30% more power). The [rally cars](86-rally-cars.md) set their own.
 
 Aircraft and boats were checked the same day, level and flat out: Cessna 131 mph, Super Cub 103, Beaver 122, tanker 309, Iskra 469, F-16 1,055 at 900 feet with the afterburner lit. The bowrider and Sea Pickle do 45 mph, the speedboat 105, the jet ski 56 and the yacht 34. None needed changing.
 
