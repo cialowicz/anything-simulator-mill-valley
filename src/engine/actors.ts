@@ -48,7 +48,9 @@ import { Quat as BodyQuat, V3 } from '../physics/math';
 import type { PhysicsWorld } from '../physics/world';
 import { Instances } from './instances';
 import { castShadowsIf, charredMaterial, glowMaterial, haloMaterial, lowPolyMaterial, meshEntity, night, poolMaterial, seatMaterial, toMesh, toSkinnedMesh, vehicleMaterial } from './meshes';
-import { keepSnowOffGlass } from '../world/models/glass';
+import { puffBlob, softPuffMaterial } from './soft';
+import { closeCar, hasCloseBody } from '../world/models/close-car';
+import { keepSnowOffGlass, shinePaint } from '../world/models/glass';
 import { type Cockpit, seatInterior } from '../world/models/interior';
 import { bindPerson, halfTurn, restOrigins, shoeJoints, shoeOrigins } from '../gameplay/skinning';
 import { halfJoints, personJoints } from '../world/models/types';
@@ -105,6 +107,18 @@ export function vehicleModelFor(key: string, build: () => VehicleModel) {
   let model = models.get(key);
   if (!model) models.set(key, (model = build()));
   return model;
+}
+
+/** A car's detailed body for up close (specs/50-vehicle-silhouettes.md#detailed-bodies), built once per model and paint; null if it has none. */
+function closeCarFor(key: string, entry: VehicleEntry, plain: VehicleModel) {
+  const spec = entry.spec;
+  if (spec.kind !== 'car' || !hasCloseBody(spec) || plain.paint === undefined) return null;
+  return vehicleModelFor(key + ':close', () => {
+    const close = closeCar(spec, entry.paint ?? spec.paint, plain)!;
+    keepSnowOffGlass(close);
+    shinePaint(close);
+    return close;
+  });
 }
 
 /** Lights one lens of a police light bar at a time while the siren's on; both dark when off. */
@@ -325,6 +339,7 @@ export class VehicleRig {
     this.model = model;
     // No snow on the glass (specs/48-seasons.md#snow-on-vehicles), marked before any mesh is made from it.
     keepSnowOffGlass(model);
+    shinePaint(model);
     this.root = new Entity(key);
     if (model.trailer) {
       this.trailer = new VehicleRig(app, key + ':trailer', model.trailer);
@@ -516,8 +531,14 @@ export class VehicleRig {
   exterior(app: AppBase, entry: VehicleEntry, rich: boolean) {
     const key = this.root.name, spec = entry.spec;
     if (spec.kind === 'car') {
+      // One with a detailed body gets its own wheel and lamps too (its body is swapped by its damage, below).
+      const model = (rich && closeCarFor(key, entry, this.model)) || this.model;
       const wheel = cached(app, key + (rich ? ':close:wheel' : ':wheel'),
-        () => rich ? closeRoadWheel(spec, entry.paint) : this.model.wheel);
+        () => rich && model === this.model ? closeRoadWheel(spec, entry.paint) : model.wheel);
+      if (hasCloseBody(spec)) for (const part of ['lamps', 'brakes'] as const) {
+        const e = this[part], data = model[part];
+        if (e && data) e.render!.meshInstances[0].mesh = cached(app, key + (rich ? ':close:' : ':') + part, () => data);
+      }
       for (const holder of this.wheels) (holder.children[0] as Entity).render!.meshInstances[0].mesh = wheel;
     } else {
       const id = rich ? key + ':close' : key;
@@ -712,6 +733,8 @@ export class PlayerVehicleActor {
   private flash = 0;
   private beam?: Entity;
   private damage?: BodyDamage;
+  /** The detailed body, once it's been near enough to need one: dented the same as the plain one. */
+  private closeBody?: { mesh: Mesh; damage: BodyDamage };
   private smoke: Smoke;
   private flames: Smoke;
 
@@ -724,7 +747,7 @@ export class PlayerVehicleActor {
     this.detailSize = spec.kind === 'plane' && (spec.style === 'cessna' || spec.floats || spec.style === 'cargo' || spec.style === 'md500' || spec.style === 'apache')
       ? spec.wingspan * 0.5 :
       spec.kind === 'boat' ? spec.length * 0.5 :
-      spec.kind === 'car' && !spec.formula && Object.hasOwn(shapeStyles, spec.style) ? spec.wheelRadius * 5 : 0;
+      spec.kind === 'car' && !spec.formula && Object.hasOwn(shapeStyles, spec.style) ? (hasCloseBody(spec) ? spec.length * 0.5 : spec.wheelRadius * 5) : 0;
     this.paint = entry.paint;
     const key = entry.paint === undefined ? entry.model : `${entry.model}-${entry.paint.toString(16)}`;
     const model = vehicleModelFor(key, () => (spec.kind === 'car' ? carModel(spec, entry.paint) : spec.kind === 'boat' ? boatModel(spec) : planeModel(spec)));
@@ -777,13 +800,28 @@ export class PlayerVehicleActor {
     this.rig.root.addChild(this.parts);
   }
 
+  /** Shows a car's detailed body up close, or its plain one. */
+  private showBody(close: boolean) {
+    const plain = this.rig.body;
+    if (!plain) return;
+    const model = close ? closeCarFor(this.rig.root.name, this.entry, this.rig.model) : null;
+    if (model && !this.closeBody) {
+      const mesh = toMesh(this.device, model.body);
+      this.closeBody = { mesh, damage: new BodyDamage(mesh, model) };
+      this.updateDents();
+    }
+    const body = this.rig.root.findByName('Body') as Entity;
+    body.render!.meshInstances[0].mesh = model ? this.closeBody!.mesh : plain;
+  }
+
   /** Presses in any new dents, or smooths them all out after a repair. */
   private updateDents() {
-    const d = this.damage,
-      dents = this.entry.dents;
-    if (!d || dents.length === d.count) return;
-    if (dents.length < d.count) d.reset();
-    d.add(dents.slice(d.count));
+    const dents = this.entry.dents;
+    for (const d of [this.damage, this.closeBody?.damage]) {
+      if (!d || dents.length === d.count) continue;
+      if (dents.length < d.count) d.reset();
+      d.add(dents.slice(d.count));
+    }
   }
 
   /** Panes of glass broken, for checking in the browser. */
@@ -799,7 +837,9 @@ export class PlayerVehicleActor {
    * You're looking out from its seat, in first person (specs/58-seat-view.md): its glass isn't
    * drawn, and its interior is.
    */
+  private seated = false;
   seatView(on: boolean) {
+    this.seated = on;
     this.rig.seatView(on);
     if (on && this.inside === undefined) this.inside = this.buildInside();
     if (this.inside) this.inside.enabled = on && !this.entry.burnt;
@@ -915,12 +955,14 @@ export class PlayerVehicleActor {
     const b = p.body;
     if (this.detailSize && (scale || this.rich)) {
       const at = b.position;
-      const close = !!camera && closeEnough(scale, Math.hypot(at.x - camera.x, at.y - camera.y, at.z - camera.z), this.detailSize, this.rich);
+      // From the seat it's the plain body, which the cabin's own trim is fitted to.
+      const close = !!camera && !(this.seated && this.entry.spec.kind === 'car') && closeEnough(scale, Math.hypot(at.x - camera.x, at.y - camera.y, at.z - camera.z), this.detailSize, this.rich);
       if (this.rich !== close) {
         this.surfaces?.release();
         this.surfaces = undefined;
         this.rig.exterior(this.app, this.entry, close);
         this.rich = close;
+        this.showBody(close);
       }
     }
     if (this.inside?.enabled && this.control) {
@@ -1119,7 +1161,12 @@ export class PlayerVehicleActor {
 
   destroy() {
     this.surfaces?.release();
-    this.rig.root.destroy();
+    // The body not showing isn't on the rig, so it goes separately.
+    if (this.closeBody) {
+      const hidden = this.rich ? this.rig.body! : this.closeBody.mesh;
+      this.rig.root.destroy();
+      hidden.destroy();
+    } else this.rig.root.destroy();
     this.smoke.destroy();
     this.flames.destroy();
   }
@@ -1155,11 +1202,7 @@ const puffKinds: Record<PuffKind, { rate: number; life: number; size: number; ri
 /** Each kind's puff, one mesh shared by every puff of it. */
 function puffMesh(app: AppBase, kind: PuffKind) {
   const colors: Record<PuffKind, number> = { steam: 0xe4e8ea, smoke: 0x37383b, fire: 0xff8a2a, soot: 0x37383b, orange: 0xff7a1a, blue: 0x2f6fe0, gray: 0x55565a, white: 0xf4f6f8 };
-  return cached(app, `puff:${kind === 'soot' ? 'smoke' : kind}`, () => {
-    const m = new MeshData();
-    m.blob(0, 0, 0, 0.5, 0.42, 0.5, colors[kind], 5);
-    return m;
-  });
+  return cached(app, `puff:${kind === 'soot' ? 'smoke' : kind}`, () => puffBlob(colors[kind], 8));
 }
 
 /**
@@ -1190,7 +1233,7 @@ export class PuffCloud {
   push(kind: PuffKind, p: V3, scale: number) {
     let k = this.kinds.get(kind);
     if (!k) {
-      const draw = new Instances(this.app, puffMesh(this.app, kind), this.material ?? (kind === 'fire' ? glowMaterial() : lowPolyMaterial()));
+      const draw = new Instances(this.app, puffMesh(this.app, kind), this.material ?? softPuffMaterial(kind === 'fire'));
       const entity = new Entity(`Puffs ${kind}`);
       entity.addComponent('render', { meshInstances: [draw.instance], castShadows: false, receiveShadows: false });
       this.root.addChild(entity);
@@ -1255,7 +1298,7 @@ export class Smoke {
           : meshEntity(this.app.graphicsDevice, 'Puff', puffMesh(this.app, kind), {
               castShadows: false,
               receiveShadows: false,
-              material: fire ? glowMaterial() : undefined,
+              material: softPuffMaterial(fire),
             });
         if (entity) this.app.root.addChild(entity);
         const r = () => this.random() - 0.5;

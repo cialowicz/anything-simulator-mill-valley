@@ -49,6 +49,10 @@ Use the chunk's nearest estimated distance for the switch to distant trees. A lo
 - **Where each tree is drawn.** A tree within 150 m of the camera (by where it stands) is drawn only in its fuller form and one farther away only in its usual form, decided per tree on the graphics chip, so none is ever drawn twice or missing as you move. The close set is gathered for 190 m around a spot and gathered again once the camera is 20 m from that spot (or a tree falls or stands again), so it always holds every tree within 150 m.
 - **Budget.** A close tree is under 380 triangles and a close bush under 140. Close trees cast no shadows of their own: the usual crowns, hidden in the main view, cast them, which saves drawing every close tree again for each shadow cascade. Only about a tenth of the trees in reach are within 150 m, so this costs far less than fuller crowns everywhere would (2–3 million more triangles a frame over the town and the hills).
 
+### Leafy edges
+
+On High and Ultra a close tree's outline is ragged with leaves instead of cut along its facets (`src/world/models/leaf-edges.ts`). The shader takes bites the size of leaves out of an oak's, bay's, eucalyptus's or bush's crown where it turns away from the eye, and out of the rim of a redwood's boughs. They're deepest near you and ease away from 50 to 90 m off. The bites ride along as the wind moves the crown, and the pass that darkens corners cuts the same ones. No triangles or draw calls are added, and the shadow stays the usual crown's.
+
 ## Parks
 
 - **Off the roads.** `npm run map:build` keeps no pitch or playground that touches a driveable road (motorway to fire road, and slip roads) or comes within 2 m of its edge: its fences would stand across the road, as the Kentfield tennis and pickleball courts did across Shore Drive ([made-up roads](03-mill-valley-map.md#made-up-roads)). Mapped benches, tables and fountains are kept, and stand beside any road they're mapped in (below).

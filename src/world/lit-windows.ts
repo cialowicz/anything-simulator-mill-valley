@@ -6,6 +6,8 @@ import { MeshData, type PackedMesh } from './lowpoly';
 // The display glass stands 5 cm out. Its depth layer also distinguishes
 // it from ordinary panes (4 or 4.5 cm) in the lit window vertex shader.
 export const displayOffset = 0.05;
+/** Where a shop's display glass sits, from its floor, and the room the shader draws behind it (meters; specs/35-graphics.md#shop-windows). */
+export const displayPane = { low: 0.4, high: 2.7, deep: 4.2, ceiling: 2.9, stand: 0.55 };
 
 export class LitWindows {
   readonly mesh = new MeshData();

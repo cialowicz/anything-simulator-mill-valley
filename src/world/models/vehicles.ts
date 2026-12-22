@@ -2931,7 +2931,7 @@ export function carModel(spec: CarSpec, paint: Color = spec.paint): VehicleModel
     mount(-spec.track / 2, f.ra, false),
     mount(spec.track / 2, f.ra, false),
   ];
-  return { body: painted, wheel, wheels, lamps, halos, brakes, panes, beacons, beam: headlightPool(frontOf(body), (f.W / 2) * s.ends * 0.66), cockpit: inside };
+  return { body: painted, paint: isLivery(paint) ? undefined : paint, wheel, wheels, lamps, halos, brakes, panes, beacons, beam: headlightPool(frontOf(body), (f.W / 2) * s.ends * 0.66), cockpit: inside };
 }
 
 /** A cruiser's white front doors, push bar and roof light bar; returns the bar's two lenses. */

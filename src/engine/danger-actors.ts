@@ -9,6 +9,7 @@ import { personModel, type PersonLook } from '../world/models';
 import { giverLooks } from './activity-actors';
 import { PersonActor, PuffCloud, Smoke, canopyMesh } from './actors';
 import { cloudFogPS } from './fog-layer';
+import { plumeSoftPS, soften } from './soft';
 import { glowMaterial, lowPolyMaterial, meshEntity, seenThroughMaterial, toMesh } from './meshes';
 
 /** How far off the crew, and the rest, is drawn, m; the ring's blocks; how the markers grow with distance; and the smoke's columns. */
@@ -62,8 +63,7 @@ function farMaterial() {
   const m = lowPolyMaterial().clone();
   m.getShaderChunks('glsl').set('fogPS', cloudFogPS);
   m.setParameter('uFogReach', 1);
-  m.update();
-  return m;
+  return soften(m as StandardMaterial, plumeSoftPS);
 }
 
 /** Where a place in the airplane's hold is now, and how she's heading; null without her. */

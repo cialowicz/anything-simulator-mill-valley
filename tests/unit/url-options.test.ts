@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { discovering, startHour } from '../../src/url-options';
+import { detailChoice, discovering, startHour } from '../../src/url-options';
 
 // The options on the game's address that aren't settings (specs/00-project-scaffold.md#browser-test-tools).
 describe('the address options', () => {
@@ -16,5 +16,11 @@ describe('the address options', () => {
     expect(discovering('?quality=low&discover=off')).toBe(false);
     expect(discovering('?discover=on')).toBe(true);
     expect(discovering('?discover')).toBe(true);
+  });
+
+  it('forces surface detail on or off with ?detail=, and leaves it to the graphics level otherwise', () => {
+    expect(detailChoice('?quality=low&detail=on')).toBe(true);
+    expect(detailChoice('?detail=off')).toBe(false);
+    for (const search of ['', '?detail', '?detail=high']) expect(detailChoice(search)).toBeNull();
   });
 });

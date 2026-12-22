@@ -192,6 +192,9 @@ uniform vec3 uSunDir;
 uniform vec3 uSunColor;
 uniform vec3 uAmbient;
 uniform vec3 uSky;
+// From the device: whether surfaces have their High look, and the sky they reflect (car-paint.ts).
+uniform vec4 uDetail;
+uniform vec4 uPaintSky;
 uniform float uWind;
 uniform float uRain;
 uniform float uFlat;
@@ -306,6 +309,14 @@ void main(void) {
   vec3 sun = lin(uSunColor);
   vec3 lit = base * (lin(uAmbient) + sun * max(dot(n, uSunDir), 0.0) * 0.55);
   vec3 color = mix(lit, lin(uSky), fresnel * 0.55);
+  if (uDetail.x > 0.5) {
+    // The sky each wave turns toward: pale at the horizon, deep blue overhead, gray under cloud
+    // (specs/35-graphics.md#water-reflections). A wave seen edge on never mirrors below the horizon.
+    float up = abs(reflect(-v, n).y);
+    vec3 high = mix(uPaintSky.rgb * vec3(0.2, 0.42, 0.8), uPaintSky.rgb * 0.8, uPaintSky.a);
+    vec3 mirrored = mix(uPaintSky.rgb, high, smoothstep(0.02, 0.6, up));
+    color = mix(lit * 0.94, mirrored, below ? 0.0 : min(0.85, 0.05 + fresnel * 0.95));
+  }
   vec3 h = normalize(uSunDir + v);
   color += sun * pow(max(dot(n, h), 0.0), 140.0) * 1.2 * (1.0 - uRain * 0.7);
   // Deep water keeps wind-driven whitecaps. Only shallows and wake crests

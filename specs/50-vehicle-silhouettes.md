@@ -51,6 +51,26 @@ Use straight wheels, resting suspension, lowered landing gear, closed doors and 
 - **Seats and traffic.** In a narrow cab, three abreast are spaced out from the driver, a shoulder's width (0.36 m) apart. A traffic car stands on the road under its axles, not under its nose and tail ([spec 06](06-living-town.md)). A long body over a humped bridge's crest otherwise sits above the deck.
 - **What the builder gains.** The body's side can lean in above its widest line (tumblehome), the side glass's frame and roof rail can be thinner, bumpers sit at the sheet's heights, black arch flares and side strips are drawn where the car has them, the sills can stand above the underbody, the C-pillar can slant across the side glass, a sail under the A-pillar can carry door mirrors, and black panels can sit under the bumpers. Each is opt-in per shape, so cars not yet refitted keep their look.
 
+## Close-up cars
+
+On High and Ultra a car near the camera is drawn better than the ones in traffic: shiny paint and glass on every car, and a detailed body on those built for it. Traffic farther off keeps the models above, so the town costs what it did.
+
+### Paint and glass
+
+- **Which cars.** Every car built from the shapes above, in its own paint, on High and Ultra. Low and Medium draw them as before. Burnt-out cars are matte soot.
+- **Reflections.** Paint and glass reflect the sky and a line of trees round the horizon, worked out in the shader from the direction alone: no picture of the surroundings, no extra pass and no extra draw calls. The tree line slides along the car as it moves. Seen edge-on they reflect strongly; face-on, paint hardly at all and glass about a quarter.
+- **The sky they reflect is the game's.** It takes the horizon's color, a deeper blue overhead in clear weather and gray under cloud, so a car dims with the evening and doesn't glow at night.
+- **Paint looks deep.** Its color is a little richer face-on and darker as it turns away, with a tight highlight from the sun. Bumpers, trim, tires, lamps and plates stay as they were.
+- **Marked by vertex.** A painted vertex has 64 added to its depth layer, as glass has 128 ([snow on vehicles](48-seasons.md#snow-on-vehicles)). The shader takes the flags off before it uses the layer. Black plastic is never marked, so a black car's paint shines and its bumpers don't.
+- **Snow covers it.** Where snow lies there's no reflection.
+
+### Detailed bodies
+
+- **When.** Within 8 body half-lengths of the camera, as with [rich models](62-models-and-motion.md#integrate-rich-on-high-and-ultra), a car with a detailed body swaps to it, and swaps back beyond 10. The body is one mesh either way, so the draw calls don't change.
+- **Same car.** It keeps the plain model's size, stance, wheels, seats, lamps and glass panes, so nothing about driving, damage or the view from the seat changes. Dents and broken windows show on both.
+- **The Golf GTI is the first**. Against its [sheet](../docs/vehicle-references/hatchback-vw-golf-mk2-gti.png): round wheel arches with raised black flares; bumpers wrapped round to the arches, with amber indicators set in the front one; a slatted grille with a badge ring, a red pinstripe and four round lamps with reflectors behind their glass; a lower intake and chin spoiler; wrapped taillights in amber, white and red bands; rubber round the windows; shut lines for the doors, hood and hatch; wipers, handles, a fuel flap, side repeaters, a plate and an exhaust. Its wheels have six thick spokes.
+- **Limit.** 10,000 triangles for the body and 1,500 a wheel.
+
 ## Triangle and rendering limits
 
 The table records default **body** triangles measured from `vehicleModel(specs[id])` in the working tree on 2026-12-04. Separate wheels, sails, animated assemblies and reindeer are excluded. Recheck the baseline before implementation and flag any drift.

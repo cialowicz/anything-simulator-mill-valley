@@ -2,12 +2,12 @@
 
 **Status** — Approved and implemented
 
-Every model in the game is generated in code in one consistent style: low poly, with no image textures. Shapes are faceted, and a form's facets are shaded softly where the real object is round (see [Form](#form)). Each surface is colored with a soft vertical gradient. It is a little darker at its base and a little lighter at its top, as if lit by the afternoon sun. This replaces the textured Sketchfab vehicle models and Poly Haven ground textures from the first builds.
+Every model in the game is generated in code in one consistent style: low poly, with no image files. On High and Ultra the still scenery wears [textures made in code](35-graphics.md#surface-detail). Shapes are faceted, and a form's facets are shaded softly where the real object is round (see [Form](#form)). Each surface is colored with a soft vertical gradient. It is a little darker at its base and a little lighter at its top, as if lit by the afternoon sun. This replaces the textured Sketchfab vehicle models and Poly Haven ground textures from the first builds.
 
 ## Rules
 
 - **One builder.** All geometry goes through `MeshData` in `src/world/lowpoly.ts`. Faces are wound counter-clockwise from outside, and each face has its own vertices, so a model chooses each corner's normal: the face's own (a hard edge) or one shared with its neighbors (soft). A plain color becomes a gradient from 20% darker at the bottom to 8% lighter at the top of the primitive.
-- **One material.** A single matte, vertex-colored material from `src/engine/meshes.ts` draws everything except the sky and water. Its copies for the ground, the roads and the buildings close by only add [surface detail](35-graphics.md#surface-detail) on High and Ultra: patterns worked out in the shader from where each spot is, still with no image textures.
+- **One material.** A single matte, vertex-colored material from `src/engine/meshes.ts` draws everything except the sky and water. Its copies for the ground, the roads, the buildings close by, the trees and the still props add [surface detail](35-graphics.md#surface-detail) on High and Ultra: textures made in code and laid by where each spot is, with no texture coordinates in any model.
 - **Models fit their physics.** Vehicle models are built from `src/gameplay/vehicles.ts`. Their wheels sit exactly where the physics wheels are, and the driver's or pilot's eye is inside the cabin. Tires have 16 sides, with a corner straight down so each tire touches the ground at exactly its radius.
 - **Wheels that hold steady at speed.**
   - Each frame a drawn wheel sits on its strut under the body as drawn: its rest position, raised by how far the suspension has compressed (`Wheel.rise`). The physics finds a wheel's center before the body moves in each step, and a frame ends with a leftover step of any length, so a wheel taken from there trailed its strut by speed × step (up to 25 cm at 30 m/s, different every frame): the wheels wobbled and slid into the arches. The wheel centers are put back on their struts after every step, too, for skid marks and debris.
@@ -58,6 +58,12 @@ Models are shaped from references, not by adding triangles: blueprints and spec 
 - **Bevels only where seen.** Hard-surface edges seen up close get a bevel: 4–6 cm on car bodies, the roof rail in two steps of 7 cm, 2–3 cm on cowls and canopy frames. Soft forms (bodies, crowns) need none: their shading rounds them.
 - **Hard and soft edges.** Within a form, facets share their corners' normals (`MeshData.smooth`: faces less than 55° apart, so an eight-sided limb rounds), so a limb or a roof's crown shades round while its outline stays faceted. Edges stay hard where the real thing has a crease or a seam: hems, cuffs, collars, shoe soles and hair edges; a car's beltline, shoulder line, roof rail, glass frames, bumpers and lamps; hooves, paws and ears; wing and tail edges. Boxes stay boxes: their 90° edges are always hard.
 - **Crowns are one mass.** A tree's crown is one irregular mass, shaded from its own middle so the whole tree lights as one form, darker in its dents and underneath. Never a stack of separate balls.
+
+## Curbs
+
+- On High and Ultra, the streets that have [streetlights](12-day-and-night.md#streetlights) (built-up main streets, and neighborhoods where the houses are close together) have a concrete curb along each side: 9 cm over the pavement and 15 cm across, with a grassy bank behind it, in the ground's own color, down to the verge (`src/world/curbs.ts`). Trails, dirt roads, highways, bridges and country roads have none.
+- A curb stops, sloping down over half a meter, wherever another road, a drive, an apron or a footpath crosses. A sidewalk running alongside doesn't break it.
+- Curbs are for looks alone: nothing bumps over them, and cars park across them as before. They're drawn as far out as the full houses, one draw to a chunk.
 
 ## People
 

@@ -1,6 +1,7 @@
 // Dev-only gallery of the low-poly model library. Served by Vite at /gallery.html; not part
 // of the production build. Query parameters:
 //   ?only=rex|brachio|chestnut|plane&geometry=current|rich|maximum[&close][&count=12]
+//   &shine=1       paint and glass as on High and Ultra; &close=1 the detailed body, on a car that has one
 //   ?only=<name>   frame one item closely (a vehicle id, tree kind, prop kind, park kind, "people", "heroes", "headgear",
 //                  "costumes" ("costumes1", "costumes2" for the other colorways), "jacks", "inflatables", "yard", "porch" or "depot")
 //   &angle=<deg>   fix the orbit angle instead of orbiting
@@ -35,8 +36,11 @@ import {
   Vec3,
 } from 'playcanvas';
 import { mountGeometry } from './geometry-gallery';
-import { glowMaterial, lowPolyMaterial, meshEntity as plainMeshEntity, seatMaterial, toMesh, useCameraRelativeProjection, useCloudShadows, useSnow, useSurfaceDetail } from './engine/meshes';
-import { keepSnowOffGlass } from './world/models/glass';
+import { glowMaterial, lowPolyMaterial, meshEntity as plainMeshEntity, seatMaterial, toMesh, useCameraRelativeProjection, useCloudShadows, useSnow, useSurfaceDetail, vehicleMaterial } from './engine/meshes';
+import { usePaintSky } from './engine/car-paint';
+import { setSoft } from './engine/soft';
+import { closeCar } from './world/models/close-car';
+import { keepSnowOffGlass, shinePaint } from './world/models/glass';
 import { seatInterior } from './world/models/interior';
 import { modelIds, seatTilt, specs, type VehicleSpec } from './gameplay/vehicles';
 import { heroIds } from './gameplay/heroes';
@@ -171,8 +175,10 @@ async function start() {
   // The shared shaders still need the town's weather uniforms on a clear gallery day.
   useSnow(app);
   useCloudShadows(app);
-  useSurfaceDetail(device, false);
+  useSurfaceDetail(device, params.get('shine') === '1');
   const sky = new Color(0.72, 0.84, 0.86);
+  setSoft(params.get('shine') === '1', device);
+  usePaintSky(device)(sky.r, sky.g, sky.b, 0);
   app.scene.ambientLight = new Color(0.62, 0.66, 0.68);
 
   const camera = new Entity('Camera');
@@ -232,10 +238,19 @@ async function start() {
 
   // Vehicles with wheels on their mounts and the propeller on its hub.
   for (const id of modelIds) {
+    // Only the vehicle asked for, when it's one.
+    if (only && only in specs && only !== id) continue;
     const spec: VehicleSpec = specs[id];
-    const model = vehicleModel(spec);
+    const plainModel = vehicleModel(spec);
+    // &close=1: the detailed body, on a car that has one.
+    const model = (params.get('close') === '1' && spec.kind === 'car' && closeCar(spec, spec.paint, plainModel)) || plainModel;
     // &seat=1: drawn as from its own seat, without its glass (specs/58-seat-view.md#glass).
     if (seatView) keepSnowOffGlass(model);
+    // &shine=1: paint and glass as on High and Ultra.
+    if (params.get('shine') === '1') {
+      keepSnowOffGlass(model);
+      shinePaint(model);
+    }
     const root = new Entity(id);
     root.addChild(meshEntity(device, id + ' body', model.body));
     const mounts = model.hiddenWheels ? [] : model.wheels;
@@ -285,6 +300,8 @@ async function start() {
     stats[id + ' body'] = model.body.triangleCount;
     stats[id + ' wheel'] = model.wheel.triangleCount;
     stats[id + ' total'] = tris;
+    if (params.get('shine') === '1' && !seatView)
+      for (const r of root.findComponents('render') as RenderComponent[]) for (const mi of r.meshInstances) if (mi.material === lowPolyMaterial()) mi.material = vehicleMaterial();
     if (seatView) {
       for (const r of root.findComponents('render') as RenderComponent[]) for (const mi of r.meshInstances) mi.material = seatMaterial();
       const inside = seatInterior(spec, model);

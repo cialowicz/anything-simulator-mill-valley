@@ -96,7 +96,8 @@ it('varies display glass along the street with a darker edge on each bay and kee
     expect(levels[index]).toBeLessThan(0.6);
     const bottom = new Set<number>();
     for (let i = start; i < end; i++) {
-      expect(mesh.colors[i * 4 + 3]).toBe(245);
+      // The upper corners are a layer nearer, which tells the shader the pane has a room behind it.
+      expect(mesh.colors[i * 4 + 3]).toBe(mesh.positions[i * 3 + 1] < 1 ? 245 : 244);
       if (mesh.positions[i * 3 + 1] < 1) bottom.add(mesh.colors[i * 4]);
     }
     expect(bottom.size).toBe(2);

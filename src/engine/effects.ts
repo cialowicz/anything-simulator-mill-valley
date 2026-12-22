@@ -6,6 +6,7 @@ import { MeshData } from '../world/lowpoly';
 import type { Shot } from '../gameplay/simulation';
 import { turretWeapons } from '../gameplay/turrets';
 import { glowMaterial, meshEntity, toMesh } from './meshes';
+import { puffBlob, soften, softPuffMaterial } from './soft';
 
 interface Effect {
   entity: Entity;
@@ -49,7 +50,7 @@ function retardantMaterial() {
     pink.opacity = 0.8;
     pink.blendType = BLEND_NORMAL;
     pink.depthWrite = false;
-    pink.update();
+    soften(pink);
   }
   return pink;
 }
@@ -71,6 +72,7 @@ export class Effects {
       mesh.incRefCount();
       return mesh;
     };
+    const puff = (color: number, height: number) => make((m) => m.append(puffBlob(color, 9, height)));
     this.meshes = {
       // A unit-long bar along -z from the origin.
       tracer: make((m) => m.box(0, 0, -0.5, 0.03, 0.03, 1, 0xfff1a8)),
@@ -84,9 +86,9 @@ export class Effects {
         m.box(0, 0, -0.1, 0.22, 0.03, 0.03, 0xffe9a0);
         m.box(0, 0, -0.1, 0.03, 0.22, 0.03, 0xffe9a0);
       }),
-      dust: make((m) => m.blob(0, 0, 0, 0.5, 0.42, 0.5, 0xb9ab8e, 4)),
+      dust: puff(0xb9ab8e, 0.42),
       drop: make((m) => m.blob(0, 0, 0, 0.5, 0.5, 0.5, 0xffffff, 5)),
-      splash: make((m) => m.blob(0, 0, 0, 0.5, 0.35, 0.5, 0xeaf6ff, 4)),
+      splash: puff(0xeaf6ff, 0.35),
       spark: make((m) => {
         for (const [x, y, z] of [
           [1, 0, 0],
@@ -95,24 +97,29 @@ export class Effects {
         ])
           m.box(0, 0, 0, 0.06 + x * 0.5, 0.06 + y * 0.5, 0.06 + z * 0.5, 0xffd96a);
       }),
-      pow: make((m) => m.blob(0, 0, 0, 0.5, 0.5, 0.5, 0xf6f4ef, 5)),
+      pow: puff(0xf6f4ef, 0.5),
       // A rocket along -z with a bright exhaust.
       rocket: make((m) => {
         m.cylinder([0, 0, 0.3], [0, 0, -0.25], 0.06, 0.06, 6, 0xd9d4c8);
         m.cylinder([0, 0, -0.25], [0, 0, -0.42], 0.06, 0.0, 6, 0xc8312c);
         m.blob(0, 0, 0.38, 0.07, 0.07, 0.12, 0xffc05a, 4);
       }),
-      smoke: make((m) => m.blob(0, 0, 0, 0.5, 0.45, 0.5, 0x8d8a85, 4)),
-      fire: make((m) => m.blob(0, 0, 0, 0.5, 0.5, 0.5, 0xffa63d, 5)),
-      core: make((m) => m.blob(0, 0, 0, 0.5, 0.5, 0.5, 0xfff0a8, 5)),
-      flame: make((m) => m.blob(0, 0, 0, 0.5, 0.5, 0.5, 0xf2541b, 5)),
-      soot: make((m) => m.blob(0, 0, 0, 0.5, 0.45, 0.5, 0x2c2a29, 4)),
+      smoke: puff(0x8d8a85, 0.45),
+      fire: puff(0xffa63d, 0.5),
+      core: puff(0xfff0a8, 0.5),
+      flame: puff(0xf2541b, 0.5),
+      soot: puff(0x2c2a29, 0.45),
       debris: make((m) => {
         m.box(0, 0, 0, 0.42, 0.08, 0.3, 0x2b2826);
         m.box(0.12, 0.06, 0, 0.12, 0.1, 0.24, 0x4a4541);
       }),
     };
+    const { dust, splash, pow, smoke, fire, core, flame, soot } = this.meshes;
+    this.puffs = new Set([dust, splash, pow, smoke, fire, core, flame, soot]);
   }
+
+  /** The round soft ones among the shapes. */
+  private readonly puffs: ReadonlySet<Mesh>;
 
   private random() {
     this.seed = (Math.imul(this.seed, 1664525) + 1013904223) >>> 0;
@@ -123,7 +130,7 @@ export class Effects {
     const entity = meshEntity(this.app.graphicsDevice, 'Effect', mesh, {
       castShadows: false,
       receiveShadows: false,
-      material: look === true ? glowMaterial() : look || undefined,
+      material: this.puffs.has(mesh) ? (typeof look === 'boolean' ? softPuffMaterial(look) : look) : look === true ? glowMaterial() : look || undefined,
     });
     entity.setPosition(at);
     entity.setLocalScale(size, size, size);

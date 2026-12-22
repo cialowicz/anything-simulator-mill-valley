@@ -10,11 +10,13 @@ import { ridgeMesh } from '../world/lagunitas-mesh';
 import { muirWoodsMesh } from '../world/muir-woods-mesh';
 import { isStairs, stairsMesh } from '../world/stairs';
 import { FernBed, fernReach } from './ferns';
+import { TuftBed } from './grass-tufts';
 import { HeroHQView } from './hero-hq-render';
 import { parkLamps } from '../world/park-tour';
 import { inSteps } from './startup';
 import { fullParked, terrainLevel, treeLevel, treeMargin, type TreeLevel } from './chunk-levels';
 import { bankFogPS } from './fog-layer';
+import { cloudCutPS, softenClouds } from './soft';
 import { fogRules } from '../gameplay/fog';
 import { cloudMesh, skyDome } from '../world/cloud-mesh';
 import { cloudLayout, type Cloud } from '../gameplay/cloud-shadows';
@@ -53,8 +55,10 @@ import { boundTreeDraws } from './tree-bounds';
 import { autumnTreeTint, packAutumnTint } from '../world/autumn-foliage';
 import type { Season } from '../net/town-clock';
 import { carModel, propGround, propModel, treeFarModel, treeModel, type PropKind } from '../world/models';
-import { autumnInstanceFormat, buildingMaterial, bulbGlowMaterial, glowMaterial, castShadowsUnder, designCastShadows, letGoOfCopy, colorChunkVersion, lowPolyMaterial, meshEntity, setAutumn, setCloseTrees, snowAlbedoPS, terrainMaterial, night, poolMaterial, toMesh, treeMaterial, windowMaterial } from './meshes';
+import { autumnInstanceFormat, buildingMaterial, bulbGlowMaterial, darkWindowMaterial, glowMaterial, castShadowsUnder, designCastShadows, letGoOfCopy, propMaterial, colorChunkVersion, lowPolyMaterial, meshEntity, setAutumn, setCloseTrees, snowAlbedoPS, terrainMaterial, night, poolMaterial, toMesh, treeMaterial, windowMaterial } from './meshes';
+import { leafEdges } from '../world/models/leaf-edges';
 import { CloseTreeSet } from '../world/close-trees';
+import { addCurbs } from '../world/curbs';
 import { wallKind } from '../gameplay/surface-detail';
 import { ChunkOrder } from './chunk-order';
 import { runDetailSlice } from './detail-slice';
@@ -233,6 +237,8 @@ export class WorldRenderer {
   private closeTrees: Entity | null = null;
   /** Muir Woods' ferns, near the camera. */
   private ferns: FernBed | null = null;
+  /** Grass tufts near the camera (specs/35-graphics.md#grass-tufts). */
+  tufts: TuftBed | null = null;
   private closeBuffers: VertexBuffer[] = [];
   private sky: Entity;
   private skyMaterial!: StandardMaterial;
@@ -293,7 +299,7 @@ export class WorldRenderer {
     this.setQuality(quality);
     // In pieces by ground square: as one mesh its bounds spanned the map, and the sun's
     // shadow camera, fitting its depth to them, lost every shadow near the ground.
-    for (const part of this.props.split(500)) this.root.addChild(meshEntity(app.graphicsDevice, 'Airfield and race props', part));
+    for (const part of this.props.split(500)) this.root.addChild(meshEntity(app.graphicsDevice, 'Airfield and race props', part, { material: propMaterial() }));
     // Hero Headquarters (specs/53-hero-headquarters.md).
     if (world.hq) {
       this.heroHQ = new HeroHQView(app.graphicsDevice, world.hq, (x, z) => world.terrain.heightAt(x, z));
@@ -313,6 +319,7 @@ export class WorldRenderer {
     const beforeAutumn = this.season === 'autumn';
     const nextAutumn = season === 'autumn';
     this.season = season;
+    this.tufts?.setSeason(season);
     for (const c of this.chunks) this.dropFestive(c);
     setAutumn(this.app.graphicsDevice, nextAutumn);
     if (beforeAutumn !== nextAutumn) {
@@ -482,6 +489,7 @@ export class WorldRenderer {
     this.repackSnow();
     this.sky.setPosition(camera.x, 0, camera.z);
     this.ferns?.update(camera);
+    this.tufts?.update(camera, camera.y - this.world.terrain.heightAt(camera.x, camera.z));
     if (this.heroHQ) {
       this.heroHQ.update(camera);
       const riders = this.liftRiders();
@@ -722,6 +730,8 @@ export class WorldRenderer {
   setQuality(quality: Graphics) {
     this.quality = quality;
     if (this.ferns) this.ferns.reach = fernReach(quality.close);
+    if (quality.richFronts) this.tufts ??= new TuftBed(this.app, this.root, this.world, this.parks, this.season);
+    if (this.tufts) this.tufts.on = quality.richFronts;
     for (const c of this.chunks)
       if (c.trees?.render) {
         designCastShadows(c.trees.render, quality.shadows > 0);
@@ -836,7 +846,7 @@ export class WorldRenderer {
         castShadows: false,
       });
     }
-    if (solid.vertexCount) entity.addChild(meshEntity(this.app.graphicsDevice, 'Props', toMesh(this.app.graphicsDevice, solid), { letGo: true }));
+    if (solid.vertexCount) entity.addChild(meshEntity(this.app.graphicsDevice, 'Props', toMesh(this.app.graphicsDevice, solid), { letGo: true, material: propMaterial() }));
     const far = new Entity('Far buildings');
     if (simple.vertexCount) far.addChild(meshEntity(this.app.graphicsDevice, 'Buildings', simple, { letGo: true }));
     this.lights.add(far, 'Lit windows', lit, 'window', windowMaterial(), lowPolyMaterial());
@@ -882,7 +892,7 @@ export class WorldRenderer {
       lightPool(light, p.x - 1.9 * s, 0, p.z - 1.9 * c, streetlightPool, 0x6e5e44, ground, 'street');
     }
     const device = this.app.graphicsDevice;
-    entity.addChild(meshEntity(device, 'Poles', toMesh(device, solid), { letGo: true }));
+    entity.addChild(meshEntity(device, 'Poles', toMesh(device, solid), { letGo: true, material: propMaterial() }));
     const nightOnly = (name: string, mesh: MeshData | PackedMesh, material: StandardMaterial) => {
       const e = meshEntity(device, name, toMesh(device, mesh), { castShadows: false, receiveShadows: false, material, letGo: true });
       e.enabled = night.on;
@@ -1062,12 +1072,13 @@ export class WorldRenderer {
         for (const walls of ['siding', 'stucco'] as const)
           if (meshes[walls].vertexCount) entity.addChild(meshEntity(this.app.graphicsDevice, 'Detailed buildings', meshes[walls], { letGo: true, material: buildingMaterial(walls) }));
       },
-      () => this.lights.add(entity, 'Lit windows', lit, 'window', windowMaterial(), lowPolyMaterial()),
+      () => this.lights.add(entity, 'Lit windows', lit, 'window', windowMaterial(), darkWindowMaterial()),
       () => this.lights.add(entity, 'Porch lamps', lamps, 'porch', glowMaterial(), lowPolyMaterial()),
       () => this.lights.add(entity, 'Porch light', pools, 'porch', poolMaterial(), null),
       () => this.lights.add(entity, 'Window glow', spill, 'window', poolMaterial(), null),
       () => this.hangBulbs(festive, bulbs),
       () => this.hangGlows(festive, bulbGlows),
+      () => this.layCurbs(festive, c),
     ];
     if (!job.entity) {
       job.entity = new Entity(`Homes ${c.ci},${c.cj}`);
@@ -1076,7 +1087,7 @@ export class WorldRenderer {
     const entity = job.entity;
     const festive = entity.children[0] as Entity;
     // A kind with nothing in it costs nothing, so it doesn't use up the call.
-    const empty = [meshes.siding.vertexCount + meshes.stucco.vertexCount === 0, ...job.lights.map((l) => !l.count)];
+    const empty = [meshes.siding.vertexCount + meshes.stucco.vertexCount === 0, ...job.lights.map((l) => !l.count), !job.rich];
     let spent = false;
     while (job.parts < finish.length) {
       if (!whole && spent && !empty[job.parts]) return false;
@@ -1092,6 +1103,17 @@ export class WorldRenderer {
     c.cast = null;
     if (c.far) c.far.enabled = false;
     return true;
+  }
+
+  /**
+   * The curbs along a chunk's streets, on High and Ultra (specs/07-low-poly-look.md#curbs). They
+   * come with the season's things, since the bank behind them is the color of the ground.
+   */
+  private layCurbs(under: Entity, c: Chunk) {
+    if (!this.quality.richFronts) return;
+    const mesh = new MeshData();
+    for (const { edge, range } of c.edges) addCurbs(mesh, this.world, edge, range, this.season);
+    if (mesh.vertexCount) under.addChild(meshEntity(this.app.graphicsDevice, 'Curbs', mesh, { letGo: true, castShadows: false, material: roadSurfaceMaterial() }));
   }
 
   // Holiday lights on houses in winter, Halloween lights in autumn: drawn only while lit.
@@ -1118,6 +1140,7 @@ export class WorldRenderer {
     const entity = new Entity('Season lights');
     this.hangBulbs(entity, bulbs);
     this.hangGlows(entity, glows);
+    this.layCurbs(entity, c);
     c.homes!.addChild(entity);
     c.festive = { entity, season: this.season };
   }
@@ -1185,7 +1208,7 @@ export class WorldRenderer {
     if (cached) return cached;
     const build = (level: TreeLevel | 'close') => {
       const model = level === 'far' ? treeFarModel(kind, variant) : treeModel(kind, variant, level === 'close');
-      const mesh = toMesh(this.app.graphicsDevice, model, kind === 'redwood' ? boughWeights(model) : undefined);
+      const mesh = toMesh(this.app.graphicsDevice, model, kind === 'redwood' ? boughWeights(model) : undefined, undefined, level === 'close' ? leafEdges(kind, variant) : undefined);
       // Shared by many chunks: keep it alive when a chunk releases its instances.
       mesh.incRefCount();
       this.treeMeshes.set(key + level, mesh);
@@ -1482,7 +1505,7 @@ export class WorldRenderer {
       }
     // Cut into squares: one shadow caster kilometers across would stretch the sun camera's
     // depth and lose the shadows near the ground (specs/35-graphics.md).
-    for (const part of mesh.split(500)) this.root.addChild(meshEntity(this.app.graphicsDevice, 'Mesozoic Mountain', part));
+    for (const part of mesh.split(500)) this.root.addChild(meshEntity(this.app.graphicsDevice, 'Mesozoic Mountain', part, { material: propMaterial() }));
   }
 
   private buildAirfield() {
@@ -1566,11 +1589,13 @@ export class WorldRenderer {
     material.opacityVertexColor = true;
     material.opacityVertexColorChannel = 'a';
     material.alphaTest = cloudCut(0);
-    material.update();
+    material.getShaderChunks('glsl').set('alphaTestPS', cloudCutPS);
+    softenClouds(material);
     this.cloudMaterial = material;
+    const mesh = toMesh(this.app.graphicsDevice, clouds, undefined, clouds.rounds);
     const entity = new Entity('Clouds');
     entity.addComponent('render', {
-      meshInstances: [new MeshInstance(toMesh(this.app.graphicsDevice, clouds), material)],
+      meshInstances: [new MeshInstance(mesh, material)],
       castShadows: false,
       receiveShadows: false,
     });

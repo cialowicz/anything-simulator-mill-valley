@@ -8,7 +8,7 @@ import { signedArea, triangulate } from './triangulate';
 import { hash } from './trees';
 import { litWindow } from '../gameplay/sky';
 import { bedtime, hasPorchLight } from '../gameplay/night-lights';
-import { displayOffset, type LitWindows } from './lit-windows';
+import { displayOffset, displayPane, type LitWindows } from './lit-windows';
 
 const houseWalls = [0xd9c3a0, 0xe9e1cf, 0xa9bfae, 0xd6b27c, 0xb8876a, 0xf0ead9, 0x9fb1c4, 0xcf8f6f, 0xc5b48f, 0x8faa8a];
 const commercialWalls = [0xeadfca, 0xd8b896, 0xcfd6d2, 0xe4c7a5, 0xbfc9c4];
@@ -462,9 +462,9 @@ export function addDetailedBuilding(
     facing(target, [p(t0, y0), p(t1, y0), p(t1, y1), p(t0, y1)], color, w.out, decalLayer(off));
   };
   /** A quad sticking straight out of wall `w` at height y, from `d0` to `d1` out, sloping by `drop`. */
-  const ledge = (target: MeshData, w: (typeof walls)[number], t0: number, t1: number, y: number, d0: number, d1: number, drop: number, color: Color, up: boolean) => {
+  const ledge = (target: MeshData, w: (typeof walls)[number], t0: number, t1: number, y: number, d0: number, d1: number, drop: number, color: Color, up: boolean, layer = 0) => {
     const p = (t: number, d: number, yy: number): Vec3 => [w.a.x + w.ux * t + w.out[0] * d, yy, w.a.z + w.uz * t + w.out[2] * d];
-    facing(target, [p(t0, d0, y), p(t1, d0, y), p(t1, d1, y - drop), p(t0, d1, y - drop)], color, up ? [w.out[0] * 0.3, 1, w.out[2] * 0.3] : [0, -1, 0]);
+    facing(target, [p(t0, d0, y), p(t1, d0, y), p(t1, d1, y - drop), p(t0, d1, y - drop)], color, up ? [w.out[0] * 0.3, 1, w.out[2] * 0.3] : [0, -1, 0], layer);
   };
 
   // Join the two sloping surfaces at their exposed ends. In profile the
@@ -625,8 +625,13 @@ export function addDetailedBuilding(
           const tint = hash(seed, k, 62) * 0.54 - 0.36;
           const low = shade(glass, tint), high = shade(glassTop, tint);
           const left = hash(seed, k, 63) < 0.5;
-          const pane = (target: MeshData) => onWall(target, w, t0, t1, ground + 0.4, ground + 2.7, displayOffset,
-            left ? [shade(low, -0.4), low, high, shade(high, -0.4)] : [low, shade(low, -0.4), shade(high, -0.4), high]);
+          const pane = (target: MeshData) => {
+            const from = target.vertexCount;
+            onWall(target, w, t0, t1, ground + displayPane.low, ground + displayPane.high, displayOffset,
+              left ? [shade(low, -0.4), low, high, shade(high, -0.4)] : [low, shade(low, -0.4), shade(high, -0.4), high]);
+            // The upper corners go one layer nearer: the shader reads how high up the pane a spot is.
+            for (let v = from; v < target.vertexCount; v++) if (target.positions[v * 3 + 1] > ground + 1.5) target.colors[v * 4 + 3]--;
+          };
           if (options.lit) {
             const level = 0.55 + 0.05 * hash(seed, k, 61);
             options.lit.add(level, pane);
@@ -648,7 +653,8 @@ export function addDetailedBuilding(
         const edge = (i: number) => 0.3 + (w.length - 0.6) * (i / bands);
         for (let i = 0; i < bands; i++) {
           const color = i % 2 ? canvas : sign;
-          ledge(mesh, w, edge(i), edge(i + 1), ground + 2.95, 0, reach, 0.55, color, true);
+          // On a trim's layer, so the canvas isn't shingled like a roof (specs/35-graphics.md#surface-detail).
+          ledge(mesh, w, edge(i), edge(i + 1), ground + 2.95, 0, reach, 0.55, color, true, 1);
           if (bands === 1) onWall(mesh, w, edge(i), edge(i + 1), ground + 2.1, ground + 2.16, reach, canvas);
           onWall(mesh, w, edge(i), edge(i + 1), ground + (bands === 1 ? 2.16 : 2.1), ground + 2.4, reach, shade(color, -0.12));
         }

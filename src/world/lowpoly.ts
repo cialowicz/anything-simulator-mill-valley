@@ -353,7 +353,7 @@ export class MeshData {
   }
 
   /** A faceted ball: a low-resolution UV sphere scaled per axis. */
-  blob(x: number, y: number, z: number, rx: number, ry: number, rz: number, paint: Paint, detail = 6) {
+  blob(x: number, y: number, z: number, rx: number, ry: number, rz: number, paint: Paint, detail = 6, convex = false) {
     const stacks = Math.max(3, Math.round(detail / 2) + 1);
     const g = gradient(paint);
     const point = (i: number, j: number): Vec3 => {
@@ -373,7 +373,9 @@ export class MeshData {
           d = point(i + 1, j);
         if (i === 0) this.paintedPolygon([a, c, d], g, y - ry, y + ry);
         else if (i === stacks - 1) this.paintedPolygon([a, b, d], g, y - ry, y + ry);
-        else this.paintedPolygon([a, b, c, d], g, y - ry, y + ry);
+        // Each ring is turned half a step from the last, so every other row's faces fold inward
+        // unless they're split along their short diagonal.
+        else this.paintedPolygon(convex && i % 2 === 0 ? [b, c, d, a] : [a, b, c, d], g, y - ry, y + ry);
       }
     return this;
   }

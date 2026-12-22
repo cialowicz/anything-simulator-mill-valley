@@ -243,6 +243,24 @@ export function groundColor(t: Terrain, c: number, r: number, season: Season = '
 }
 
 /**
+ * The ground's color at (x, z), 0-1 a channel, between its corners' as the terrain draws it;
+ * `corner` gives a corner's (kept by whoever asks often). Null off the map.
+ */
+export function groundColorAt(t: Terrain, x: number, z: number, corner: (c: number, r: number) => Color): [number, number, number] | null {
+  const gx = (x - t.minX) / t.cell,
+    gz = (z - t.minZ) / t.cell;
+  const c = Math.floor(gx),
+    r = Math.floor(gz);
+  if (c < 0 || r < 0 || c >= t.cols - 1 || r >= t.rows - 1) return null;
+  const fx = gx - c,
+    fz = gz - r;
+  const at = [corner(c, r), corner(c + 1, r), corner(c, r + 1), corner(c + 1, r + 1)];
+  const share = [(1 - fx) * (1 - fz), fx * (1 - fz), (1 - fx) * fz, fx * fz];
+  const channel = (shift: number) => at.reduce((s, color, k) => s + ((color >> shift) & 255) * share[k], 0) / 255;
+  return [channel(16), channel(8), channel(0)];
+}
+
+/**
  * Geometry for chunk (ci, cj) sampled every `step` grid points. Lower detail chunks add a
  * skirt around their edges so no gaps show next to finer neighbors.
  */

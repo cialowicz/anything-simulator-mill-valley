@@ -57,7 +57,7 @@ import { WindshieldView } from './windshield-view';
 import { Emotes, emoteRules, emotes, type Emote } from '../gameplay/emotes';
 import { Simulation } from '../gameplay/simulation';
 import { loadStartPlace } from '../gameplay/start-place';
-import { discovering, startHour } from '../url-options';
+import { detailChoice, discovering, startHour } from '../url-options';
 import { frameSteps } from '../gameplay/timing';
 import { millValleyLayout } from '../gameplay/fleet';
 import { loadCar, saveCar } from '../gameplay/your-car';
@@ -77,6 +77,7 @@ import { dayOf } from '../gameplay/seasons';
 import { moonlightDirection } from '../gameplay/night-sky';
 import { NightSkyRenderer } from './night-sky';
 import { PostEffects } from './post';
+import { usePaintSky } from './car-paint';
 import { Wetness, flightHazeStart, hazeColor, postFor, rainInWind, smokySky, windDrift } from '../gameplay/graphics';
 import { mistColor, nightRules, ParkNight, stormMist } from '../gameplay/park-night';
 import { SurfaceEffects } from './surface-effects';
@@ -303,6 +304,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   const shadeClouds = useCloudShadows(app);
   const ellipses: number[] = [], shadowDistances: number[] = [];
   const setSnow = useSnow(app);
+  const setPaintSky = usePaintSky(device);
   const roadLook = useRoadSnow(app);
   const cloudDrift = new CloudDrift(world.terrain);
   /** The cloud shadows' darkness and the sky's cloud cover now, for checking them in the browser. */
@@ -321,7 +323,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     normalOffsetBias: 0.05,
   });
   app.root.addChild(sun);
-  const post = new PostEffects(app, camera, sun);
+  const post = new PostEffects(app, camera, sun, detailChoice(location.search));
   post.setQuality(settings.quality);
   headlightShadows.size = postFor(settings.quality).headlightShadows;
   const moon = new Entity('Moon');
@@ -1468,6 +1470,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     scenery.setSkyFog(paint, overhead);
     const closed = fogShare(overhead * 4);
     skyline.lerp(fogColor, layerColor.set(...paint), closed);
+    setPaintSky(skyline.r, skyline.g, skyline.b, Math.max(closed, cloudsNow.deck));
     // The overcast deck behind the clouds: mostly the haze they fade into far off, with a little
     // of their own gray undersides, so the gaps read as more cloud.
     const deckBlend = 0.3 + 0.2 * sky.daylight;
@@ -1563,7 +1566,8 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     dipsea.frameDipsea(dt, eye);
     showCard();
     fireActors.update(dt, eye, smokeSlant(game.wind));
-    for (const s of scorches) s.update();
+    // No grass stands on what's burned.
+    if (scorches.filter((s) => s.update()).length) scenery.tufts?.setBurned(scorches.flatMap((s) => s.patches));
     busStops.update(eye);
     scenery.update(eye, 2);
     scenery.updateFar(eye);

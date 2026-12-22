@@ -166,3 +166,72 @@ test('engine, rotor spool and collective change the sweep in the original aircra
     if (hercules) expect(new Set(f.fast.map(p => p.mesh)).size).toBe(1);
   }
 });
+
+test('a car with a detailed body swaps to it up close on High, dents and all, and not from its seat', async ({ page, browserName }) => {
+  test.setTimeout(120_000);
+  const errors: string[] = [];
+  page.on('console', (m) => {
+    if (m.type() === 'error' && /compile|shader|link/i.test(m.text())) errors.push(m.text());
+  });
+  type Sim = { app: import('playcanvas').AppBase; game: import('../../src/gameplay/simulation').Simulation; world: import('../../src/world/map').MillValley };
+  await startPlaying(page, browserName, '?quality=high&traffic=off');
+  /** How many triangles the Golf's body and wheels draw, and how far its body reaches at the front left corner. */
+  const drawn = () =>
+    page.evaluate(() => {
+      const { app } = (window as unknown as { simulator: Sim }).simulator;
+      const root = app.root.find((e) => e.name.startsWith('hatchback') && e.children.some((c) => c.name === 'Body')).find((e) => (e as import('playcanvas').Entity).getPosition().distance(app.root.findByName('Camera')!.getPosition()) < 60) as import('playcanvas').Entity;
+      const mesh = (e: import('playcanvas').GraphNode) => (e as import('playcanvas').Entity).render!.meshInstances[0].mesh;
+      const p: number[] = [];
+      mesh(root.findByName('Body')!)!.getPositions(p);
+      let reach = 0;
+      for (let i = 0; i < p.length; i += 3) if (p[i + 2] < -1.4) reach = Math.max(reach, p[i]);
+      return { body: p.length / 9, wheel: mesh(root.findByName('Wheel')!.children[0])!.primitive[0].count / 3, reach };
+    });
+  await page.evaluate(() => {
+    const { game, world } = (window as unknown as { simulator: Sim }).simulator;
+    const golf = game.entry('hatchback')!,
+      { x, z } = game.walker;
+    (golf.physics as import('../../src/physics/car').Car).place(world, x + 1.9, z, 0);
+  });
+  await advanceTime(page, 600);
+  const close = await drawn();
+  expect(close.body).toBeGreaterThan(3000);
+  expect(close.wheel).toBeGreaterThan(400);
+  // Dented the same as the plain body.
+  await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.game.entry('hatchback')!.dents.push({ point: [0.8, 0.6, -1.5], normal: [-1, 0, 0], depth: 0.25 }));
+  await advanceTime(page, 200);
+  expect((await drawn()).reach).toBeLessThan(close.reach - 0.02);
+  // From its own seat, the plain one, which the cabin's trim is fitted to.
+  await page.keyboard.press('e');
+  await advanceTime(page, 400);
+  const seen = () => page.evaluate(() => {
+    const { game } = (window as unknown as { simulator: Sim }).simulator;
+    return { mode: game.mode, first: game.firstPerson };
+  });
+  expect((await seen()).mode).toBe('hatchback');
+  for (let k = 0; k < 4 && !(await seen()).first; k++) {
+    await page.keyboard.press('v');
+    await advanceTime(page, 100);
+  }
+  expect((await seen()).first).toBe(true);
+  expect((await drawn()).body).toBeLessThan(1800);
+  for (let k = 0; k < 4 && (await seen()).first; k++) {
+    await page.keyboard.press('v');
+    await advanceTime(page, 100);
+  }
+  await advanceTime(page, 600);
+  expect((await drawn()).body).toBeGreaterThan(3000);
+  await page.keyboard.press('e');
+  await advanceTime(page, 400);
+  // Far off, the plain one, dented too.
+  await page.evaluate(() => {
+    const { game, world } = (window as unknown as { simulator: Sim }).simulator;
+    const { x, z } = game.walker;
+    (game.entry('hatchback')!.physics as import('../../src/physics/car').Car).place(world, x + 40, z, 0);
+  });
+  await advanceTime(page, 600);
+  const far = await drawn();
+  expect(far.body).toBeLessThan(1800);
+  expect(far.reach).toBeLessThan(0.84);
+  expect(errors).toEqual([]);
+});

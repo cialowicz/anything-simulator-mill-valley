@@ -1,8 +1,10 @@
 import { swayVS } from './tree-wind';
+import { paintGlossPS, paintKindPS, paintShinePS } from './car-paint';
 import { cloudRules } from '../gameplay/cloud-shadows';
 import { shapeShareGLSL } from '../gameplay/snow';
 import { roadSnowRules } from '../gameplay/snow-roads';
-import { type DetailKind, detailNoiseGLSL, detailNoiseSize, detailNoiseTexels, rockGLSL, snowLookGLSL, surfaceDetailGLSL } from '../gameplay/surface-detail';
+import { detailRules, type DetailKind, detailNoiseGLSL, detailNoiseSize, detailNoiseTexels, rockGLSL, snowLookGLSL, surfaceDetailGLSL, textureSheetGLSL } from '../gameplay/surface-detail';
+import { textureLayers, textureNames, textureSize } from '../gameplay/surface-textures';
 import {
   type AppBase,
   BLEND_ADDITIVE,
@@ -17,6 +19,7 @@ import {
   Mesh,
   MeshInstance,
   type RenderComponent,
+  SEMANTIC_ATTR10,
   SEMANTIC_ATTR11,
   SEMANTIC_ATTR12,
   SEMANTIC_ATTR13,
@@ -30,6 +33,7 @@ import {
   TYPE_UINT8,
   Texture,
   PIXELFORMAT_R8,
+  PIXELFORMAT_RGBA8,
   FILTER_NEAREST,
   FILTER_LINEAR,
   FILTER_LINEAR_MIPMAP_LINEAR,
@@ -40,6 +44,7 @@ import {
 } from 'playcanvas';
 import { decalLayer, type MeshData, type PackedMesh } from '../world/lowpoly';
 import { displayOffset } from '../world/lit-windows';
+import { shopPaneVS, shopRoomPS } from './shop-windows';
 import { addedFogPS, darkenFogPS, lampFogPS } from './fog-layer';
 import { relativeViewProjection } from './relative-view';
 import { hazeDetail } from './haze-culling';
@@ -97,8 +102,10 @@ vSnowP.w = 0.0;
   // A layer of 128 or more flags glass (src/world/models/glass.ts): no snow, and the layer under it.
   float layer = (1.0 - vertex_color.a) * 255.0;
   float snowless = step(127.5, layer);
-  vSnowP.w = snowless;
-  ${depthPull('(layer - 128.0 * snowless)')}
+  // 64 more flags a car's paint (src/engine/car-paint.ts).
+  float coat = step(63.5, layer - 128.0 * snowless);
+  vSnowP.w = snowless + 0.25 * coat;
+  ${depthPull('(layer - 128.0 * snowless - 64.0 * coat)')}
 #endif
 #ifdef INSTANCING
   vSnowP.xyz = dPositionW;
@@ -110,8 +117,8 @@ vSnowP.w = 0.0;
 /**
  * Where a shape's snow patches are taken (specs/48-seasons.md#how-it-looks), set by
  * `depthLayerVS`: the vertex's place in its own model, so the snow on a car rides along with
- * it; or in the world for instanced trees, which never move, so like trees differ. Its `w` is 1
- * on glass, which takes no snow (specs/48-seasons.md#snow-on-vehicles).
+ * it; or in the world for instanced trees, which never move, so like trees differ. Its `w` is 0.25
+ * on a car's paint and 1 on glass, which takes no snow (specs/48-seasons.md#snow-on-vehicles).
  */
 export const snowSpaceVS = `
 varying vec4 vSnowP;
@@ -229,11 +236,15 @@ const paintAlbedo = plainAlbedo + `
 const vehicleAlbedo = paintAlbedo + `
 #if defined(FORWARD_PASS) && defined(LIT_NEEDS_NORMAL)
   if (vSnowP.w > 0.5 && dAlbedo.b > dAlbedo.r) {
+    // On High and Ultra the glass is dark and reflects (src/engine/car-paint.ts).
+    if (uDetail.x > 0.5) dAlbedo *= 0.45;
+    else {
     float facing = dot(dVertexNormalW, dViewDirW);
     float reflectedY = 2.0 * facing * dVertexNormalW.y - dViewDirW.y;
     float sky = smoothstep(-0.14, 0.23, reflectedY);
     float edge = 1.0 - abs(facing);
     dAlbedo = mix(dAlbedo * 0.76, vec3(0.39, 0.67, 0.83), sky * (0.19 + 0.48 * edge * edge));
+    }
   }
 #endif
 `;
@@ -246,6 +257,7 @@ export function snowAlbedoPS(kind: SnowKind, albedo = plainAlbedo, declarations 
 ${declarations}
 ${shaped ? snowSpaceVS : ''}
 uniform vec4 uSnow;
+${kind === 'vehicle' ? '// How far snow covers this spot, for its shine.\nfloat snowLaid = 0.0;' : ''}
 ${
   kind === 'road'
     ? `// The roads' rule (src/gameplay/snow-roads.ts): how hard it falls, hours since it did, the hour; and the plowed cells near the camera.
@@ -287,7 +299,7 @@ vec3 snowOn(vec3 albedo) {
     float noise = snowPatchNoise(${at}.xz, depth, sfp);
     thin = smoothstep(noise - 0.12, noise + 0.12, thin * 1.15);
   }
-  cover *= thin;${shaped ? '\n  cover *= 1.0 - vSnowP.w;' : ''}
+  cover *= thin;${shaped ? '\n  cover *= 1.0 - step(0.5, vSnowP.w);' : ''}${kind === 'vehicle' ? '\n  snowLaid = cover;' : ''}
   ${
     kind === 'road'
       ? `// The road's state, by the same rule as the physics (src/gameplay/snow-roads.ts).
@@ -327,7 +339,8 @@ vec3 snowOn(vec3 albedo) {
   return albedo;
 #endif
 }
-${detail ? surfaceDetailGLSL(detail) : ''}
+${kind === 'vehicle' ? paintKindPS : ''}
+${detail ? surfaceDetailGLSL(detail) : kind === 'terrain' ? textureSheetGLSL : ''}
 ${kind === 'terrain' ? rockGLSL() : ''}
 void getAlbedo() {
 ${albedo}
@@ -338,11 +351,42 @@ ${albedo}
 
 /**
  * Turns [surface detail](specs/35-graphics.md#surface-detail) on (High, Ultra) or off for every
- * material that has it, and binds the noise texture it shares with the snow, at every level.
+ * material that has it, and binds the noise texture it shares with the snow, at every level. The
+ * texture sheet is painted the first time it's wanted; until then one gray texel a layer stands in.
  */
 export function useSurfaceDetail(device: GraphicsDevice, on: boolean) {
+  device.scope.resolve('uSurfaceTex').setValue(textureSheet(device, on));
   device.scope.resolve('uDetail').setValue(new Float32Array([on ? 1 : 0, 0, 0, 0]));
   device.scope.resolve('uDetailNoise').setValue(detailNoise(device));
+  device.scope.resolve('uSoftNoise').setValue(detailNoise(device));
+}
+
+const sheets = new WeakMap<GraphicsDevice, { full?: Texture; standIn?: Texture }>();
+/** The textures as one array texture, or their stand-in. It keeps its texels, so the engine restores it after a graphics reset. */
+function textureSheet(device: GraphicsDevice, full: boolean) {
+  const made = sheets.get(device) ?? {};
+  sheets.set(device, made);
+  const key = full ? 'full' : 'standIn';
+  if (!made[key]) {
+    const size = full ? textureSize : 1;
+    const layers = full ? textureLayers() : textureNames.map(() => new Uint8Array([128, 128, 128, 255]));
+    made[key] = new Texture(device, {
+      name: full ? 'Surface textures' : 'Surface textures (stand-in)',
+      width: size,
+      height: size,
+      arrayLength: layers.length,
+      format: PIXELFORMAT_RGBA8,
+      mipmaps: full,
+      minFilter: full ? FILTER_LINEAR_MIPMAP_LINEAR : FILTER_LINEAR,
+      magFilter: FILTER_LINEAR,
+      addressU: ADDRESS_REPEAT,
+      addressV: ADDRESS_REPEAT,
+      // Roads run off at a slant: without it they'd blur a few meters ahead.
+      anisotropy: 4,
+      levels: [layers],
+    });
+  }
+  return made[key];
 }
 
 const noiseTextures = new WeakMap<GraphicsDevice, Texture>();
@@ -456,7 +500,7 @@ export function terrainMaterial() {
   return terrain;
 }
 
-/** One material for the whole game: vertex colors only, matte, no textures. */
+/** One material for the whole game: vertex colors only, matte, no textures (the still scenery's copies add theirs). */
 export function lowPolyMaterial() {
   if (!shared) {
     shared = new StandardMaterial();
@@ -490,6 +534,17 @@ export function buildingMaterial(walls: 'siding' | 'stucco') {
     buildings.set(walls, m);
   }
   return m;
+}
+
+let props: StandardMaterial | undefined;
+/** Props that stand still: the shared material with planks on their browns and concrete on their warm grays. */
+export function propMaterial() {
+  if (!props) {
+    props = lowPolyMaterial().clone() as StandardMaterial;
+    props.getShaderChunks('glsl').set('diffusePS', snowAlbedoPS('shape', undefined, undefined, 'prop'));
+    props.update();
+  }
+  return props;
 }
 
 /**
@@ -563,6 +618,44 @@ const redwoodTintVS = `
 `;
 
 /**
+ * A close tree's ragged outline (specs/23-parks-and-trees.md#leafy-edges): bites the size of
+ * leaves out of a crown where it turns away from the eye, and out of the rim of a redwood's
+ * boughs (`leafEdges`). The depth prepass cuts the same ones.
+ */
+const leafVS = {
+  declare: `
+attribute vec4 aLeaf;
+varying vec4 vLeaf;
+varying vec3 vLeafP;
+varying vec3 vLeafEye;
+`,
+  main: `
+vLeaf = vec4(mat3(dModelMatrix) * aLeaf.xyz, aLeaf.w);
+vLeafP = stillW;
+vLeafEye = uRelOrigin - dPositionW;
+`,
+};
+const leafPS = {
+  declare: `
+uniform sampler2D uSoftNoise;
+varying vec4 vLeaf;
+varying vec3 vLeafP;
+varying vec3 vLeafEye;
+float leafNoise(vec2 p) {
+  return texture2D(uSoftNoise, p / ${detailRules.wrap.toFixed(1)}).r;
+}
+`,
+  main: `
+  float leafFar = length(vLeafEye);
+  if (leafFar < 90.0 && dot(vLeaf, vLeaf) > 0.0001) {
+    vec2 lq = vec2(0.8 * vLeafP.x - 0.6 * vLeafP.z, 0.6 * vLeafP.x + 0.8 * vLeafP.z) + vLeafP.y * vec2(0.71, -0.53);
+    float bite = (0.6 * leafNoise(lq * 2.6) + 0.4 * leafNoise(vec2(0.88 * lq.x + 0.47 * lq.y, 0.88 * lq.y - 0.47 * lq.x) * 6.7 + 9.0) - 0.28) * (1.0 - smoothstep(50.0, 90.0, leafFar));
+    if (vLeaf.w > 0.0 ? vLeaf.w > 1.0 - 0.65 * bite : dot(vLeaf.xyz, vLeaf.xyz) > 0.0001 && dot(normalize(vLeaf.xyz), vLeafEye) < 1.05 * bite * leafFar) discard;
+  }
+`,
+};
+
+/**
  * Close trees (specs/23-parks-and-trees.md#close-trees): each tree is drawn in its usual form
  * or its fuller one by where it stands, `uCloseTrees` meters from the camera (`uRelOrigin`), so
  * the two sets never both draw a tree. 0 turns the fuller ones off.
@@ -589,18 +682,26 @@ export function treeMaterial(form: 'usual' | 'close', autumn = false, redwood = 
     if (autumn) {
       m.setAttribute('aAutumnTint', SEMANTIC_ATTR13);
       chunks.set('litUserDeclarationVS', snowSpaceVS + 'attribute vec4 aAutumnTint;\nvarying vec4 vAutumnTint;\n');
-      chunks.set('diffusePS', snowAlbedoPS('shape', autumnTreeAlbedo, autumnTreeDeclPS));
     }
+    const leaves = redwood ? 'redwood' : 'tree';
+    chunks.set('diffusePS', autumn ? snowAlbedoPS('shape', autumnTreeAlbedo, autumnTreeDeclPS, leaves) : snowAlbedoPS('shape', undefined, undefined, leaves));
     // Shadows come from the usual crowns alone (the close ones cast none), which saves drawing
     // every close tree again for each shadow cascade.
     chunks.set(
       'litUserMainEndVS',
-      (form === 'close' ? swayVS : '') +
-        depthLayerVS +
+      // Leaves and snow lie by where the crown stands still, so they ride along as the wind moves it.
+      (form === 'close' ? 'vec3 stillW = dPositionW;\n' + swayVS + depthLayerVS + 'vSnowP.xyz = stillW;\n' : depthLayerVS) +
         (redwood ? redwoodTintVS : '') +
         (autumn ? '\nvAutumnTint = aAutumnTint;\n' : '') +
+        (form === 'close' ? leafVS.main : '') +
         `\n#if defined(FORWARD_PASS) || defined(PREPASS_PASS)\n  if (${cut}) gl_Position = vec4(0.0, 0.0, 2.0, 1.0);\n#endif\n`,
     );
+    if (form === 'close') {
+      m.setAttribute('aLeaf', SEMANTIC_ATTR10);
+      chunks.set('litUserDeclarationVS', (chunks.get('litUserDeclarationVS') as string) + leafVS.declare);
+      chunks.set('litUserDeclarationPS', leafPS.declare);
+      chunks.set('litUserMainStartPS', leafPS.main);
+    }
     m.update();
     treeForms.set(key, m);
   }
@@ -687,7 +788,11 @@ export function vehicleMaterial() {
   if (!vehicles) {
     vehicles = hazeDetail(lowPolyMaterial().clone() as StandardMaterial);
     vehicles.gloss = 0.39;
+    // The gloss chunk's own version in the engine's table.
+    vehicles.shaderChunksVersion = '1.60';
     vehicles.getShaderChunks('glsl').set('diffusePS', snowAlbedoPS('vehicle', vehicleAlbedo));
+    vehicles.getShaderChunks('glsl').set('glossPS', paintGlossPS);
+    vehicles.getShaderChunks('glsl').set('emissivePS', paintShinePS);
     vehicles.update();
   }
   return vehicles;
@@ -719,6 +824,8 @@ export function charredMaterial() {
     charred.diffuse = new Color(0.17, 0.15, 0.14);
     charred.gloss = 0.05;
     charred.getShaderChunks('glsl').set('diffusePS', snowAlbedoPS('vehicle'));
+    // Soot doesn't shine.
+    for (const chunk of ['glossPS', 'emissivePS']) charred.getShaderChunks('glsl').delete(chunk);
     charred.update();
   }
   return charred;
@@ -737,16 +844,31 @@ export function windowMaterial() {
     windows.emissiveVertexColorChannel = 'aaa';
     windows.getShaderChunks('glsl').set('litUserMainEndVS', depthLayerVS + `
 #ifdef VERTEX_COLOR
-  bool displayPane = abs(layer - ${decalLayer(displayOffset)}.0) < 0.5;
+  bool displayPane = layer > ${decalLayer(displayOffset) - 1}.5 && layer < ${decalLayer(displayOffset) + 1}.5;
   bool room = abs(layer - ${decalLayer(0.045)}.0) < 0.5;
   float warmth = room ? clamp(0.53 + vertex_color.r, 0.65, 1.0) : 1.0;
   vVertexColor.a = displayPane ? clamp(vertex_color.r * 2.15, 0.16, 1.0) : warmth;
 #endif
-`);
+` + shopPaneVS.main);
+    windows.getShaderChunks('glsl').set('litUserDeclarationVS', snowSpaceVS + shopPaneVS.declare);
+    windows.getShaderChunks('glsl').set('emissivePS', shopRoomPS);
     windows.getShaderChunks('glsl').set('fogPS', lampFogPS);
     windows.update();
   }
   return windows;
+}
+
+let darkWindows: StandardMaterial | undefined;
+/** Building glass with no light behind it: the shared material, with the shops' rooms seen through theirs. */
+export function darkWindowMaterial() {
+  if (!darkWindows) {
+    darkWindows = lowPolyMaterial().clone() as StandardMaterial;
+    darkWindows.getShaderChunks('glsl').set('litUserDeclarationVS', snowSpaceVS + shopPaneVS.declare);
+    darkWindows.getShaderChunks('glsl').set('litUserMainEndVS', depthLayerVS + shopPaneVS.main);
+    darkWindows.getShaderChunks('glsl').set('emissivePS', shopRoomPS);
+    darkWindows.update();
+  }
+  return darkWindows;
 }
 
 let darken: StandardMaterial | undefined;
@@ -933,13 +1055,18 @@ export function setNightGlow(lightsOn: boolean, amount: number) {
   }
 }
 
-export function toMesh(device: GraphicsDevice, data: MeshData | PackedMesh, boughs?: Float32Array) {
+export function toMesh(device: GraphicsDevice, data: MeshData | PackedMesh, boughs?: Float32Array, rounds?: readonly number[], leaves?: Float32Array) {
   const mesh = new Mesh(device);
   mesh.setPositions(data.positions);
   mesh.setNormals(data.normals);
   mesh.setColors32(data.colors);
   const count = data.vertexCount;
   if (boughs) mesh.setVertexStream(SEMANTIC_ATTR13, boughs, 2, count);
+  if (leaves) mesh.setVertexStream(SEMANTIC_ATTR10, leaves, 4, count);
+  // The clouds' lobes (`softenClouds`): each corner's middle and radii.
+  if (rounds)
+    for (const [semantic, from] of [[SEMANTIC_ATTR12, 0], [SEMANTIC_ATTR13, 3]] as const)
+      mesh.setVertexStream(semantic, new Float32Array(rounds.filter((_, i) => i % 6 >= from && i % 6 < from + 3)), 3, count);
   const indices = count > 65535 ? new Uint32Array(count) : new Uint16Array(count);
   for (let i = 0; i < count; i++) indices[i] = i;
   mesh.setIndices(indices);

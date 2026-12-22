@@ -34,20 +34,36 @@ The first visible exhaust allocates a texture matching the scene format and dime
 
 ## Surface detail
 
-On High and Ultra the shader works fine detail into the painted colors of the ground, the roads and the buildings close by, so they read as grass, asphalt, siding and shingles rather than flat paint. It is drawn from each spot's place in the world, not from pictures: there are still no image textures and nothing is added to the models. Low and Medium draw exactly as before.
+On High and Ultra the ground, the roads, the buildings close by, the trees, the rock and the props that stand still wear **textures**: grass blades, sand, asphalt with cracks and stones, wooden siding, stucco, shingles, gravel, leaves, redwood needles, bark, planks, rock and concrete. The look is a PlayStation 2 game's: soft and painterly, with the painted low-poly shapes and colors under it. Low and Medium draw flat paint, exactly as before.
 
-- **Cheap on the GPU.** The noise behind every pattern is worked out once, as the game starts, into a 512 × 512 texture of one byte a texel (256 KB, made in code, tiling seamlessly, 128 noise cells across), and each layer of a pattern is one filtered lookup in it. Working the noise out for every pixel instead (four hashes a layer, up to six layers on a road) cost the M1's frame rate dearly on High. Only the siding's boards and the shingles' tabs still hash, once a pixel. The [snow](48-seasons.md#how-it-looks) reads the same texture for its patches and tire tracks, so it's bound at every level.
+- **Made in code.** There are no image files. `src/gameplay/surface-textures.ts` paints 13 textures of 256 × 256 texels as the game first turns the detail on (about 0.1 s), into one texture sheet of about 4.4 MB on the graphics chip, mipmapped. A copy of the 3.4 MB of texels stays in ordinary memory, to restore them after a graphics reset. Low and Medium get a stand-in of one gray texel a layer.
+- **No texture coordinates.** A texture is laid by each spot's place in the world, along the ground, or across and up a wall or roof, so models carry nothing extra and there are no more draw calls.
+- **Which one.** The shader picks one texture a spot from what is already there: the material (ground, road, sided wall, stucco wall, tree, prop), which way the face points and the painted color. Then it looks it up once.
+- **Colors stay as painted.** A texture is a multiplier on the paint, and its average is 1 in red, green and blue, so from afar each surface keeps the color it had. Its mipmaps even it out with distance, so nothing crawls as the camera moves.
+- **Broad patterns hide the tiling.** The blotches, wear, sealed patches and stains below come from a noise worked out once into a 512 × 512 texture of one byte a texel (256 KB, tiling, 128 cells across). They're much bigger than a tile, and the tiles themselves hold only fine detail, so the repeats don't show. They only shade: lighter and darker by equal amounts. Each fades out as a pixel grows to cover from a quarter to half of it. The [snow](48-seasons.md#how-it-looks) reads the same noise for its patches and tire tracks, so it's bound at every level.
 
-- **Only shading.** Detail brightens or darkens a spot's painted color a little (and tints the ground a touch); it never changes a shape, the lighting or the depth. Averaged over the town each surface keeps its painted color, so its look from afar is unchanged: where a pattern darkens some spots (siding lines, sealed patches, worn paint) it lightens the rest by as much.
-- **No shimmer.** Each pattern fades out as a pixel grows to cover a sizeable share of its finest step (from a quarter to a half), so fine grain shows close by and smooths away with distance instead of crawling as the camera moves. Broad patterns carry on farther than fine ones.
-- **The ground.** Two broad blotches, about 9 m and 3 m across, lighten and darken it (mostly within 5%, at most 20%), leaning a little greener where lighter and a little more golden where darker, so the hills aren't one even color. A fine grain about 35 cm across, up to 8%, shows underfoot.
-- **Asphalt.** On the roads' gray (asphalt, runways, service roads and concrete; the less gray a road surface, the less of it): grit 2.5 cm across (up to 6%) and stones 8 cm across (up to 5%); broad wear about 12 m across, up to 12%; and darker sealed patches here and there, about 4 m across and 12% darker, with soft edges. Dirt roads, trails, pitches and park grass get the ground's blotches and grain. Pools and creeks get none.
-- **Road paint.** Lines and dashes are worn: darker specks about 15 cm across, up to 18%, over some of the paint.
-- **Airfield pavement.** At Richardson Bay and Bolinas Mesa, use the runway material on the parking ramps and taxiways. Give the apron subtle differences between paving panels and vary the tone along taxiways on all settings. Keep the existing footprint and height, with fine grain on High and Ultra. Leave buildings, lights and runway paint unchanged.
-- **Walls.** Only on the wall itself (decal layer 0), not on trim, windows, doors, shutters, signs or the foundation band. Houses, sheds, garages and houseboats have lap siding: a board every 20 cm up the wall, with a thin darker shadow line under each board, and each board a touch lighter or darker than the next. Shops, offices and the rest have stucco: a fine grain about 8 cm across (up to 5%) and broad weathering about 3 m across (up to 8%).
-- **Roofs.** Pitched roofs have shingles: courses 33 cm apart measured along the slope, each with a darker line along its lower edge, cut into tabs 90 cm wide, staggered by half a tab every other course, each tab a little lighter or darker than its neighbors. Flat roofs have gravel: a speckle about 10 cm across.
+| Surface | Texture | How it's laid | Broad pattern |
+| --- | --- | --- | --- |
+| Ground, park grass, pitches | Grass on greens and golds, sand on pale or gray ground and the bay's floor, the edge between them ragged | 2.2 m a tile | Blotches 9 m and 2.7 m across, within 20%, a little greener where lighter and more golden where darker |
+| Dirt roads and trails | Sand | 2.2 m | The ground's |
+| Asphalt, runways, service roads | Asphalt | 3 m | Wear 12 m across, up to 12%, and darker sealed patches 4 m across |
+| Sidewalks and other pale paving | Concrete | 3 m | The asphalt's wear |
+| Road paint | None | | Worn specks 15 cm across, up to 18% |
+| Pools and creeks | None | | None |
+| Walls of houses, sheds, garages and houseboats | Lap siding, a board every 20 cm with a shadow line under it | 1.6 m | Weathering 3 m across, up to 8% |
+| Walls of shops, offices and the rest | Stucco | 3 m | The same |
+| Pitched roofs | Shingles, courses 33 cm apart along the slope, staggered by half a tab | 2.64 m | None |
+| Flat roofs | Gravel | 2 m | None |
+| Crowns | Leaves, or needles on redwoods | 2.4 m, 2 m | None |
+| Trunks | Bark, its ridges running up the trunk | 1.4 m around, twice that up | None |
+| Rock faces | Rock | 3 m | The [rock's own](#rock-faces) |
+| Props that stand still (benches, tables, fences, docks, playgrounds, cabins, the park's and airfields' equipment) and wooden bridge rails | Planks on browns, concrete on grays | 1.2 m, 3 m | None |
+
+- **Only the wall and roof themselves** (decal layer 0) are textured, not trim, sills, windows, doors, shutters, signs or the foundation band. White, brightly painted and glass props stay plain.
+- **Airfield pavement.** At Richardson Bay and Bolinas Mesa, use the runway material on the parking ramps and taxiways. Give the apron subtle differences between paving panels and vary the tone along taxiways on all settings. Keep the existing footprint and height. Leave buildings, lights and runway paint unchanged.
 - **Under snow.** Snow lies over the detail as it lies over the paint; where it's thin the detail shows through in its gaps.
-- **Not yet.** Trees, vehicles, people, props and the far view are drawn as before.
+- **Trying it on an iPad.** `?detail=on` in the address turns the detail on at any level for that visit, and `?detail=off` turns it off, to compare frame rates on the device before it's given to Medium.
+- **Not yet.** Vehicles, people, animals and the far view are drawn as before.
 
 ## Rock faces
 
@@ -55,7 +71,7 @@ Ground steeper than 50° is bare rock, at every level: the fjords' walls, the cl
 
 - **Where.** None at 47° or less, so the fjords' green 45° sides keep their cover; all rock from 60°. In between it fades in from 50° to 57°, its edge wobbling by up to 3° with a noise about 8 m across, so neighboring triangles don't flip from grass to rock in a straight line. And only where the ground is steep as a whole: the smooth slope from the triangle's corners (shared with the ground round it) must lean 47° or more, all of it from 53°, so neither a lone steep triangle in the LiDAR on a gentle hillside nor the steeper half of the triangles on a fjord's 45° side (where it runs across the grid) shows as a gray shard among the trees, while a wall's corners lean as steeply as it does.
 - **The color.** A warm mid-gray (#8c8a85), keeping a fifth of the ground's own color, so rock under forest is a touch greener than rock under golden grass.
-- **Its texture.** Layers about 1.7 m thick run level along the face, wobbling up and down by up to 0.8 of a layer over about 9 m, each a little lighter or darker than the next (up to 7%), with a darker seam (22%) along the foot of each. Stains about 2.5 m across run down it (up to 12%), and blotches about 6 m across (up to 10%). On High and Ultra a grain about 30 cm across (up to 8%) shows close by. Each fades out with distance as the [surface detail](#surface-detail) does, and averaged over a face the rock keeps its color.
+- **Its texture.** Layers about 1.7 m thick run level along the face, wobbling up and down by up to 0.8 of a layer over about 9 m, each a little lighter or darker than the next (up to 7%), with a darker seam (22%) along the foot of each. Stains about 2.5 m across run down it (up to 12%), and blotches about 6 m across (up to 10%). On High and Ultra it wears the rock [texture](#surface-detail) close by. Each fades out with distance as the [surface detail](#surface-detail) does, and averaged over a face the rock keeps its color.
 - **Snow** lies on it only where its smooth normal faces up, as on any ground.
 
 
@@ -131,6 +147,34 @@ What a wheel throws depends on the ground and the weather (`wheelDebris` in `src
 ## Wet roads
 
 - In rain the roads darken by up to 35% and get glossy, by how hard it's raining: they soak up rain over about 5 seconds and dry over about 30 seconds after it stops.
+
+## Soft smoke, spray and clouds
+
+- On High and Ultra, puffs are soft (`src/engine/soft.ts`): smoke, steam, dust, spray, splashes, thrown snow, tire mist, fire and the clouds thin out toward their edges into ragged wisps, and show what's behind them. They're the same round shapes as before with the shader fading them where they turn away from you, so there are no more draw calls. The wisps come from the [surface textures](#surface-detail)' noise: each of its layers is turned and bent its own way, because layers that line up draw a checkerboard on a big puff. Every layer changes in all three directions, because noise laid flat through a puff draws streaks.
+- A cloud's lobes are coarse, so theirs are faded as the true round shapes they stand for, not as their facets: each corner carries its lobe's middle and size, and the shader works out how much of the round shape the view passes through. The wisps drift along with the cloud.
+- On High the [ambient occlusion](#by-graphics-level) sees open air where a puff covers what's behind it, so the shade between blades of grass isn't painted over a cloud of dust, and the puff has no dark rim of its own. Ultra's separate depth pass draws only things that write depth, so a little still shows through there.
+- Low and Medium keep them solid, since see-through puffs overlap and cost an iPad's graphics chip more. `?detail=on|off` switches them along with the [surface textures](#surface-detail).
+- Puffs are shaded round at every level instead of in flat facets.
+- Pebbles, clods, clippings, sparks, tracers and the fire engine's stream of water stay as they are.
+
+## Shop windows
+
+- On High and Ultra you see into the shops downtown through their display glass (`src/engine/shop-windows.ts`): goods on a stand just inside, then a floor, a ceiling with rows of lamps, and shelves along the back wall 4.2 m in. It all shifts behind the glass as you walk past, and the glass reflects the sky and trees over it, most at a slant.
+- Nothing is built inside. The shader works out what each spot on the glass looks through to, so there are no more triangles or draw calls. What's on the shelves is fixed by where they are.
+- By day the rooms are as bright as the sky lets them be. While a shop is open at night ([to about 11 pm](12-day-and-night.md#windows)) it's lit warm from inside; after closing it's dark.
+- Other windows, and shops on Low and Medium, keep their plain tinted glass.
+
+## Grass tufts
+
+- On High and Ultra, grass stands up around you: tufts within 24 m of the camera, one to each 0.6 m or so of grassy ground, shrinking away over the last 11 m so none pops up (`src/world/grass-tufts.ts`, `src/engine/grass-tufts.ts`). Lawns, parks and verges in town are mown, 9–16 cm; the hills are wilder, 15–30 cm, and grow in drifts.
+- Each tuft is the color of the ground it stands in, in every season, and lit as the ground is. The tips sway with the trees. Snow 14 cm deep buries them.
+- None grow on roads, sidewalks, aprons, docks, pitches, playgrounds, sand, rock, marsh, bare earth, steep banks, inside buildings, or on ground a wildfire has burned.
+- They're for looks alone. All of them are one draw with no shadows of their own, left out of the pass that darkens corners, and none are drawn from more than 24 m up.
+
+## Water reflections
+
+- On High and Ultra the water mirrors the sky it faces: pale toward the horizon, deep blue overhead, gray under cloud, warm at sunset. It's strongest at a low angle, and each wave turns its own way, so the bay shows bands of light and dark. Low and Medium keep the plain tint.
+- It's worked out from the sky's own colors, with no picture of the surroundings and no extra pass, so hills and boats aren't mirrored.
 
 ## Spray
 
@@ -238,9 +282,10 @@ These are unit tests in `tests/unit/graphics.test.ts`, except where marked.
 | Cloud cover (`sky-cover.test.ts`, `cloud-shadows.test.ts`) | Clear and breezy are few, windy scattered, autumn showers broken, a storm, snow and hail overcast, for every season's kinds. Cover rises with haze and with rain and never passes 1. The deck share is 0 in fair weather and 1 in a storm. Darkness is 0 in showers and 1 in the heaviest rain. Stars are fully seen in few clouds and not at all overcast. With nothing falling, the view isn't capped; heavy rain caps it at 700 m on the ground, 4 km at three quarters of it, farther from the air, light rain between, and less rain always sees farther. The layout keeps fair weather's 60 clouds as they were, then 120 in groups and 170 broad ones, each with its own point to come in; the clouds showing at a cover are only those whose point it has passed, more the higher it is, and overcast they cover at least 80% of the map. |
 | Haze | The haze color is bluer than the horizon at noon and the same as the horizon at night. |
 | Shadow casters (`lowpoly.test.ts`, `35-graphics.spec.ts`) | A mesh splits into pieces by ground square with every triangle, normal and color kept. In the browser, no mesh that casts the sun's shadows is more than 2.2 km across. |
-| Surface detail (`surface-detail.test.ts`) | On only on High and Ultra. Every pattern stays within its strength of the painted color, and over 600 m its average is within 1.5% of it. Each fades out completely once a pixel covers half its finest step: far off, spots 1 cm apart on asphalt hardly differ, while its broad wear still shows. Asphalt detail is full on gray asphalt, none on a pool's blue or a pitch's green; dirt and grass get the ground's, a pool none. The shader is ASCII only. Siding has a darker line every 20 cm up a wall; shingle courses are 33 cm apart along a 22° and a 35° roof alike, and neighboring courses' tabs are offset by half a tab. Only wall faces at decal layer 0 get detail; trim, windows and soffits don't. Each noise repeats every 128 of its cells, so 11 km out it is as fine as near the middle of the map. The noise texture is 512 × 512, each texel the smooth noise at its center, and the noise runs across its edge as smoothly as anywhere inside it; the shader reads it with one lookup a layer. |
+| Surface textures (`surface-textures.test.ts`) | 13 layers of 256 × 256. Each averages the same middle gray in red, green and blue, so none shifts the paint; each has visible contrast without going to black or white over more than a few texels; and each tiles, with no bigger step across its edges than inside it. Painting them twice gives the same texels. The right one is picked for each surface: grass on greens and golds, sand on pale ground, asphalt on gray roads, concrete on pale paving, none on pools or road paint; leaves, needles and bark by a tree's colors; planks on browns and concrete on grays for props, nothing on white, red, blue or glass. |
+| Surface detail (`surface-detail.test.ts`) | On only on High and Ultra, and at any level as `?detail=` says. Every broad pattern stays within its strength of the painted color, and over 600 m its average is within 1.5% of it. Each fades out completely once a pixel covers half of it. Siding boards are 20 cm and shingle courses 33 cm along the slope on a 22° and a 35° roof alike. Only wall faces at decal layer 0 are textured; trim, windows and soffits aren't. The shader is ASCII only and looks up one texture a spot. Each noise repeats every 128 of its cells, so 11 km out it is as fine as near the middle of the map. The noise texture is 512 × 512 and tiles without a seam. |
 | Rock faces (`surface-detail.test.ts`, `35-graphics.spec.ts`) | No rock at 47° or less (the fjords' 45° sides), all rock from 60°, more the steeper in between. None on a triangle steeper than 60° whose corners average under 40°, or lean 45° (a fjord's side); all on a sheer wall whose corners lean 70°; over 30% near a cliff's top where they lean 50°, and more the steeper the corners. Rock is gray whatever the ground's color, keeping a touch of it. Its texture stays within its strength, averages within 1.5% of its color over a 600 m face, and has a darker seam every 1.7 m up (10 ± 1 in 17 m) on a wall facing any way; it fades out fully for a pixel 10 m across. Only the terrain's shader has rock faces, at every level, with its slope taken from the triangle itself. In the game on High, the ground's material carries the rock and the roads' doesn't, with no shader errors. |
-| Surface detail (e2e, `35-graphics.spec.ts`) | On High the town's ground, roads and buildings compile with no shader errors and the detail is on; the frame has more fine contrast with it than without; switched to Medium it's off. |
+| Surface detail (e2e, `35-graphics.spec.ts`) | On High the town's ground, roads, buildings, trees and props compile with no shader errors and the detail is on, with its 13 textures on the graphics chip; the frame has more fine contrast with it than without; switched to Medium it's off, with the stand-in in the textures' place. |
 | Smoothed edges (`graphics.test.ts`) | Ultra's pass multisamples 4× without SMAA; High's doesn't multisample and smooths with SMAA; Low and Medium leave it to the canvas. |
 | Ultra levels (`graphics.test.ts`) | Ultra keeps High's shadows, ambient occlusion and grading, adds bloom and smoothed edges, builds the town around you 1.5 times as far out as High, drawn through the same post-processing pass (High and Ultra are the only levels with one), draws to 40 km, and its haze ends at 16 km on the ground and 38 km from 600 m up. Low, Medium and High still draw to 9.5 km with their haze as before. |
 | Far roads (`far-view.test.ts`) | The far ground's road pictures cover the whole map in tiles of at most 2048 texels, 5 m each. The middle of the Bolinas Mesa runway is runway gray and opaque; a residential street's middle is asphalt and mostly opaque; ground 100 m from any road is clear; a bridge's middle over water is clear. |

@@ -10,6 +10,7 @@ import {
   groundShadowMaterial,
   lowPolyMaterial,
   poolMaterial,
+  propMaterial,
   snowAlbedoPS,
   snowSpaceVS,
   treeMaterial,
@@ -19,7 +20,6 @@ import {
 import {
   asphaltDetail,
   asphaltShare,
-  buildingDetail,
   detailFade,
   detailNoise,
   detailNoiseGLSL,
@@ -28,7 +28,6 @@ import {
   detailOn,
   detailRules,
   earthShare,
-  gravelDetail,
   groundDetail,
   latticeNoise,
   snowLook,
@@ -42,13 +41,11 @@ import {
   rockSeam,
   rockShare,
   roadDetail,
-  shingleAt,
-  shingleDetail,
-  sidingDetail,
-  stuccoDetail,
   surfaceDetailGLSL,
+  wallDetail,
   wallKind,
 } from '../../src/gameplay/surface-detail';
+import { surfaceTextures } from '../../src/gameplay/surface-textures';
 
 const rgb = (c: number): [number, number, number] => [((c >> 16) & 255) / 255, ((c >> 8) & 255) / 255, (c & 255) / 255];
 const near = 0.002;
@@ -76,18 +73,19 @@ describe('surface detail', () => {
     expect(detailOn('medium')).toBe(false);
     expect(detailOn('high')).toBe(true);
     expect(detailOn('ultra')).toBe(true);
+    // Unless the address says otherwise.
+    expect(detailOn('low', true)).toBe(true);
+    expect(detailOn('ultra', false)).toBe(false);
+    expect(detailOn('high', null)).toBe(true);
   });
 
   it('keeps every surface within its strength and, over the town, its painted color', () => {
     const r = detailRules;
     const checks: [string, (x: number, z: number) => number, number][] = [
-      ['ground', (x, z) => groundDetail(x, z, near)[1], 2 * r.ground.mottle + r.ground.grainAmp + r.ground.tint],
-      ['asphalt', (x, z) => asphaltDetail(x, z, near), r.asphalt.gritAmp + r.asphalt.speckleAmp + r.asphalt.wearAmp + r.asphalt.patchDark],
+      ['ground', (x, z) => groundDetail(x, z, near)[1], 2 * r.ground.mottle + r.ground.tint],
+      ['asphalt', (x, z) => asphaltDetail(x, z, near), r.asphalt.wearAmp + r.asphalt.patchDark],
       ['paint', (x, z) => paintDetail(x, z, near), r.paint.wearDark],
-      ['siding', (x, z) => sidingDetail(x * 0.7 + z * 0.3, near), r.siding.lineDark + r.siding.boardAmp],
-      ['stucco', (x, z) => stuccoDetail(x, z, near), r.stucco.grainAmp + r.stucco.stainAmp],
-      ['shingles', (x, z) => shingleDetail([x, z * 0.5, 3], [0, 0.85, 0.527], near), r.shingle.lineDark + r.shingle.tabAmp],
-      ['gravel', (x, z) => gravelDetail(x, z, near), r.gravel.amp],
+      ['walls', (x, z) => wallDetail(x, z, near), r.wall.stainAmp],
     ];
     for (const [name, f, strength] of checks) {
       const s = stats(f);
@@ -104,19 +102,14 @@ describe('surface detail', () => {
     expect(detailFade(1, 0.5)).toBe(0);
     expect(detailFade(1, 0.37)).toBeGreaterThan(0);
     expect(detailFade(1, 0.37)).toBeLessThan(1);
-    // Far off, a pixel 40 cm across: the asphalt's speckle is gone but its wear still shows.
+    // Far off, a pixel 40 cm across: the asphalt's wear still shows.
     const far = stats((x, z) => asphaltDetail(x, z, 0.4));
     expect(far.hi - far.lo).toBeGreaterThan(0.03);
-    // Spots 1 cm apart differ by the grit close up, and hardly at all with it faded.
-    const step = (fp: number) => stats((x, z) => Math.abs(asphaltDetail(x, z, fp) - asphaltDetail(x + 0.01, z, fp))).hi;
-    expect(step(near)).toBeGreaterThan(0.03);
-    expect(step(0.4)).toBeLessThan(0.008);
     // A pixel 10 m across: none at all.
     for (const [x, z] of [[1, 2], [300.3, -50.7], [-4000.1, 2.2]]) {
       expect(asphaltDetail(x, z, 10)).toBeCloseTo(1, 12);
       expect(groundDetail(x, z, 10)).toEqual([1, 1, 1]);
-      expect(sidingDetail(x, 10)).toBeCloseTo(1, 12);
-      expect(shingleDetail([x, z, 1], [0, 0.9, 0.436], 10)).toBeCloseTo(1, 12);
+      expect(wallDetail(x, z, 10)).toBeCloseTo(1, 12);
     }
   });
 
@@ -143,43 +136,7 @@ describe('surface detail', () => {
     expect(roadDetail(12.3, 4.5, rgb(0xe3b833), 16, near)[2]).toBeCloseTo(paintDetail(12.3, 4.5, near), 9);
   });
 
-  it('runs lap siding a board every 20 cm up a wall, with a shadow line under each', () => {
-    const board = detailRules.siding.board;
-    for (let k = 3; k < 20; k++) {
-      // Just under the board above: in the shadow. Mid-board: not.
-      const line = sidingDetail(k * board - 0.01, near),
-        mid = sidingDetail(k * board - board / 2, near);
-      expect(line).toBeLessThan(mid);
-      expect(1 - line).toBeGreaterThan(0.15);
-    }
-  });
-
-  it('lays shingle courses 33 cm apart along the slope on any pitch, staggered by half a tab', () => {
-    for (const pitch of [22, 35]) {
-      const a = (pitch * Math.PI) / 180;
-      // A roof facing south (+z), rising toward -z.
-      const n: [number, number, number] = [0, Math.cos(a), Math.sin(a)];
-      const at = (along: number, across: number) => shingleAt([across, 5 + along * Math.sin(a), -along * Math.cos(a)], n);
-      // Ten courses along 3.3 m of slope.
-      expect(at(3.3 + 0.001, 0).row - at(0.001, 0).row).toBe(10);
-      // Neighboring courses' tab edges are half a tab apart.
-      const lower = at(0.1, 0.0),
-        upper = at(0.1 + detailRules.shingle.course, 0.0);
-      expect(Math.abs(lower.along - upper.along)).toBeCloseTo(0.5, 6);
-    }
-  });
-
-  it('details only the wall and roof themselves, not trim, windows or soffits', () => {
-    const wall: [number, number, number] = [1, 0, 0];
-    const p: [number, number, number] = [3.2, 4.37, -8.1];
-    let changed = 0;
-    for (let y = 0; y < 2; y += 0.013) {
-      if (buildingDetail('siding', [p[0], y, p[2]], wall, 0, near) !== 1) changed++;
-      for (const layer of [4, 5, 8, 10, 12]) expect(buildingDetail('siding', [p[0], y, p[2]], wall, layer, near)).toBe(1);
-      expect(buildingDetail('stucco', [p[0], y, p[2]], [0, -1, 0], 0, near)).toBe(1);
-    }
-    expect(changed).toBeGreaterThan(50);
-    expect(buildingDetail('stucco', p, [0, 1, 0], 0, near)).toBe(gravelDetail(p[0], p[2], near));
+  it('sides houses and stuccoes the rest', () => {
     expect(wallKind('house')).toBe('siding');
     expect(wallKind('houseboat')).toBe('siding');
     expect(wallKind('commercial')).toBe('stucco');
@@ -207,17 +164,21 @@ describe('surface detail', () => {
   it('is the same pattern 11 km out as near the origin', () => {
     const w = detailRules.wrap;
     for (const [x, z] of [[0.37, 1.91], [5.5, -3.25]]) expect(detailNoise(x + w * 43, z - w * 17, 3)).toBeCloseTo(detailNoise(x, z, 3), 6);
-    const cell = detailRules.asphalt.speckle;
+    const cell = detailRules.paint.wear;
     expect(detailNoise(11_000 / cell, 0.3, 4)).toBeGreaterThanOrEqual(0);
     expect(detailNoise(11_000 / cell, 0.3, 4)).toBeLessThanOrEqual(1);
   });
 
   it('writes the same numbers into the shader, gated by uDetail and the main pass', () => {
-    for (const kind of ['ground', 'road', 'siding', 'stucco'] as const) {
+    for (const kind of ['ground', 'road', 'siding', 'stucco', 'tree', 'redwood', 'prop'] as const) {
       const glsl = surfaceDetailGLSL(kind);
       expect(glsl).toContain('vec3 surfaceDetail(vec3 albedo)');
       expect(glsl).toContain('uDetail.x < 0.5');
       expect(glsl).toContain('#ifdef FORWARD_PASS');
+      // One texture a spot, looked up once.
+      expect(glsl.match(/uniform mediump sampler2DArray uSurfaceTex;/g)).toHaveLength(1);
+      expect(glsl.match(/texture\(uSurfaceTex/g)).toHaveLength(1);
+      expect(glsl.match(/\bstLook\(/g)).toHaveLength(2);
       // Noise is one texture lookup, from the shared prelude, not worked out per pixel.
       expect(glsl).not.toContain('uDetailNoise');
       // No reserved words of later GLSL versions as names.
@@ -228,8 +189,10 @@ describe('surface detail', () => {
     expect(detailNoiseGLSL()).toContain('texture2D(uDetailNoise');
     expect(detailNoiseGLSL()).toMatch(/^[\x00-\x7f]*$/);
     expect(surfaceDetailGLSL('road')).toContain(detailRules.asphalt.patchShare.toFixed(6));
-    expect(surfaceDetailGLSL('siding')).toContain(detailRules.siding.board.toFixed(6));
-    expect(surfaceDetailGLSL('stucco')).toContain(detailRules.stucco.grain.toFixed(6));
+    for (const kind of ['siding', 'stucco'] as const) {
+      expect(surfaceDetailGLSL(kind)).toContain(detailRules.wall.stain.toFixed(6));
+      expect(surfaceDetailGLSL(kind)).toContain(surfaceTextures[kind].meters.toFixed(6));
+    }
   });
 
   it('feeds the snow its noise from the same texture, declared once in every shader', () => {
@@ -262,9 +225,9 @@ describe('surface detail', () => {
     expect(depthLayerVS).toMatch(/#ifdef INSTANCING\s+vSnowP\.xyz = dPositionW;\s+#else\s+vSnowP\.xyz = vertex_position\.xyz;/);
     // Glass is flagged 128 layers up (specs/48-seasons.md#snow-on-vehicles): no snow, and pulled by its own layer alone.
     expect(depthLayerVS).toContain('float snowless = step(127.5, layer);');
-    expect(depthLayerVS).toContain('vSnowP.w = snowless;');
-    expect(depthLayerVS).toContain('(layer - 128.0 * snowless)');
-    expect(shape).toContain('cover *= 1.0 - vSnowP.w;');
+    expect(depthLayerVS).toContain('vSnowP.w = snowless + 0.25 * coat;');
+    expect(depthLayerVS).toContain('(layer - 128.0 * snowless - 64.0 * coat)');
+    expect(shape).toContain('cover *= 1.0 - step(0.5, vSnowP.w);');
     // Vehicles carry their own amount of snow (uSnow.w); buildings and trees the town's.
     expect(snowAlbedoPS('vehicle')).toContain('* uSnow.w');
     expect(shape).not.toContain('uSnow.w');
@@ -272,7 +235,8 @@ describe('surface detail', () => {
 
   it('declares the PlayCanvas diffuse chunk contract on the base and its clones', () => {
     for (const material of [lowPolyMaterial(), vehicleMaterial(), treeMaterial('close'), groundShadowMaterial()]) {
-      expect(material.shaderChunksVersion).toBe('1.57');
+      // The vehicles set the gloss chunk too, whose version in the engine's table is newer.
+      expect(material.shaderChunksVersion).toBe(material === vehicleMaterial() ? '1.60' : '1.57');
       const code = material.getShaderChunks('glsl').get('diffusePS');
       expect(code).toContain('void getAlbedo()');
       expect(code).toContain('dAlbedo =');
@@ -291,6 +255,21 @@ describe('surface detail', () => {
     for (const m of [poolMaterial(), groundShadowMaterial(), darkenMaterial()]) expect(chunks(m).get('diffusePS')).not.toContain('snowOn');
     // Vehicles, burnt out too, wear the vehicles' snow.
     for (const m of [vehicleMaterial(), charredMaterial()]) expect(chunks(m).get('diffusePS')).toContain('* uSnow.w');
+  });
+
+  it('lays a swaying crown its leaves and snow by where it stands still', () => {
+    const vs = treeMaterial('close').getShaderChunks('glsl').get('litUserMainEndVS')!;
+    // Taken before the wind moves it, and handed over after the shared step.
+    expect(vs.indexOf('vec3 stillW = dPositionW;')).toBeLessThan(vs.indexOf('uTreeWind'));
+    expect(vs.indexOf('vSnowP.xyz = stillW;')).toBeGreaterThan(vs.indexOf('vSnowP.xyz = dPositionW;'));
+    for (const redwood of [false, true]) for (const autumn of [false, true]) {
+      const ps = treeMaterial('close', autumn, redwood).getShaderChunks('glsl').get('diffusePS')!;
+      expect(ps).toContain('surfaceDetail(dAlbedo)');
+      expect(ps).not.toContain('stPlanar(vPositionW');
+    }
+    expect(propMaterial().getShaderChunks('glsl').get('diffusePS')).toContain('surfaceDetail(dAlbedo)');
+    // People, animals, cars and everything else on the shared material stay plain.
+    for (const m of [lowPolyMaterial(), vehicleMaterial()]) expect(m.getShaderChunks('glsl').get('diffusePS')).not.toContain('uSurfaceTex');
   });
 
   it('makes thin snow grainy with ragged patches and deep snow smooth', () => {
@@ -383,10 +362,10 @@ describe('rock faces', () => {
 
   it('keeps its texture within its strength and its color over a face', () => {
     const r = rockRules;
-    const strength = r.lineDark + r.layerAmp + r.streakAmp + r.blotchAmp + r.grainAmp;
+    const strength = r.lineDark + r.layerAmp + r.streakAmp + r.blotchAmp;
     // Walls facing north, east and south-west, 600 m across and 300 m high.
     for (const n of [[0, 0.3, -0.954], [0.954, 0.3, 0], [-0.67, 0.3, 0.67]] as [number, number, number][]) {
-      const s = stats((u, v) => rockDetail([u * -n[2] / Math.hypot(n[0], n[2]), v / 2 + 150, u * n[0] / Math.hypot(n[0], n[2])], n, near, true));
+      const s = stats((u, v) => rockDetail([u * -n[2] / Math.hypot(n[0], n[2]), v / 2 + 150, u * n[0] / Math.hypot(n[0], n[2])], n, near));
       expect(s.lo).toBeGreaterThanOrEqual(1 - strength - 1e-9);
       expect(s.hi).toBeLessThanOrEqual(1 + strength + 1e-9);
       expect(Math.abs(s.mean - 1)).toBeLessThan(0.015);
@@ -404,7 +383,7 @@ describe('rock faces', () => {
           if (now && !was) seams++;
           was = now;
           // Darker there than the layer's own level.
-          if (now) expect(rockDetail([x, y, z], n, near, false, true)).toBeLessThan(rockDetail([x, y, z], n, near, false, false));
+          if (now) expect(rockDetail([x, y, z], n, near, true)).toBeLessThan(rockDetail([x, y, z], n, near, false));
         }
         expect(seams).toBeGreaterThanOrEqual(9);
         expect(seams).toBeLessThanOrEqual(11);
@@ -412,7 +391,7 @@ describe('rock faces', () => {
   });
 
   it('fades out fully for a pixel 10 m across', () => {
-    for (const [x, z] of spots) expect(rockDetail([x, 80.3, z], [0, 0.3, -0.954], 10, true)).toBeCloseTo(1, 12);
+    for (const [x, z] of spots) expect(rockDetail([x, 80.3, z], [0, 0.3, -0.954], 10)).toBeCloseTo(1, 12);
   });
 
   it('is only in the terrain\'s shader, at every level, sloped by the triangle itself', () => {
@@ -420,7 +399,7 @@ describe('rock faces', () => {
     expect(terrain).toContain('rockFace(');
     expect(terrain).toContain('dFdx(vPositionW)');
     expect(terrain).toMatch(/^[\x00-\x7f]*$/);
-    // The rock doesn't wait for surface detail: only its grain does.
+    // The rock doesn't wait for surface detail: only its texture does.
     const body = rockGLSL();
     expect(body).toContain(rockRules.strata.toFixed(6));
     expect(body).toContain(rockRules.lineDark.toFixed(6));

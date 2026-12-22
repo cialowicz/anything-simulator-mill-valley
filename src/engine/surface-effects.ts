@@ -16,6 +16,7 @@ import type { Simulation } from '../gameplay/simulation';
 import { tireTrace } from '../gameplay/tire-effects';
 import { V3 } from '../physics/math';
 import { darkenMaterial, toMesh } from './meshes';
+import { puffBlob, soften } from './soft';
 
 /** A pool of puff entities sharing one mesh, each with its own opacity. */
 class PuffPool {
@@ -30,7 +31,7 @@ class PuffPool {
     material.opacity = opacity;
     material.blendType = BLEND_NORMAL;
     material.depthWrite = false;
-    material.update();
+    soften(material);
     for (let i = 0; i < size; i++) {
       const e = new Entity('Puff');
       const mi = new MeshInstance(mesh, material);
@@ -152,9 +153,7 @@ export class SurfaceEffects {
 
   constructor(private readonly app: AppBase) {
     app.root.addChild(this.marksEntity);
-    const blob = new MeshData();
-    blob.blob(0, 0, 0, 0.5, 0.42, 0.5, 0xffffff, 7);
-    const mesh = toMesh(app.graphicsDevice, blob);
+    const mesh = toMesh(app.graphicsDevice, puffBlob(0xffffff, 7));
     mesh.incRefCount();
     this.dustPool = new PuffPool(app, mesh, new Color(0.72, 0.64, 0.5), 120, true, 0.2, 'dust');
     this.sprayPool = new PuffPool(app, mesh, new Color(0.93, 0.96, 1), 80, true, 0.5, 'spray');

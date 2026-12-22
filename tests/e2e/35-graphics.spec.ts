@@ -163,7 +163,15 @@ test('High works surface detail into the ground, roads and houses, with no shade
       return (app.graphicsDevice.scope.resolve('uDetail').value as Float32Array | undefined)?.[0] ?? 0;
     });
   expect(await detail()).toBe(1);
-  // The ground, the roads and the houses near you are drawn by materials that carry it.
+  // The textures are painted and on the graphics chip; until they're wanted, a stand-in is.
+  const sheet = () =>
+    page.evaluate(() => {
+      const { app } = (window as unknown as { simulator: { app: import('playcanvas').AppBase } }).simulator;
+      const t = app.graphicsDevice.scope.resolve('uSurfaceTex').value as unknown as import('playcanvas').Texture;
+      return [t.width, t.height, t.arrayLength];
+    });
+  expect(await sheet()).toEqual([256, 256, 13]);
+  // The ground, the roads, the houses, the trees and the street furniture near you are drawn by materials that carry it.
   const carriers = await page.evaluate(() => {
     const { app } = (window as unknown as { simulator: { app: import('playcanvas').AppBase } }).simulator;
     const has = (pattern: RegExp, chunk = 'surfaceDetail(dAlbedo)') =>
@@ -171,9 +179,9 @@ test('High works surface detail into the ground, roads and houses, with no shade
         e.render?.meshInstances.some((mi) => ((mi.material as import('playcanvas').StandardMaterial).getShaderChunks('glsl').get('diffusePS') ?? '').includes(chunk)),
       );
     // Steep ground shows rock (specs/35-graphics.md#rock-faces); roads don't.
-    return { ground: has(/^Terrain /), roads: has(/^Detail /), buildings: has(/^Detailed buildings$/), rock: has(/^Terrain /, 'rockFace('), roadRock: has(/^Detail /, 'rockFace(') };
+    return { ground: has(/^Terrain /), roads: has(/^Detail /), buildings: has(/^Detailed buildings$/), trees: has(/^Trees /), props: has(/^Poles$/), people: has(/^Body$/), rock: has(/^Terrain /, 'rockFace('), roadRock: has(/^Detail /, 'rockFace(') };
   });
-  expect(carriers).toEqual({ ground: true, roads: true, buildings: true, rock: true, roadRock: false });
+  expect(carriers).toEqual({ ground: true, roads: true, buildings: true, trees: true, props: true, people: false, rock: true, roadRock: false });
   // Down a street among houses: the same frame has more fine contrast with the detail than without.
   await page.evaluate(() => {
     type Sim = { app: import('playcanvas').AppBase; world: import('../../src/world/map').MillValley };
@@ -236,6 +244,66 @@ test('High works surface detail into the ground, roads and houses, with no shade
   await pickGraphics(page, 'Medium');
   await advanceTime(page, 200);
   expect(await detail()).toBe(0);
+  expect(await sheet()).toEqual([1, 1, 13]);
+});
+
+test('High has soft smoke, curbs and grass tufts, with no shader errors, and Medium has none of them', async ({ page, browserName }, info) => {
+  test.setTimeout(240_000);
+  const errors: string[] = [];
+  page.on('console', (m) => {
+    if (/failed to (compile|link)|GL_INVALID/i.test(m.text())) errors.push(m.text().slice(0, 300));
+  });
+  await startPlaying(page, browserName, '?quality=high&traffic=off&hour=15');
+  // The smoke, fire and dust are drawn, so their shaders are built.
+  await page.evaluate(() => {
+    const { effects, walker } = (window as unknown as { simulator: { effects: { explosion: (at: object) => void; pound: (at: object, size: number) => void }; walker: { x: number; y: number; z: number } } }).simulator;
+    effects.explosion({ x: walker.x + 12, y: walker.y, z: walker.z });
+    effects.pound({ x: walker.x - 8, y: walker.y, z: walker.z }, 4);
+  });
+  await advanceTime(page, 700);
+  const look = () =>
+    page.evaluate(() => {
+      const { app, scenery } = (window as unknown as { simulator: { app: import('playcanvas').AppBase; scenery: { tufts?: { count: number } | null } } }).simulator;
+      return {
+        soft: Number(app.graphicsDevice.scope.resolve('uSoft').value ?? 0),
+        curbs: app.root.find((e) => e.name === 'Curbs').length,
+        tufts: scenery.tufts?.count ?? 0,
+      };
+    });
+  const high = await look();
+  await info.attach('high', { body: await page.screenshot(), contentType: 'image/png' });
+  expect(high.soft).toBe(1);
+  expect(high.curbs).toBeGreaterThan(0);
+  expect(high.tufts).toBeGreaterThan(100);
+  expect(errors).toEqual([]);
+  await page.keyboard.press('Escape');
+  await pickGraphics(page, 'Medium');
+  await page.getByRole('button', { name: 'Resume' }).click();
+  await advanceTime(page, 500);
+  // The curbs go with the detailed houses, a block at a time as each is built again.
+  await expect
+    .poll(async () => {
+      await advanceTime(page, 1000);
+      return look();
+    }, { timeout: 90_000 })
+    .toEqual({ soft: 0, curbs: 0, tufts: 0 });
+  expect(errors).toEqual([]);
+});
+
+test('?detail=on shows the textures on Low, with no shader errors, to try them on a device', async ({ page, browserName }) => {
+  test.setTimeout(120_000);
+  const errors: string[] = [];
+  page.on('console', (m) => {
+    if (/failed to (compile|link)|GL_INVALID/i.test(m.text())) errors.push(m.text());
+  });
+  await startPlaying(page, browserName, '?quality=low&traffic=off&detail=on');
+  await advanceTime(page, 200);
+  const on = await page.evaluate(() => {
+    const { app } = (window as unknown as { simulator: { app: import('playcanvas').AppBase } }).simulator;
+    return [(app.graphicsDevice.scope.resolve('uDetail').value as Float32Array)[0], (app.graphicsDevice.scope.resolve('uSurfaceTex').value as unknown as import('playcanvas').Texture).width];
+  });
+  expect(on).toEqual([1, 256]);
+  expect(errors).toEqual([]);
 });
 
 test('your headlights cast shadows on High, and traffic lights the road ahead of it at night', async ({ page, browserName }) => {

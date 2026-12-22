@@ -9,6 +9,7 @@ import { PuffCloud, Smoke } from './actors';
 import { Instances } from './instances';
 import { meshEntity, toMesh } from './meshes';
 import { cloudFogPS } from './fog-layer';
+import { plumeSoftPS, puffBlob, soften } from './soft';
 
 /** How far off a patch's fire is drawn, m, and how much bigger a wildfire's puffs are. */
 const fireLook = { reach: 900, wildReach: 2500, wildFlames: 6, wildSmoke: 5 };
@@ -74,6 +75,8 @@ const scorch = { radius: 5, lift: 0.06 };
 export class ScorchRenderer {
   private entity: Entity | null = null;
   private key = '';
+  /** The burned patches as last drawn. */
+  patches: readonly WildCell[] = [];
 
   constructor(
     private readonly app: AppBase,
@@ -83,19 +86,20 @@ export class ScorchRenderer {
 
   /**
    * Once a wildfire's over, its burned ground stays black until the next one burns; ground the
-   * tanker's retardant coated shows red (specs/27-cargo-plane.md#retardant).
+   * tanker's retardant coated shows red (specs/27-cargo-plane.md#retardant). True when what's burned has changed.
    */
   update() {
     const cells = this.cells();
-    if (!cells) return;
+    if (!cells) return false;
     const burned = cells.filter((c) => c.state === 'burned' || c.state === 'coated');
     const coated = burned.reduce((n, c) => n + (c.state === 'coated' ? 1 : 0), 0);
     const key = burned.length ? `${burned[0].x},${burned[0].z}:${burned.length - coated}:${coated}` : '';
-    if (key === this.key) return;
+    if (key === this.key) return false;
     this.key = key;
+    this.patches = burned;
     this.entity?.destroy();
     this.entity = null;
-    if (!burned.length) return;
+    if (!burned.length) return true;
     // Around the first patch, so the numbers stay small.
     const o = burned[0];
     const m = new MeshData();
@@ -116,6 +120,7 @@ export class ScorchRenderer {
     e.setPosition(o.x, 0, o.z);
     this.app.root.addChild(e);
     this.entity = e;
+    return true;
   }
 
   /** Patches drawn blackened, for checking in the browser. */
@@ -160,8 +165,7 @@ export class PlumeRenderer {
       m.emissive = m.diffuse.clone().mulScalar(0.25);
       m.getShaderChunks('glsl').set('fogPS', cloudFogPS);
       m.setParameter('uFogReach', 1);
-      m.update();
-      return m;
+      return soften(m, plumeSoftPS);
     };
     this.dark = material(plumeLook.dark);
     this.pale = material(plumeLook.pale);
@@ -191,9 +195,7 @@ export class PlumeRenderer {
     for (const m of [this.dark, this.pale]) m.setParameter('uFogReach', reach);
     const L = plumeLook;
     if (!this.draws) {
-      const blob = new MeshData();
-      blob.blob(0, 0, 0, 0.5, 0.42, 0.5, 0xffffff, 5);
-      const mesh = toMesh(this.app.graphicsDevice, blob);
+      const mesh = toMesh(this.app.graphicsDevice, puffBlob(0xffffff, 6));
       const entity = new Entity('Plume');
       this.draws = { dark: new Instances(this.app, mesh, this.dark), pale: new Instances(this.app, mesh, this.pale), entity };
       entity.addComponent('render', { meshInstances: [this.draws.dark.instance, this.draws.pale.instance], castShadows: false, receiveShadows: false });

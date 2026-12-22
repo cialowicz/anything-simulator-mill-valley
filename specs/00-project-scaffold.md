@@ -48,6 +48,7 @@ Dependabot proposes updates monthly: npm minor and patch bumps as one grouped pu
 | `?time=`, `?weather=`, `?season=` | Time of day, Weather and Season, by their values, as `?time=noon&weather=clear&season=winter` ([settings](09-settings.md#saving)). |
 | `?hour=11` | A running clock starts at that hour rather than 2 pm ([settings](09-settings.md#saving)). |
 | `?at=hawk-hill` | Start at a fast-travel place, built around while the menu loads ([where you start](13-navigation.md#where-you-start)). |
+| `?detail=on`, `?detail=off` | [Surface detail](35-graphics.md#surface-detail) on or off at any graphics level, to compare frame rates on a device. |
 | `?discover=off` | Nothing is discovered, so no "Discovered" or field-guide line covers the E prompt ([discoveries](22-story.md#items-and-discoveries)). |
 | `?input=touch\|mouse`, `?stats`, `?drivelog` | Touch or mouse controls, the [frame stats](#frame-stats), the [drive log](30-touch-controls.md). |
 
