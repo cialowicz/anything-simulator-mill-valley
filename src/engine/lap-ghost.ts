@@ -1,10 +1,9 @@
-// The see-through vehicle you chase round Lagunitas Ridge (specs/83-ridge-lap-times.md#the-ghost):
-// your best lap in the same model, drawn in the Formula practice ghost's blue.
+// The see-through vehicle you chase round Lagunitas Ridge (specs/83-ridge-lap-times.md#the-ghost)
+// and on time trials (specs/24-activities.md#ghosts): your best, drawn in the Formula practice ghost's blue.
 import { type AppBase, BLEND_NORMAL, type RenderComponent, type StandardMaterial } from 'playcanvas';
-import type { LapPose } from '../gameplay/hot-laps';
+import type { GhostPose } from '../gameplay/ghost-path';
 import { leanAngle, specs, type ModelId } from '../gameplay/vehicles';
 import { carModel } from '../world/models';
-import type { Profile } from '../world/ridge-profile';
 import { VehicleRig, vehicleModelFor } from './actors';
 import { lowPolyMaterial } from './meshes';
 
@@ -15,7 +14,7 @@ export class LapGhostActor {
   private rig?: VehicleRig;
   private model?: ModelId;
   private faded?: StandardMaterial;
-  private last: LapPose | null = null;
+  private last: GhostPose | null = null;
   private spin = 0;
   private lean = 0;
 
@@ -27,7 +26,8 @@ export class LapGhostActor {
     return root?.enabled ? { model: this.model!, x: root.getPosition().x, z: root.getPosition().z } : null;
   }
 
-  draw(dt: number, model: ModelId, pose: LapPose | null, eye: { x: number; z: number }, lap: Profile) {
+  /** `slope`: how steeply the road climbs ahead of it, rise over run. */
+  draw(dt: number, model: ModelId, pose: GhostPose | null, eye: { x: number; z: number }, slope: (p: GhostPose) => number) {
     const spec = specs[model];
     const distance = pose ? Math.hypot(pose.x - eye.x, pose.z - eye.z) : Infinity;
     if (!pose || distance > 600 || spec.kind !== 'car') {
@@ -44,7 +44,7 @@ export class LapGhostActor {
       this.faded!.opacity = alpha;
       this.faded!.update();
     }
-    const grade = lap.project(pose.x, pose.z)?.grade ?? 0;
+    const grade = slope(pose);
     const speed = this.last && dt > 0 ? Math.hypot(pose.x - this.last.x, pose.z - this.last.z) / dt : 0;
     if (spec.bike) {
       const turn = this.last && dt > 0 ? wrap(pose.yaw - this.last.yaw) / dt : 0;

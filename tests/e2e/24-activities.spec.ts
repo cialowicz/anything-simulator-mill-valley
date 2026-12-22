@@ -269,3 +269,51 @@ test('a race clears its road of traffic, and gives it back when it ends', async 
   await page.keyboard.press('x');
   await expect.poll(async () => { await advanceTime(page, 5000); return (await cars()).here; }, { timeout: 60_000 }).toBeGreaterThan(0);
 });
+
+test('a finished time trial raced again has its ghost to chase, until the race ends', async ({ page, browserName }) => {
+  test.setTimeout(120_000);
+  await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await skipDrawing(page);
+  await advanceTime(page, 300);
+  await page.keyboard.press('e');
+  await advanceTime(page, 300);
+  // The finish brought up to 60 m from the start, down the straight.
+  await page.evaluate(() => {
+    const { game, world, activities } = (window as unknown as { simulator: Sim }).simulator;
+    const t = activities.map.trials[0], { start } = t;
+    t.gates = [{ ...t.gates[0], x: start.x + start.dx * 60, z: start.z + start.dz * 60, radius: 14 }];
+    game.car!.place(world, start.x, start.z, Math.atan2(-start.dx, -start.dz));
+  });
+  const ghost = () => page.evaluate(() => (window as unknown as { simulator: { trialGhost: { shown: { model: string; x: number; z: number } | null } } }).simulator.trialGhost.shown);
+  const ahead = async () => {
+    const g = await ghost();
+    return page.evaluate((g) => {
+      const { game } = (window as unknown as { simulator: Sim }).simulator;
+      return g ? Math.hypot(g.x - game.active.x, g.z - game.active.z) : -1;
+    }, g);
+  };
+  await advanceTime(page, 300);
+  await page.keyboard.press('e');
+  await advanceTime(page, 4500);
+  expect(await ghost()).toBeNull();
+  await page.keyboard.down('w');
+  await expect.poll(async () => { await advanceTime(page, 500); return page.locator('#objective').textContent(); }, { timeout: 40_000 }).not.toContain('Miller Avenue Sprint');
+  await page.keyboard.up('w');
+  expect(await page.evaluate(() => localStorage.getItem('anything-simulator.trial-ghosts.v1'))).toContain('"path"');
+
+  await page.keyboard.press('Backspace');
+  await advanceTime(page, 1000);
+  await expect(page.locator('#objective')).toHaveText(/Miller Avenue Sprint · get ready · chasing 0:\d\d\.\d in the Maluch 126p/);
+  expect(await ghost()).toBeNull();
+  // Go, and it leaves without you.
+  await advanceTime(page, 4000);
+  const off = await ahead();
+  expect(off).toBeGreaterThan(0);
+  await advanceTime(page, 1500);
+  expect(await ahead()).toBeGreaterThan(off + 3);
+  await page.keyboard.press('x');
+  await advanceTime(page, 200);
+  await page.keyboard.press('x');
+  await advanceTime(page, 300);
+  expect(await ghost()).toBeNull();
+});

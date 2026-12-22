@@ -21,6 +21,7 @@ import { distanceText } from './units';
 import { keyLabel, keyWord } from '../controls/bindings';
 import type { Line } from './dialogue';
 import type { ActivityMap, Gate, PhotoSpot, Trial } from './activity-map';
+import type { TrialGhosts } from './trial-ghosts';
 import { dashResult, lid, splitGap } from './dot';
 import { ChallengeRun, challengeRules, loadChallenges, medalFor, type ChallengeCraft, type Course, type Ended } from './challenges';
 import { MovingAir } from './air';
@@ -414,11 +415,11 @@ const compass = ['east', 'south-east', 'south', 'south-west', 'west', 'north-wes
 /** Which way a point lies (+x east, +z south). */
 const direction = (dx: number, dz: number) => compass[(Math.round(Math.atan2(dz, dx) / (Math.PI / 4)) + 8) % 8];
 
-/** A split against your best: "1.2 s ahead of your best", "0.4 s behind your best", or level. */
-export function splitText(delta: number, short = false) {
-  if (Math.abs(delta) < activityRules.trial.level) return short ? 'level' : 'level with your best';
+/** A split against your best: "1.2 s ahead of your best", "0.4 s behind your best", or level; `whose` says " in the Bus". */
+export function splitText(delta: number, short = false, whose = '') {
+  if (Math.abs(delta) < activityRules.trial.level) return short ? 'level' : `level with your best${whose}`;
   const way = delta < 0 ? 'ahead' : 'behind';
-  return `${Math.abs(delta).toFixed(1)} s ${way}${short ? '' : way === 'ahead' ? ' of your best' : ' your best'}`;
+  return `${Math.abs(delta).toFixed(1)} s ${way}${short ? '' : `${way === 'ahead' ? ' of' : ''} your best${whose}`}`;
 }
 
 export function clockTime(seconds: number) {
@@ -491,6 +492,8 @@ export class Activities {
   private route: (from: { x: number; z: number }, to: { x: number; z: number }) => number | null;
   /** Clears a trial's road as it's about to start (src/gameplay/race-course.ts). */
   clearRoad?: (trial: Trial) => void;
+  /** Your best runs, to chase (specs/24-activities.md#ghosts). */
+  ghosts?: TrialGhosts;
   /** The trial Delete races again, and for how much longer once it's over. */
   private again: { trial: number; left: number } | null = null;
 
@@ -1209,6 +1212,12 @@ export class Activities {
     return r?.kind === 'trial' && r.phase === 'countdown' && r.clock >= 0 ? Math.max(1, Math.ceil(countdown - r.clock)) : 0;
   }
 
+  /** Where the ghost you're chasing is now; null while there's none. */
+  get ghostPose() {
+    const r = this.running;
+    return r?.kind === 'trial' && r.phase === 'run' ? (this.ghosts?.ghost?.at(r.clock) ?? null) : null;
+  }
+
   /** On the start line, waiting for Go. */
   get onGrid() {
     return this.running?.kind === 'trial' && this.running.phase === 'countdown';
@@ -1241,6 +1250,7 @@ export class Activities {
     // A restart, not an ending: no "abandoned" message.
     if (this.running?.kind === 'trial') this.running = null;
     if (dim) host.cut?.(t.name, true);
+    this.ghosts?.line(t.id);
     this.begin({ kind: 'trial', trial: i, phase: 'countdown', clock: dim ? -T.dim : 0, next: 0, sinceGate: 0, times: [], split: null }, host);
     host.message(`${t.name}! Get ready…`, dim ? T.dim + 1 : 1);
     return true;
@@ -1412,22 +1422,26 @@ export class Activities {
       if (r.clock >= activityRules.trial.countdown) {
         r.phase = 'run';
         r.clock = 0;
+        this.ghosts?.go();
         host.message('Go!', 1.2);
       }
       return;
     }
+    this.ghosts?.step(r.clock);
     r.sinceGate += dt;
     if (r.sinceGate > activityRules.trial.timeout) return this.quit(host, 'Time trial abandoned: too long without a checkpoint');
     const g = t.gates[r.next];
     if (Math.hypot(g.x - host.active.x, g.z - host.active.z) > g.radius) return;
     const record = this.progress.trials[t.id];
-    const best = record?.splits?.[r.next];
+    const ghost = this.ghosts?.ghost, best = (ghost ?? record)?.splits?.[r.next];
+    // The ghost's vehicle, when your record is another run.
+    const whose = ghost && record && ghost.time > record.best + 0.005 ? ` in the ${ghost.name}` : '';
     r.times.push(r.clock);
     r.split = best === undefined ? null : r.clock - best;
     r.next++;
     r.sinceGate = 0;
     if (r.next < t.gates.length) {
-      host.message(`Checkpoint ${r.next} / ${t.gates.length} · ${clockTime(r.clock)}${r.split === null ? '' : ` · ${splitText(r.split)}`}`, 2.5);
+      host.message(`Checkpoint ${r.next} / ${t.gates.length} · ${clockTime(r.clock)}${r.split === null ? '' : ` · ${splitText(r.split, false, whose)}`}`, 2.5);
       return;
     }
     // Finished.
@@ -1437,11 +1451,12 @@ export class Activities {
     const rank = (m: Medal | null) => (m ? ['bronze', 'silver', 'gold'].indexOf(m) : -1);
     const kept = rank(medal) > rank(record?.medal ?? null) ? medal : (record?.medal ?? null);
     this.progress.trials[t.id] = better ? { best: time, medal: kept, splits: r.times } : { ...record, medal: kept };
+    const mine = this.ghosts?.finish(time, r.times) && !better ? ` Your best in the ${this.ghosts.driving}!` : '';
     this.running = null;
     this.again = { trial: r.trial, left: activityRules.trial.again };
     const won = medal ? `${medal[0].toUpperCase()}${medal.slice(1)} medal!` : 'No medal this time.';
     const versus = !record ? '' : better ? ` New record, ${(record.best - time).toFixed(1)} s faster!` : ` ${(time - record.best).toFixed(1)} s off your best.`;
-    host.message(`${t.name}: ${clockTime(time)} · ${won}${versus} · Delete to race again`, 5);
+    host.message(`${t.name}: ${clockTime(time)} · ${won}${versus}${mine} · Delete to race again`, 5);
     this.save();
   }
 
@@ -2807,7 +2822,8 @@ export class Activities {
     }
     if (r.kind === 'trial') {
       const t = this.map.trials[r.trial];
-      if (r.phase === 'countdown') return { text: `${t.name} · get ready`, target: null };
+      const ghost = this.ghosts?.ghost;
+      if (r.phase === 'countdown') return { text: `${t.name} · get ready${ghost ? ` · chasing ${clockTime(ghost.time)} in the ${ghost.name}` : ''}`, target: null };
       const g: Gate = t.gates[r.next];
       const goal = r.clock <= t.gold ? `gold ${clockTime(t.gold)}` : r.clock <= t.silver ? `silver ${clockTime(t.silver)}` : `bronze ${clockTime(t.bronze)}`;
       const split = r.split === null ? '' : ` · ${splitText(r.split, true)}`;

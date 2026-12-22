@@ -11,6 +11,7 @@ export const saveKeys = {
   story: { key: 'anything-simulator.story.v1', kind: 'progress', what: 'The story: missions, items, acorns and discoveries' },
   formula: { key: 'anything-simulator.formula.v1', kind: 'progress', what: 'Your fastest clean Formula practice lap and its replay' },
   laps: { key: 'anything-simulator.laps.v1', kind: 'progress', what: 'Your best lap of Lagunitas Ridge in each vehicle, and its ghost' },
+  trialGhosts: { key: 'anything-simulator.trial-ghosts.v1', kind: 'progress', what: 'The ghosts of your best runs on time trials and rally stages' },
   drivingPoints: { key: 'anything-simulator.driving-points.v1', kind: 'progress', what: 'Your driving points and your best chain' },
   activities: { key: 'anything-simulator.activities.v1', kind: 'progress', what: 'Jobs, time trials, challenges and medals' },
   horses: { key: 'anything-simulator.horses.v1', kind: 'progress', what: 'The horses you have tamed' },

@@ -12,7 +12,7 @@ Three timed stages on the mountain roads round [Lagunitas Ridge](64-formula-raci
 | Rock Spring Drop | Lagunitas-Rock Spring Fire Road, down to the edge of the circuit | Dirt | 4.0 km |
 | Ridgecrest to Laurel Dell | Ridgecrest Boulevard along the ridge, then off it onto the Laurel Dell Fire Road | Tarmac, then dirt | 5.8 km |
 
-A stage is a [time trial](24-activities.md#time-trials), and starts, saves, shows splits, ends and races again (**Delete**) the same way, in any car, truck or bike. These are different:
+A stage is a [time trial](24-activities.md#time-trials), and starts, saves, shows splits, ends, gives you [your best run's ghost](24-activities.md#ghosts) to chase and races again (**Delete**) the same way, in any car, truck or bike. These are different:
 
 - **Its route** follows one road after another, between chosen points, either way along each.
 - **Its road is level from side to side.** The map's build levels the stages' roads at least 8.5 m either side of the middle, where other roads get 2 m past their edge ([graded roads](03-mill-valley-map.md)). The ground is triangles on a 5 m grid, and on a steep hillside a corner past the narrower strip tipped the car up to 20° on the Alpine Dam Hairpins. The dips and crests along the road are left in.

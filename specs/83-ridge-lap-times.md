@@ -25,6 +25,7 @@ Drive anything with wheels across the start/finish line at [Lagunitas Ridge](64-
 - **The lap you're trying to beat,** driven by the same model of vehicle: see-through blue, like [Practice's](64-formula-racing.md). The 18-wheeler's trailer follows as it did.
 - It sets off as you cross the line. It fades as you close in, so it never hides the road, and nothing collides with it.
 - A quicker lap replaces it. The new ghost starts with the lap that follows.
+- [Time trials and rally stages](24-activities.md#ghosts) have ghosts too, recorded and drawn the same way (`src/gameplay/ghost-path.ts`).
 - **Saved small.** Position and heading five times a second, as the differences between whole centimeters and thousandths of a radian. A two-minute lap is about 10 KB, so all 33 vehicles fit in the browser's storage. Laps over four minutes are sampled less often.
 - A save that's damaged, from another version, or impossible (too quick, or with a jump in it) is ignored for that vehicle alone.
 

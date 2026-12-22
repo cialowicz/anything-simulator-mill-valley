@@ -29,6 +29,7 @@ export function installLaps(
   const book = new LapBook(storage);
   const laps = course && new HotLaps(course.lap, book);
   const ghost = new LapGhostActor(app);
+  const slope = (p: { x: number; z: number }) => course?.lap.project(p.x, p.z)?.grade ?? 0;
   const strip = document.getElementById('laps')!;
   const part = (name: string) => strip.querySelector<HTMLElement>('.' + name)!;
   const [vehicle, clock, gap, times] = ['vehicle', 'clock', 'gap', 'times'].map(part);
@@ -85,7 +86,7 @@ export function installLaps(
     if (!laps || !course) return;
     const car = timedCar(game);
     if (!car) busy = false;
-    ghost.draw(game.paused ? 0 : dt, game.current?.model ?? 'sport', car && !busy ? laps.ghostAt(game.time) : null, game.active, course.lap);
+    ghost.draw(game.paused ? 0 : dt, game.current?.model ?? 'sport', car && !busy ? laps.ghostAt(game.time) : null, game.active, slope);
     since += dt;
     if (since < 0.05) return;
     since = 0;

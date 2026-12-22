@@ -11,6 +11,10 @@ import { installFormula } from './game-formula';
 import { installLaps } from './game-laps';
 import { installPoints } from './game-points';
 import { installPaceNotes } from './pace-notes';
+import { LapGhostActor } from './lap-ghost';
+import { TrialGhosts } from '../gameplay/trial-ghosts';
+import { timedCar } from '../gameplay/hot-laps';
+import type { GhostPose } from '../gameplay/ghost-path';
 import { Furniture } from '../gameplay/furniture';
 import { ParkScene } from './park';
 import { stormRules } from '../gameplay/storm';
@@ -605,6 +609,13 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   game.raceOffer = () => activities.raceOffer(game);
   game.raceAct = () => void activities.race(game);
   game.gridHold = () => activities.onGrid;
+  // Your best run drives with you (specs/24-activities.md#ghosts).
+  activities.ghosts = new TrialGhosts(activitySpots.trials, storage, () => timedCar(game));
+  const trialGhost = new LapGhostActor(app);
+  const groundSlope = ({ x, y, z, yaw }: GhostPose) => {
+    const at = (d: number) => world.ground(x - Math.sin(yaw) * d, z - Math.cos(yaw) * d, y + 1).y;
+    return (at(1.3) - at(-1.3)) / 2.6;
+  };
   const busStops = new BusStopRenderer(app, world, traffic.busStops);
   // Sergeant Ogden's missions, driving their cars on the police's roads (specs/42-jobs.md#the-sergeants-missions).
   const fireGround = new KeptOff(monsters, wildlife);
@@ -1294,6 +1305,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     laps.frame(dt);
     points.frame(dt);
     pace.frame(dt);
+    trialGhost.draw(game.paused ? 0 : dt, activities.ghosts!.ghost?.model ?? 'sport', activities.ghostPose, game.active, groundSlope);
     const viewer = camera.getPosition();
     const richScale = closeScale(camera.camera!.fov);
     let driven: Driven | null = null;
@@ -1656,5 +1668,5 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   if (new URLSearchParams(location.search).has('stats')) showFrameStats(app);
   app.start();
   if (import.meta.env.MODE === 'render-lab') Object.assign(window, { dinoActors });
-  Object.assign(window, { simulator: { formula, laps, points, airfieldLights, dipsea, santa, santaPresents: winter.presents, santaRound: winter.round, santaFarewell: winter.farewell, plowed: winter.plowed, skiRuns: winter.skiRuns, autumn, park, horseActors, groundShadows, fires, fireActors, dangerActors, plume, plumes, clouds: cloudsNow, fog: fogNow, weatherClock, windshield, cameraRig: rig, exhaustHeat, post, nightSky, surfaceEffects, headlightShadows, matchPlay, game, walker, effects, animals, npcs, world, forest, furniture, traffic, control, scenery, app, settings, clock, ocean, wakes, swell: () => swell, sky: () => sky, nav: hud.nav, mapPictures: hud.pictures, remotes, othersFx, lobby, vehicles, audio, wildlife, monsters, sealife, weather, story, activities, hero: () => hero, creator, driveLog, labPanel, rescues: rescues.rescues } });
+  Object.assign(window, { simulator: { formula, laps, trialGhost, points, airfieldLights, dipsea, santa, santaPresents: winter.presents, santaRound: winter.round, santaFarewell: winter.farewell, plowed: winter.plowed, skiRuns: winter.skiRuns, autumn, park, horseActors, groundShadows, fires, fireActors, dangerActors, plume, plumes, clouds: cloudsNow, fog: fogNow, weatherClock, windshield, cameraRig: rig, exhaustHeat, post, nightSky, surfaceEffects, headlightShadows, matchPlay, game, walker, effects, animals, npcs, world, forest, furniture, traffic, control, scenery, app, settings, clock, ocean, wakes, swell: () => swell, sky: () => sky, nav: hud.nav, mapPictures: hud.pictures, remotes, othersFx, lobby, vehicles, audio, wildlife, monsters, sealife, weather, story, activities, hero: () => hero, creator, driveLog, labPanel, rescues: rescues.rescues } });
 }

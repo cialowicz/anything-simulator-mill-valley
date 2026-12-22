@@ -4,6 +4,7 @@ import type { Car } from '../physics/car';
 import type { SettingsStorage } from '../settings';
 import { apron, pitEdge } from '../world/lagunitas';
 import { barrier, runoff, widthAt, type Profile } from '../world/ridge-profile';
+import { between, GhostPath, type GhostPose, jumped, mix, PathRecorder, readPath, type SavedPath } from './ghost-path';
 import { saveKeys } from './saves';
 import { isWrecked, type Simulation } from './simulation';
 import { formulaRaceId, type ModelId } from './vehicles';
@@ -20,27 +21,10 @@ export const lapRules = {
   /** Off the circuit for this long, s, or this many gates back the way you came, loses the lap. */
   away: 4,
   back: 2,
-  /** The ghost's samples: one every so many seconds, and halved in number past this many. */
-  every: 0.2,
-  most: 1200,
 };
 
-/** Numbers a sample takes in the save: x, y and z (cm), heading and trailer angle (mrad), each as the change from the last. */
-const stride = 5;
-const angle = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
-const mix = (a: number, b: number, t: number) => a + (b - a) * t;
-
-export interface LapPose {
-  x: number;
-  y: number;
-  z: number;
-  yaw: number;
-  /** A trailer's angle to the tractor, rad. */
-  trailer: number;
-}
-
 /** The vehicle being driven, as the timer sees it: which one, and the best it's chasing. */
-export interface LapCar extends LapPose {
+export interface LapCar extends GhostPose {
   id: string;
   key: string;
   wrecked?: boolean;
@@ -66,59 +50,25 @@ export function timedCar(game: Pick<Simulation, 'current' | 'car' | 'mode'>): La
 }
 
 /** A lap as it's saved. */
-interface SavedLap {
-  time: number;
-  every: number;
+interface SavedLap extends SavedPath {
   /** When each gate after the line was passed, hundredths of a second. */
   splits: number[];
-  path: number[];
 }
 
 /** A lap to drive again: where the vehicle was at any moment of it. */
-export class LapGhost {
-  private readonly poses: LapPose[] = [];
+export class LapGhost extends GhostPath {
   /** Seconds into the lap that each gate after the line was passed. */
   readonly splits: number[];
-  readonly time: number;
 
   constructor(readonly saved: SavedLap) {
-    this.time = saved.time;
+    super(saved);
     this.splits = saved.splits.map((s) => s / 100);
-    const at = [0, 0, 0, 0, 0];
-    for (let i = 0; i < saved.path.length; i += stride) {
-      for (let j = 0; j < stride; j++) at[j] += saved.path[i + j];
-      this.poses.push({ x: at[0] / 100, y: at[1] / 100, z: at[2] / 100, yaw: at[3] / 1000, trailer: at[4] / 1000 });
-    }
-  }
-
-  private when(i: number) {
-    return i === this.poses.length - 1 ? this.time : i * this.saved.every;
   }
 
   /** Is it a lap somebody could have driven? A damaged save isn't. */
   get sound() {
     const p = this.poses, last = p.length - 1;
-    if (last < 2 || this.when(last) <= this.when(last - 1)) return false;
-    for (let i = 1; i <= last; i++) if (Math.hypot(p[i].x - p[i - 1].x, p[i].z - p[i - 1].z) > 130 * (this.when(i) - this.when(i - 1)) + 4) return false;
-    return Math.hypot(p[last].x - p[0].x, p[last].z - p[0].z) < 2 * apron.edge && this.splits.every((s, i) => s > (this.splits[i - 1] ?? 0) && s < this.time);
-  }
-
-  /** Where it was `time` seconds into the lap; null before and after it. */
-  at(time: number): LapPose | null {
-    const p = this.poses, last = p.length - 1;
-    if (time < 0 || time > this.time) return null;
-    const i = Math.min(last - 1, Math.floor(time / this.saved.every));
-    const from = this.when(i), span = this.when(i + 1) - from, t = (time - from) / span;
-    // A curve through the samples, so it rounds a bend at speed rather than cutting across it.
-    const slope = (k: number, axis: 'x' | 'y' | 'z') => {
-      const a = Math.max(0, k - 1), b = Math.min(last, k + 1);
-      return ((p[b][axis] - p[a][axis]) / (this.when(b) - this.when(a))) * span;
-    };
-    const curve = (axis: 'x' | 'y' | 'z') => {
-      const a = p[i][axis], b = p[i + 1][axis], d = b - a, u = slope(i, axis), v = slope(i + 1, axis);
-      return a + t * (u + t * (3 * d - 2 * u - v + t * (u + v - 2 * d)));
-    };
-    return { x: curve('x'), y: curve('y'), z: curve('z'), yaw: mix(p[i].yaw, p[i + 1].yaw, t), trailer: mix(p[i].trailer, p[i + 1].trailer, t) };
+    return this.driven && Math.hypot(p[last].x - p[0].x, p[last].z - p[0].z) < 2 * apron.edge && this.splits.every((s, i) => s > (this.splits[i - 1] ?? 0) && s < this.time);
   }
 }
 
@@ -163,14 +113,10 @@ export class LapBook {
 }
 
 function readLap(raw: unknown): LapGhost | null {
-  const { time, every, splits, path } = (raw ?? {}) as Partial<SavedLap>;
-  if (typeof time !== 'number' || !(time >= lapRules.quickest && time <= lapRules.longest)) return null;
-  if (typeof every !== 'number' || !(every >= lapRules.every)) return null;
+  const saved = (raw ?? {}) as Partial<SavedLap>, path = readPath(saved), { splits } = saved;
+  if (!path || path.time < lapRules.quickest || path.time > lapRules.longest) return null;
   if (!Array.isArray(splits) || splits.length !== lapRules.gates - 1 || !splits.every(Number.isInteger)) return null;
-  if (!Array.isArray(path) || path.length % stride || path.length > stride * (lapRules.most + 2) || !path.every(Number.isInteger)) return null;
-  // One sample each `every` from the line, and the finish.
-  if (Math.abs(path.length / stride - 2 - time / every) > 1.01) return null;
-  const ghost = new LapGhost({ time, every, splits, path });
+  const ghost = new LapGhost({ ...path, splits });
   return ghost.sound ? ghost : null;
 }
 
@@ -191,9 +137,8 @@ export class HotLaps {
   private gate = 0;
   private offAt: number | null = null;
   private before: { time: number; car: LapCar } | null = null;
-  private samples: LapPose[] = [];
+  private path: PathRecorder | null = null;
   private splits: number[] = [];
-  private every = lapRules.every;
   private readonly gates;
 
   constructor(
@@ -248,8 +193,7 @@ export class HotLaps {
     }
     const dt = now - b.time;
     if (dt <= 0) return;
-    // Put somewhere else: a reset, a tow or a fast trip.
-    if (Math.hypot(car.x - b.car.x, car.z - b.car.z) > 120 * dt + 6) return this.lose('reset');
+    if (jumped(b.car, car, dt)) return this.lose('reset');
     if (this.running && now - this.since > lapRules.longest) return this.lose('half an hour is up');
 
     while (this.running && this.gate + 1 < lapRules.gates) {
@@ -291,21 +235,18 @@ export class HotLaps {
     this.lost = '';
     this.offAt = null;
     this.ghost = this.book.ghost(b.key);
-    this.every = lapRules.every;
-    this.samples = [between(a, b, f)];
+    this.path = new PathRecorder(between(a, b, f));
     this.splits = [];
   }
 
   private finish(at: number, b: { time: number; car: LapCar }, car: LapCar, now: number) {
     const time = at - this.since, before = this.book.best(car.key);
     this.record(at, b, car, now);
-    // The last sample is the finish, however soon after the one before it.
-    if (time - (this.samples.length - 1) * this.every < 0.02) this.samples.pop();
-    this.samples.push(between(b.car, car, (at - b.time) / (now - b.time)));
+    const path = this.path!.finish(time, between(b.car, car, (at - b.time) / (now - b.time)));
     const best = time >= lapRules.quickest && (!before || time < before);
     this.last = time;
     this.result = { time, at, best, gap: before ? time - before : null };
-    if (best) this.book.keep(car.key, { time: Math.round(time * 1000) / 1000, every: this.every, splits: this.splits.map((s) => Math.round(s * 100)), path: pack(this.samples) });
+    if (best) this.book.keep(car.key, { ...path, splits: this.splits.map((s) => Math.round(s * 100)) });
   }
 
   private lose(why: string) {
@@ -315,16 +256,9 @@ export class HotLaps {
     this.ghost = null;
   }
 
-  /** The samples due by `until`, from between the last look and this one. */
+  /** The lap's path up to `until`, from between the last look and this one. */
   private record(until: number, b: { time: number; car: LapCar }, car: LapCar, now: number) {
-    for (;;) {
-      const due = this.since + this.samples.length * this.every;
-      if (due > until) return;
-      this.samples.push(between(b.car, car, Math.max(0, (due - b.time) / (now - b.time))));
-      if (this.samples.length <= lapRules.most) continue;
-      this.samples = this.samples.filter((_, i) => i % 2 === 0);
-      this.every *= 2;
-    }
+    this.path!.record(until - this.since, { time: b.time - this.since, at: b.car }, { time: now - this.since, at: car });
   }
 
   /** Loses the lap past a gate you missed, well back the way you came, or off the circuit. */
@@ -341,23 +275,4 @@ export class HotLaps {
     if (rel > apart + 3) this.lose('missed a gate');
     else if (rel < -lapRules.back * apart) this.lose('turned back');
   }
-}
-
-function between(a: LapPose, b: LapPose, f: number): LapPose {
-  return { x: mix(a.x, b.x, f), y: mix(a.y, b.y, f), z: mix(a.z, b.z, f), yaw: a.yaw + f * angle(b.yaw - a.yaw), trailer: mix(a.trailer, b.trailer, f) };
-}
-
-/** The samples as whole numbers, each the change from the one before, so rounding never adds up. */
-function pack(samples: LapPose[]) {
-  const out: number[] = [], last = [0, 0, 0, 0, 0];
-  let yaw = 0;
-  for (const p of samples) {
-    yaw += angle(p.yaw - yaw);
-    [p.x * 100, p.y * 100, p.z * 100, yaw * 1000, p.trailer * 1000].forEach((v, j) => {
-      const n = Math.round(v);
-      out.push(n - last[j]);
-      last[j] = n;
-    });
-  }
-  return out;
 }
