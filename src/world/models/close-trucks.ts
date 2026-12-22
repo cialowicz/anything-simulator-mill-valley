@@ -1,6 +1,7 @@
 // The close-up bodies of the trucks and buses (specs/50-vehicle-silhouettes.md#other-vehicles-up-close),
 // each fitted over its plain model in ./armor.ts: the same faces, roofs, wheels, lights and guns.
 import type { CarSpec } from '../../gameplay/vehicles';
+import { dirtBike, sportBike } from './close-bikes';
 import { rounded } from './close-kit';
 import { archway, band, chrome, coat, disc, flat, gasket, glaze, lerp, lid, louvers, MeshData, pad, patch, pipe, raise, recess, rect, rim, round, seam, shadow, signText, turnedOver, hoodTop, hoop, shutter, turned, wheelhouse, wrap, type Color, type P2, type Skin, type Tint, type Vec3, type Wrap } from './close-skin';
 import { shade } from '../lowpoly';
@@ -9,6 +10,7 @@ import { isLivery } from './liveries';
 import { amber, chassis, clear, dome, halfGlass, rail, red, Shop, steelWheel, tread, brass } from './close-shop';
 import { farmTractor, humvee, plowTruck } from './close-land';
 import { raider } from './close-raid';
+import { scooter, snowmobile } from './close-saddle';
 import type { VehicleModel } from './types';
 
 /** The two fire engines' light bar and corner beacons: dark lenses in the body, and the lit ones over them. */
@@ -690,7 +692,7 @@ function schoolBus(k: Shop): VehicleModel {
   return k.finish({ ...steelWheel, color: 0x3a3d40, cap: 0x26282a, rim: 0.58, holes: 5, hole: [0.7, 0.075] }, { beacons });
 }
 
-const trucks: Partial<Record<CarSpec['style'], (k: Shop) => VehicleModel>> = { fireEngine, wildland, bus: cityBus, schoolBus, humvee, plow: plowTruck, tractor: farmTractor, rstron: raider };
+const trucks: Partial<Record<CarSpec['style'], (k: Shop) => VehicleModel>> = { fireEngine, wildland, bus: cityBus, schoolBus, humvee, plow: plowTruck, tractor: farmTractor, rstron: raider, dirtBike, sportBike, scooter, snowmobile };
 
 export const hasTruckBody = (spec: CarSpec) => Object.hasOwn(trucks, spec.style);
 

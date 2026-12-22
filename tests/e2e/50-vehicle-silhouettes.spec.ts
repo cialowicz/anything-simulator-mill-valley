@@ -273,10 +273,11 @@ test('the rally cars, the police car and the pickup wear their detailed bodies u
   }
 });
 
-for (const { group, ids, guns, beacons } of [
+for (const { group, ids, guns, beacons, close = 11 } of [
   { group: 'fire engines and buses', ids: ['fireEngine', 'wildland', 'bus', 'schoolBus'], guns: ['fireEngine', 'wildland'], beacons: ['fireEngine', 'wildland', 'schoolBus'] },
   { group: 'Humvee, plow, tractor and RS Tron', ids: ['humvee', 'plow', 'tractor', 'rstron'], guns: ['humvee'], beacons: ['plow'] },
-] as { group: string; ids: ModelId[]; guns: ModelId[]; beacons: ModelId[] }[]) test(`the ${group} wear their detailed bodies, lights and guns up close`, async ({ page, browserName }) => {
+  { group: 'motorcycles, scooter and snowmobile', ids: ['dirtBike', 'sportBike', 'scooter', 'snowmobile'], guns: [], beacons: [], close: 2.5 },
+] as { group: string; ids: ModelId[]; guns: ModelId[]; beacons: ModelId[]; close?: number }[]) test(`the ${group} wear their detailed bodies, lights and guns up close`, async ({ page, browserName }) => {
   test.setTimeout(120_000);
   type Sim = {
     game: import('../../src/gameplay/simulation').Simulation;
@@ -284,7 +285,7 @@ for (const { group, ids, guns, beacons } of [
     vehicles: Map<string, import('../../src/engine/actors').PlayerVehicleActor>;
   };
   await startPlaying(page, browserName, '?quality=high&traffic=off');
-  /** Parks one of each round the player, `away` m off, and counts what its parts draw. */
+  /** Parks one of each round the player, `away` m off, and counts what its parts draw. The camera stands back from the player, so a bike, which swaps at a shorter distance, parks nearer. */
   const at = async (away: number) => {
     await page.evaluate(([ids, away]) => {
       const { game, world } = (window as unknown as { simulator: Sim }).simulator;
@@ -308,7 +309,7 @@ for (const { group, ids, guns, beacons } of [
       });
     }, ids);
   };
-  const near = await at(11),
+  const near = await at(close),
     far = await at(75);
   near.forEach((v, i) => {
     expect(v.body, v.id).toBeGreaterThan(6000);
@@ -368,4 +369,41 @@ test('the aircraft wear their detailed bodies, blades and legs up close, and an 
   }
   for (const body of canopy.gone) expect(body).toBeLessThan(2500);
   expect(canopy.back).toBe(canopy.shut);
+});
+
+test('the powerboats wear their detailed bodies up close on the water, on the same lamps', async ({ page, browserName }) => {
+  test.setTimeout(120_000);
+  type Sim = {
+    game: import('../../src/gameplay/simulation').Simulation;
+    vehicles: Map<string, import('../../src/engine/actors').PlayerVehicleActor>;
+  };
+  const ids: ModelId[] = ['speedboat', 'yacht', 'runabout', 'seaPickle', 'jetski', 'sloop'];
+  await startPlaying(page, browserName, '?quality=high&traffic=off');
+  await skipDrawing(page);
+  await page.evaluate((ids) => {
+    const { game } = (window as unknown as { simulator: Sim }).simulator;
+    ids.forEach((model, i) => game.parkExtra({ id: 'close-' + model, model, x: 100 + i * 40, z: 100, yaw: 0 }));
+  }, ids);
+  await advanceTime(page, 300);
+  const seen = await page.evaluate((ids) => {
+    const { vehicles } = (window as unknown as { simulator: Sim }).simulator;
+    return ids.map((id) => {
+      const a = vehicles.get('close-' + id)!;
+      const look = (away: number) => {
+        const eye = a.root.getPosition().clone();
+        eye.x += away;
+        a.update(0, eye, 1);
+        const part = (name: string) => (a.root.findByName(name) as import('playcanvas').Entity | null)?.render!.meshInstances[0].mesh;
+        return { body: part('Body')!.primitive[0].count / 3, lamps: (part('Lamps') as unknown as { id: number } | undefined)?.id };
+      };
+      return { id, near: look(4), far: look(400), again: look(4) };
+    });
+  }, ids);
+  for (const { id, near, far, again } of seen) {
+    if (id === 'sloop') expect(near.body, id).toBeLessThan(3000);
+    else expect(near.body, id).toBeGreaterThan(5000);
+    expect(far.body, id).toBeLessThan(2500);
+    expect(again.body, id).toBe(near.body);
+    expect(near.lamps, id).toBe(far.lamps);
+  }
 });

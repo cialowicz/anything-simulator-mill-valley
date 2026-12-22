@@ -113,7 +113,8 @@ it.each(['runabout', 'seaPickle', 'speedboat', 'jetski', 'sloop', 'yacht'] as co
   expectWellFormed(body);
   expect({ ...rest, body: base.body }).toEqual(base);
   expect(budget(close).passes).toBe(budget(base).passes);
-  expect(body.triangleCount - base.body.triangleCount).toBeLessThan(480);
+  // The sloop keeps its plain hull; the powerboats have detailed ones (close-vehicles.test.ts).
+  if (id === 'sloop') expect(body.triangleCount - base.body.triangleCount).toBeLessThan(480);
   const { stern } = hullShape(spec);
   const p = body.positions;
   const fittings = p.filter((x, i) => {

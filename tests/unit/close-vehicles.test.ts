@@ -1,12 +1,14 @@
 // The detailed bodies of the vehicles that aren't cars (specs/50-vehicle-silhouettes.md#other-vehicles-up-close).
 import { describe, expect, it } from 'vitest';
-import { specs, type CarSpec, type ModelId, type PlaneSpec } from '../../src/gameplay/vehicles';
-import type { MeshData, Vec3 } from '../../src/world/lowpoly';
+import { hullShape, specs, type BoatSpec, type CarSpec, type ModelId, type PlaneSpec } from '../../src/gameplay/vehicles';
+import { MeshData, type Vec3 } from '../../src/world/lowpoly';
+import { boatModel } from '../../src/world/models/boats';
+import { closeBoat } from '../../src/world/models/close-boats';
 import { closeCar } from '../../src/world/models/close-car';
 import { hasPlaneBody } from '../../src/world/models/close-planes';
 import { hasTruckBody } from '../../src/world/models/close-trucks';
 import type { Panel } from '../../src/world/models/flight-surfaces';
-import { isGlass, painted, snowless } from '../../src/world/models/glass';
+import { isGlass, painted, shinePaint, snowless } from '../../src/world/models/glass';
 import { parkPaint } from '../../src/world/models/liveries';
 import type { VehicleModel } from '../../src/world/models/types';
 import { carModel, planeModel } from '../../src/world/models/vehicles';
@@ -14,6 +16,8 @@ import { closerFit, denseScores, limitFor, scoringSpec } from '../fixtures/vehic
 import { expectWellFormed } from './well-formed';
 
 const trucks: ModelId[] = ['fireEngine', 'wildland', 'bus', 'schoolBus', 'humvee', 'plow', 'tractor', 'rstron'];
+/** Ridden astride, on wheels in line or on skis and a track. */
+const bikes: ModelId[] = ['dirtBike', 'sportBike', 'scooter', 'snowmobile'];
 /** With no windows, or in paint that doesn't shine. */
 const open: ModelId[] = ['tractor'],
   flat: ModelId[] = ['humvee'];
@@ -60,7 +64,7 @@ function hits(m: MeshData, a: Vec3, b: Vec3) {
 
 describe('close-up trucks, buses and others built by hand', () => {
   it('cover these and no others', () => {
-    for (const [id, spec] of Object.entries(specs)) if (spec.kind === 'car') expect(hasTruckBody(spec), id).toBe(trucks.includes(id as ModelId));
+    for (const [id, spec] of Object.entries(specs)) if (spec.kind === 'car') expect(hasTruckBody(spec), id).toBe([...trucks, ...bikes].includes(id as ModelId));
   });
 
   it.each([parkPaint.tour, parkPaint.ranger])('leave the park\u2019s markings %i on the plain body', (paint) => {
@@ -173,6 +177,130 @@ describe('close-up trucks, buses and others built by hand', () => {
         }
         expect(inside, `wheel ${x} ${z}`).toBe(0);
       }
+    });
+  });
+});
+
+describe('close-up motorcycles, scooter and snowmobile', () => {
+  describe.each(bikes)('%s', (id) => {
+    const spec = specs[id] as CarSpec,
+      plain = carModel(spec),
+      close = closeCar(spec, spec.paint, plain)!;
+
+    it('keeps the plain one\u2019s size, wheels and the rider\u2019s place', () => {
+      const [a, b] = [plain.body.bounds(), close.body.bounds()];
+      for (const k of [0, 1, 2]) {
+        expect(Math.abs(a.min[k] - b.min[k]), `min ${k}`).toBeLessThan(0.09);
+        expect(Math.abs(a.max[k] - b.max[k]), `max ${k}`).toBeLessThan(0.07);
+      }
+      const { body: _a, wheel: _b, lamps: _c, brakes: _d, paint: _e, panes: _f, ...rest } = close;
+      const { body: _g, wheel: _h, lamps: _i, brakes: _j, paint: _k, panes: _l, ...was } = plain;
+      expect(rest).toEqual(was);
+      const [w, pw] = [close.wheel.bounds(), plain.wheel.bounds()];
+      for (const k of [1, 2]) expect(w.max[k]).toBeCloseTo(pw.max[k], 1);
+    });
+
+    it('is well formed, detailed, within its budget, and shines', () => {
+      for (const [name, m] of meshes(close)) expectWellFormed(m, name);
+      expect(close.body.triangleCount).toBeGreaterThan(5000);
+      expect(close.body.triangleCount).toBeLessThan(10_000);
+      expect(close.wheel.triangleCount).toBeLessThan(1500);
+      const c = close.body.colors;
+      let shiny = 0;
+      for (let v = 0; v < close.body.vertexCount; v++) if (painted(c[v * 4 + 3])) shiny++;
+      expect(shiny).toBeGreaterThan(300);
+    });
+
+    it('lights its lamps near the plain one\u2019s', () => {
+      for (const part of ['lamps', 'brakes'] as const) {
+        const [a, b] = [plain[part]!.bounds(), close[part]!.bounds()];
+        for (const k of [0, 1, 2]) expect(Math.abs((a.min[k] + a.max[k] - b.min[k] - b.max[k]) / 2), `${part} axis ${k}`).toBeLessThan(0.3);
+      }
+    });
+
+    it('has a saddle under the rider and grips in their hands', () => {
+      const seat = plain.seat!,
+        down = (x: number, z: number) => hits(close.body, [x, seat[1] + 0.5, z], [x, 0.1, z]);
+      expect(down(0.03, seat[2]).length).toBeGreaterThan(0);
+      // Each end of the bars is where the plain one's is, so the hands close on it.
+      const ends = (m: MeshData, side: number) => {
+        const p = m.positions;
+        let best = [0, 0, 0];
+        for (let v = 0; v < p.length; v += 3) if (p[v + 1] > seat[1] && p[v + 2] < seat[2] - 0.2 && p[v] * side > best[0] * side) best = [p[v], p[v + 1], p[v + 2]];
+        return best;
+      };
+      for (const side of [-1, 1]) {
+        const [a, b] = [ends(plain.body, side), ends(close.body, side)];
+        expect(Math.hypot(...a.map((v, k) => v - b[k]))).toBeLessThan(0.16);
+      }
+    });
+
+    it('leaves the wheels room to turn and rise', () => {
+      if (id === 'snowmobile') return;
+      const p = close.body.positions,
+        half = close.wheel.bounds().max[0] - 0.015;
+      for (const { position: [, y, z] } of close.wheels) {
+        let inside = 0;
+        for (let v = 0; v < p.length; v += 3) {
+          // The scooter's mudguard and tail are solid, their undersides buried in the tire.
+          if (Math.abs(p[v]) > half || (id === 'scooter' && Math.abs(p[v]) < 1e-3)) continue;
+          // A bike's mudguard sits close; the tire's last few centimeters of travel may meet it.
+          const dy = Math.max(0, Math.abs(p[v + 1] - y - spec.travel / 8) - spec.travel / 8),
+            out = Math.hypot(dy, p[v + 2] - z);
+          if (out > 0.13 && out < spec.wheelRadius * 0.98) inside++;
+        }
+        expect(inside, `wheel ${z}`).toBe(0);
+      }
+    });
+  });
+});
+
+const boats: ModelId[] = ['speedboat', 'yacht', 'runabout', 'seaPickle', 'jetski'];
+
+describe('close-up boats', () => {
+  it('cover the powerboats and no others', () => {
+    for (const [id, spec] of Object.entries(specs)) if (spec.kind === 'boat') expect(!!closeBoat(spec), id).toBe(boats.includes(id as ModelId));
+  });
+
+  describe.each(boats)('%s', (id) => {
+    const spec = specs[id] as BoatSpec,
+      plain = boatModel(spec),
+      close = boatModel(spec, true);
+
+    it('keeps the plain one\u2019s size', () => {
+      const [a, b] = [plain.body.bounds(), close.body.bounds()];
+      // The propellers hang a little lower and further aft than the plain drives.
+      for (const k of [0, 1, 2]) {
+        expect(Math.abs(a.min[k] - b.min[k]), `min ${k}`).toBeLessThan(k === 1 ? 0.3 : 0.06);
+        expect(Math.abs(a.max[k] - b.max[k]), `max ${k}`).toBeLessThan(0.13);
+      }
+    });
+
+    it('is well formed, detailed, within its budget, and shines', () => {
+      expectWellFormed(close.body, id);
+      expect(close.body.triangleCount).toBeGreaterThan(5000);
+      expect(close.body.triangleCount).toBeLessThan(10_000);
+      for (const { body } of [plain, close]) {
+        const m = new MeshData().append(body);
+        shinePaint({ ...close, body: m });
+        expect(m.colors.filter((c, i) => i % 4 === 3 && painted(c)).length).toBeGreaterThan(100);
+      }
+    });
+
+    it('keeps the water out: a hull closed below its waterline, ahead of the drives', () => {
+      const { bow, stern } = hullShape(spec);
+      for (let k = 2; k < 18; k++) {
+        const z = bow + ((stern - bow) * k) / 20;
+        for (const x of [0.04, 0.3]) expect(hits(close.body, [x, -1, z], [x, spec.depth * 0.95, z]).length, `under ${x} ${z}`).toBeGreaterThan(0);
+        for (const side of [-1, 1]) expect(hits(close.body, [side * 4, spec.depth * 0.7, z], [0, spec.depth * 0.7, z]).length, `beside ${z}`).toBeGreaterThan(0);
+      }
+      expect(hits(close.body, [0.2, spec.depth * 0.7, stern + 3], [0.2, spec.depth * 0.7, 0]).length).toBeGreaterThan(0);
+    });
+
+    it('leaves the helm clear to sit at', () => {
+      const [x, y, z] = close.seat!;
+      // Nothing solid stands where the skipper's chest and head are.
+      for (const up of [0.3, 0.5, 0.7]) expect(hits(close.body, [x - 0.12, y + up, z - 0.05], [x + 0.12, y + up, z - 0.05]), `${up}`).toEqual([]);
     });
   });
 });

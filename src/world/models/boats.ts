@@ -5,6 +5,7 @@ import { section } from './sections';
 // gravity, the bow toward -z, and each hull drawn from the same `hullShape` the water holds up.
 import { MeshData, shade, type Color, type Paint, type Vec3 } from '../lowpoly';
 import { hullShape, type BoatSpec } from '../../gameplay/vehicles';
+import { closeBoat } from './close-boats';
 import { glass } from './vehicles';
 import type { VehicleModel } from './types';
 
@@ -19,7 +20,7 @@ const navRed = 0xff3a2a,
   navWhite = 0xfff6dc;
 
 /** Open three-spoke helm, with the rim normal along the raked column. */
-function helm(m: MeshData, x: number, y: number, z: number) {
+export function helm(m: MeshData, x: number, y: number, z: number) {
   const at = (i: number, r: number, side = 0, rise = 0): Vec3 => {
     const a = Math.PI / 6 + i * 2 * Math.PI / 9;
     const up = (Math.sin(a) * r + Math.cos(a) * side) * Math.SQRT1_2;
@@ -39,8 +40,32 @@ function helm(m: MeshData, x: number, y: number, z: number) {
   }
 }
 
+/** The lines each powerboat's hull is drawn from, plain or up close (./close-boats.ts). */
+export const hulls = {
+  runabout: (spec: BoatSpec): HullOptions => {
+    const armed = Boolean(spec.turret);
+    return {
+      rise: armed ? 0.1 : -0.06,
+      rail: armed ? undefined : { bottom: 0x414950, top: 0x697379 },
+      dead: 0.38,
+      bottom: spec.trim,
+      topsides: spec.paint,
+      deck: armed ? shade(spec.paint, -0.04) : 0xeeece6,
+      open: { floor: 0.45, wall: 0.09 },
+      beam: armed ? [0.74, 0.9, 0.99] : [0.8, 0.93, 0.99],
+      boot: spec.depth * (armed ? 0.45 : 0.5),
+      rake: 0.75,
+      stations: 11,
+      rocker: 0.08,
+    };
+  },
+  speedboat: (spec: BoatSpec): HullOptions => ({ rise: -0.3, dead: 0.34, deadAft: 0.2, beam: [0.74, 0.92, 1], bottom: spec.trim, topsides: spec.paint, deck: 0xe6e1d5, open: { floor: 0.5, wall: 0.1 }, stations: 12 }),
+  jetski: (spec: BoatSpec): HullOptions => ({ rise: -0.04, dead: 0.31, beam: [0.8, 1, 0.94], boot: 0.4, sheer: 0.55, stations: 11, bottom: spec.trim, topsides: shade(spec.trim, 0.05), deck: shade(spec.trim, 0.05) }),
+  yacht: (spec: BoatSpec): HullOptions => ({ rise: 0.12, dead: 0.18, bottom: 0x3b3f45, lower: 0x3b3f45, boot: 0.7, topsides: spec.paint, deck: nonSkid }),
+};
+
 /** The deck's height along the hull: rising toward the bow. */
-const sheerAt = (spec: BoatSpec, shape: ReturnType<typeof hullShape>, z: number, rise: number) => {
+export const sheerAt = (spec: BoatSpec, shape: ReturnType<typeof hullShape>, z: number, rise: number) => {
   const t = (z - shape.bow) / (shape.stern - shape.bow);
   return spec.depth + rise * (1 - t) ** 2;
 };
@@ -50,7 +75,7 @@ function stations(shape: ReturnType<typeof hullShape>, count: number) {
   return Array.from({ length: count + 1 }, (_, i) => shape.bow + (shape.stern - shape.bow) * (i / count) ** 1.35);
 }
 
-interface HullOptions {
+export interface HullOptions {
   /** How far the deck rises toward the bow, m. */
   rise: number;
   /** The bottom's V: how far the chines sit above the keel, per meter of half-beam. */
@@ -84,12 +109,8 @@ interface HullOptions {
   lower?: Color;
 }
 
-/**
- * The hull: cross-sections lofted from the bow to the transom. Below the waterline it's in
- * the bottom paint, above in the topsides', and the deck on top; an open boat's sides stand
- * up as walls round a cockpit floor.
- */
-function hull(m: MeshData, spec: BoatSpec, o: HullOptions) {
+/** The hull's lines at z: its half-beam, sheer, keel, chine and boot top, and its half-width at any height. */
+export function hullLines(spec: BoatSpec, o: HullOptions) {
   const shape = hullShape(spec);
   const waterline = spec.draft + 0.06;
   const [bc, bw, bs] = o.beam ?? [0.85, 1, 0.97];
@@ -111,6 +132,16 @@ function hull(m: MeshData, spec: BoatSpec, o: HullOptions) {
     if (y < water) return bc * hb + ((bw - bc) * hb * (y - chine)) / Math.max(0.01, water - chine);
     return bw * hb + ((bs - bw) * hb * Math.min(1, (y - water) / Math.max(0.01, top - water)));
   };
+  return { shape, lines, side, beam: [bc, bw, bs] as const };
+}
+
+/**
+ * The hull: cross-sections lofted from the bow to the transom. Below the waterline it's in
+ * the bottom paint, above in the topsides', and the deck on top; an open boat's sides stand
+ * up as walls round a cockpit floor.
+ */
+function hull(m: MeshData, spec: BoatSpec, o: HullOptions) {
+  const { shape, lines, side, beam: [bc, bw, bs] } = hullLines(spec, o);
   const ring = (z: number): Vec3[] => {
     const { hb, top, yb, chine, water } = lines(z);
     const right: Vec3[] = [
@@ -200,7 +231,7 @@ function panel(m: MeshData, points: Vec3[], color: Color | typeof glass) {
 }
 
 /** Red and green sidelights forward, white at the stern (and a masthead light if given). */
-function navLights(spec: BoatSpec, shape: ReturnType<typeof hullShape>, rise: number, mast?: Vec3, sheer = spec.depth) {
+export function navLights(spec: BoatSpec, shape: ReturnType<typeof hullShape>, rise: number, mast?: Vec3, sheer = spec.depth) {
   const lamps = new MeshData();
   const z = shape.bow + spec.length * 0.12;
   const hb = shape.halfBeam(z);
@@ -224,23 +255,10 @@ function bowrider(spec: BoatSpec): VehicleModel {
   // The bowrider's sheer dips a little toward the bow, its tip a point just under the deck;
   // the Sea Pickle's rises to a higher, closed bow.
   const floor = 0.45,
-    rise = armed ? 0.1 : -0.06;
+    { rise } = hulls.runabout(spec);
   const seat = armed ? 0x5d6062 : cushion,
     accent = armed ? 0x3f4244 : spec.trim;
-  const shape = hull(m, spec, {
-    rise,
-    rail: armed ? undefined : { bottom: 0x414950, top: 0x697379 },
-    dead: 0.38,
-    bottom: spec.trim,
-    topsides: spec.paint,
-    deck: armed ? shade(spec.paint, -0.04) : 0xeeece6,
-    open: { floor, wall: 0.09 },
-    beam: armed ? [0.74, 0.9, 0.99] : [0.8, 0.93, 0.99],
-    boot: spec.depth * (armed ? 0.45 : 0.5),
-    rake: 0.75,
-    stations: 11,
-    rocker: 0.08,
-  });
+  const shape = hull(m, spec, hulls.runabout(spec));
   const hb = (z: number) => shape.halfBeam(z) - 0.09;
   const deckAt = (z: number) => sheerAt(spec, shape, z, rise);
   // The windshield: a walk-through pane in the middle, a pane each side of it raked back 45°,
@@ -396,9 +414,9 @@ function speedboat(spec: BoatSpec): VehicleModel {
   // A low, pointed nose: the sheer drops toward the stem, the crowned foredeck climbing aft
   // from it; the sides flare out to a sharp sheer over a narrower deep V.
   const floor = 0.5,
-    rise = -0.3;
+    { rise } = hulls.speedboat(spec);
   const white = spec.trim;
-  const shape = hull(m, spec, { rise, dead: 0.34, deadAft: 0.2, beam: [0.74, 0.92, 1], bottom: white, topsides: spec.paint, deck: 0xe6e1d5, open: { floor, wall: 0.1 }, stations: 12 });
+  const shape = hull(m, spec, hulls.speedboat(spec));
   const hb = (z: number) => shape.halfBeam(z) * 0.97 - 0.1;
   const deckAt = (z: number) => sheerAt(spec, shape, z, rise);
   // The cockpit: the skipper's seat under the eye, the windshield ahead of it.
@@ -479,9 +497,8 @@ function speedboat(spec: BoatSpec): VehicleModel {
  */
 function jetski(spec: BoatSpec): VehicleModel {
   const m = new MeshData();
-  const dark = shade(spec.trim, 0.05),
-    sheer = 0.55;
-  const shape = hull(m, spec, { rise: -0.04, dead: 0.31, beam: [0.8, 1, 0.94], boot: 0.4, sheer, stations: 11, bottom: spec.trim, topsides: dark, deck: dark });
+  const sheer = 0.55;
+  const shape = hull(m, spec, hulls.jetski(spec));
   // The body over the hull: the hood forward, under the saddle aft.
   const base = sheer - 0.02;
   m.tube(
@@ -624,10 +641,9 @@ function sloop(spec: BoatSpec): VehicleModel {
  */
 function cruiser(spec: BoatSpec): VehicleModel {
   const m = new MeshData();
-  const rise = 0.12;
-  const windows = { bottom: 0x11191d, top: 0x313b43 },
-    bottom = 0x3b3f45;
-  const shape = hull(m, spec, { rise, dead: 0.18, bottom, lower: bottom, boot: 0.7, topsides: spec.paint, deck: nonSkid });
+  const { rise } = hulls.yacht(spec);
+  const windows = { bottom: 0x11191d, top: 0x313b43 };
+  const shape = hull(m, spec, hulls.yacht(spec));
   const deck = spec.depth + 0.04;
   // The saloon: horizontal slices stacked up from the deck, its front raked back from the
   // foredeck to the roof, the dark window band low in it and the flybridge's deck thick above.
@@ -777,7 +793,13 @@ function deckFittings(m: MeshData, spec: BoatSpec) {
 
 export function boatModel(spec: BoatSpec, rich = false): VehicleModel {
   const model = buildBoat(spec);
-  if (rich) deckFittings(model.body, spec);
+  // Gelcoat shines like a car's paint (specs/50-vehicle-silhouettes.md#paint-and-glass).
+  model.paint = spec.paint;
+  if (!rich) return model;
+  const close = closeBoat(spec);
+  if (close) model.body = close;
+  // The jet ski's detailed body has its own grab rail and mirrors.
+  if (spec.style !== 'jetski') deckFittings(model.body, spec);
   return model;
 }
 
