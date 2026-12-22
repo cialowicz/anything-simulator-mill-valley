@@ -783,6 +783,7 @@ export function createHud(
       else if (game.parkOffer?.()) prompt = 'E · ' + game.parkOffer!();
       else if (c.burning !== undefined) prompt = '🔥 On fire! Get out · E';
       else if (c.burnt) prompt = 'Burnt out · Delete to tow';
+      else if (game.raceCall) prompt = `E · Race ${game.raceCall}`;
       else if (game.car && self.retry()) prompt = 'Delete · Race again';
       else if (game.boat && game.boat.body.up.y < 0.6) prompt = 'R · Turn the boat upright';
       else if (game.boat && self.retry()) prompt = 'Delete · Go again';

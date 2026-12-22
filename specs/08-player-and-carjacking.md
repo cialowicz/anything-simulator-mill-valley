@@ -70,7 +70,9 @@ Passengers can't be seen inside a car, so while anyone but you is riding, the ve
 
 ## What E does
 
-<a id="what-e-does"></a>On foot, **E** does one thing at a time, the first of these that applies, and the prompt always names that same thing: open your parachute while falling; get off the horse you're riding; come out of a shelter; help up a friend lying within reach; the island story's action; go into a shelter nearby; talk to someone; strap on a jet pack; visit a shop; mount a horse; take, enter or board the nearest vehicle, or ask an officer along; feed a brachiosaurus. The key and the prompt read the same list (`eAction`), so they can't drift apart: on horseback beside a barber's, the prompt says **E · Get off**, and E does.
+<a id="what-e-does"></a>In a vehicle, **E** gets you out, except under a time trial or rally stage's start gate, where it [starts the race](24-activities.md#time-trials) and the prompt says so.
+
+On foot, **E** does one thing at a time, the first of these that applies, and the prompt always names that same thing: open your parachute while falling; get off the horse you're riding; come out of a shelter; help up a friend lying within reach; the island story's action; go into a shelter nearby; talk to someone; strap on a jet pack; visit a shop; mount a horse; take, enter or board the nearest vehicle, or ask an officer along; feed a brachiosaurus. The key and the prompt read the same list (`eAction`), so they can't drift apart: on horseback beside a barber's, the prompt says **E · Get off**, and E does.
 
 Where two are within reach, the nearer wins over the list's order in these cases, so E does what you're standing at:
 - Talking to someone and a vehicle's door, a jet pack or a gear rack: the nearer wins (as before).

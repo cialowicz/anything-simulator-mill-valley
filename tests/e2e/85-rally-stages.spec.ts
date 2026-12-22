@@ -39,13 +39,17 @@ test('a rally stage starts from the Activities tab’s car, calls its bends and 
   await advanceTime(page, 1500);
   expect((await state(page)).mode).toBe('trial-rockspring-car');
 
-  // In from outside, stopped in the gate, and the countdown runs.
+  // Into the gate, E, and the countdown runs.
   const pace = page.locator('#pace');
   await expect(pace).toBeHidden();
-  await put(page, 10);
+  await put(page, 4);
+  await advanceTime(page, 500);
+  await expect(page.locator('#prompt')).toHaveText('E · Race Rock Spring Drop');
+  await page.keyboard.press('e');
   await advanceTime(page, 1500);
   await expect(page.locator('#objective')).toContainText('Rock Spring Drop · get ready');
-  await advanceTime(page, 3200);
+  await expect(page.locator('#countdown')).toHaveText('3');
+  await advanceTime(page, 3000);
   await expect(page.locator('#objective')).toContainText('Rock Spring Drop · 0:0');
   await expect(pace.locator('strong')).toHaveText(/^(Hairpin )?(Left|Right|left|right)( [1-6])?$/);
   await driveFor(page, ['w'], 1500);

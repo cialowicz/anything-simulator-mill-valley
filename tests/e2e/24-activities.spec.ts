@@ -1,3 +1,4 @@
+import type { Traffic } from '../../src/gameplay/traffic';
 import { expect, test, type Page } from '@playwright/test';
 import { advanceTime, captureMouse, startPlaying, skipDrawing } from './controls';
 
@@ -58,12 +59,28 @@ test('race a time trial, find Biscuit, deliver a pizza and take a photo', async 
     return { start: t.start, gate: t.gates[0], gates: t.gates.length };
   });
   const yaw = Math.atan2(-trial.start.dx, -trial.start.dz);
-  await place(trial.start.x - trial.start.dx * 40, trial.start.z - trial.start.dz * 40, yaw);
-  await advanceTime(page, 300);
   await place(trial.start.x, trial.start.z, yaw);
   await advanceTime(page, 1800);
+  await expect(page.locator('#prompt')).toHaveText('E · Race Miller Avenue Sprint');
+  // E: dark, behind the line, and 3-2-1, with the gas down and going nowhere.
+  await page.keyboard.press('e');
+  await advanceTime(page, 100);
+  await expect(page.locator('#cut')).toBeVisible();
+  await expect(page.locator('#cut')).toHaveText('Miller Avenue Sprint');
   await expect(page.locator('#objective')).toHaveText(/Miller Avenue Sprint · get ready/);
-  await advanceTime(page, 3500);
+  await expect(page.locator('#countdown')).toBeHidden();
+  await page.keyboard.down('w');
+  await advanceTime(page, 1200);
+  await expect(page.locator('#countdown')).toHaveText('3');
+  await advanceTime(page, 1000);
+  await expect(page.locator('#countdown')).toHaveText('2');
+  const line = await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.game.active);
+  const past = (line.x - trial.start.x) * trial.start.dx + (line.z - trial.start.z) * trial.start.dz;
+  expect(past).toBeLessThan(-2);
+  expect(past).toBeGreaterThan(-4);
+  await page.keyboard.up('w');
+  await advanceTime(page, 2200);
+  await expect(page.locator('#countdown')).toBeHidden();
   await expect(page.locator('#objective')).toHaveText(new RegExp(`checkpoint 1 / ${trial.gates}`));
   await place(trial.gate.x, trial.gate.z, yaw);
   await advanceTime(page, 300);
@@ -73,7 +90,7 @@ test('race a time trial, find Biscuit, deliver a pizza and take a photo', async 
   await advanceTime(page, 200);
   await expect(page.locator('#objective')).toHaveText(/Miller Avenue Sprint · get ready/);
   const back = await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.game.active);
-  expect(Math.hypot(back.x - trial.start.x, back.z - trial.start.z)).toBeLessThan(2);
+  expect(Math.hypot(back.x - trial.start.x, back.z - trial.start.z)).toBeLessThan(4);
   // With a best run saved, the checkpoint shows the split against it.
   await page.evaluate(() => {
     const { activities } = (window as unknown as { simulator: Sim }).simulator;
@@ -184,12 +201,12 @@ test('on a BMX with the pistol out, R only reloads and Delete races the time tri
       },
       [x, z, yaw],
     );
-  await place(trial.x - trial.dx * 40, trial.z - trial.dz * 40);
-  await advanceTime(page, 300);
   await place(trial.x, trial.z);
-  await advanceTime(page, 1800);
+  await advanceTime(page, 300);
+  await page.keyboard.press('e');
+  await advanceTime(page, 300);
   await expect(page.locator('#objective')).toHaveText(/Miller Avenue Sprint · get ready/);
-  await advanceTime(page, 3500);
+  await advanceTime(page, 4500);
   await expect(page.locator('#objective')).toHaveText(/checkpoint 1 \//);
   // The pistol out, one shot fired.
   await page.keyboard.press('2');
@@ -210,4 +227,45 @@ test('on a BMX with the pistol out, R only reloads and Delete races the time tri
   await expect(page.locator('#objective')).toHaveText(/Miller Avenue Sprint · get ready/);
   const back = await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.game.active);
   expect(Math.hypot(back.x - trial.x, back.z - trial.z)).toBeLessThan(2);
+});
+
+test('a race clears its road of traffic, and gives it back when it ends', async ({ page, browserName }) => {
+  test.setTimeout(120_000);
+  await startPlaying(page, browserName, '?quality=low');
+  await skipDrawing(page);
+  await advanceTime(page, 300);
+  await page.keyboard.press('e');
+  await advanceTime(page, 300);
+  await page.evaluate(() => {
+    const { game, world, activities } = (window as unknown as { simulator: Sim }).simulator;
+    const { start } = activities.map.trials[0];
+    game.car!.place(world, start.x, start.z, Math.atan2(-start.dx, -start.dz));
+  });
+  await advanceTime(page, 1000);
+  const cars = () =>
+    page.evaluate(() => {
+      const { traffic, activities } = (window as unknown as { simulator: Sim & { traffic: Traffic } }).simulator;
+      // On the course: Miller Avenue itself runs on past the finish.
+      const { points } = activities.map.trials[0];
+      const on = (c: { x: number; z: number }) =>
+        points.some((b, i) => {
+          if (!i) return false;
+          const a = points[i - 1], dx = b.x - a.x, dz = b.z - a.z;
+          const t = Math.max(0, Math.min(1, ((c.x - a.x) * dx + (c.z - a.z) * dz) / (dx * dx + dz * dz || 1)));
+          return Math.hypot(a.x + dx * t - c.x, a.z + dz * t - c.z) < b.width / 2;
+        });
+      return { here: traffic.cars.filter(on).length, all: traffic.cars.length };
+    });
+  await expect.poll(async () => { await advanceTime(page, 1000); return (await cars()).here; }, { timeout: 40_000 }).toBeGreaterThan(0);
+  await page.keyboard.press('e');
+  await advanceTime(page, 200);
+  expect((await cars()).here).toBe(0);
+  await advanceTime(page, 15_000);
+  const racing = await cars();
+  expect(racing.here).toBe(0);
+  expect(racing.all).toBeGreaterThan(0);
+  await page.keyboard.press('x');
+  await advanceTime(page, 200);
+  await page.keyboard.press('x');
+  await expect.poll(async () => { await advanceTime(page, 5000); return (await cars()).here; }, { timeout: 60_000 }).toBeGreaterThan(0);
 });

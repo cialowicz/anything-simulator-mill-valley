@@ -49,6 +49,8 @@ import { courseRoads, dipseaRules, traceDipsea, type DipseaCourse } from '../gam
 import { onRunnersStreet } from '../gameplay/dipsea-crowd';
 import { FormulaRace } from '../gameplay/formula';
 import { TownDipsea } from '../gameplay/dipsea-together';
+import { allTrials } from '../gameplay/activity-map';
+import { CourseKeeper, courseRules, RaceCourse } from '../gameplay/race-course';
 import { dipseaKinds } from './dipsea-kind';
 import type { Edge } from '../world/map';
 import { emptySnapshot, townNetRules, type TownEffect, type TownEvent, type TownSnapshot } from './town-net';
@@ -138,6 +140,9 @@ export class TownHost {
   /** Monsters keep this far from each player racing it. */
   private readonly dipseaSafe: { x: number; z: number; radius: number }[] = [];
   private dipseaSweep = 0;
+  /** Roads cleared for players' time trials and rally stages (specs/24-activities.md#a-clear-road), and the trials, once somebody races. */
+  private courseKeeper: CourseKeeper | undefined;
+  private trials: { course: RaceCourse; start: { x: number; z: number } }[] | undefined;
   /** The fleet's vehicles, by id, as every device lays them out. */
   private readonly fleet: Set<string>;
   /** Who the lobby's host is, who may end the island story; and whether a match is on, when it can't start. */
@@ -246,6 +251,7 @@ export class TownHost {
 
   leave(id: string) {
     this.seats.delete(id);
+    this.courseKeeper?.release(id);
     // The park's cast they had waits for someone else (src/gameplay/park-cast.ts).
     for (const name of ['park:guide', 'park:vance', 'story:kai', 'story:frank', 'story:dee']) if (this.state.get(name) === id) this.state.set(name, '');
   }
@@ -362,6 +368,7 @@ export class TownHost {
     const town = this.town(now);
     this.dipsea.step(dt, town.players.map((p) => ({ id: p.id, x: p.x, z: p.z, speed: Math.abs(p.speed), foot: p.foot !== null })));
     this.raceDay(dt);
+    this.stepCourses();
     const race = this.formula;
     if (race) {
       // Sweep all racers together, past every pose that came in since the last tick.
@@ -452,6 +459,24 @@ export class TownHost {
     }
     // What things did once this step (blasts included), for the snapshots' events (docs/object-model-design.md).
     for (const k of this.kinds) for (const e of k.drain?.() ?? []) this.events.push(e.k, e.i, e.e, now, e);
+  }
+
+  /** A player starts racing trial `id`, from by its gate, or is done (null). */
+  private race(who: string, id: string | null, at: { x: number; z: number }) {
+    const keeper = (this.courseKeeper ??= new CourseKeeper(this.systems));
+    if (id === null || this.matching) return keeper.release(who);
+    this.trials ??= allTrials(this.world).map(({ trial }) => ({ course: new RaceCourse(this.world, trial.id, trial.points), start: trial.start }));
+    const t = this.trials.find((t) => t.course.id === id);
+    if (t && Math.hypot(t.start.x - at.x, t.start.z - at.z) < courseRules.start) keeper.hold(who, t.course, at);
+  }
+
+  /** Whoever's racing is followed; anyone gone, or in a match by now, gives the road back. */
+  private stepCourses() {
+    for (const who of this.courseKeeper?.who() ?? []) {
+      const seat = this.seats.get(who);
+      if (!seat || this.matching || this.now - seat.time > presenceRules.stale) this.courseKeeper!.release(who);
+      else this.courseKeeper!.follow(who, seat.pose);
+    }
   }
 
   /** While the Dipsea's on: its roads held, Throckmorton Avenue cleared, and the wild kept off its players. */
@@ -606,6 +631,8 @@ export class TownHost {
       case 'dipsea':
         this.dipsea.heard(id, e);
         return;
+      case 'course':
+        return this.race(id, e.id, seat.pose);
       case 'use': {
         const at = { x: seat.pose.x, z: seat.pose.z };
         if (e.on === 'story') {

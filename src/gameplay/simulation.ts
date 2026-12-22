@@ -118,7 +118,7 @@ export { heliAim, yokeToPitch } from './flight-laws';
 /** A flight challenge started in the air with an engine flies on at this throttle (specs/43-flight-challenges.md#starting). */
 export const flightStartRules = { cruise: 0.7 };
 /** How long a cut holds the controls, s: its black begins to lift at 2 and is gone at 3 (`#cut` in the stylesheet). */
-export const cutRules = { hold: 2.5 };
+export const cutRules = { hold: 2.5, quick: 0.9 };
 const noKeys: ReadonlySet<string> = new Set();
 /** How far beyond the map edge an aircraft may stray before warnings and then a crash. */
 const flightMargin = { warn: 2000, crash: 3000 };
@@ -680,6 +680,17 @@ export class Simulation {
     return 'Exit';
   }
 
+  /** The race E starts here, by name; null when it's for getting out, as in a burning car. */
+  get raceCall() {
+    const c = this.current;
+    return (c && this.car && this.mode === c.id && c.burning === undefined && !c.burnt && this.raceOffer?.()) || null;
+  }
+
+  /** How long the car you drive is, m, to line its nose up. */
+  get carLength() {
+    return this.car?.spec.length ?? 0;
+  }
+
   get confirmingExit() {
     return !!this.pendingExit && this.time <= this.pendingExit.until + 1e-9 && this.pendingExit.action === this.movingExit;
   }
@@ -747,6 +758,11 @@ export class Simulation {
   /** The island story: what E would do in it, and doing it. */
   parkOffer?: () => string | null;
   parkAct?: () => boolean;
+  /** The race E would start from the gate you're driving under, by name, and E doing it (specs/24-activities.md#time-trials). */
+  raceOffer?: () => string | null;
+  raceAct?: () => void;
+  /** Whether you're on the start line, held there until the clock runs. */
+  gridHold?: () => boolean;
   /** The island story's storm, 0–1 (specs/45-mesozoic-mountain.md#the-storm): it grounds what flies and turns boats back. */
   storm = 0;
   /** Settings → Blood and gore, and the bites for the renderer to draw. */
@@ -830,7 +846,7 @@ export class Simulation {
   /** Pressing E beside someone in the story. */
   onTalk?: (id: string) => void;
   /** Shows the cut's black screen with its title. */
-  onCut?: (title: string) => void;
+  onCut?: (title: string, quick: boolean) => void;
   /** Puts the crew's helmet on you (specs/63-fire-season.md#the-story). */
   giveCrewHelmet?: () => void;
   /** Seconds left in which nothing you press does anything, the screen still black from a cut. */
@@ -839,11 +855,12 @@ export class Simulation {
   /**
    * Cuts to black with a title on it, for a job or story that puts you somewhere else. The controls
    * are held until the black begins to lift, so nothing you do unseen turns you over (specs/63-fire-season.md#no-dull-drives).
+   * A `quick` one only dips to black, onto a start line close by.
    */
-  cut(title: string) {
-    this.cutHold = cutRules.hold;
+  cut(title: string, quick = false) {
+    this.cutHold = quick ? cutRules.quick : cutRules.hold;
     this.centerYoke();
-    this.onCut?.(title);
+    this.onCut?.(title, quick);
   }
 
   /** The cut's screen has gone: the controls are yours, however long the game itself has run since. */
@@ -1938,6 +1955,7 @@ export class Simulation {
       const e = this.current!;
       const p = e.physics;
       if (this.transfer) return;
+      if (!scripted && this.raceCall) return this.raceAct?.();
       // A flare out of the window, at a stray's pen (specs/45-mesozoic-mountain.md#the-round-up).
       if (this.parkAct?.()) return;
       if (!scripted && !this.confirmExit()) return;
@@ -6692,6 +6710,8 @@ export class Simulation {
         c.physics.controls = { throttle: 0, brake: 0, steer: 0, handbrake: false };
         c.physics.steerAngle = c.physics.steerInput = 0;
       } else this.control(c, dt, keys);
+      // On the start line: steer all you like, but the brakes are on until Go.
+      if (c.physics instanceof Car && this.gridHold?.()) Object.assign(c.physics.controls, { throttle: 0, brake: 1, handbrake: true });
       this.weatherGrounds(c, dt);
     }
     if (!this.touch || !this.yoking || !this.plane?.spec.feet) this.runningGlider = false;

@@ -263,6 +263,7 @@ Your device works out what you hit, against the town as it draws it, and tells t
 | Fire a gun | People within its alarm radius run. |
 | Aim at townspeople | Those in front of the gun put their hands up. |
 | Take an NPC car (carjack) | Takes it out of traffic and puts its driver on the sidewalk. Your device takes it at once, without waiting, so you drive off as in single player. The server gives it to the first player to ask. A second asking at the same moment is told so: they're put out beside their copy, which goes, with "Someone else took that car first". |
+| Start a time trial or rally stage | [Clears its road](24-activities.md#a-clear-road) of traffic, people and animals for everyone until your race ends or you leave. Taken only from somebody by its start gate. |
 
 - **Your hits show at once.** Someone your car runs into, or you shoot or swing at, falls on your screen at once, as in single player; the server's rag doll takes over when its snapshots say they're down (within 0.6 s).
 - **Offenses are your device's.** Whether a cop saw you run someone over or attack someone is decided on your device, against the cops as it draws them, as in single player. An officer at the station knocked flying by a player's vehicle is the server's call, and it tells that player.

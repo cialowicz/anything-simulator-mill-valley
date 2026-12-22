@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 // @ts-expect-error: a plain JavaScript build script
-import { chainRoads, deadEndProfiles, gradeChain, gradeRoads, gradedKinds, gradingState, heightAt, smoothCores, smoothProfile } from '../../scripts/road-grading.mjs';
+import { chainRoads, deadEndProfiles, edgesBetween, gradeChain, gradeRoads, gradedKinds, gradingState, heightAt, smoothCores, smoothProfile } from '../../scripts/road-grading.mjs';
 
 interface P {
   x: number;
@@ -192,5 +192,56 @@ describe('grading a dead-end cluster of streets no steeper than a grade', () => 
     const gentle: Ground = (x) => 30 + x * 0.1;
     const y = (deadEndProfiles([street, round], 0, gentle, 0.25) as Map<unknown, number[]>).get(street)!;
     street.points.forEach((p, i) => expect(y[i]).toBeCloseTo(gentle(p.x, p.z), 5));
+  });
+});
+
+describe('a road made to be driven fast', () => {
+  /** The most a road along z = 200 tips from side to side under a car, degrees, driven at `off` m from its middle. */
+  const tilt = (grid: ReturnType<typeof gridOf>, off: number) => {
+    let worst = 0;
+    for (let x = 60; x <= 340; x++) {
+      const z = 200 + 0.3 * (x - 200) + off;
+      worst = Math.max(worst, Math.abs(Math.atan2(heightAt(grid, x, z + 0.8) - heightAt(grid, x, z - 0.8), 1.6)) * (180 / Math.PI));
+    }
+    return worst;
+  };
+  // A 35° hillside, with a narrow road along it at an angle to the grid.
+  const hillside: Ground = (x, z) => 100 + 0.7 * (z - 0.3 * x);
+  const road = (level?: number) => ({ ...edge(0, 1, [{ x: 20, z: 146 }, { x: 380, z: 254 }], 6, 'Fire Road', 3.6), level });
+
+  it('is level far enough out that no grid triangle under the car reaches the hillside', () => {
+    const plain = gridOf(hillside), wide = gridOf(hillside);
+    gradeRoads(plain, [road()]);
+    gradeRoads(wide, [road(8.5)]);
+    expect(tilt(plain, 0)).toBeGreaterThan(5);
+    for (const off of [-1, 0, 1]) expect(tilt(wide, off)).toBeLessThan(1.5);
+    // The hill beyond is left as it was.
+    for (const off of [-30, 30]) expect(heightAt(wide, 200, 200 + off)).toBeCloseTo(hillside(200, 200 + off), 1);
+  });
+
+  it('keeps a hairpin’s two legs apart, one above the other', () => {
+    // Two legs 18 m apart on a 35° hillside, near enough for their level ground to touch, joined by a bend.
+    const legs = [{ x: 60, z: 180 }, { x: 260, z: 180 }, { x: 272, z: 185 }, { x: 272, z: 193 }, { x: 260, z: 198 }, { x: 60, z: 198 }];
+    const grid = gridOf((_, z) => 100 + 0.7 * z);
+    gradeRoads(grid, [{ ...edge(0, 1, legs, 4, 'Hairpin Road', 6.5), level: 8.5 }]);
+    for (const z of [180, 198])
+      for (let x = 100; x <= 220; x++) {
+        const t = Math.atan2(heightAt(grid, x, z + 0.8) - heightAt(grid, x, z - 0.8), 1.6) * (180 / Math.PI);
+        expect(Math.abs(t), `${x}, ${z}`).toBeLessThan(2.5);
+      }
+    expect(heightAt(grid, 100, 198) - heightAt(grid, 100, 180)).toBeGreaterThan(10);
+  });
+
+  it('finds the pieces of a road between two places', () => {
+    const nodes = [0, 100, 200, 300].map((x) => ({ x, z: 0 }));
+    const piece = (a: number, b: number, name = 'Ridge Road') => edge(a, b, [nodes[a], nodes[b]], 4, name);
+    const all = [piece(0, 1), piece(2, 1), piece(2, 3), piece(0, 3, 'Short Cut')];
+    expect(edgesBetween(all, nodes, { road: 'Ridge Road', from: { x: 90, z: 5 }, to: { x: 310, z: 0 } })).toEqual([all[2], all[1]]);
+    expect(() => edgesBetween(all, nodes, { road: 'No Road', from: nodes[0], to: nodes[1] })).toThrow();
+  });
+
+  it('never narrows a wide road', () => {
+    const [chain] = chainRoads([{ ...edge(0, 1, [{ x: 0, z: 0 }, { x: 100, z: 0 }], 1, '', 20), level: 8.5 }]);
+    expect(chain.halfWidths[0]).toBe(12);
   });
 });

@@ -22,6 +22,8 @@ export const MARGIN = 2;
 export const SETTLE = 6;
 /** Margin past a graded road's level core that no smaller road's blend may change. */
 export const SHOULDER = 5;
+/** Places on a wide road this much farther along it than each other, m, are on different legs of a hairpin. */
+export const LEG = 25;
 /** A smaller road eases from a bigger road's surface into its own profile over about this far. */
 export const EASE = 40;
 
@@ -47,10 +49,17 @@ const direction = (from, to) => {
 };
 
 /**
- * Joins graph edges ({ a, b, points, kind, width, name }) into whole roads through their
+ * How far from its middle an edge's ground is level, m. An edge may ask for at least `level`: the
+ * ground under a wheel is a triangle whose corners stand up to a grid cell's diagonal (7 m) away,
+ * and a corner on a steep hillside past the usual margin tips the road from side to side.
+ */
+const levelHalf = (e, margin) => Math.max(e.width / 2 + margin, e.level ?? 0);
+
+/**
+ * Joins graph edges ({ a, b, points, kind, width, name, level? }) into whole roads through their
  * junctions. At each node the pieces that carry on straightest are paired (same name first),
  * if they turn by under 50° and are the same kind. Returns
- * [{ points, halfWidths (per segment), kind, length, nodes (the graph nodes on it) }].
+ * [{ points, halfWidths (per segment), kind, length, nodes (the graph nodes on it), wide (some of it asks for a `level`) }].
  */
 export function chainRoads(edges, { margin = MARGIN, maxTurn = (50 * Math.PI) / 180 } = {}) {
   // The direction each edge leaves each of its ends.
@@ -118,20 +127,48 @@ export function chainRoads(edges, { margin = MARGIN, maxTurn = (50 * Math.PI) / 
     const points = [],
       halfWidths = [],
       nodes = new Set();
+    let wide = false;
     for (const { edge, forward } of parts) {
       const e = edges[edge];
+      if (e.level) wide = true;
       nodes.add(e.a).add(e.b);
       const p = forward ? e.points : [...e.points].reverse();
       for (let k = points.length ? 1 : 0; k < p.length; k++) {
         points.push(p[k]);
-        if (points.length > 1) halfWidths.push(e.width / 2 + margin);
+        if (points.length > 1) halfWidths.push(levelHalf(e, margin));
       }
     }
     let length = 0;
     for (let k = 1; k < points.length; k++) length += Math.hypot(points[k].x - points[k - 1].x, points[k].z - points[k - 1].z);
-    chains.push({ points, halfWidths, kind: edges[i].kind, length, nodes });
+    chains.push({ points, halfWidths, kind: edges[i].kind, length, nodes, wide });
   }
   return chains;
+}
+
+/** The edges named `road` that lead from the one's node nearest `from` to the one's nearest `to`, the fewest of them. */
+export function edgesBetween(edges, nodes, { road, from, to }) {
+  const named = edges.filter((e) => e.name === road);
+  const near = (p) => {
+    let best = -1,
+      d = Infinity;
+    for (const e of named)
+      for (const n of [e.a, e.b]) {
+        const l = Math.hypot(nodes[n].x - p.x, nodes[n].z - p.z);
+        if (l < d) (d = l), (best = n);
+      }
+    return best;
+  };
+  const start = near(from),
+    end = near(to);
+  const came = new Map([[start, null]]);
+  for (const n of came.keys()) {
+    if (n === end) break;
+    for (const e of named) if (e.a === n || e.b === n) for (const m of [e.a, e.b]) if (!came.has(m)) came.set(m, { e, n });
+  }
+  if (!named.length || !came.has(end)) throw new Error(`${road} doesn't lead from (${from.x}, ${from.z}) to (${to.x}, ${to.z})`);
+  const out = [];
+  for (let step = came.get(end); step; step = came.get(step.n)) out.push(step.e);
+  return out;
 }
 
 /** Points every `step` meters (or a little less) along a polyline, with the segment each came from. */
@@ -235,7 +272,7 @@ export function gradeRoads(grid, edges, { blend = 7, margin = MARGIN } = {}) {
  */
 export function smoothCores(grid, state, passes) {
   const { cols, rows, heights } = grid;
-  const { core, owner, links } = state;
+  const { core, owner, links, along } = state;
   const cells = [];
   for (let k = 0; k < core.length; k++) if (core[k] && owner[k] >= 0) cells.push(k);
   const next = new Float32Array(cells.length);
@@ -273,6 +310,8 @@ export function smoothCores(grid, state, passes) {
         // Roads are numbered in grading order: a road leans only on itself and the bigger roads
         // it meets, so a side street never moves the road it joins.
         if (!core[j] || owner[j] < 0 || !(owner[j] === owner[k] || (owner[j] < owner[k] && mine?.has(owner[j])))) continue;
+        // Nor on its own other leg across a hairpin, meters above or below.
+        if (owner[j] === owner[k] && Math.abs(along[j] - along[k]) > LEG) continue;
         const h = heights[j];
         sw += w;
         sx += w * dc;
@@ -313,6 +352,8 @@ export function gradingState(grid) {
     /** Which road each level grid point belongs to (-1 none), and the roads each road meets. */
     owner: new Int32Array(n).fill(-1),
     links: new Map(),
+    /** How far along its road each level grid point is, m: on `wide` roads only, whose hairpins' legs touch; 0 on the rest. */
+    along: new Float32Array(n),
   };
 }
 
@@ -324,7 +365,8 @@ export function gradingState(grid) {
  */
 export function gradeChain(grid, chain, state, { blend = 7, profileOf = null } = {}) {
   const { cols, rows, minX, minZ, cell, heights } = grid;
-  const { core, shoulder, road, best, height, weight, owner, links } = state;
+  const { core, shoulder, road, best, height, weight, owner, links, along } = state;
+  const at = chain.wide ? new Map() : null;
   const linked = links.get(chain.id);
   const meets = (k) => owner[k] >= 0 && linked?.has(owner[k]);
   const samples = resample(chain.points, SAMPLE);
@@ -372,6 +414,7 @@ export function gradeChain(grid, chain, state, { blend = 7, profileOf = null } =
         best[k] = past;
         height[k] = profile[i - 1] + (profile[i] - profile[i - 1]) * t;
         weight[k] = past <= 0 ? 1 : 1 - past / blend;
+        at?.set(k, (i - 1 + t) * SAMPLE);
       }
   }
   for (const k of touched) {
@@ -387,6 +430,7 @@ export function gradeChain(grid, chain, state, { blend = 7, profileOf = null } =
     if (weight[k] >= 1 && !core[k]) {
       core[k] = 1;
       owner[k] = chain.id ?? -1;
+      if (at) along[k] = at.get(k);
     }
     if (weight[k] >= 1 - SHOULDER / blend) shoulder[k] = 1;
   }

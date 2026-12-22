@@ -19,8 +19,9 @@ import { findTrees, thinTrees, treeKind, vegetationRules } from './vegetation.mj
 import { area, project, rawDir } from './map-area.mjs';
 import { decodePng, encodePng } from './png.mjs';
 import { airfield, grading, sites } from './airfield.mjs';
-import { deadEndProfiles, gradeChain, gradeRoads, gradedKinds, gradingState, rankOf } from './road-grading.mjs';
+import { deadEndProfiles, edgesBetween, gradeChain, gradeRoads, gradedKinds, gradingState, rankOf } from './road-grading.mjs';
 import { bridgeRuns, hugShore, lighthousePad, madeDirt, madePads, madeRoads, madeRules, madeSplits, profileRoad, routeRoad } from './made-roads.mjs';
+import { stagePlan, stageRules } from '../src/gameplay/rally.ts';
 import { heroHQLegs, heroHQRules } from '../src/world/hero-hq-site.ts';
 import { carveFjords, coastStreets, fjordLakes, holdFloor, riaRules, riaWater, shapeCoast, shoreIsland, spanWater, valleyChannel, watershedRia } from './coastline.mjs';
 import { cutThrough } from './cuts.mjs';
@@ -996,6 +997,9 @@ for (const { streets, from, grade } of coastStreets) {
   }
   console.log(`${streets.join(' and ')}: the ground under them graded at most ${Math.round(grade * 100)}% from ${from}, moved by up to ${most.toFixed(1)} m`);
 }
+
+// The rally stages' roads are level farther out, so driving them flat out doesn't rock the car.
+for (const leg of stagePlan.flatMap((s) => s.legs)) for (const e of edgesBetween(edges, nodes, leg)) e.level = stageRules.level;
 
 // Whole roads, bigger ones first (see road-grading.mjs). Runways and taxiways sit on their pads.
 const { state: graded, chains: gradedChains } = gradeRoads(

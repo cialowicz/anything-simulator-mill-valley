@@ -42,8 +42,11 @@ export const stagePlan: readonly StagePlan[] = [
   },
 ];
 
-/** A stage's reference time (m/s² and m/s), and its medals as multiples of that. A tidy run takes gold. */
-export const stageRules = { lateral: 9, accel: 4.5, brake: 7, paved: 40, dirt: 28, gold: 1.2, silver: 1.4, bronze: 1.75, gateSpacing: 400, gateMargin: 6 };
+/**
+ * How far from their middle the map's build levels the stages' roads, m (scripts/road-grading.mjs);
+ * a stage's reference time (m/s² and m/s), and its medals as multiples of that. A tidy run takes gold.
+ */
+export const stageRules = { level: 8.5, lateral: 9, accel: 4.5, brake: 7, paved: 40, dirt: 28, gold: 1.2, silver: 1.4, bronze: 1.75, gateSpacing: 400, gateMargin: 6 };
 
 export const noteRules = {
   /** The tightest radius for each number, 1 to 6, m; a hairpin is under `hairpin` and turns `back` rad or more. */
@@ -137,7 +140,11 @@ export class StageProgress {
   private along = 0;
   private readonly from: number[] = [0];
 
-  constructor(private readonly points: readonly Point[]) {
+  private readonly points: readonly Point[];
+
+  // Written out, as the map's build reads this file with plain Node, which can't shorten it.
+  constructor(points: readonly Point[]) {
+    this.points = points;
     for (let i = 1; i < points.length; i++) this.from.push(this.from[i - 1] + Math.hypot(points[i].x - points[i - 1].x, points[i].z - points[i - 1].z));
   }
 

@@ -10,6 +10,9 @@ import type { KinematicBox } from '../physics/vehicle';
 import { bodyCircles } from '../physics/car';
 import { snowGrip, type PhysicsWorld } from '../physics/world';
 import { Kind, type Edge, type Point } from '../world/map';
+import type { RaceCourse } from './race-course';
+
+type ClosedRoad = Pick<RaceCourse, 'run' | 'roads' | 'nodes' | 'onRoad'>;
 import type { Boom, Carriable, Npcs, Target } from './simulation';
 import { blastRules, burns, fate, toughnessOf } from './explosions';
 import { farFromAll, townShare, type Town, type TownPlayer, type TownVehicle } from './town';
@@ -696,6 +699,8 @@ export class Traffic implements Npcs {
   evening: TrafficEvening | null = null;
   /** Streets held for a race, which cars keep off as they do a closed one (specs/60-dipsea.md#the-mountain-on-race-day); null with none. */
   held: ReadonlySet<Edge> | null = null;
+  /** Time trials' and rally stages' roads, by whoever's racing on them (specs/24-activities.md#a-clear-road). */
+  private readonly courses = new Map<string, ClosedRoad>();
   /**
    * The players' vehicles this step, for right of way and lane changes: where each is, which way
    * it's going (its heading, or its motion when that's faster than 0.5 m/s), how fast and how long.
@@ -862,11 +867,11 @@ export class Traffic implements Npcs {
       const forward = edge.oneway && cars ? true : this.rand() < 0.5;
       if (cars && this.parkedIn(edge, forward)) continue;
       // Never on a street closed for Halloween night (specs/52-autumn.md#r4--halloween-night), or for a race.
-      if (cars && this.shut(edge)) continue;
+      if (cars ? this.shut(edge) : this.raced(edge)) continue;
       const s = 3 + this.rand() * Math.max(0, edge.length - 6);
       const p = this.pointAt(edge, forward, s, 0);
       const d = Math.hypot(p.x - center.x, p.z - center.z);
-      if (d < min || d > max || !clear(p.x, p.z)) continue;
+      if (d < min || d > max || !clear(p.x, p.z) || (!cars && !this.offCourse(p.x, p.z))) continue;
       if (cars && this.cars.some((c) => Math.hypot(c.x - p.x, c.z - p.z) < 14)) continue;
       return { edge, forward, s };
     }
@@ -1362,7 +1367,46 @@ export class Traffic implements Npcs {
 
   /** Whether cars keep off `edge` now: closed for Halloween night, or held for a race. */
   private shut(edge: Edge) {
-    return Boolean(this.held?.has(edge) || this.evening?.closed(edge));
+    if (this.held?.has(edge) || this.evening?.closed(edge)) return true;
+    for (const c of this.courses.values()) if (c.roads.has(edge)) return true;
+    return false;
+  }
+
+  /** Whether somebody's racing along `edge`. */
+  private raced(edge: Edge) {
+    for (const c of this.courses.values()) if (c.run.has(edge)) return true;
+    return false;
+  }
+
+  /**
+   * Closes a race's roads, for `who`: the cars there are gone, and whoever's out on the road itself.
+   * People on its sidewalks stay on them, and nobody crosses, until it's given back.
+   */
+  holdCourse(who: string, course: ClosedRoad) {
+    this.courses.set(who, course);
+    for (const car of [...this.cars]) if (car.blockade === undefined && (course.roads.has(car.edge) || (car.turn && car.next && course.roads.has(car.next.edge)))) this.removeCar(car.id);
+    for (let i = this.people.length - 1; i >= 0; i--) {
+      const p = this.people[i];
+      if (!p.crowd && !p.carried && course.onRoad(p.x, p.z, 0.4)) this.people.splice(i, 1);
+    }
+  }
+
+  releaseCourse(who: string) {
+    this.courses.delete(who);
+  }
+
+  /** On foot, about to step out into a race's road from a side street, a path or a crosswalk: not now. */
+  private atCourse(p: Person) {
+    if (!this.courses.size || this.raced(p.edge)) return false;
+    const node = p.forward ? p.edge.b : p.edge.a;
+    for (const c of this.courses.values()) if (c.nodes.has(node) && c.onRoad(p.x, p.z, 1)) return true;
+    return false;
+  }
+
+  /** Whether someone could turn up at (x, z): not out on a race's road. */
+  private offCourse(x: number, z: number) {
+    for (const c of this.courses.values()) if (c.onRoad(x, z, 1)) return false;
+    return true;
   }
 
   private chooseNext(car: NpcCar): Step | null {
@@ -1371,7 +1415,7 @@ export class Traffic implements Npcs {
     if (!options.length) return null;
     // Never onto a street closed for Halloween night or a race: another way, or back the way it came if
     // there's no other (specs/52-autumn.md#r4--halloween-night).
-    if (this.evening || this.held) {
+    if (this.evening || this.held || this.courses.size) {
       const unclosed = this.adjacency[node].filter(
         (o) => carKinds.has(o.edge.kind) && (!o.edge.oneway || o.forward) && o.edge.length > 1 && this.allowed(o.edge) && !this.shut(o.edge),
       );
@@ -3363,11 +3407,16 @@ export class Traffic implements Npcs {
     // Waiting at the curb to cross, they hold there.
     const across = Math.sign(p.side) !== Math.sign(p.baseSide) ? pedestrianRules.crossSpeed : 1.2;
     if (!p.crossing || p.panic > 0) p.side += Math.max(-across * dt, Math.min(across * dt, p.baseSide - p.side));
-    if (p.s >= p.edge.length) {
+    if (this.atCourse(p)) {
+      p.forward = !p.forward;
+      p.s = Math.max(0, p.edge.length - p.s);
+      p.side = -p.side;
+      p.baseSide = -p.baseSide;
+    } else if (p.s >= p.edge.length) {
       const node = p.forward ? p.edge.b : p.edge.a;
       // Where they are, to step onto the next path from (not from its start line).
       const here = this.pointAt(p.edge, p.forward, p.s, p.side);
-      const options = this.exits(node, p.edge, p.crowd ? streetKinds : walkKinds, false);
+      const options = this.exits(node, p.edge, p.crowd ? streetKinds : walkKinds, false).filter((o) => !this.raced(p.edge) || this.raced(o.edge));
       if (options.length) {
         // The way toward where they're headed, mostly; otherwise any way.
         const R = pedestrianRules;
@@ -3382,7 +3431,7 @@ export class Traffic implements Npcs {
         p.s = 0;
         const base = this.sidewalk(next.edge);
         // Keep to the same side of the street mostly; now and then cross it, at the corner, once the cars have passed.
-        const cross = carKinds.has(next.edge.kind) && this.rand() < R.cross;
+        const cross = carKinds.has(next.edge.kind) && this.rand() < R.cross && !this.raced(next.edge);
         p.baseSide = (cross ? -1 : 1) * (Math.sign(p.side) * Math.abs(base) || base);
         if (cross) p.crossing = true;
         // The new path's sidewalk starts some way from where they stand at a corner: they're

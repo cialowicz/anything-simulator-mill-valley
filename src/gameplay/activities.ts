@@ -20,7 +20,7 @@ export const airAttackFire: WildfireOptions = { start: 9, wake: 2000, chance: 0.
 import { distanceText } from './units';
 import { keyLabel, keyWord } from '../controls/bindings';
 import type { Line } from './dialogue';
-import type { ActivityMap, Gate, PhotoSpot } from './activity-map';
+import type { ActivityMap, Gate, PhotoSpot, Trial } from './activity-map';
 import { dashResult, lid, splitGap } from './dot';
 import { ChallengeRun, challengeRules, loadChallenges, medalFor, type ChallengeCraft, type Course, type Ended } from './challenges';
 import { MovingAir } from './air';
@@ -58,7 +58,8 @@ export const activityRules = {
   storageKey: saveKeys.activities.key,
   talk: 3,
   /** `again`: how long after a run ends Delete still races it again, s; `level`: a split this close is level, s. */
-  trial: { stop: 1, stopSpeed: 1.5, countdown: 3, timeout: 60, again: 30, level: 0.05 },
+  /** `dim`: how long the screen's dark before the countdown, s; `behind`: how far the car's nose waits behind the line, m. */
+  trial: { countdown: 3, dim: 0.9, behind: 1, timeout: 60, again: 30, level: 0.05 },
   /** The Canopy Line's timed run (specs/55-muir-woods.md#free-ride-and-the-timed-run): Delete rides again for `again` s after; wandering `away` m off ends it. */
   canopy: { again: 30, away: 1500 },
   /**
@@ -162,7 +163,9 @@ export interface ActivityHost {
   /** The tanker flies empty: she drops nothing. */
   tanksDry?: boolean;
   /** Cuts to black with `title` on it, then fades up on wherever you've been put (specs/63-fire-season.md#no-dull-drives). */
-  cut?(title: string): void;
+  cut?(title: string, quick?: boolean): void;
+  /** How long the car you drive is, m. */
+  carLength?: number;
   /** Brings a parked vehicle back to its spot, repaired, as a job that needs it starts (specs/42-jobs.md). */
   bringHome?(id: string): void;
   /** Puts you on foot at a spot: Ash sends you up to the Canopy Line's launch deck. */
@@ -486,9 +489,8 @@ export class Activities {
   private storage?: StorageLike;
   private playerName: () => string;
   private route: (from: { x: number; z: number }, to: { x: number; z: number }) => number | null;
-  private stopped = new Map<number, number>();
-  private primed = new Set<number>();
-  private countdownShown = 0;
+  /** Clears a trial's road as it's about to start (src/gameplay/race-course.ts). */
+  clearRoad?: (trial: Trial) => void;
   /** The trial Delete races again, and for how much longer once it's over. */
   private again: { trial: number; left: number } | null = null;
 
@@ -1104,8 +1106,9 @@ export class Activities {
     if (this.lingering && !(this.burnDay() || this.lingering instanceof Homecoming)) this.leaveCrew(host);
     if (this.lingering && !this.lingering.linger!(dt, host)) this.leaveCrew(host);
     const r = this.running;
-    if (!r) this.armTrials(dt, host);
-    else if (r.kind === 'trial') this.trial(dt, host, r);
+    if (!r) {
+      // Free to start something.
+    } else if (r.kind === 'trial') this.trial(dt, host, r);
     else if (r.kind === 'pizza') this.pizza(dt, host, r);
     else if (r.kind === 'fare') this.fare(dt, host, r);
     else if (r.kind === 'tour') this.tour(dt, host, r);
@@ -1195,33 +1198,52 @@ export class Activities {
 
   // Time trials -------------------------------------------------------------------------
 
-  /** Stopping in a start gate in a car starts that trial. */
-  private armTrials(dt: number, host: ActivityHost) {
-    if (!host.car || hasTrailer(host.car) || host.plane || host.helpless) {
-      this.stopped.clear();
-      return;
-    }
-    const a = host.active;
-    this.map.trials.forEach((t, i) => {
-      // Only after driving in from outside, so a car parked in a gate doesn't start one.
-      if (Math.hypot(t.start.x - a.x, t.start.z - a.z) > 20) this.primed.add(i);
-      if (!this.primed.has(i)) return;
-      const inside = Math.hypot(t.start.x - a.x, t.start.z - a.z) <= t.start.radius && Math.abs(a.speed) < activityRules.trial.stopSpeed;
-      const held = inside ? (this.stopped.get(i) ?? 0) + dt : 0;
-      this.stopped.set(i, held);
-      if (held >= activityRules.trial.stop && !this.running) {
-        this.stopped.clear();
-        this.primed.delete(i);
-        this.countdownShown = 0;
-        this.startTrial(i, host);
-      }
-    });
+  /** The trial you're racing, from its countdown on; null while you aren't. */
+  get racing(): Trial | null {
+    return this.running?.kind === 'trial' ? this.map.trials[this.running.trial] : null;
   }
 
-  private startTrial(i: number, host: ActivityHost) {
-    this.countdownShown = 0;
-    this.begin({ kind: 'trial', trial: i, phase: 'countdown', clock: 0, next: 0, sinceGate: 0, times: [], split: null }, host);
-    host.message(`${this.map.trials[i].name}! Get ready…`, 1);
+  /** Seconds left of the countdown, as it's shown; 0 with none, or with the screen still dark. */
+  get countdown() {
+    const r = this.running, { countdown } = activityRules.trial;
+    return r?.kind === 'trial' && r.phase === 'countdown' && r.clock >= 0 ? Math.max(1, Math.ceil(countdown - r.clock)) : 0;
+  }
+
+  /** On the start line, waiting for Go. */
+  get onGrid() {
+    return this.running?.kind === 'trial' && this.running.phase === 'countdown';
+  }
+
+  /** The trial whose start gate you're driving under, which E starts; null with something else running, or in what can't race. */
+  private gateOver(host: Pick<ActivityHost, 'car' | 'plane' | 'helpless' | 'needsTow' | 'active'>): number | null {
+    if (this.running || !host.car || hasTrailer(host.car) || host.plane || host.helpless || host.needsTow) return null;
+    const i = this.map.trials.findIndex((t) => Math.hypot(t.start.x - host.active.x, t.start.z - host.active.z) <= t.start.radius);
+    return i < 0 ? null : i;
+  }
+
+  raceOffer(host: Pick<ActivityHost, 'car' | 'plane' | 'helpless' | 'needsTow' | 'active'>): string | null {
+    const i = this.gateOver(host);
+    return i === null ? null : this.map.trials[i].name;
+  }
+
+  /** E in a start gate: the screen dips to black, and you're behind the line with the road clear and 3-2-1 to come. */
+  race(host: ActivityHost) {
+    const i = this.gateOver(host);
+    return i !== null && this.lineUp(i, host, true);
+  }
+
+  /** Puts you behind trial `i`'s start line and starts its countdown; false if you can't be. */
+  private lineUp(i: number, host: ActivityHost, dim: boolean) {
+    const T = activityRules.trial, t = this.map.trials[i], s = t.start;
+    this.clearRoad?.(t);
+    const back = (host.carLength ?? 0) / 2 + T.behind;
+    if (!host.placeVehicle(s.x - s.dx * back, s.z - s.dz * back, Math.atan2(-s.dx, -s.dz))) return false;
+    // A restart, not an ending: no "abandoned" message.
+    if (this.running?.kind === 'trial') this.running = null;
+    if (dim) host.cut?.(t.name, true);
+    this.begin({ kind: 'trial', trial: i, phase: 'countdown', clock: dim ? -T.dim : 0, next: 0, sinceGate: 0, times: [], split: null }, host);
+    host.message(`${t.name}! Get ready…`, dim ? T.dim + 1 : 1);
+    return true;
   }
 
   // Flight challenges ----------------------------------------------------------------------
@@ -1378,14 +1400,8 @@ export class Activities {
     if (run) return this.startFireRun(run.job, host, run);
     const i = this.retryable(host);
     if (i === null) return false;
-    const s = this.map.trials[i].start;
-    if (!host.placeVehicle(s.x, s.z, Math.atan2(-s.dx, -s.dz))) return false;
-    // A restart, not an ending: no "abandoned" message.
-    this.running = null;
-    this.stopped.clear();
-    this.primed.delete(i);
-    this.startTrial(i, host);
-    return true;
+    // Once a run's over the road has opened again: clearing it wants the dark.
+    return this.lineUp(i, host, !this.running);
   }
 
   private trial(dt: number, host: ActivityHost, r: Extract<Running, { kind: 'trial' }>) {
@@ -1393,11 +1409,6 @@ export class Activities {
     if (!host.car || hasTrailer(host.car) || host.plane) return this.quit(host, 'Time trial abandoned');
     r.clock += dt;
     if (r.phase === 'countdown') {
-      const left = Math.ceil(activityRules.trial.countdown - r.clock);
-      if (left > 0 && left !== this.countdownShown) {
-        this.countdownShown = left;
-        host.message(String(left), 0.9);
-      }
       if (r.clock >= activityRules.trial.countdown) {
         r.phase = 'run';
         r.clock = 0;

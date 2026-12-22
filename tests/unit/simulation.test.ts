@@ -114,6 +114,45 @@ describe('what E does: the nearest of several (specs/08-player-and-carjacking.md
   });
 });
 
+describe('E in a start gate', () => {
+  it('starts the race rather than getting you out, but never from a burning car', () => {
+    const game = testGame();
+    game.resume();
+    game.interact();
+    const e = game.current!;
+    let started = 0;
+    game.raceOffer = () => 'Miller Avenue Sprint';
+    game.raceAct = () => void started++;
+    expect(game.raceCall).toBe('Miller Avenue Sprint');
+    // Moving or not, with one press.
+    hold(game, ['KeyW'], 1.5);
+    game.interact();
+    expect([started, game.mode]).toEqual([1, e.id]);
+    e.burning = 5;
+    expect(game.raceCall).toBeNull();
+    e.burning = undefined;
+    game.raceOffer = () => null;
+    game.placeVehicle(30, -40, 0);
+    game.interact();
+    expect([started, game.mode]).toEqual([1, 'foot']);
+    expect(game.raceCall).toBeNull();
+  });
+
+  it('holds you on the line, gas down and all, until Go', () => {
+    const game = testGame();
+    game.resume();
+    game.interact();
+    let held = true;
+    game.gridHold = () => held;
+    const from = game.car!.body.position.z;
+    hold(game, ['KeyW'], 3);
+    expect(Math.abs(game.car!.body.position.z - from)).toBeLessThan(0.05);
+    held = false;
+    hold(game, ['KeyW'], 2);
+    expect(Math.abs(game.car!.body.position.z - from)).toBeGreaterThan(3);
+  });
+});
+
 describe('racing a time trial again', () => {
   it('sets the car you drive down stopped where asked, damage and all, but not a wrecked one', () => {
     const game = testGame();

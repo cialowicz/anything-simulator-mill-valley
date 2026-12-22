@@ -38,7 +38,7 @@ const sectionText: Record<SectionId, { title: string; about: string }> = {
   park: { title: 'Mesozoic Mountain', about: 'The dinosaur park on Angel Island: survive the Blackout storm, and fill your field guide.' },
   woods: { title: 'Muir Woods', about: 'The redwood canyon under Mt. Tam: ride the Canopy Line through the giants, and help Ranger Ash.' },
   flight: { title: 'Flight challenges', about: 'Fly rings, pop balloons, climb and land on targets for medals. Each instructor has three.' },
-  trials: { title: 'Racing & time trials', about: 'Open the garage for Formula racing. Stop in a green arch for a road time trial, or meet Grandma Dot in Tiburon to race a speedboat.' },
+  trials: { title: 'Racing & time trials', about: 'Open the garage for Formula racing. Press E in a green arch for a road time trial, or meet Grandma Dot in Tiburon to race a speedboat.' },
   outdoors: { title: 'Outdoors', about: 'Ride or ski down Mt. Tam, skate on the bay, or set sail from Sausalito.' },
   jobs: { title: 'Jobs', about: 'Runs against the clock for stars. Talk to whoever is hiring.' },
   town: { title: 'Around town', about: 'Things to do at your own pace, any time.' },

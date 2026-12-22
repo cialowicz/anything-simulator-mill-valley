@@ -111,6 +111,7 @@ import { dangerCloseRules } from '../gameplay/danger-close';
 import { redFlagRules } from '../gameplay/red-flag';
 import { DangerRenderer } from './danger-actors';
 import { Cut } from './cut';
+import { ClearedCourse, CourseKeeper } from '../gameplay/race-course';
 import { FireRenderer, PlumeRenderer, ScorchRenderer } from './fire-actors';
 import { BusStopRenderer } from './bus-stops';
 import { activityMap } from '../gameplay/activity-map';
@@ -597,7 +598,13 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   // Danger Close's crew, line and smoke, and the ring where the tanker's retardant would land (specs/63-fire-season.md#danger-close).
   const dangerActors = new DangerRenderer(app, (x, z) => world.ground(x, z, 1e4).y);
   const cut = new Cut(() => game.cutOver());
-  game.onCut = (title) => cut.show(title);
+  game.onCut = (title, quick) => cut.show(title, quick);
+  // E in a time trial's or rally stage's start gate, on a road cleared for you (specs/24-activities.md#time-trials).
+  const cleared = new ClearedCourse({ world, game, activities, keeper: new CourseKeeper({ traffic, monsters, wildlife }), send: (id) => lobby.client?.townEvent({ k: 'course', id }) });
+  activities.clearRoad = (trial) => cleared.begin(trial);
+  game.raceOffer = () => activities.raceOffer(game);
+  game.raceAct = () => void activities.race(game);
+  game.gridHold = () => activities.onGrid;
   const busStops = new BusStopRenderer(app, world, traffic.busStops);
   // Sergeant Ogden's missions, driving their cars on the police's roads (specs/42-jobs.md#the-sergeants-missions).
   const fireGround = new KeptOff(monsters, wildlife);
@@ -716,6 +723,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     step: (dt, sim) => {
       story.step(dt, sim);
       activities.step(dt, sim);
+      cleared.step();
       fireGround.hold(activities.quietGround());
     },
     talkable: (sim) => {

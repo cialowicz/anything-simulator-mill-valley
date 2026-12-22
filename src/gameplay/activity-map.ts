@@ -31,7 +31,7 @@ export interface Trial {
   id: string;
   name: string;
   road: string;
-  points: Point[];
+  points: RoutePoint[];
   length: number;
   start: Gate;
   /** Checkpoints in order; the last is the finish. */

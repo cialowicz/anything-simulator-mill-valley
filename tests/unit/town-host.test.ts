@@ -1,6 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { Kind, type MapJson } from '../../src/world/map';
+import { allTrials } from '../../src/gameplay/activity-map';
+import { RaceCourse } from '../../src/gameplay/race-course';
 import { TownHost } from '../../src/net/town-host';
 import { TownFeed, townNetRules } from '../../src/net/town-net';
 import { SharedTown } from '../../src/net/shared-town';
@@ -563,4 +565,31 @@ it('resolves companion attacks once on the host and shares the result with both 
   expect(h.snapshot('leo')!.pets?.[0].action).toBeGreaterThan(0);
   h.leave('sam');
   expect(h.snapshot('leo')!.pets).toBeUndefined();
+});
+
+describe('a time trial in the server’s town (specs/24-activities.md#a-clear-road)', () => {
+  it('clears the road for whoever starts by its gate, until they are done or gone', () => {
+    const h = host();
+    const { trial } = allTrials(h.world).find((t) => t.trial.id === 'miller')!;
+    const course = new RaceCourse(h.world, trial.id, trial.points);
+    const { traffic, wildlife } = h.systems;
+    const { x, z } = trial.start;
+    const at = { sam: foot(x, z, h.world.ground(x, z, 500).y), leo: foot(x + 5, z, h.world.ground(x + 5, z, 500).y) };
+    const cars = () => traffic.cars.filter((c) => course.roads.has(c.edge)).length;
+    let now = run(h, at, 1);
+    expect(cars()).toBeGreaterThan(0);
+    // Not a race that starts somewhere else, or one that isn't.
+    h.event('sam', { k: 'course', id: 'alpine' });
+    h.event('sam', { k: 'course', id: 'nowhere' });
+    expect(wildlife.courses.size).toBe(0);
+    h.event('sam', { k: 'course', id: 'miller' });
+    h.event('leo', { k: 'course', id: 'miller' });
+    now = run(h, at, 5, now);
+    expect(cars()).toBe(0);
+    h.event('sam', { k: 'course', id: null });
+    expect([...wildlife.courses.keys()]).toEqual(['leo']);
+    h.leave('leo');
+    run(h, { sam: at.sam }, 0.2, now);
+    expect(wildlife.courses.size).toBe(0);
+  }, 60_000);
 });

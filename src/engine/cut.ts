@@ -13,7 +13,9 @@ export class Cut {
     });
   }
 
-  show(title: string) {
+  /** `quick`: only a dip to black (specs/24-activities.md#time-trials). */
+  show(title: string, quick = false) {
+    this.panel.classList.toggle('quick', quick);
     this.title.textContent = title;
     // Off and on again, so one cut straight after another starts over.
     this.panel.hidden = true;

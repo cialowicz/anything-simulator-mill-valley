@@ -143,6 +143,8 @@ export class Wildlife {
   readonly calls: Call[] = [];
   /** Coyotes and lions keep away from you: there's a race on (specs/60-dipsea.md). */
   shy = false;
+  /** Courses being raced, by whoever's racing: nothing new turns up near one, and coyotes and lions keep away (specs/24-activities.md#a-clear-road). */
+  readonly courses = new Map<string, (x: number, z: number) => boolean>();
   private rand: () => number;
   private nextId = 0;
   private refill = 0;
@@ -239,11 +241,21 @@ export class Wildlife {
         z = center.z + Math.sin(angle) * r;
       // Members appear up to 6 m from the center, fawns a further 1.5 m.
       if (this.options.offLimits?.(x, z, 9)) continue;
+      if (this.courses.size && [...this.courses.values()].some((near) => near(x, z))) continue;
       if (!this.livesAt(type, x, z) || inPlainView(players, x, z, lo, wildlifeRules.sight)) continue;
       this.addGroup(type, x, z);
       return true;
     }
     return false;
+  }
+
+  /** Lets go of every group with an animal where `there` says. */
+  clear(there: (x: number, z: number) => boolean) {
+    for (const g of [...this.groups]) if (g.members.some((a) => !a.carried && there(a.x, a.z))) this.removeGroup(g);
+  }
+
+  private get wary() {
+    return this.shy || this.courses.size > 0;
   }
 
   private removeGroup(g: Group) {
@@ -428,7 +440,7 @@ export class Wildlife {
           g.state = 'calm';
           g.home = centroid(g.members);
         }
-      } else if (!overhead && !this.shy && (nearest < r.coyoteSense || (g.state === 'hunting' && nearest < 60))) g.state = 'hunting';
+      } else if (!overhead && !this.wary && (nearest < r.coyoteSense || (g.state === 'hunting' && nearest < 60))) g.state = 'hunting';
       else if (g.state === 'hunting') {
         g.state = 'calm';
         g.home = centroid(g.members);
@@ -540,7 +552,7 @@ export class Wildlife {
       const fast = g.timer > r.lionRest - 4;
       return this.move(a, toPlayer < 5 ? away(player) : a.heading, fast ? 8 : 1, dt);
     }
-    if (onFoot && (a.state === 'pounce' || (!this.shy && toPlayer < r.lionSense && !aloft(player, a.y))) &&
+    if (onFoot && (a.state === 'pounce' || (!this.wary && toPlayer < r.lionSense && !aloft(player, a.y))) &&
         player.companion?.defend(a, () => this.hit(a, 20, { x: 0, z: 0 }))) {
       a.state = 'stalk';
       return;
@@ -554,7 +566,7 @@ export class Wildlife {
       if (a.timer <= 0) return this.retreat(a, g, player);
       return this.move(a, a.heading, r.lionPounce, dt);
     }
-    if (onFoot && !this.shy && toPlayer < r.lionSense && !aloft(player, a.y)) {
+    if (onFoot && !this.wary && toPlayer < r.lionSense && !aloft(player, a.y)) {
       if (toPlayer <= r.lionPounceFrom) {
         a.state = 'pounce';
         this.call(a, 'attack');

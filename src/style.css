@@ -311,6 +311,10 @@ button.travelling::after {
 #cut[hidden] {
   display: none;
 }
+#cut.quick,
+#cut.quick strong {
+  animation-duration: 1.4s;
+}
 #cut strong {
   font-size: clamp(1.3rem, 3.2vw, 2.2rem);
   font-weight: 600;
@@ -4859,6 +4863,20 @@ body.touch-play :is(#scoreboard, #dipsea) {
 }
 /* A rally stage's pace notes (specs/85-rally-stages.md#pace-notes), in the direction arrow's place. */
 body.on-stage #direction {
+  display: none;
+}
+/* 3-2-1 on the start line (specs/24-activities.md#time-trials). */
+#countdown {
+  position: absolute;
+  top: 24%;
+  left: 50%;
+  transform: translateX(-50%);
+  pointer-events: none;
+  font-size: clamp(4.5rem, 16vh, 9rem);
+  font-weight: 800;
+  line-height: 1;
+}
+#countdown[hidden] {
   display: none;
 }
 #pace {

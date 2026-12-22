@@ -32,6 +32,22 @@ describe('the stages', () => {
     expect(dirt[2]).toBeLessThan(0.75);
   });
 
+  it('keep the car level from side to side, where the road runs along a steep hillside too', () => {
+    for (const s of stages) {
+      const p = resample(s.points, 1), tilts: number[] = [];
+      const y = (x: number, z: number) => world.ground(x, z, 1e4).y;
+      for (let i = 3; i < p.length - 3; i++) {
+        const dx = p[i + 2].x - p[i - 2].x, dz = p[i + 2].z - p[i - 2].z, l = Math.hypot(dx, dz);
+        const nx = (-dz / l) * 0.8, nz = (dx / l) * 0.8;
+        tilts.push(Math.abs(Math.atan2(y(p[i].x + nx, p[i].z + nz) - y(p[i].x - nx, p[i].z - nz), 1.6)) * (180 / Math.PI));
+      }
+      tilts.sort((a, b) => a - b);
+      // Up to 20° before, and over 16° for 40 m of the Alpine Dam Hairpins.
+      expect(tilts[Math.floor(tilts.length * 0.99)], s.name).toBeLessThan(3);
+      expect(tilts[tilts.length - 1], s.name).toBeLessThan(8);
+    }
+  });
+
   it('have nothing standing in them, and gates about 400 m apart to the end', () => {
     for (const s of stages) {
       for (const p of resample(s.points, 5)) {

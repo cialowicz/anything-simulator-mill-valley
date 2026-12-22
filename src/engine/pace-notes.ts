@@ -1,5 +1,5 @@
 // A rally stage's pace notes on screen (specs/85-rally-stages.md#pace-notes): the next bend, how
-// far off it is, and the one after it.
+// far off it is, and the one after it. And the countdown on the start line, a time trial's too.
 import type { Activities } from '../gameplay/activities';
 import { calls, StageProgress, type PaceNote } from '../gameplay/rally';
 import type { Simulation } from '../gameplay/simulation';
@@ -21,6 +21,7 @@ export function installPaceNotes(game: Simulation, activities: Activities) {
   const box = document.getElementById('pace')!;
   const svg = box.querySelector('svg')!, path = svg.querySelector('path')!;
   const say = box.querySelector('strong')!, far = box.querySelector('b')!, then = box.querySelector('small')!;
+  const count = document.getElementById('countdown')!;
   let progress: StageProgress | null = null;
   let run: Activities['running'] = null, since = 0;
   const set = (e: Element, words: string) => {
@@ -29,6 +30,9 @@ export function installPaceNotes(game: Simulation, activities: Activities) {
 
   return {
     frame(dt: number) {
+      const go = activities.countdown;
+      if (count.hidden !== !go) count.hidden = !go;
+      if (go) set(count, String(go));
       const r = activities.running?.kind === 'trial' ? activities.running : null;
       const stage = r && activities.map.trials[r.trial];
       const on = !!(stage?.notes && game.car);

@@ -12,6 +12,8 @@
 
 ## Completed
 
+- [E to race, on a clear road](specs/24-activities.md#time-trials) — Press E under a start gate: the screen dips to black, you're behind the line, and 3-2-1 counts down. Traffic, people in the road and animals are kept off the course until you finish, in a LAN town too.
+- [Level rally stages](specs/85-rally-stages.md#the-stages) — The stages' roads no longer tip the car from side to side on steep hillsides.
 - [Better close-up graphics on Low and Medium](specs/35-graphics.md#up-close-by-level) — Low and Medium now draw the detailed vehicles, people and animals up close, shiny paint and glass, and water reflections. Medium also gets the textures, shop interiors, grass tufts and leafy trees. The detailed models left longest ago are [let go](specs/35-graphics.md#memory) to save memory.
 - [No crash at the rescue trucks](specs/50-vehicle-silhouettes.md#other-vehicles-up-close) — Coming near one of Mesozoic Mountain's marked rescue Humvees no longer stops the game.
 - [Textures made in code](specs/35-graphics.md#surface-detail) — On Medium, High and Ultra the ground, roads, buildings, trees, rock and still props wear 13 soft PlayStation 2-style textures: grass, sand, asphalt, concrete, siding, stucco, shingles, gravel, leaves, needles, bark, planks and rock. There are no image files, models need no texture coordinates, and there are no extra draw calls. `?detail=on` tries them on Low or Medium.

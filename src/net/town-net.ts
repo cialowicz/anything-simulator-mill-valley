@@ -222,7 +222,9 @@ export type TownEvent =
   | { k: 'dipsea'; do: 'enter'; as: RunnerId; lost: number; shirt?: number }
   | { k: 'dipsea'; do: 'quit' }
   | { k: 'dipsea'; do: 'call'; to: number; late: boolean }
-  | { k: 'dipsea'; do: 'heels'; to: number };
+  | { k: 'dipsea'; do: 'heels'; to: number }
+  /** Racing the time trial or rally stage named `id`, whose road is cleared for you (specs/24-activities.md#a-clear-road); null once you're done. */
+  | { k: 'course'; id: string | null };
 
 /** The Dipsea's runners, as they're named on the wire. */
 const dipseaNames: readonly RunnerId[] = ['winnie', 'gus', 'nora', 'theo', 'lena', 'cole'];
@@ -314,6 +316,8 @@ export function parseTownEvent(v: unknown): TownEvent | null {
       return id(o.id) && typeof o.on === 'boolean' ? { k: 'siren', id: o.id, on: o.on } : null;
     case 'use':
       return thingName(o.on) && id(o.id) ? { k: 'use', on: o.on, id: o.id } : null;
+    case 'course':
+      return o.id === null || (typeof o.id === 'string' && o.id.length > 0 && o.id.length <= 24) ? { k: 'course', id: o.id } : null;
     case 'dipsea': {
       if (o.do === 'quit') return { k: 'dipsea', do: 'quit' };
       if (o.do === 'enter') {

@@ -46,6 +46,8 @@ class Host implements ActivityHost {
   helpless = false;
   car: object | undefined = undefined;
   plane: object | undefined = undefined;
+  cut: ((title: string, quick?: boolean) => void) | undefined = undefined;
+  carLength: number | undefined = undefined;
   needsTow = false;
   active = { x: 0, z: 0, yaw: 0, speed: 0 };
   messages: string[] = [];
@@ -166,34 +168,42 @@ describe('a time on the clock', () => {
 describe('a time trial run', () => {
   const trial = map.trials[0];
 
-  it('allows the team truck to stop in a gate without entering the time trial', () => {
+  it('is not for the team truck, on foot, in an aircraft, or in a wreck', () => {
     const host = new Host();
     const a = new Activities(map, { storage: new Memory() });
-    host.drive();
-    host.mode = 'mine';
-    host.car = { trailer: {} };
-    host.at({ x: trial.start.x + 40, z: trial.start.z }, 10);
-    run(a, host, 0.2);
     host.at(trial.start);
-    run(a, host, 1.5);
+    expect(a.raceOffer(host)).toBeNull();
+    host.drive();
+    expect(a.raceOffer(host)).toBe(trial.name);
+    host.car = { trailer: {} };
+    expect(a.raceOffer(host)).toBeNull();
+    host.drive();
+    host.needsTow = true;
+    expect(a.raceOffer(host)).toBeNull();
+    expect(a.race(host)).toBe(false);
+    host.needsTow = false;
+    host.plane = {};
+    expect(a.raceOffer(host)).toBeNull();
+    host.plane = undefined;
+    host.at({ x: trial.start.x + 40, z: trial.start.z });
+    expect(a.raceOffer(host)).toBeNull();
     expect(a.running).toBeNull();
   });
 
-  it('starts after a stop in the gate, takes gates in order and saves the medal', () => {
+  it('starts on E in the gate, not by stopping there, and takes gates in order and saves the medal', () => {
     const storage = new Memory();
     const host = new Host();
     const a = new Activities(map, { storage });
     host.drive();
-    // Parked in the gate: nothing until you've driven in from outside.
     host.at(trial.start);
-    run(a, host, 2);
+    run(a, host, 5);
     expect(a.running).toBeNull();
-    host.at({ x: trial.start.x + 40, z: trial.start.z }, 10);
-    run(a, host, 0.2);
-    host.at(trial.start);
-    run(a, host, 1.5);
+    // Rolling through will do.
+    host.at(trial.start, 12);
+    expect(a.race(host)).toBe(true);
     expect(a.running?.kind).toBe('trial');
-    run(a, host, 3.5);
+    expect(a.raceOffer(host)).toBeNull();
+    run(a, host, 4.4);
     expect(host.messages).toContain('Go!');
     // The second gate first doesn't count.
     host.at(trial.gates[1], 20);
@@ -211,6 +221,34 @@ describe('a time trial run', () => {
     expect(saved.trials[trial.id].best).toBeLessThan(trial.gold);
   });
 
+  it('dips to black, clears the road, waits behind the line and counts 3, 2, 1', () => {
+    const host = new Host();
+    const a = new Activities(map, { storage: new Memory() });
+    const did: string[] = [];
+    a.clearRoad = (t) => did.push(`clear ${t.id}`);
+    host.cut = (title, quick) => did.push(`cut ${title} ${quick}`);
+    host.carLength = 4;
+    host.drive();
+    host.at(trial.start, 3);
+    a.race(host);
+    expect(did).toEqual([`clear ${trial.id}`, `cut ${trial.name} true`]);
+    // The nose a meter short of the line, facing down the road.
+    const at = host.placed[0], s = trial.start;
+    expect((at.x - s.x) * s.dx + (at.z - s.z) * s.dz).toBeCloseTo(-3, 5);
+    expect(-Math.sin(at.yaw) * s.dx - Math.cos(at.yaw) * s.dz).toBeCloseTo(1, 5);
+    // Dark, then the count; held on the line all the while.
+    expect(a.countdown).toBe(0);
+    const seen: number[] = [];
+    while (a.onGrid) {
+      if (a.countdown && seen.at(-1) !== a.countdown) seen.push(a.countdown);
+      run(a, host, 0.05, 0.05);
+    }
+    expect(seen).toEqual([3, 2, 1]);
+    expect(a.racing).toBe(trial);
+    a.quit(host);
+    expect(a.racing).toBeNull();
+  });
+
   it('shows (and makes solid) the start gates while free, then only the gate ahead', () => {
     const host = new Host();
     const a = new Activities(map, { storage: new Memory() });
@@ -219,12 +257,10 @@ describe('a time trial run', () => {
     host.plane = {};
     expect(a.shownGates(host)).toEqual([]);
     host.plane = undefined;
-    host.at({ x: trial.start.x + 40, z: trial.start.z }, 10);
-    run(a, host, 0.2);
     host.at(trial.start);
-    run(a, host, 1.5);
+    a.race(host);
     expect(a.shownGates(host).map((g) => g.key)).toEqual([`${trial.id}:start`]);
-    run(a, host, 3.5);
+    run(a, host, 4.4);
     expect(a.shownGates(host)).toMatchObject([{ key: `${trial.id}:0`, x: trial.gates[0].x, z: trial.gates[0].z }]);
   });
 
@@ -232,9 +268,8 @@ describe('a time trial run', () => {
     const host = new Host();
     const a = new Activities(map, { storage: new Memory() });
     host.drive();
-    host.at({ x: trial.start.x + 40, z: trial.start.z }, 10);
-    run(a, host, 0.2);
     host.at(trial.start);
+    a.race(host);
     run(a, host, 5);
     expect(a.running?.kind).toBe('trial');
     host.walk();
@@ -244,14 +279,12 @@ describe('a time trial run', () => {
   });
 });
 
-/** Drives into the trial's start gate, stops, and waits out the countdown. */
+/** Drives into the trial's start gate, presses E, and waits out the dark and the countdown. */
 function startTrial(a: Activities, host: Host, trial = map.trials[0]) {
   host.drive();
-  host.at({ x: trial.start.x + 40, z: trial.start.z }, 10);
-  run(a, host, 0.2);
   host.at(trial.start);
-  run(a, host, 1.5);
-  run(a, host, 3.2);
+  a.race(host);
+  run(a, host, 4.2);
   expect(a.running).toMatchObject({ kind: 'trial', phase: 'run' });
 }
 
@@ -331,6 +364,8 @@ describe('splits against your best run', () => {
 describe('racing again', () => {
   const trial = map.trials[0];
   const yaw = Math.atan2(-trial.start.dx, -trial.start.dz);
+  /** A meter behind the line, for a stand-in of no length. */
+  const behind = { x: trial.start.x - trial.start.dx, z: trial.start.z - trial.start.dz };
 
   it('after a finish, Delete puts you stopped in the start gate facing the route and counts down', () => {
     const host = new Host();
@@ -341,10 +376,11 @@ describe('racing again', () => {
     expect(a.canRetry(host)).toBe(true);
     run(a, host, 10);
     expect(a.retry(host)).toBe(true);
-    expect(host.placed.at(-1)).toEqual({ x: trial.start.x, z: trial.start.z, yaw });
-    expect(a.running).toMatchObject({ kind: 'trial', trial: 0, phase: 'countdown', clock: 0 });
+    expect(host.placed.at(-1)).toEqual({ ...behind, yaw });
+    // The road opened again as the race ended, so it's cleared in the dark, as E does it.
+    expect(a.running).toMatchObject({ kind: 'trial', trial: 0, phase: 'countdown', clock: -0.9 });
     expect(host.messages.at(-1)).toBe(`${trial.name}! Get ready…`);
-    run(a, host, 3.2);
+    run(a, host, 4.2);
     expect(host.messages).toContain('Go!');
     expect(a.running).toMatchObject({ phase: 'run', next: 0 });
   });
@@ -360,7 +396,7 @@ describe('racing again', () => {
     expect(a.retry(host)).toBe(true);
     expect(a.running).toMatchObject({ kind: 'trial', phase: 'countdown', next: 0, clock: 0 });
     expect(host.messages.some((m) => /abandoned/i.test(m))).toBe(false);
-    expect(host.active).toMatchObject({ x: trial.start.x, z: trial.start.z, speed: 0 });
+    expect(host.active).toMatchObject({ ...behind, speed: 0 });
   });
 
   it('leaves Delete to tow a wrecked or flooded car home, and offers the race again once it is', () => {

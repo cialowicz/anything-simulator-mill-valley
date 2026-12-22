@@ -88,6 +88,9 @@ describe('events from a device', () => {
   });
 
   it('refuses made-up kinds, bad ids and impossible speeds', () => {
+    expect(parseTownEvent({ k: 'course', id: 'miller', x: 1 })).toEqual({ k: 'course', id: 'miller' });
+    expect(parseTownEvent({ k: 'course', id: null })).toEqual({ k: 'course', id: null });
+    for (const id of [undefined, '', 7, 'x'.repeat(25)]) expect(parseTownEvent({ k: 'course', id })).toBeNull();
     expect(parseTownEvent({ k: 'explode', id: 1 })).toBeNull();
     expect(parseTownEvent({ k: 'struck', on: 'person', id: -1, v: [1, 0, 0] })).toBeNull();
     expect(parseTownEvent({ k: 'struck', on: 'person', id: 1.5, v: [1, 0, 0] })).toBeNull();
