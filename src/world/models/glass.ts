@@ -43,14 +43,19 @@ export function shinePaint(model: VehicleModel) {
   const coat = channels(paint);
   // On a silver car, chrome in the same silver may as well shine.
   const others = unpainted.map(channels).filter((of) => of.some((v, i) => Math.abs(v - coat[i]) > 10));
-  const c = body.colors;
-  const inPaint = (v: number) => {
-    const o = v * 4;
-    if (snowless(c[o + 3]) || painted(c[o + 3])) return false;
-    const [r, g, b] = [c[o], c[o + 1], c[o + 2]];
-    return shadeOf(r, g, b, coat, 0.52, 1.35, 4) && !others.some((of) => shadeOf(r, g, b, of, 0.78, 1.1, 2));
-  };
-  for (let v = 0; v < body.vertexCount; v += 3) if (inPaint(v) && inPaint(v + 1) && inPaint(v + 2)) for (let k = 0; k < 3; k++) c[(v + k) * 4 + 3] -= paintLayer;
+  mark(body, (r, g, b) => shadeOf(r, g, b, coat, 0.52, 1.35, 4) && !others.some((of) => shadeOf(r, g, b, of, 0.78, 1.1, 2)));
+}
+
+/** Marks a mesh's faces in shades of `paint` as painted metal, where its builder knows no trim looks like them. */
+export function markPaint(m: MeshData, paint: number) {
+  const coat = channels(paint);
+  mark(m, (r, g, b) => shadeOf(r, g, b, coat, 0.52, 1.35, 4));
+}
+
+function mark(m: MeshData, inCoat: (r: number, g: number, b: number) => boolean) {
+  const c = m.colors;
+  const inPaint = (v: number) => !snowless(c[v * 4 + 3]) && !painted(c[v * 4 + 3]) && inCoat(c[v * 4], c[v * 4 + 1], c[v * 4 + 2]);
+  for (let v = 0; v < m.vertexCount; v += 3) if (inPaint(v) && inPaint(v + 1) && inPaint(v + 2)) for (let k = 0; k < 3; k++) c[(v + k) * 4 + 3] -= paintLayer;
 }
 
 const channels = (c: number) => [(c >> 16) & 255, (c >> 8) & 255, c & 255];

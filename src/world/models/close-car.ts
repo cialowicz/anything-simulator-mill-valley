@@ -8,96 +8,11 @@
 import type { CarSpec } from '../../gameplay/vehicles';
 import type { Pane } from '../../gameplay/damage';
 import { gradient, MeshData, mix, shade, type Color, type Vec3 } from '../lowpoly';
+import { hasKitBody, kitCar } from './close-cars';
+import { along, amber, annulus, black, clamp, face, flip, lamp, lerp, lerp3, plastic, red, rounded, rubber, silver, skin, underbody, type P2 } from './close-kit';
 import type { VehicleModel } from './types';
 
-const black = 0x24272a,
-  plastic = 0x303336,
-  underbody = 0x2a2b2d,
-  rubber = 0x2b2d30,
-  silver = 0xc8cdd1,
-  lamp = 0xfff3cf,
-  red = 0xc22a22,
-  amber = 0xf08a1c,
-  pane = { bottom: 0x1b3443, top: 0x5f97a8 };
-
-type P2 = [number, number];
-
-const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
-const lerp3 = (a: Vec3, b: Vec3, t: number): Vec3 => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
-const flip = ([x, y, z]: Vec3): Vec3 => [-x, y, z];
-const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
-/** A value along a line of [at, value] points, held at its ends. */
-function along(points: readonly P2[], at: number) {
-  if (at <= points[0][0]) return points[0][1];
-  for (let i = 1; i < points.length; i++) {
-    const [a, va] = points[i - 1],
-      [b, vb] = points[i];
-    if (at <= b) return lerp(va, vb, (at - a) / (b - a || 1));
-  }
-  return points[points.length - 1][1];
-}
-
-/** A polygon turned to face `out`. */
-function face(m: MeshData, points: Vec3[], color: Color | Color[], out: Vec3, layer = 0) {
-  let nx = 0,
-    ny = 0,
-    nz = 0;
-  for (let i = 0; i < points.length; i++) {
-    const a = points[i],
-      b = points[(i + 1) % points.length];
-    nx += (a[1] - b[1]) * (a[2] + b[2]);
-    ny += (a[2] - b[2]) * (a[0] + b[0]);
-    nz += (a[0] - b[0]) * (a[1] + b[1]);
-  }
-  if (nx * out[0] + ny * out[1] + nz * out[2] >= 0) m.polygon(points, color, layer);
-  else m.polygon(points.slice().reverse(), typeof color === 'number' ? color : color.slice().reverse(), layer);
-}
-
-/** A grid of points skinned with quads, each cell colored by its row and column (null leaves a hole). */
-function skin(m: MeshData, grid: Vec3[][], color: (row: number, col: number) => Color | null, out: (p: Vec3) => Vec3) {
-  for (let i = 1; i < grid.length; i++)
-    for (let j = 1; j < grid[i].length; j++) {
-      const c = color(i - 1, j - 1);
-      if (c === null) continue;
-      const [a, b, d, e] = [grid[i - 1][j - 1], grid[i - 1][j], grid[i][j], grid[i][j - 1]];
-      // Two triangles, since a curved cell's corners aren't in one plane.
-      face(m, [a, b, d], c, out(a));
-      face(m, [a, d, e], c, out(a));
-    }
-}
-
-/** Fills between a convex outline and the window inside it, both in the side's own (z, y), by sweeping round `mid`. */
-function annulus(m: MeshData, outer: P2[], inner: P2[], mid: P2, at: (p: P2) => Vec3, color: Color, out: Vec3) {
-  const turn = (p: P2) => Math.atan2(p[1] - mid[1], p[0] - mid[0]);
-  const o = outer.slice().sort((a, b) => turn(a) - turn(b)),
-    n = inner.slice().sort((a, b) => turn(a) - turn(b));
-  let i = 0,
-    j = 0;
-  const angle = (list: P2[], k: number) => turn(list[k % list.length]) + (k >= list.length ? 2 * Math.PI : 0);
-  while (i < o.length || j < n.length) {
-    const a = o[i % o.length],
-      b = n[j % n.length];
-    if (j >= n.length || (i < o.length && angle(o, i + 1) < angle(n, j + 1))) face(m, [at(a), at(o[++i % o.length]), at(b)], color, out);
-    else face(m, [at(a), at(n[++j % n.length]), at(b)], color, out);
-  }
-}
-
-/** A window's outline with its corners rounded off. */
-function rounded(points: P2[], r: number): P2[] {
-  return points.flatMap((p, i): P2[] => {
-    const a = points[(i + points.length - 1) % points.length],
-      b = points[(i + 1) % points.length];
-    const toward = (q: P2): P2 => {
-      const d = Math.hypot(q[0] - p[0], q[1] - p[1]),
-        k = Math.min(r / d, 0.45);
-      return [lerp(p[0], q[0], k), lerp(p[1], q[1], k)];
-    };
-    const s = toward(a),
-      e = toward(b);
-    const c = (u: number): P2 => [(1 - u) ** 2 * s[0] + 2 * u * (1 - u) * p[0] + u * u * e[0], (1 - u) ** 2 * s[1] + 2 * u * (1 - u) * p[1] + u * u * e[1]];
-    return [s, c(0.33), c(0.67), e];
-  });
-}
+const pane = { bottom: 0x1b3443, top: 0x5f97a8 };
 
 /** A point of the wall in plan: where it is at its widest and which way it faces. */
 interface Station {
@@ -110,11 +25,12 @@ interface Station {
 }
 
 /** Whether a car has a detailed body to show up close. */
-export const hasCloseBody = (spec: CarSpec) => spec.style === 'hatchback';
+export const hasCloseBody = (spec: CarSpec) => spec.style === 'hatchback' || hasKitBody(spec);
 
 /** The close-up body and wheel for a car that has one, or null. */
 export function closeCar(spec: CarSpec, paint: Color, plain: VehicleModel): VehicleModel | null {
-  return hasCloseBody(spec) && plain.paint !== undefined ? golf(spec, paint, plain) : null;
+  if (!hasCloseBody(spec) || plain.paint === undefined) return null;
+  return spec.style === 'hatchback' ? golf(spec, paint, plain) : kitCar(spec, paint, plain);
 }
 
 /** The VW Golf GTI 16V (docs/vehicle-references/hatchback-vw-golf-mk2-gti.png). Heights and lengths are read off the sheet. */
@@ -315,8 +231,8 @@ function golf(spec: CarSpec, paint: Color, plain: VehicleModel): VehicleModel {
   const pillar = 0.765;
   const zy = (p: Vec3): P2 => [p[2], p[1]];
   const outlines: P2[][] = [
-    [...belt.map(zy).filter(([z]) => z <= pillar), zy(railAt(pillar)), ...rail.map(zy).filter(([z]) => z < pillar)],
-    [...belt.map(zy).filter(([z]) => z >= pillar), zy(railAt(pillar)), ...rail.map(zy).filter(([z]) => z > pillar)],
+    [...belt.map(zy).filter(([z]) => z <= pillar), zy(railAt(pillar)), ...rail.map(zy).filter(([z]) => z < pillar).reverse()],
+    [...belt.map(zy).filter(([z]) => z >= pillar), ...rail.map(zy).filter(([z]) => z > pillar).reverse(), zy(railAt(pillar))],
   ];
   const windows: P2[][] = [
     rounded([[-0.245, 0.955], [0.7, 0.962], [0.715, 1.322], [0.33, 1.324], [0.105, 1.3]], 0.05),
@@ -330,7 +246,7 @@ function golf(spec: CarSpec, paint: Color, plain: VehicleModel): VehicleModel {
       const d = Math.hypot(z - c[0], y - c[1]);
       return [z + ((c[0] - z) / d) * 0.017, y + ((c[1] - y) / d) * 0.017];
     });
-    annulus(shell, outlines[i], hole, c, side, painted(1), [1, 0.3, 0]);
+    annulus(shell, outlines[i], hole, side, painted(1), [1, 0.3, 0]);
     const last = hole.length;
     for (let k = 0; k < last; k++) {
       const n = (k + 1) % last;
@@ -587,6 +503,7 @@ function golf(spec: CarSpec, paint: Color, plain: VehicleModel): VehicleModel {
 
   // The tail ----------------------------------------------------------------------------------
   const brakes = new MeshData();
+  const reversing = new MeshData();
   /** Taillight bands: amber outside and white inside over red, wrapped round the corner. */
   const outer = sAtZ(zTail - 0.1),
     innerLow = sTail(0.47),
@@ -601,6 +518,7 @@ function golf(spec: CarSpec, paint: Color, plain: VehicleModel): VehicleModel {
   lens(t, 0.813, 0.914, (y) => split(y) + 0.005, inner, 0.012, [0xb9bec2, 0xe6eaec], 2);
   lens(lamps, 0.7, 0.806, () => outer, inner, 0.015, shade(red, 0.15), 0);
   lens(brakes, 0.7, 0.806, () => outer, inner, 0.018, 0xe8453a, 0);
+  lens(reversing, 0.82, 0.907, (y) => split(y) - 0.004, (y) => inner(y) + 0.007, 0.0155, [0xe8eeff, 0xffffff], 0);
   // The hatch's shut line, the plate's recess and its button.
   line(sTail(0.47), 0.683, round, 0.683, 0.007);
   patch(t, [sTail(0.3), round], [sTail(0.29), round], 0.7, 0.835, 0.0015, shade(paint, -0.34), 1);
@@ -610,6 +528,7 @@ function golf(spec: CarSpec, paint: Color, plain: VehicleModel): VehicleModel {
   body.mirrorX();
   lamps.mirrorX();
   brakes.mirrorX();
+  reversing.mirrorX();
 
   // One of each -----------------------------------------------------------------------------------
   const one = new MeshData();
@@ -729,7 +648,7 @@ function golf(spec: CarSpec, paint: Color, plain: VehicleModel): VehicleModel {
       }
     }
 
-  return { ...plain, body, panes, lamps, brakes, wheel: golfWheel(spec) };
+  return { ...plain, body, panes, lamps, brakes, reversing, wheel: golfWheel(spec) };
 }
 
 /** Its six-spoke alloy: a rounded tire, a rim lip, spokes with depth, a brake disc behind and a center cap. */

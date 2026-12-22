@@ -235,3 +235,40 @@ test('a car with a detailed body swaps to it up close on High, dents and all, an
   expect(far.reach).toBeLessThan(0.84);
   expect(errors).toEqual([]);
 });
+
+test('the rally cars, the police car and the pickup wear their detailed bodies up close and plain ones far off', async ({ page, browserName }) => {
+  test.setTimeout(120_000);
+  type Sim = { app: import('playcanvas').AppBase; game: import('../../src/gameplay/simulation').Simulation; world: import('../../src/world/map').MillValley };
+  await startPlaying(page, browserName, '?quality=high&traffic=off');
+  /** Stands one car of each style `away` meters off, and counts the triangles its body draws. */
+  const at = async (away: number) => {
+    await page.evaluate((away) => {
+      const { game, world } = (window as unknown as { simulator: Sim }).simulator;
+      ['wrc', 'grpb', 'police', 'pickup'].forEach((style, i) => {
+        const v = game.layout.vehicles.find((v) => game.entry(v.id)?.spec?.style === style)!,
+          { x, z } = game.walker;
+        const a = (i * Math.PI) / 2;
+        (game.entry(v.id)!.physics as import('../../src/physics/car').Car).place(world, x + Math.cos(a) * away, z + Math.sin(a) * away, 0);
+      });
+    }, away);
+    await advanceTime(page, 600);
+    return page.evaluate(() => {
+      const { app, game } = (window as unknown as { simulator: Sim }).simulator;
+      type Entity = import('playcanvas').Entity;
+      const triangles = (e: Entity) => e.render!.meshInstances[0].mesh!.primitive[0].count / 3;
+      return ['wrc', 'grpb', 'police', 'pickup'].map((style) => {
+        const { x, z } = game.entry(game.layout.vehicles.find((v) => game.entry(v.id)?.spec?.style === style)!.id)!.physics.body.position;
+        const body = (app.root.find((e) => e.name === 'Body' && !!(e as Entity).render) as Entity[]).reduce((a, b) => {
+          const d = (e: Entity) => Math.hypot(e.getPosition().x - x, e.getPosition().z - z);
+          return d(b) < d(a) ? b : a;
+        });
+        return { style, body: triangles(body), brakes: !!body.parent!.findByName('Brake lamps') };
+      });
+    });
+  };
+  for (const car of await at(5)) expect(car.body, car.style).toBeGreaterThan(5000);
+  for (const car of await at(45)) {
+    expect(car.body, car.style).toBeLessThan(1801);
+    expect(car.brakes, car.style).toBe(true);
+  }
+});

@@ -35,7 +35,9 @@ const main = `
 ${depthLayerVS}
 #if defined(FORWARD_PASS) && defined(VERTEX_COLOR)
   vVertexColor = gammaCorrectInput(vec4(instance_line1.w, instance_line2.w, instance_line3.w, 1.0));
-  vVertexColor.rgb *= 1.0 + 0.5 * vertex_color.g;
+  // Dry straw lets more light through than green blades, which stand dark against brown ground.
+  float straw = clamp(0.4 + 8.0 * (vVertexColor.r - vVertexColor.g) / max(vVertexColor.r, 0.01), 0.0, 1.0);
+  vVertexColor.rgb *= (1.0 + 0.5 * vertex_color.g) * mix(vec3(1.0), vec3(1.35, 1.22, 0.85), straw);
 #endif
 #if defined(FORWARD_PASS)
   if (stand < 0.03) gl_Position = vec4(0.0, 0.0, 2.0, 1.0);

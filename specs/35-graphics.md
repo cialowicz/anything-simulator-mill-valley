@@ -168,7 +168,7 @@ What a wheel throws depends on the ground and the weather (`wheelDebris` in `src
 ## Grass tufts
 
 - On High and Ultra, grass stands up around you: tufts within 24 m of the camera, one to each 0.6 m or so of grassy ground, shrinking away over the last 11 m so none pops up (`src/world/grass-tufts.ts`, `src/engine/grass-tufts.ts`). Lawns, parks and verges in town are mown, 9–16 cm; the hills are wilder, 15–30 cm, and grow in drifts.
-- Each tuft is the color of the ground it stands in, in every season, and lit as the ground is. The tips sway with the trees. Snow 14 cm deep buries them.
+- Each tuft is the color of the ground it stands in, in every season, a little brighter where that's dry straw, and lit as the ground is. The tips sway with the trees. Snow 14 cm deep buries them.
 - None grow on roads, sidewalks, aprons, docks, pitches, playgrounds, sand, rock, marsh, bare earth, steep banks, inside buildings, or on ground a wildfire has burned.
 - They're for looks alone. All of them are one draw with no shadows of their own, left out of the pass that darkens corners, and none are drawn from more than 24 m up.
 
