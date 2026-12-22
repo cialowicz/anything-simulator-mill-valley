@@ -25,7 +25,7 @@ import {
   detailNoiseGLSL,
   detailNoiseSize,
   detailNoiseTexels,
-  detailOn,
+  detailFor,
   detailRules,
   earthShare,
   groundDetail,
@@ -68,15 +68,19 @@ function stats(f: (x: number, z: number) => number) {
 }
 
 describe('surface detail', () => {
-  it('shows on High and Ultra only', () => {
-    expect(detailOn('low')).toBe(false);
-    expect(detailOn('medium')).toBe(false);
-    expect(detailOn('high')).toBe(true);
-    expect(detailOn('ultra')).toBe(true);
+  it('gives each level what it can afford: reflections on Low, textures and shops from Medium, soft puffs from High', () => {
+    const all = { textures: true, shine: true, water: true, shops: true, soft: true };
+    const none = { textures: false, shine: false, water: false, shops: false, soft: false };
+    expect(detailFor('low')).toEqual({ ...none, shine: true, water: true });
+    expect(detailFor('medium')).toEqual({ ...all, soft: false });
+    expect(detailFor('high')).toEqual(all);
+    expect(detailFor('ultra')).toEqual(all);
     // Unless the address says otherwise.
-    expect(detailOn('low', true)).toBe(true);
-    expect(detailOn('ultra', false)).toBe(false);
-    expect(detailOn('high', null)).toBe(true);
+    for (const level of ['low', 'medium', 'high', 'ultra'] as const) {
+      expect(detailFor(level, true)).toEqual(all);
+      expect(detailFor(level, false)).toEqual(none);
+      expect(detailFor(level, null)).toEqual(detailFor(level));
+    }
   });
 
   it('keeps every surface within its strength and, over the town, its painted color', () => {

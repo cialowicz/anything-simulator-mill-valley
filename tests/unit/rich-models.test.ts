@@ -1,21 +1,20 @@
 import { expect, it } from 'vitest';
-import { closeScale, closeEnough, CloseGroup } from '../../src/engine/close-models';
+import { closeScale, closeEnough, CloseGroup, KeptModels } from '../../src/engine/close-models';
 import { carModel, closeRoadWheel, planeModel, vehicleModel } from '../../src/world/models/vehicles';
 import { bladeSweep } from '../../src/world/models/blade-sweep';
 import { specs } from '../../src/gameplay/vehicles';
 import { budget } from '../fixtures/vehicles/project';
 import { expectWellFormed } from './well-formed';
 
-it('gates close meshes by preset and apparent size and keeps a wider exit band', () => {
-  for (const q of ['low', 'medium'] as const) expect(closeEnough(closeScale(q, 30), 0, 2, true)).toBe(false);
-  for (const q of ['high', 'ultra'] as const) {
-    const scale = closeScale(q, 60);
-    expect(closeEnough(scale, 12, 2, false)).toBe(true);
-    expect(closeEnough(scale, 18, 2, false)).toBe(false);
-    expect(closeEnough(scale, 18, 2, true)).toBe(true);
-    expect(closeEnough(scale, 24, 2, true)).toBe(false);
-    expect(closeEnough(closeScale(q, 30), 18, 2, false)).toBe(true);
-  }
+it('picks close meshes by apparent size and keeps a wider exit band', () => {
+  const scale = closeScale(60);
+  expect(closeEnough(scale, 12, 2, false)).toBe(true);
+  expect(closeEnough(scale, 18, 2, false)).toBe(false);
+  expect(closeEnough(scale, 18, 2, true)).toBe(true);
+  expect(closeEnough(scale, 24, 2, true)).toBe(false);
+  // Zoomed in, from farther off, but not without end.
+  expect(closeEnough(closeScale(30), 18, 2, false)).toBe(true);
+  expect(closeScale(1)).toBe(2);
 });
 
 it('reserves close detail for the most prominent actors and clears stale choices', () => {
@@ -32,6 +31,33 @@ it('reserves close detail for the most prominent actors and clears stale choices
   group.begin(0);
   group.offer(3, 0, 4);
   expect(group.has(3)).toBe(false);
+});
+
+it('keeps the detailed models in use and the last few that were, and lets the rest go', () => {
+  const gone: string[] = [];
+  let held = '';
+  const kept = new KeptModels(2, (key) => key !== held && !!gone.push(key));
+  // Two of a: one leaving it doesn't let it go, however many follow.
+  for (const key of ['a', 'a', 'b', 'c', 'd']) kept.use(key);
+  for (const key of ['a', 'b', 'c']) kept.leave(key);
+  expect(gone).toEqual([]);
+  // Back to b and away again: now c was left longest ago.
+  kept.use('b');
+  kept.leave('b');
+  kept.leave('d');
+  expect(gone).toEqual(['c']);
+  // One that can't go yet stays, and is tried again next time.
+  held = 'b';
+  kept.leave('a');
+  expect(gone).toEqual(['c', 'd']);
+  held = '';
+  kept.use('e');
+  kept.leave('e');
+  expect(gone).toEqual(['c', 'd', 'b']);
+  // Let go, it starts afresh.
+  kept.use('c');
+  kept.leave('c');
+  expect(gone).toEqual(['c', 'd', 'b', 'a']);
 });
 
 it('keeps sharp and blurred Rich spinners on the same shaft', () => {

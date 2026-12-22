@@ -53,11 +53,11 @@ Use straight wheels, resting suspension, lowered landing gear, closed doors and 
 
 ## Close-up cars
 
-On High and Ultra a car near the camera is drawn better than the ones in traffic: shiny paint and glass on every car, and a detailed body on those built for it. Traffic farther off keeps the models above, so the town costs what it did.
+A car near the camera is drawn better than the ones in traffic: shiny paint and glass on every car, and a detailed body on those built for it. Traffic farther off keeps the models above, so the town costs what it did.
 
 ### Paint and glass
 
-- **Which cars.** Every car built from the shapes above, in its own paint, on High and Ultra. Low and Medium draw them as before. Burnt-out cars are matte soot.
+- **Which cars.** Every car built from the shapes above, in its own paint, at every graphics level. Burnt-out cars are matte soot.
 - **Reflections.** Paint and glass reflect the sky and a line of trees round the horizon, worked out in the shader from the direction alone: no picture of the surroundings, no extra pass and no extra draw calls. The tree line slides along the car as it moves. Seen edge-on they reflect strongly; face-on, paint hardly at all and glass about a quarter.
 - **The sky they reflect is the game's.** It takes the horizon's color, a deeper blue overhead in clear weather and gray under cloud, so a car dims with the evening and doesn't glow at night.
 - **Paint looks deep.** Its color is a little richer face-on and darker as it turns away, with a tight highlight from the sun. Bumpers, trim, tires, lamps and plates stay as they were.
@@ -80,8 +80,9 @@ On High and Ultra a car near the camera is drawn better than the ones in traffic
 
 **Requested 2026-12-21**, after the cars: the same treatment for the vehicles that aren't built from a car's shape, one group at a time: fire engines and buses; the aircraft; the Humvee, tractor, plow and RS Tron; then the motorcycles, scooter, snowmobile, jet ski and boats. The Formula 88, truck cab, cruiser, bicycles, sailboat, hang glider, sleigh and tank keep the bodies they have.
 
-- **The same rules as [the cars](#detailed-bodies).** High and Ultra only, swapped by distance, with the plain model's size, stance, wheels, lights, moving parts and seats, no maker's names, and the same draw calls.
+- **The same rules as [the cars](#detailed-bodies).** At every graphics level, swapped by distance, with the plain model's size, stance, wheels, lights, moving parts and seats, no maker's names, and the same draw calls.
 - **The seat.** From inside a car, truck or bus you see its plain body. An aircraft keeps its detailed one, so its windows are glass there too and clear away with the rest.
+- **Mesozoic Mountain's marked trucks and tour cars** keep their plain bodies up close: the park's markings are painted on them.
 - **Built on skins** ([close-skin.ts](../src/world/models/close-skin.ts)). A body is a few curved skins, a cab's wall or a fuselage, and everything on one is a flat outline laid on it: windows set in rubber, shut lines, lamps, shutters, vents and stripes. Pipes, rails and turned parts are shaded round.
 - **Limit.** 14,000 triangles for a truck's, bus's or aircraft's body, 10,000 for anything smaller, and 1,500 a wheel.
 - **Fire engines and buses** ([close-trucks.ts](../src/world/models/close-trucks.ts)). The pumper has roller shutters, a pump panel with gauges and valves, a ladder and a hose bed; the wildland engine a brush guard, a winch and a hose reel; the city bus a lit route sign, folding doors and its engine's louvers; the school bus its stop arm, crossing mirrors and SCHOOL BUS over both ends. The light bars, stop lights and water cannons are swapped with the body. The school bus's body starts behind its front wheel, as on its sheet, where the plain one's stands over it.
@@ -92,7 +93,7 @@ On High and Ultra a car near the camera is drawn better than the ones in traffic
 - **Powerboats** ([close-boats.ts](../src/world/models/close-boats.ts)). The speedboat, flybridge cruiser, bowrider, Sea Pickle and jet ski are drawn smoothly through their plain hulls' lines, so they float and sit in the water the same. The speedboat has a curved windshield, a white stripe down a crowned foredeck, a louvered hatch and two drives; the cruiser a rounded saloon with mullions, a flybridge with a wind deflector and hardtop, and a bow rail; the bowrider and Sea Pickle framed glass, molded seats and a cowled outboard; the jet ski a painted hood, stepped saddle and jet nozzle. The sailboat keeps its plain hull and gains only fittings.
 - **Military paint stays flat**: the F-16, Spooky, Apache and Humvee don't reflect the sky.
 - **In traffic too.** Buses and trucks are few, so those in traffic also change up close, sharing one mesh for each paint. Cars in traffic, met by the dozen, stay plain.
-- **Paint shines** on the plain fire engines, buses and plow too, on High and Ultra, so they don't dull as they change.
+- **Paint shines** on the plain fire engines, buses and plow too, so they don't dull as they change.
 - **Checked** in `tests/unit/close-vehicles.test.ts`: size, mounts, moving parts, budget, lamps, glass, that nothing shows through, and room for the wheels; and for the aircraft, their hinges, blades, fit to their sheets, the view from the seat and the open hold; for the bikes, the saddle and grips; and for the boats, a closed hull and a clear helm.
 
 ## Triangle and rendering limits

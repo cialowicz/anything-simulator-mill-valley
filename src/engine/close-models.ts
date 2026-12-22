@@ -1,8 +1,6 @@
-import type { QualityLevel } from '../settings';
-
 /** Normalise apparent size to the usual 60° camera. Bound zoom to keep the working set local. */
-export function closeScale(level: QualityLevel, fov: number) {
-  return level === 'high' || level === 'ultra' ? Math.min(2, Math.tan(Math.PI / 6) / Math.tan(fov * Math.PI / 360)) : 0;
+export function closeScale(fov: number) {
+  return Math.min(2, Math.tan(Math.PI / 6) / Math.tan(fov * Math.PI / 360));
 }
 
 export function closeEnough(scale: number, distance: number, size: number, active: boolean) {
@@ -42,6 +40,37 @@ export class CloseGroup<Id> {
   }
 
   has(id: Id) { return this.selected.includes(id); }
+}
+
+/**
+ * Which detailed models to keep once built (specs/35-graphics.md#memory): those in use, and the
+ * last `limit` that were. `drop` lets one go, or says it can't yet, and is asked again later.
+ */
+export class KeptModels {
+  private readonly users = new Map<string, number>();
+  /** Those nobody uses, the one left longest ago first. */
+  private readonly left: string[] = [];
+  constructor(private readonly limit: number, private readonly drop: (key: string) => boolean) {}
+
+  use(key: string) {
+    this.users.set(key, (this.users.get(key) ?? 0) + 1);
+    const i = this.left.indexOf(key);
+    if (i >= 0) this.left.splice(i, 1);
+  }
+
+  leave(key: string) {
+    const users = this.users.get(key)! - 1;
+    if (users) {
+      this.users.set(key, users);
+      return;
+    }
+    this.users.delete(key);
+    this.left.push(key);
+    for (let i = 0; this.left.length > this.limit && i < this.left.length; ) {
+      if (this.drop(this.left[i])) this.left.splice(i, 1);
+      else i++;
+    }
+  }
 }
 
 type Position = { x: number; y?: number; z: number };

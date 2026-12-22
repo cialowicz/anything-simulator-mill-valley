@@ -75,16 +75,16 @@ describe('shiny paint', () => {
     expect(depthLayerVS).toContain('(layer - 128.0 * snowless - 64.0 * coat)');
   });
 
-  it('reflects the game’s sky on High and Ultra alone, with no texture of its own, and not on soot', () => {
+  it('reflects the game’s sky by its own switch, with no texture of its own, and not on soot', () => {
     const chunk = (m: ReturnType<typeof vehicleMaterial>, name: string) => m.getShaderChunks('glsl').get(name) as string | undefined;
     const shine = chunk(vehicleMaterial(), 'emissivePS')!;
     expect(shine).toContain('uPaintSky');
-    expect(shine).toContain('uDetail.x > 0.5');
+    expect(shine).toContain('uDetail.y > 0.5');
     // Snow lies over it.
     expect(shine).toContain('1.0 - snowLaid');
     expect(shine).not.toContain('sampler');
     expect(shine).toMatch(/^[\x00-\x7f]*$/);
-    expect(chunk(vehicleMaterial(), 'glossPS')).toContain('uDetail.x > 0.5');
+    expect(chunk(vehicleMaterial(), 'glossPS')).toContain('uDetail.y > 0.5');
     expect(chunk(seatMaterial(), 'emissivePS')).toBe(shine);
     for (const m of [charredMaterial(), lowPolyMaterial()]) expect(chunk(m, 'emissivePS') ?? '').not.toContain('uPaintSky');
   });

@@ -59,15 +59,17 @@ export interface Graphics {
   far: boolean;
   /** Radius where trees get their fuller crowns (specs/23-parks-and-trees.md#close-trees), or 0 for none. */
   closeTrees: number;
+  /** Whether grass stands up around you (specs/35-graphics.md#grass-tufts). */
+  tufts: boolean;
 }
 
 export const graphics: Record<QualityLevel, Graphics> = {
-  low: { richFronts: false, detail: 700, close: 250, trees: 350, fineTerrain: 200, shadows: 0, cars: 30, haze: 900, pixelRatio: 1.25, view: 9500, airHaze: 6400, far: false, closeTrees: 0 },
-  medium: { richFronts: false, detail: 1500, close: 450, trees: 800, fineTerrain: 350, shadows: 1024, cars: 50, haze: 2400, pixelRatio: 1.5, view: 9500, airHaze: 7900, far: false, closeTrees: 0 },
-  high: { richFronts: true, detail: 3600, close: 900, trees: 1900, fineTerrain: 650, shadows: 2048, cars: 70, haze: 3400, pixelRatio: 1.5, view: 9500, airHaze: 8900, far: false, closeTrees: 150 },
+  low: { richFronts: false, detail: 700, close: 250, trees: 350, fineTerrain: 200, shadows: 0, cars: 30, haze: 900, pixelRatio: 1.25, view: 9500, airHaze: 6400, far: false, closeTrees: 0, tufts: false },
+  medium: { richFronts: false, detail: 1500, close: 450, trees: 800, fineTerrain: 350, shadows: 1024, cars: 50, haze: 2400, pixelRatio: 1.5, view: 9500, airHaze: 7900, far: false, closeTrees: 150, tufts: true },
+  high: { richFronts: true, detail: 3600, close: 900, trees: 1900, fineTerrain: 650, shadows: 2048, cars: 70, haze: 3400, pixelRatio: 1.5, view: 9500, airHaze: 8900, far: false, closeTrees: 150, tufts: true },
   // High near you, built 1.5 times as far out, then the whole map out to the horizon (computers
   // only). Twice as far cost twice the graphics card's frame and 3.2 GB of its memory.
-  ultra: { richFronts: true, detail: 5400, close: 1350, trees: 2850, fineTerrain: 975, shadows: 2048, cars: 70, haze: 16_000, pixelRatio: 1.5, view: 40_000, airHaze: 38_000, far: true, closeTrees: 150 },
+  ultra: { richFronts: true, detail: 5400, close: 1350, trees: 2850, fineTerrain: 975, shadows: 2048, cars: 70, haze: 16_000, pixelRatio: 1.5, view: 40_000, airHaze: 38_000, far: true, closeTrees: 150, tufts: true },
 };
 
 /** How far past the detail radius roads and buildings are kept before they're let go. */

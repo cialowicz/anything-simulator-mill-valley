@@ -1,4 +1,4 @@
-// Grass tufts near the camera, on High and Ultra (specs/35-graphics.md#grass-tufts): one instanced
+// Grass tufts near the camera, on Medium, High and Ultra (specs/35-graphics.md#grass-tufts): one instanced
 // draw, gathered again as the camera moves, without shadows of its own. Where they grow is
 // `src/world/grass-tufts.ts`'s.
 import { type AppBase, BUFFER_DYNAMIC, CULLFACE_NONE, Entity, MeshInstance, type StandardMaterial, SEMANTIC_ATTR11, SEMANTIC_ATTR12, SEMANTIC_ATTR14, SEMANTIC_ATTR15, VertexBuffer, VertexFormat } from 'playcanvas';

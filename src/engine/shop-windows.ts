@@ -1,4 +1,4 @@
-// Rooms behind the shops' display glass, on High and Ultra (specs/35-graphics.md#shop-windows).
+// Rooms behind the shops' display glass, on Medium, High and Ultra (specs/35-graphics.md#shop-windows).
 // Nothing is built in there: the shader follows the line of sight through the pane to a stand of
 // goods just inside, then to the floor, the ceiling and the shelves along the back wall, so the
 // room shifts behind the glass as you walk past. Each pane's lower corners are on the display
@@ -94,7 +94,7 @@ void getEmission() {
   dEmission *= saturate(vVertexColor.a);
   #endif
 #if defined(FORWARD_PASS) && defined(LIT_NEEDS_NORMAL)
-  if (uDetail.x > 0.5 && vShop.x > 0.5) {
+  if (uDetail.w > 0.5 && vShop.x > 0.5) {
     vec3 n = dVertexNormalW;
     vec2 along = normalize(vec2(-n.z, n.x));
     vec3 look = -dViewDirW;

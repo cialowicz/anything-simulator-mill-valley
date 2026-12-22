@@ -3,7 +3,7 @@ import { paintGlossPS, paintKindPS, paintShinePS } from './car-paint';
 import { cloudRules } from '../gameplay/cloud-shadows';
 import { shapeShareGLSL } from '../gameplay/snow';
 import { roadSnowRules } from '../gameplay/snow-roads';
-import { detailRules, type DetailKind, detailNoiseGLSL, detailNoiseSize, detailNoiseTexels, rockGLSL, snowLookGLSL, surfaceDetailGLSL, textureSheetGLSL } from '../gameplay/surface-detail';
+import { type Detail, detailRules, type DetailKind, detailNoiseGLSL, detailNoiseSize, detailNoiseTexels, rockGLSL, snowLookGLSL, surfaceDetailGLSL, textureSheetGLSL } from '../gameplay/surface-detail';
 import { textureLayers, textureNames, textureSize } from '../gameplay/surface-textures';
 import {
   type AppBase,
@@ -214,7 +214,7 @@ export function useCloudShadows(app: AppBase) {
  * - `terrain`: the vertex alpha carries it, worked out on the CPU with cover and the shore;
  * - `road`: from height, packed by traffic to a dull grey-white with the asphalt showing.
  * `albedo` is GLSL that sets `dAlbedo` before the snow goes on. `detail` works that kind of
- * [surface detail](specs/35-graphics.md#surface-detail) into it first, on High and Ultra.
+ * [surface detail](specs/35-graphics.md#surface-detail) into it first, on Medium, High and Ultra.
  */
 export type SnowKind = 'shape' | 'vehicle' | 'terrain' | 'road';
 const plainAlbedo = `
@@ -236,8 +236,8 @@ const paintAlbedo = plainAlbedo + `
 const vehicleAlbedo = paintAlbedo + `
 #if defined(FORWARD_PASS) && defined(LIT_NEEDS_NORMAL)
   if (vSnowP.w > 0.5 && dAlbedo.b > dAlbedo.r) {
-    // On High and Ultra the glass is dark and reflects (src/engine/car-paint.ts).
-    if (uDetail.x > 0.5) dAlbedo *= 0.45;
+    // The glass is dark and reflects (src/engine/car-paint.ts), unless it's switched off.
+    if (uDetail.y > 0.5) dAlbedo *= 0.45;
     else {
     float facing = dot(dVertexNormalW, dViewDirW);
     float reflectedY = 2.0 * facing * dVertexNormalW.y - dViewDirW.y;
@@ -291,7 +291,7 @@ vec3 snowOn(vec3 albedo) {
   // Upward faces only: ground, roofs under 45 degrees, the tops of crowns, hoods.
   float cover = smoothstep(0.6, 0.85, n.y) * smoothstep(0.2, 1.5, depth);
   // Under about 10 cm it lies in patches with the ground showing through, their edges ragged
-  // the thinner it is; thin snow is grainy, deep snow smooth (snowTexture, High and Ultra).
+  // the thinner it is; thin snow is grainy, deep snow smooth (snowTexture, not on Low).
   vec3 sfw = fwidth(${at}.xyz);
   float sfp = max(sfw.x, max(sfw.y, sfw.z));
   float thin = clamp(depth / 10.0, 0.0, 1.0);
@@ -350,13 +350,13 @@ ${albedo}
 }
 
 /**
- * Turns [surface detail](specs/35-graphics.md#surface-detail) on (High, Ultra) or off for every
+ * Turns each part of the [detail](specs/35-graphics.md#up-close-by-level) on or off for every
  * material that has it, and binds the noise texture it shares with the snow, at every level. The
  * texture sheet is painted the first time it's wanted; until then one gray texel a layer stands in.
  */
-export function useSurfaceDetail(device: GraphicsDevice, on: boolean) {
-  device.scope.resolve('uSurfaceTex').setValue(textureSheet(device, on));
-  device.scope.resolve('uDetail').setValue(new Float32Array([on ? 1 : 0, 0, 0, 0]));
+export function useSurfaceDetail(device: GraphicsDevice, on: Detail) {
+  device.scope.resolve('uSurfaceTex').setValue(textureSheet(device, on.textures));
+  device.scope.resolve('uDetail').setValue(new Float32Array([on.textures, on.shine, on.water, on.shops].map(Number)));
   device.scope.resolve('uDetailNoise').setValue(detailNoise(device));
   device.scope.resolve('uSoftNoise').setValue(detailNoise(device));
 }
@@ -722,7 +722,7 @@ export function farTreeMaterial(near: number, autumn = false) {
   return m;
 }
 
-/** Sets the close trees' radius for every tree material (0 on Low and Medium). */
+/** Sets the close trees' radius for every tree material (0 on Low). */
 export function setCloseTrees(device: GraphicsDevice, radius: number) {
   device.scope.resolve('uCloseTrees').setValue(radius);
 }

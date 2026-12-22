@@ -148,7 +148,7 @@ test('the parking ramps at both airfields use the textured taxiway material', as
   }
 });
 
-test('High works surface detail into the ground, roads and houses, with no shader errors, and Medium paints them flat', async ({ page, browserName }) => {
+test('High works surface detail into the ground, roads and houses, with no shader errors, Medium too, and Low paints them flat', async ({ page, browserName }) => {
   // High draws slowly in software (headless macOS, Linux CI).
   test.setTimeout(240_000);
   const shaderErrors: string[] = [];
@@ -160,9 +160,10 @@ test('High works surface detail into the ground, roads and houses, with no shade
   const detail = () =>
     page.evaluate(() => {
       const { app } = (window as unknown as { simulator: { app: import('playcanvas').AppBase } }).simulator;
-      return (app.graphicsDevice.scope.resolve('uDetail').value as Float32Array | undefined)?.[0] ?? 0;
+      // Textures, paint and glass, water, shops.
+      return [...((app.graphicsDevice.scope.resolve('uDetail').value as Float32Array | undefined) ?? [])];
     });
-  expect(await detail()).toBe(1);
+  expect(await detail()).toEqual([1, 1, 1, 1]);
   // The textures are painted and on the graphics chip; until they're wanted, a stand-in is.
   const sheet = () =>
     page.evaluate(() => {
@@ -239,15 +240,20 @@ test('High works surface detail into the ground, roads and houses, with no shade
     detailed = await measure(1);
   expect(detailed).toBeGreaterThan(flat * 1.05);
   expect(shaderErrors).toEqual([]);
-  // Medium paints them flat.
   await page.keyboard.press('Escape');
   await pickGraphics(page, 'Medium');
   await advanceTime(page, 200);
-  expect(await detail()).toBe(0);
+  expect(await detail()).toEqual([1, 1, 1, 1]);
+  expect(await sheet()).toEqual([256, 256, 13]);
+  // Low paints the scenery flat, but its paint, glass and water still reflect.
+  await pickGraphics(page, 'Low');
+  await advanceTime(page, 200);
+  expect(await detail()).toEqual([0, 1, 1, 0]);
   expect(await sheet()).toEqual([1, 1, 13]);
+  expect(shaderErrors).toEqual([]);
 });
 
-test('High has soft smoke, curbs and grass tufts, with no shader errors, and Medium has none of them', async ({ page, browserName }, info) => {
+test('High has soft smoke, curbs and grass tufts, with no shader errors; Medium keeps the tufts, and Low has none of them', async ({ page, browserName }, info) => {
   test.setTimeout(240_000);
   const errors: string[] = [];
   page.on('console', (m) => {
@@ -280,13 +286,22 @@ test('High has soft smoke, curbs and grass tufts, with no shader errors, and Med
   await pickGraphics(page, 'Medium');
   await page.getByRole('button', { name: 'Resume' }).click();
   await advanceTime(page, 500);
-  // The curbs go with the detailed houses, a block at a time as each is built again.
-  await expect
-    .poll(async () => {
-      await advanceTime(page, 1000);
-      return look();
-    }, { timeout: 90_000 })
-    .toEqual({ soft: 0, curbs: 0, tufts: 0 });
+  // The curbs go with the detailed houses as each block is built again: a few houses a frame while
+  // playing, which takes a slow machine minutes, so here all at once.
+  await page.evaluate(() => {
+    type Scenery = { update: (camera: import('playcanvas').Vec3, budget: number) => void };
+    const { app, scenery } = (window as unknown as { simulator: { app: import('playcanvas').AppBase; scenery: Scenery } }).simulator;
+    scenery.update(app.root.findByName('Camera')!.getPosition(), 1000);
+  });
+  await advanceTime(page, 200);
+  expect(await look()).toEqual({ soft: 0, curbs: 0, tufts: high.tufts });
+  await info.attach('medium', { body: await page.screenshot(), contentType: 'image/png' });
+  await page.keyboard.press('Escape');
+  await pickGraphics(page, 'Low');
+  await page.getByRole('button', { name: 'Resume' }).click();
+  await advanceTime(page, 500);
+  expect(await look()).toEqual({ soft: 0, curbs: 0, tufts: 0 });
+  await info.attach('low', { body: await page.screenshot(), contentType: 'image/png' });
   expect(errors).toEqual([]);
 });
 

@@ -2845,7 +2845,7 @@ function details(m: MeshData, f: Frame, s: CarShape, style: CarStyle, paint: Col
   }
 }
 
-/** A truck or bus whose paint shines on High and Ultra, as a car's does; the rescue truck's markings are left dull. */
+/** A truck or bus whose paint shines, as a car's does; the rescue truck's markings are left dull. */
 const glossy = (model: VehicleModel, paint: Color): VehicleModel => (isLivery(paint) ? model : { ...model, paint });
 
 /** A car of any style, in its spec paint or another color for traffic. */

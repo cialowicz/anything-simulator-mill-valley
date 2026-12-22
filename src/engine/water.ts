@@ -192,7 +192,7 @@ uniform vec3 uSunDir;
 uniform vec3 uSunColor;
 uniform vec3 uAmbient;
 uniform vec3 uSky;
-// From the device: whether surfaces have their High look, and the sky they reflect (car-paint.ts).
+// From the device: whether the water mirrors the sky (its z), and the sky they reflect (car-paint.ts).
 uniform vec4 uDetail;
 uniform vec4 uPaintSky;
 uniform float uWind;
@@ -309,7 +309,7 @@ void main(void) {
   vec3 sun = lin(uSunColor);
   vec3 lit = base * (lin(uAmbient) + sun * max(dot(n, uSunDir), 0.0) * 0.55);
   vec3 color = mix(lit, lin(uSky), fresnel * 0.55);
-  if (uDetail.x > 0.5) {
+  if (uDetail.z > 0.5) {
     // The sky each wave turns toward: pale at the horizon, deep blue overhead, gray under cloud
     // (specs/35-graphics.md#water-reflections). A wave seen edge on never mirrors below the horizon.
     float up = abs(reflect(-v, n).y);

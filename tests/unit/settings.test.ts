@@ -106,6 +106,8 @@ describe('settings', () => {
     expect(graphics.low).toMatchObject({ detail: 700, close: 250, trees: 350, fineTerrain: 200, shadows: 0, cars: 30, haze: 900 });
     expect(graphics.medium).toMatchObject({ detail: 1500, close: 450, trees: 800, fineTerrain: 350, shadows: 1024, cars: 50, haze: 2400 });
     expect(graphics.high).toMatchObject({ detail: 3600, close: 900, trees: 1900, fineTerrain: 650, shadows: 2048, cars: 70, haze: 3400 });
+    // Close trees and grass tufts from Medium up; Low keeps the plain ones.
+    expect(Object.values(graphics).map((g) => [g.closeTrees, g.tufts])).toEqual([[0, false], [150, true], [150, true], [150, true]]);
     // On High the haze ends just inside what's built, so the far edge of town doesn't show.
     expect(graphics.high.haze).toBeLessThan(graphics.high.detail);
   });

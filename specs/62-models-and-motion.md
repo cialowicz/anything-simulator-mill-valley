@@ -352,7 +352,9 @@ Compare the existing model with two purpose-built levels of detail before changi
 
 ### Integrate Rich on High and Ultra
 
-The approved rollout uses the same Rich level for both presets. Maximum stays in the comparison gallery. The order below supersedes the experiment's suggested sequence. Ship geometry through the existing model builders and drawing paths. Keep the base model for Low, Medium, far views and unsupported variants. Change only presentation.
+The approved rollout uses the same Rich level for both presets. Maximum stays in the comparison gallery. The order below supersedes the experiment's suggested sequence. Ship geometry through the existing model builders and drawing paths. Keep the base model for far views and unsupported variants. Change only presentation.
+
+Since 22 December 2026 Low and Medium draw the close vehicles, people, animals and dinosaurs too ([what each level gets](35-graphics.md#up-close-by-level)). They swap by distance as on High. The deeper street entrances stay on High and Ultra.
 
 - [x] Vehicles first. Start with the Cessna cabin, step and spinner, retain the cheaper wheels and preserve propeller blur. Improve road wheels up close without replacing deformable car bodies. Check a stationary vehicle, throttle changes and returning to the seat.
 - [x] People. Enrich the player and nearby townspeople in the existing skin. Preserve eye and brow ranges, clothing choices, poses and attachments. Check changing a look and swapping quality while moving.

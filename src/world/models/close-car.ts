@@ -1,4 +1,4 @@
-// Detailed car bodies, drawn near the camera on High and Ultra
+// Detailed car bodies, drawn near the camera
 // (specs/50-vehicle-silhouettes.md#detailed-bodies). A close body keeps the plain model's size,
 // wheel mounts, seats and panes, so driving, damage and the view from the seat don't change.
 //

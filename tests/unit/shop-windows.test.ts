@@ -28,10 +28,10 @@ it('marks the top and bottom of each display pane, for the room behind it to lin
   expect([...heights.get(layer + 1)!][0] - [...heights.get(layer)!][0]).toBeCloseTo(displayPane.high - displayPane.low, 2);
 });
 
-it('draws the rooms with lit and dark glass alike, on High and Ultra, and leaves the shared material be', () => {
+it('draws the rooms with lit and dark glass alike, by their own switch, and leaves the shared material be', () => {
   for (const m of [windowMaterial(), darkWindowMaterial()]) expect(m.getShaderChunks('glsl').get('emissivePS')).toBe(shopRoomPS);
   expect(lowPolyMaterial().getShaderChunks('glsl').get('emissivePS')).not.toBe(shopRoomPS);
-  expect(shopRoomPS).toContain('uDetail.x > 0.5 && vShop.x > 0.5');
+  expect(shopRoomPS).toContain('uDetail.w > 0.5 && vShop.x > 0.5');
   expect(shopRoomPS).not.toContain('sampler');
   expect(shopRoomPS).toMatch(/^[\x00-\x7f]*$/);
 });

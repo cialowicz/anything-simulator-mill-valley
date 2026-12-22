@@ -37,9 +37,9 @@ Trunks are solid exactly where they're drawn. Each model's trunk is measured fro
 
 ### Close trees
 
-On High and Ultra the close tree vertex shader bends the upper trunk and crown with the weather. The lowest 1.7 m stay fixed. Two waves in simulation time give nearby trees related motion. At 16 m/s the maximum movement is 42 cm. The close draw bounds include this much horizontal slack. Motion fades out between 55% and 95% of the close radius. The depth pass uses the same displacement and the usual-mesh shadow proxy stays still. Low and Medium keep the static shader.
+On Medium, High and Ultra the close tree vertex shader bends the upper trunk and crown with the weather. The lowest 1.7 m stay fixed. Two waves in simulation time give nearby trees related motion. At 16 m/s the maximum movement is 42 cm. The close draw bounds include this much horizontal slack. Motion fades out between 55% and 95% of the close radius. The depth pass uses the same displacement and the usual-mesh shadow proxy stays still. Low keeps the static shader.
 
-On High and Ultra, trees and bushes within 150 m of the camera are drawn with fuller crowns. From 150 m to about 420 m they keep the usual crowns. Farther out, redwoods have three overlapping, staggered whorls and a tapered trunk in 18 triangles. Their crown bounds match the usual tree. Low and Medium use the same distant stand-ins and omit the close trees.
+On Medium, High and Ultra, trees and bushes within 150 m of the camera are drawn with fuller crowns. From 150 m to about 420 m they keep the usual crowns. Farther out, redwoods have three overlapping, staggered whorls and a tapered trunk in 18 triangles. Their crown bounds match the usual tree. Low uses the same distant stand-ins and omits the close trees.
 
 Use the chunk's nearest estimated distance for the switch to distant trees. A loaded chunk switches to stand-ins past 420 m and back to usual crowns at 360 m, even in the 600 m margin where it stays loaded after leaving the build radius. On Low this means trees load inside 350 m, simplify as you drive away and unload past 950 m. Swap the shared meshes in place. Keep the same instance buffers for positions and autumn colors, with bounds covering both crowns.
 
@@ -51,7 +51,7 @@ Use the chunk's nearest estimated distance for the switch to distant trees. A lo
 
 ### Leafy edges
 
-On High and Ultra a close tree's outline is ragged with leaves instead of cut along its facets (`src/world/models/leaf-edges.ts`). The shader takes bites the size of leaves out of an oak's, bay's, eucalyptus's or bush's crown where it turns away from the eye, and out of the rim of a redwood's boughs. They're deepest near you and ease away from 50 to 90 m off. The bites ride along as the wind moves the crown, and the pass that darkens corners cuts the same ones. No triangles or draw calls are added, and the shadow stays the usual crown's.
+On Medium, High and Ultra a close tree's outline is ragged with leaves instead of cut along its facets (`src/world/models/leaf-edges.ts`). The shader takes bites the size of leaves out of an oak's, bay's, eucalyptus's or bush's crown where it turns away from the eye, and out of the rim of a redwood's boughs. They're deepest near you and ease away from 50 to 90 m off. The bites ride along as the wind moves the crown, and the pass that darkens corners cuts the same ones. No triangles or draw calls are added, and the shadow stays the usual crown's.
 
 ## Parks
 
@@ -103,7 +103,7 @@ Width, hanging depth, sideways reach and color vary only on foliage. Spread can 
 | Crowns (e2e, `23-parks-and-trees.spec.ts`) | On High at Old Mill Park, every full tree mesh the renderer draws, usual and close, read back from its buffers: over 80% of its crown's triangles shade softly, and its crown's top quarter is over 10% lighter than its bottom quarter. |
 | Close trees (`models.test.ts`) | Each kind's close model is well formed, within its budget (380, bushes 140), nearly twice the triangles of its usual model or more, as tall within 3% and as wide within 3%, with exactly the usual model's trunk and limb triangles, and the same every time. |
 | Close trees (`close-trees.test.ts`) | The close set is gathered again only once the camera is 20 m from where it was gathered, and always holds every tree within 150 m of the camera; a tree that falls gathers it again. |
-| Close trees (e2e, `23-parks-and-trees.spec.ts`) | On High, in a forest, the close trees are drawn and number fewer than the usual trees in reach; on Medium there are none. |
+| Close trees (e2e, `23-parks-and-trees.spec.ts`) | On High, in a forest, the close trees are drawn and number fewer than the usual trees in reach; on Medium they're drawn too, and on Low there are none. |
 
 ### Visual changes on 13 December 2026
 

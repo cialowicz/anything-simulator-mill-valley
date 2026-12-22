@@ -176,7 +176,7 @@ test('a car driven corner-first into a tree stops at its drawn trunk', async ({ 
   await info.attach(`car-against-${setup!.kind}`, { body: await page.screenshot(), contentType: 'image/png' });
 });
 
-test('on High the trees close by get fuller crowns, gathered again as you move, and none on Medium', async ({ page, browserName }, info) => {
+test('on High the trees close by get fuller crowns, gathered again as you move, on Medium too, and none on Low', async ({ page, browserName }, info) => {
   test.setTimeout(240_000);
   const shaderErrors: string[] = [];
   page.on('console', (m) => {
@@ -220,11 +220,15 @@ test('on High the trees close by get fuller crowns, gathered again as you move, 
   expect(Math.hypot(moved.at!.x - first.at!.x, moved.at!.z - first.at!.z)).toBeGreaterThan(30);
   expect(moved.close).toBeGreaterThan(20);
   expect(shaderErrors).toEqual([]);
-  // Medium draws none.
   await page.keyboard.press('Escape');
   await pickGraphics(page, 'Medium');
   await advanceTime(page, 500);
+  expect((await count()).close).toBeGreaterThan(20);
+  // Low draws none.
+  await pickGraphics(page, 'Low');
+  await advanceTime(page, 500);
   expect((await count()).close).toBe(0);
+  expect(shaderErrors).toEqual([]);
 });
 
 test('crowns are drawn as one softly shaded mass, lighter on top', async ({ page, browserName }, info) => {

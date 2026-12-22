@@ -6,10 +6,10 @@ import { BikeDrive, bicycleMesh, type Bicycle } from './bike-drive';
 import { ankleHeight } from '../gameplay/bike-rider';
 import { jointPivot } from '../gameplay/ik';
 import { closePersonModel } from '../world/models/people';
-import { CloseGroup, closeEnough } from './close-models';
+import { CloseGroup, closeEnough, KeptModels } from './close-models';
 import { tremor } from '../gameplay/flight-effects';
 import { Burner } from './flight-effects';
-import { FlightSurfaces } from './flight-surfaces';
+import { dropSkin, FlightSurfaces } from './flight-surfaces';
 import { hasPlaneBody } from '../world/models/close-planes';
 import { closeRoadWheel, shapeStyles } from '../world/models/vehicles';
 import { BladeMotion } from './blade-motion';
@@ -111,6 +111,22 @@ export function vehicleModelFor(key: string, build: () => VehicleModel) {
   if (!model) models.set(key, (model = build()));
   return model;
 }
+
+/** Lets go of a vehicle's detailed model and every mesh made from it, unless one is still drawn. */
+function dropModel(key: string) {
+  const parts = [...meshes].filter(([id]) => id.startsWith(key + ':'));
+  // The cache's own reference is the one left.
+  if (parts.some(([, mesh]) => mesh.refCount > 1 || !dropSkin(mesh))) return false;
+  for (const [id, mesh] of parts) {
+    meshes.delete(id);
+    mesh.decRefCount();
+    mesh.destroy();
+  }
+  models.delete(key);
+  return true;
+}
+/** The vehicles' detailed models, about 4 MB each: those near you and the last few that were. */
+const keptModels = new KeptModels(8, dropModel);
 
 /** A car's detailed body for up close (specs/50-vehicle-silhouettes.md#detailed-bodies), built once per model and paint; null if it has none. */
 function closeCarFor(key: string, entry: Pick<VehicleEntry, 'spec' | 'paint'>, plain: VehicleModel) {
@@ -542,16 +558,28 @@ export class VehicleRig {
     // Every part in the shared colors wears the vehicles' snow, which comes and goes with the snowfall.
     for (const r of this.root.findComponents('render') as RenderComponent[]) for (const mi of r.meshInstances) if (mi.material === lowPolyMaterial()) mi.material = vehicleMaterial();
     app.root.addChild(this.root);
+    this.root.once('destroy', () => this.keepDetail(false));
+  }
+
+  private detailed = false;
+  /** Counts it among those drawn in this detailed model, or takes it off again. */
+  private keepDetail(on: boolean) {
+    if (on === this.detailed) return;
+    this.detailed = on;
+    if (on) keptModels.use(this.root.name + ':close');
+    else keptModels.leave(this.root.name + ':close');
   }
 
   /** Change only shared exterior draws. A car's deformable body belongs to its own damage rig. */
   exterior(app: AppBase, entry: Pick<VehicleEntry, 'spec' | 'paint'>, rich: boolean) {
     const key = this.root.name, spec = entry.spec;
+    if (rich) this.keepDetail(true);
     if (spec.kind === 'car') {
       // One with a detailed body gets its own wheel and lamps too (its body is swapped by its damage, below).
       const model = (rich && closeCarFor(key, entry, this.model)) || this.model;
       const wheel = cached(app, key + (rich ? ':close:wheel' : ':wheel'),
-        () => rich && model === this.model ? closeRoadWheel(spec, entry.paint) : model.wheel);
+        // A marked truck keeps its plain body and wheels: only the shaped cars have a finer wheel to go with theirs.
+        () => rich && model === this.model && Object.hasOwn(shapeStyles, spec.style) ? closeRoadWheel(spec, entry.paint) : model.wheel);
       if (hasCloseBody(spec)) for (const part of ['lamps', 'brakes'] as const) {
         const e = this[part], data = model[part];
         if (e && data) e.render!.meshInstances[0].mesh = cached(app, key + (rich ? ':close:' : ':') + part, () => data);
@@ -599,6 +627,7 @@ export class VehicleRig {
         this.blades![i].replace(mesh(part, now.mesh, was.mesh), () => cached(app, (now === was ? key : id) + ':sweep:' + now.sweep.axis, () => bladeSweep(now.mesh, now.sweep)));
       });
     }
+    if (!rich) this.keepDetail(false);
   }
 
   /** A truck or bus in traffic, which shares its meshes with others like it, in its detailed body or its plain one. */
@@ -794,7 +823,7 @@ export class PlayerVehicleActor {
   private flash = 0;
   private beam?: Entity;
   private damage?: BodyDamage;
-  /** The detailed body, once it's been near enough to need one: dented the same as the plain one. */
+  /** The detailed body, while it's near enough to be drawn in one: dented the same as the plain one. */
   private closeBody?: { mesh: Mesh; damage: BodyDamage };
   private smoke: Smoke;
   private flames: Smoke;
@@ -873,6 +902,11 @@ export class PlayerVehicleActor {
     }
     const body = this.rig.root.findByName('Body') as Entity;
     body.render!.meshInstances[0].mesh = model ? this.closeBody!.mesh : plain;
+    // Its dents are pressed in again if it's seen close up again.
+    if (!model) {
+      this.closeBody?.mesh.destroy();
+      this.closeBody = undefined;
+    }
   }
 
   /** Presses in any new dents, or smooths them all out after a repair. */
@@ -1231,12 +1265,9 @@ export class PlayerVehicleActor {
 
   destroy() {
     this.surfaces?.release();
-    // The body not showing isn't on the rig, so it goes separately.
-    if (this.closeBody) {
-      const hidden = this.rich ? this.rig.body! : this.closeBody.mesh;
-      this.rig.root.destroy();
-      hidden.destroy();
-    } else this.rig.root.destroy();
+    this.rig.root.destroy();
+    // Up close, the plain body isn't on the rig, so it goes separately.
+    if (this.closeBody) this.rig.body!.destroy();
     this.smoke.destroy();
     this.flames.destroy();
   }

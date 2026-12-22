@@ -1,16 +1,33 @@
 // Surface detail (specs/35-graphics.md#surface-detail): what the shader works into the painted
-// colors of the still scenery on High and Ultra, from each spot's place in the world. Two parts:
+// colors of the still scenery on Medium, High and Ultra, from each spot's place in the world. Two parts:
 // a texture made in code (`surface-textures.ts`), looked up once a spot, and broad patterns much
 // bigger than a tile (blotches, wear, stains) that hide its repeats. Those come from value noise,
 // worked out once into a small texture (`detailNoiseTexels`), so the GPU reads it in one filtered
 // lookup per layer. The functions here are the shader's recipe in TypeScript, for the tests,
 // reading the same texels the same way; `surfaceDetailGLSL` writes it, with the same numbers,
 // for the GPU.
-import type { QualityLevel } from '../settings';
+import { qualityLevels, type QualityLevel } from '../settings';
 import { type SurfaceTexture, surfaceTextures, textureNames, textureRules } from './surface-textures';
 
-/** Surface detail shows on High and Ultra only, unless the address forces it on or off (`?detail=`). */
-export const detailOn = (level: QualityLevel, forced: boolean | null = null) => forced ?? (level === 'high' || level === 'ultra');
+/** What the shaders draw better than flat paint (specs/35-graphics.md#up-close-by-level). */
+export interface Detail {
+  /** The still scenery's textures. */
+  textures: boolean;
+  /** Vehicles' shiny paint and dark, reflecting glass. */
+  shine: boolean;
+  /** The sky mirrored in the water. */
+  water: boolean;
+  /** The rooms behind the shops' display glass. */
+  shops: boolean;
+  /** See-through smoke, spray and clouds: about as dear as all the rest together. */
+  soft: boolean;
+}
+
+/** What a graphics level's shaders draw, unless the address forces all of it on or off (`?detail=`). */
+export function detailFor(level: QualityLevel, forced: boolean | null = null): Detail {
+  const from = (lowest: QualityLevel) => forced ?? qualityLevels.indexOf(level) >= qualityLevels.indexOf(lowest);
+  return { textures: from('medium'), shine: from('low'), water: from('low'), shops: from('medium'), soft: from('high') };
+}
 
 export const detailRules = {
   /** A pattern fades out as a pixel grows from this share of its finest step to that share. */
@@ -241,6 +258,7 @@ const f = (v: number) => v.toFixed(6);
 export function detailNoiseGLSL() {
   const r = detailRules;
   return `
+// What's on (Detail): textures, paint and glass, water, shops.
 uniform vec4 uDetail;
 uniform sampler2D uDetailNoise;
 // One filtered lookup in the noise texture, which holds ${r.wrap} cells across.
@@ -362,7 +380,7 @@ float sdPaint(vec2 q, float fp) {
 /**
  * GLSL defining `vec3 surfaceDetail(vec3 albedo)` for the albedo step of the lit shader (see
  * `snowAlbedoPS`): the albedo with `kind`'s detail worked in, or as it was where `uDetail.x` is
- * 0 (Low and Medium) or outside the main pass. Needs `detailNoiseGLSL` before it, `vPositionW`,
+ * 0 (Low) or outside the main pass. Needs `detailNoiseGLSL` before it, `vPositionW`,
  * `vNormalW`, the vertex color (its alpha is the depth layer, but on the terrain) and, for the
  * trees, `vSnowP`: where a crown stands when the wind doesn't move it.
  */
@@ -510,7 +528,7 @@ export const rockSeam = (p: [number, number, number]) => rockLayer(p).up < rockR
 
 /**
  * Rock's texture at `p` on a face with (smooth) normal `n`, as one multiplier: its layers (and,
- * with `seams`, their seams), stains and blotches. The rock texture goes over it on High and Ultra.
+ * with `seams`, their seams), stains and blotches. The rock texture goes over it on Medium, High and Ultra.
  */
 export function rockDetail(p: [number, number, number], n: [number, number, number], footprint: number, seams = true) {
   const k = rockRules;

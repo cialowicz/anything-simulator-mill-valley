@@ -26,6 +26,8 @@ test('two Hercules aircraft share a draw buffer but keep separate hinges across 
     const { vehicles, app } = (window as unknown as { simulator: Sim }).simulator;
     const a = vehicles.get('leader')!, b = vehicles.get('wing')!;
     const draw = (actor: typeof a) => (actor.root.findByName('Body') as Entity).render!.meshInstances[0];
+    // Plain, as it is far from any camera.
+    a.update(0);
     const parked = draw(a).mesh!.id;
     const camera = app.root.findByName('Camera')!;
     const at = a.root.getPosition().clone();

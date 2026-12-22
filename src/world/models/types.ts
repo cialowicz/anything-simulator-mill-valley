@@ -26,7 +26,7 @@ export interface WheelMount {
 export interface VehicleModel {
   /** Everything that moves with the chassis, excluding wheels and propeller. */
   body: MeshData;
-  /** A car's paint, which shines on High and Ultra (specs/50-vehicle-silhouettes.md#paint-and-glass); unset, nothing on it does. */
+  /** A car's paint, which shines (specs/50-vehicle-silhouettes.md#paint-and-glass); unset, nothing on it does. */
   paint?: number;
   /** A coupled body in the fifth wheel frame. */
   trailer?: VehicleModel;

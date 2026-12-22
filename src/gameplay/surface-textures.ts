@@ -1,4 +1,4 @@
-// The textures the still scenery wears on High and Ultra (specs/35-graphics.md#surface-detail):
+// The textures the still scenery wears on Medium, High and Ultra (specs/35-graphics.md#surface-detail):
 // painted in code, no image files, and which one goes where. Each is a multiplier on a surface's
 // painted color, averaging 1, so paint keeps its color from afar. The shader's side is in
 // `surface-detail.ts`, from the same numbers.
@@ -382,11 +382,10 @@ function rock() {
   });
 }
 
-/** Averages over a square `2 * reach + 1` texels across, wrapping: a running sum along rows, then columns. */
-function blurred(p: Px, reach: number): Px {
-  const once = (from: Px, along: number, over: number) => {
-    const to = new Float32Array(from.length),
-      wide = 2 * reach + 1;
+/** Averages over a square `2 * reach + 1` texels across, wrapping: a running sum along rows, then columns. Into the second of `spare`. */
+function blurred(p: Px, reach: number, spare: readonly [Px, Px]): Px {
+  const once = (from: Px, to: Px, along: number, over: number) => {
+    const wide = 2 * reach + 1;
     for (let line = 0; line < N; line++)
       for (let c = 0; c < 3; c++) {
         const at = (k: number) => (line * over + (k & (N - 1)) * along) * 3 + c;
@@ -399,14 +398,14 @@ function blurred(p: Px, reach: number): Px {
       }
     return to;
   };
-  return once(once(p, 1, N), N, 1);
+  return once(once(p, spare[0], 1, N), spare[1], N, 1);
 }
 
 /** Takes the broad light and dark patches out, leaving the fine detail: otherwise a field shows the tile's repeats. */
-function even(p: Px) {
+function even(p: Px, spare: readonly [Px, Px]) {
   // Twice: what the first pass leaves, the second takes.
   for (let turn = 0; turn < 2; turn++) {
-    const broad = blurred(blurred(p, 16), 16);
+    const broad = blurred(blurred(p, 16, spare), 16, spare);
     for (let i = 0; i < p.length; i++) p[i] /= Math.max(0.05, broad[i]);
   }
   return p;
@@ -448,4 +447,8 @@ const painters: Record<SurfaceTexture, () => Px> = {
 const patterned = new Set<SurfaceTexture>(['siding', 'shingle', 'plank', 'bark']);
 
 /** Paints every texture (RGBA, one array a layer, in `textureNames` order). */
-export const textureLayers = () => textureNames.map((name) => texels(patterned.has(name) ? painters[name]() : even(painters[name]())));
+export function textureLayers() {
+  // Reused from one to the next: fresh ones each time came to 57 MB of scratch while loading.
+  const spare = [new Float32Array(N * N * 3), new Float32Array(N * N * 3)] as const;
+  return textureNames.map((name) => texels(patterned.has(name) ? painters[name]() : even(painters[name](), spare)));
+}

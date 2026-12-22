@@ -131,7 +131,8 @@ test('nearby boats swap only the hull, and cars and bikes their body and lamps, 
   for (const { id, boat, low, high, distant, again, restored } of results) {
     expect(low, id).toEqual(distant);
     expect(low, id).toEqual(restored);
-    expect(high, id).toEqual(again);
+    // A car's or bike's detailed body is its own copy, to dent, made afresh each time it's near.
+    expect(boat || id === 'cruiser' ? high : { ...high, body: again.body }, id).toEqual(again);
     expect(high.sails, id).toEqual(low.sails);
     // The cruiser has no close-up body: it keeps its one damage mesh (specs/50-vehicle-silhouettes.md#close-up-cars).
     if (id === 'cruiser') expect(high, id).toEqual(low);

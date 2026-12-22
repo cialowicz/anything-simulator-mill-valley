@@ -236,10 +236,10 @@ test('a car with a detailed body swaps to it up close on High, dents and all, an
   expect(errors).toEqual([]);
 });
 
-test('the rally cars, the police car and the pickup wear their detailed bodies up close and plain ones far off', async ({ page, browserName }) => {
+for (const quality of ['low', 'medium', 'high']) test(`the rally cars, the police car and the pickup wear their detailed bodies up close and plain ones far off, on ${quality}`, async ({ page, browserName }) => {
   test.setTimeout(120_000);
   type Sim = { app: import('playcanvas').AppBase; game: import('../../src/gameplay/simulation').Simulation; world: import('../../src/world/map').MillValley };
-  await startPlaying(page, browserName, '?quality=high&traffic=off');
+  await startPlaying(page, browserName, `?quality=${quality}&traffic=off`);
   /** Stands one car of each style `away` meters off, and counts the triangles its body draws. */
   const at = async (away: number) => {
     await page.evaluate((away) => {
@@ -369,6 +369,36 @@ test('the aircraft wear their detailed bodies, blades and legs up close, and an 
   }
   for (const body of canopy.gone) expect(body).toBeLessThan(2500);
   expect(canopy.back).toBe(canopy.shut);
+});
+
+test("the park's marked cars and trucks keep their painted bodies up close", async ({ page, browserName }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await startPlaying(page, browserName, '?quality=low&traffic=off');
+  const spots = [
+    { id: 'ranger', model: 'humvee', paint: 0xc9b083 },
+    { id: 'tour', model: 'suv', paint: 0xe0b81e },
+    { id: 'tan', model: 'humvee', paint: undefined },
+  ] as const;
+  await page.evaluate((spots) => {
+    const { game } = (window as unknown as { simulator: { game: import('../../src/gameplay/simulation').Simulation; vehicles: Map<string, import('../../src/engine/actors').PlayerVehicleActor> } }).simulator;
+    spots.forEach((s, i) => game.parkExtra({ ...s, x: 100 + 20 * i, z: 100, yaw: 0 }));
+  }, spots);
+  await advanceTime(page, 160);
+  const drawn = await page.evaluate((spots) => {
+    const { vehicles } = (window as unknown as { simulator: { game: import('../../src/gameplay/simulation').Simulation; vehicles: Map<string, import('../../src/engine/actors').PlayerVehicleActor> } }).simulator;
+    return spots.map(({ id }) => {
+      const v = vehicles.get(id)!, at = v.root.getPosition().clone();
+      const size = () => (v.root.findByName('Body') as import('playcanvas').Entity).render!.meshInstances[0].mesh!.vertexBuffer.numVertices;
+      v.update(0, at.clone().add({ x: 500, y: 0, z: 0 } as never), 1);
+      const plain = size();
+      v.update(0, at, 1);
+      return size() > plain;
+    });
+  }, spots);
+  // Their markings are painted on the plain body, so only the unmarked Humvee has a detailed one.
+  expect(drawn).toEqual([false, false, true]);
+  expect(errors).toEqual([]);
 });
 
 test('the powerboats wear their detailed bodies up close on the water, on the same lamps', async ({ page, browserName }) => {

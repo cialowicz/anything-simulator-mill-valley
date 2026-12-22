@@ -1,4 +1,4 @@
-// Shiny paint and glass on vehicles, on High and Ultra (specs/50-vehicle-silhouettes.md#paint-and-glass).
+// Shiny paint and glass on vehicles, at every graphics level (specs/50-vehicle-silhouettes.md#paint-and-glass).
 // What they reflect is worked out from the direction alone: the game's sky over a line of trees
 // that slides by as the car moves. No picture of the surroundings, no extra pass. Paint is
 // marked by vertex (`shinePaint`), handed over by `depthLayerVS` as a `vSnowP.w` of 0.25; glass is 1.
@@ -16,7 +16,7 @@ uniform float material_gloss;
 void getGlossiness() {
   dGlossiness = material_gloss + 0.0000001;
 #ifdef FORWARD_PASS
-  if (uDetail.x > 0.5) dGlossiness = glassSpot() ? 0.93 : paintSpot() ? 0.8 : dGlossiness;
+  if (uDetail.y > 0.5) dGlossiness = glassSpot() ? 0.93 : paintSpot() ? 0.8 : dGlossiness;
 #endif
 }
 `;
@@ -44,7 +44,7 @@ void getEmission() {
   dEmission = vec3(0.0);
 #if defined(FORWARD_PASS) && defined(LIT_NEEDS_NORMAL)
   bool pane = glassSpot(), coat = paintSpot();
-  if (uDetail.x > 0.5 && (pane || coat)) {
+  if (uDetail.y > 0.5 && (pane || coat)) {
     vec3 n = dVertexNormalW;
     float facing = saturate(dot(n, dViewDirW));
     vec3 seen = skySeen(2.0 * dot(n, dViewDirW) * n - dViewDirW, vPositionW);

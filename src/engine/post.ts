@@ -1,12 +1,12 @@
 // The finish on the rendered frame for each graphics level: on High a post-processing pass
 // with ambient occlusion, a touch of grading and edges smoothed by SMAA, and on Ultra the same
-// with bloom (from dusk to dawn, none by day), smoothed by multisampling instead. Both work surface detail
-// (textures made in code) into the still scenery.
+// with bloom (from dusk to dawn, none by day), smoothed by multisampling instead. It also switches
+// each level's surface detail and soft puffs.
 // See specs/35-graphics.md.
 import { type AppBase, CameraFrame, type Entity, LAYERID_WORLD, type RenderPass, SmaaEffect, SSAOTYPE_COMBINE, SSAOTYPE_NONE, TONEMAP_LINEAR } from 'playcanvas';
 import { limitContactDepth } from './contact-depth';
 import { postFor, postPass } from '../gameplay/graphics';
-import { detailOn } from '../gameplay/surface-detail';
+import { detailFor } from '../gameplay/surface-detail';
 import { useSurfaceDetail } from './meshes';
 import { setSoft } from './soft';
 import type { QualityLevel } from '../settings';
@@ -29,9 +29,9 @@ export class PostEffects {
 
   setQuality(level: QualityLevel) {
     this.level = level;
-    const detail = detailOn(level, this.detail);
+    const detail = detailFor(level, this.detail);
     useSurfaceDetail(this.app.graphicsDevice, detail);
-    setSoft(detail, this.app.graphicsDevice);
+    setSoft(detail.soft, this.app.graphicsDevice);
     const post = postFor(level);
     const light = this.sun.light!;
     light.shadowDistance = post.shadows.distance;

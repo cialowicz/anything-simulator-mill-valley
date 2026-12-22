@@ -1,7 +1,7 @@
 // Dev-only gallery of the low-poly model library. Served by Vite at /gallery.html; not part
 // of the production build. Query parameters:
 //   ?only=rex|brachio|chestnut|plane&geometry=current|rich|maximum[&close][&count=12]
-//   &shine=1       paint and glass as on High and Ultra; &close=1 the detailed body, on a car that has one
+//   &shine=1       paint and glass as in the game; &close=1 the detailed body, on a car that has one
 //   ?only=<name>   frame one item closely (a vehicle id, tree kind, prop kind, park kind, "people", "heroes", "headgear",
 //                  "costumes" ("costumes1", "costumes2" for the other colorways), "jacks", "inflatables", "yard", "porch" or "depot")
 //   &angle=<deg>   fix the orbit angle instead of orbiting
@@ -39,6 +39,7 @@ import { mountGeometry } from './geometry-gallery';
 import { glowMaterial, lowPolyMaterial, meshEntity as plainMeshEntity, seatMaterial, toMesh, useCameraRelativeProjection, useCloudShadows, useSnow, useSurfaceDetail, vehicleMaterial } from './engine/meshes';
 import { usePaintSky } from './engine/car-paint';
 import { setSoft } from './engine/soft';
+import { detailFor } from './gameplay/surface-detail';
 import { closeCar } from './world/models/close-car';
 import { boatModel } from './world/models/boats';
 import { keepSnowOffGlass, shinePaint } from './world/models/glass';
@@ -177,9 +178,10 @@ async function start() {
   // The shared shaders still need the town's weather uniforms on a clear gallery day.
   useSnow(app);
   useCloudShadows(app);
-  useSurfaceDetail(device, params.get('shine') === '1');
+  const detail = detailFor('high', params.get('shine') === '1');
+  useSurfaceDetail(device, detail);
   const sky = new Color(0.72, 0.84, 0.86);
-  setSoft(params.get('shine') === '1', device);
+  setSoft(detail.soft, device);
   usePaintSky(device)(sky.r, sky.g, sky.b, 0);
   app.scene.ambientLight = new Color(0.62, 0.66, 0.68);
 
@@ -248,7 +250,7 @@ async function start() {
     const model = (params.get('close') === '1' && (spec.kind === 'car' ? closeCar(spec, spec.paint, plainModel) : spec.kind === 'boat' ? boatModel(spec, true) : planeModel(spec, undefined, true))) || plainModel;
     // &seat=1: drawn as from its own seat, without its glass (specs/58-seat-view.md#glass).
     if (seatView) keepSnowOffGlass(model);
-    // &shine=1: paint and glass as on High and Ultra.
+    // &shine=1: paint and glass as in the game.
     if (params.get('shine') === '1') {
       keepSnowOffGlass(model);
       shinePaint(model);

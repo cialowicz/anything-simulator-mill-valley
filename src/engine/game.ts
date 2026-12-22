@@ -1287,7 +1287,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     points.frame(dt);
     pace.frame(dt);
     const viewer = camera.getPosition();
-    const richScale = closeScale(settings.quality, camera.camera!.fov);
+    const richScale = closeScale(camera.camera!.fov);
     let driven: Driven | null = null;
     for (const v of vehicles.values()) {
       v.update(dt, viewer, richScale);
@@ -1529,8 +1529,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     companions.update(game.paused ? 0 : dt, walker, remotes, audio, sky.lightsOn, richScale > 0, creator.open);
     washRenderer.update(game.wash, vehicles.get(game.mode)?.root, eye, focalPixels, settings.quality === 'low');
     exhaustHeat.update(settings.quality, game.time, vehicles.values(), remotes);
-    const detailedSea = settings.quality === 'high' || settings.quality === 'ultra';
-    sea.update(game.paused ? 0 : dt, eye, 150, detailedSea ? focalPixels : 0);
+    sea.update(game.paused ? 0 : dt, eye, 150, focalPixels);
     snowfall.update({
       time: game.time,
       snow: under || roofed ? 0 : weather.snow,

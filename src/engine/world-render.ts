@@ -730,8 +730,8 @@ export class WorldRenderer {
   setQuality(quality: Graphics) {
     this.quality = quality;
     if (this.ferns) this.ferns.reach = fernReach(quality.close);
-    if (quality.richFronts) this.tufts ??= new TuftBed(this.app, this.root, this.world, this.parks, this.season);
-    if (this.tufts) this.tufts.on = quality.richFronts;
+    if (quality.tufts) this.tufts ??= new TuftBed(this.app, this.root, this.world, this.parks, this.season);
+    if (this.tufts) this.tufts.on = quality.tufts;
     for (const c of this.chunks)
       if (c.trees?.render) {
         designCastShadows(c.trees.render, quality.shadows > 0);

@@ -166,7 +166,8 @@ test('a car driven at speed keeps its wheels under their arches, rolling steadil
   });
   expect(tireStats.count).toBe(4);
   expect(tireStats.distinct).toBe(1);
-  expect(tireStats.triangles).toBeLessThan(300);
+  // This close it's the detailed car's wheel (specs/50-vehicle-silhouettes.md#detailed-bodies).
+  expect(tireStats.triangles).toBeLessThanOrEqual(1500);
   await advanceTime(page, 1000);
   await page.keyboard.up('w');
   const { frames, mounts } = await page.evaluate(() => {
@@ -222,7 +223,8 @@ test('each person is one skinned draw that bends with them, and a bite in two fo
   expect(before.length).toBeGreaterThan(0);
   for (const p of before) expect(p).toMatchObject({ skins: 1, bones: p.eyes === undefined ? 21 : 24, partsDrawn: 0 });
   // The refined face and curved cap are part of the same skinned body.
-  expect(before[0].triangles).toBeLessThanOrEqual(1900);
+  // You're close to the camera, so in the finer skin: up to 1,100 triangles over the usual 1,900.
+  expect(before[0].triangles).toBeLessThanOrEqual(3000);
   // The player's fabric and trim reach the same vertex stream as the rest of the skin.
   const dyes = await page.evaluate(() => {
     const { app } = (window as unknown as { simulator: Sim }).simulator;

@@ -87,7 +87,7 @@ Both are drawn from the photos the user sent, through the shared car builder, wi
 
 Their paint can be changed. The stripes, strokes and plates stay as they are.
 
-Up close on High and Ultra each has a [detailed body](50-vehicle-silhouettes.md#detailed-bodies) in the same livery, its tailpipe ending where this one's does, so the flames start from it.
+Up close each has a [detailed body](50-vehicle-silhouettes.md#detailed-bodies) in the same livery, its tailpipe ending where this one's does, so the flames start from it.
 
 ## Verification
 

@@ -2,21 +2,40 @@
 
 **Status** — Approved and implemented
 
-The low-poly town gets a finish: richer color and softly shaded corners on High, a blue haze over the far hills, longer shadows, and small touches that make driving feel physical: skid marks, dust, grass and mud flung off the wheels by the weather, wet streets in the rain and spray off the water. Frame rate on the iPads comes first, so the costly parts are High-only. See [day and night](12-day-and-night.md) for the night lights and the sky.
+The low-poly town gets a finish: richer color and softly shaded corners on High, a blue haze over the far hills, longer shadows, and small touches that make driving feel physical: skid marks, dust, grass and mud flung off the wheels by the weather, wet streets in the rain and spray off the water. Frame rate on the iPads comes first, so the costly parts are High-only, and [Low and Medium](#up-close-by-level) take what costs them little. See [day and night](12-day-and-night.md) for the night lights and the sky.
 
-The [visual review](62-models-and-motion.md#review-log) tracks current changes. Close sea life on High and Ultra shares the projection scale already used by snowfall and runway lights. The custom GLSL color chunks declare PlayCanvas’s 1.57 interface for `getAlbedo` and `getEmission`.
+The [visual review](62-models-and-motion.md#review-log) tracks current changes. Close sea life shares the projection scale already used by snowfall and runway lights. The custom GLSL color chunks declare PlayCanvas’s 1.57 interface for `getAlbedo` and `getEmission`.
 
 ## By graphics level
 
 | Level | Color | Bloom | Ambient occlusion | Shadows | Headlight shadows | Smoothed edges | Surface detail |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | Low | As painted | Off | Off | Off | Off | The canvas's own | Off |
-| Medium | As painted | Off | Off | 1024, 75 m, 2 cascades (as before) | 512 | The canvas's own | Off |
+| Medium | As painted | Off | Off | 1024, 75 m, 2 cascades (as before) | 512 | The canvas's own | On |
 | High | Graded | Off | On | 2048, 200 m, 3 cascades | 2048 | SMAA in its pass | On |
 | Ultra | As High | From dusk to dawn, strongest at night; off by day | As High | As High | As High | 4× multisampling in its pass | As High |
 
 - **No film curve.** Colors go to the screen as painted. A tone-mapping curve was tried, but its toe crushed the dark night scene to black.
 - **Grading (High).** 10% more color. Contrast stays as it is: raising it pivots on mid-gray and crushed the dark night to black.
+### Up close, by level
+
+What's drawn better near the camera, and on which levels (`detailFor` in `src/gameplay/surface-detail.ts`, and the `graphics` table in `src/settings.ts`):
+
+| | Low | Medium | High and Ultra |
+| --- | --- | --- | --- |
+| [Detailed vehicles](50-vehicle-silhouettes.md#close-up-cars), [people, animals and dinosaurs](62-models-and-motion.md#integrate-rich-on-high-and-ultra), [sea life](20-water.md#under-the-bay) | Yes | Yes | Yes |
+| [Shiny paint and glass](50-vehicle-silhouettes.md#paint-and-glass) | Yes | Yes | Yes |
+| [Water reflections](#water-reflections) | Yes | Yes | Yes |
+| [Textures](#surface-detail) | No | Yes | Yes |
+| [Shop interiors](#shop-windows) | No | Yes | Yes |
+| [Grass tufts](#grass-tufts), [close trees](23-parks-and-trees.md#close-trees) with leafy edges | No | Yes | Yes |
+| [Soft smoke, spray and clouds](#soft-smoke-spray-and-clouds) | No | No | Yes |
+| [Curbs](07-low-poly-look.md#curbs), deeper street entrances | No | No | Yes |
+
+- **Why there.** On an M1 Max at an iPad mini's size (22 December 2026), all of it but the soft puffs took 2–4% more of the graphics chip's time on Medium, and 21–30% more with six times the pixels, a stand-in for an iPad's smaller chip. The soft puffs and clouds alone took about as much again. The finished build agrees: at an iPad mini's size, Medium's frames came out 0–3% longer and Low's no longer at all. At six times the pixels, Medium's graphics chip worked 27–52% longer and Low's no longer. Not yet timed on an iPad.
+- **Memory.** After a full collection the page keeps about 18 MB more at Medium and 13 MB more at Low, and 9 MB and 3 MB more on the graphics chip. In Safari's engine its loading peak and settled size came out the same as before, within what varies from one load to the next.
+- **`?detail=on`** turns on the textures, paint, water, shops and soft puffs at any level for that visit, and `?detail=off` turns them off, to compare frame rates on a device. The models, tufts and trees go by the level.
+
 - **Smoothed edges (High and Ultra).** High and Ultra draw through their own pass (for ambient occlusion and grading), which doesn't get the canvas's own anti-aliasing.
   - **Ultra** multisamples 4× in its pass.
   - **High** smooths the finished picture instead, with SMAA (PlayCanvas's, at its HIGH preset). It works on each frame alone: it finds the jagged edges in the picture and blends along them. So it adds no draw calls and leaves nothing trailing behind a fast car, as temporal smoothing can. It doesn't smooth detail finer than a pixel, such as far power lines.
@@ -34,9 +53,9 @@ The first visible exhaust allocates a texture matching the scene format and dime
 
 ## Surface detail
 
-On High and Ultra the ground, the roads, the buildings close by, the trees, the rock and the props that stand still wear **textures**: grass blades, sand, asphalt with cracks and stones, wooden siding, stucco, shingles, gravel, leaves, redwood needles, bark, planks, rock and concrete. The look is a PlayStation 2 game's: soft and painterly, with the painted low-poly shapes and colors under it. Low and Medium draw flat paint, exactly as before.
+On Medium, High and Ultra the ground, the roads, the buildings close by, the trees, the rock and the props that stand still wear **textures**: grass blades, sand, asphalt with cracks and stones, wooden siding, stucco, shingles, gravel, leaves, redwood needles, bark, planks, rock and concrete. The look is a PlayStation 2 game's: soft and painterly, with the painted low-poly shapes and colors under it. Low draws flat paint.
 
-- **Made in code.** There are no image files. `src/gameplay/surface-textures.ts` paints 13 textures of 256 × 256 texels as the game first turns the detail on (about 0.1 s), into one texture sheet of about 4.4 MB on the graphics chip, mipmapped. A copy of the 3.4 MB of texels stays in ordinary memory, to restore them after a graphics reset. Low and Medium get a stand-in of one gray texel a layer.
+- **Made in code.** There are no image files. `src/gameplay/surface-textures.ts` paints 13 textures of 256 × 256 texels as the game first turns the detail on (about 0.1 s), into one texture sheet of about 4.4 MB on the graphics chip, mipmapped. A copy of the 3.4 MB of texels stays in ordinary memory, to restore them after a graphics reset. Low gets a stand-in of one gray texel a layer.
 - **No texture coordinates.** A texture is laid by each spot's place in the world, along the ground, or across and up a wall or roof, so models carry nothing extra and there are no more draw calls.
 - **Which one.** The shader picks one texture a spot from what is already there: the material (ground, road, sided wall, stucco wall, tree, prop), which way the face points and the painted color. Then it looks it up once.
 - **Colors stay as painted.** A texture is a multiplier on the paint, and its average is 1 in red, green and blue, so from afar each surface keeps the color it had. Its mipmaps even it out with distance, so nothing crawls as the camera moves.
@@ -62,7 +81,7 @@ On High and Ultra the ground, the roads, the buildings close by, the trees, the 
 - **Only the wall and roof themselves** (decal layer 0) are textured, not trim, sills, windows, doors, shutters, signs or the foundation band. White, brightly painted and glass props stay plain.
 - **Airfield pavement.** At Richardson Bay and Bolinas Mesa, use the runway material on the parking ramps and taxiways. Give the apron subtle differences between paving panels and vary the tone along taxiways on all settings. Keep the existing footprint and height. Leave buildings, lights and runway paint unchanged.
 - **Under snow.** Snow lies over the detail as it lies over the paint; where it's thin the detail shows through in its gaps.
-- **Trying it on an iPad.** `?detail=on` in the address turns the detail on at any level for that visit, and `?detail=off` turns it off, to compare frame rates on the device before it's given to Medium.
+- **Trying it on an iPad.** `?detail=on` in the address shows the textures on Low too, to compare frame rates on the device before Low is given them ([by level](#up-close-by-level)).
 - **Not yet.** Vehicles, people, animals and the far view are drawn as before.
 
 ## Rock faces
@@ -71,7 +90,7 @@ Ground steeper than 50° is bare rock, at every level: the fjords' walls, the cl
 
 - **Where.** None at 47° or less, so the fjords' green 45° sides keep their cover; all rock from 60°. In between it fades in from 50° to 57°, its edge wobbling by up to 3° with a noise about 8 m across, so neighboring triangles don't flip from grass to rock in a straight line. And only where the ground is steep as a whole: the smooth slope from the triangle's corners (shared with the ground round it) must lean 47° or more, all of it from 53°, so neither a lone steep triangle in the LiDAR on a gentle hillside nor the steeper half of the triangles on a fjord's 45° side (where it runs across the grid) shows as a gray shard among the trees, while a wall's corners lean as steeply as it does.
 - **The color.** A warm mid-gray (#8c8a85), keeping a fifth of the ground's own color, so rock under forest is a touch greener than rock under golden grass.
-- **Its texture.** Layers about 1.7 m thick run level along the face, wobbling up and down by up to 0.8 of a layer over about 9 m, each a little lighter or darker than the next (up to 7%), with a darker seam (22%) along the foot of each. Stains about 2.5 m across run down it (up to 12%), and blotches about 6 m across (up to 10%). On High and Ultra it wears the rock [texture](#surface-detail) close by. Each fades out with distance as the [surface detail](#surface-detail) does, and averaged over a face the rock keeps its color.
+- **Its texture.** Layers about 1.7 m thick run level along the face, wobbling up and down by up to 0.8 of a layer over about 9 m, each a little lighter or darker than the next (up to 7%), with a darker seam (22%) along the foot of each. Stains about 2.5 m across run down it (up to 12%), and blotches about 6 m across (up to 10%). On Medium, High and Ultra it wears the rock [texture](#surface-detail) close by. Each fades out with distance as the [surface detail](#surface-detail) does, and averaged over a face the rock keeps its color.
 - **Snow** lies on it only where its smooth normal faces up, as on any ground.
 
 
@@ -160,21 +179,21 @@ What a wheel throws depends on the ground and the weather (`wheelDebris` in `src
 
 ## Shop windows
 
-- On High and Ultra you see into the shops downtown through their display glass (`src/engine/shop-windows.ts`): goods on a stand just inside, then a floor, a ceiling with rows of lamps, and shelves along the back wall 4.2 m in. It all shifts behind the glass as you walk past, and the glass reflects the sky and trees over it, most at a slant.
+- On Medium, High and Ultra you see into the shops downtown through their display glass (`src/engine/shop-windows.ts`): goods on a stand just inside, then a floor, a ceiling with rows of lamps, and shelves along the back wall 4.2 m in. It all shifts behind the glass as you walk past, and the glass reflects the sky and trees over it, most at a slant.
 - Nothing is built inside. The shader works out what each spot on the glass looks through to, so there are no more triangles or draw calls. What's on the shelves is fixed by where they are.
 - By day the rooms are as bright as the sky lets them be. While a shop is open at night ([to about 11 pm](12-day-and-night.md#windows)) it's lit warm from inside; after closing it's dark.
-- Other windows, and shops on Low and Medium, keep their plain tinted glass.
+- Other windows, and shops on Low, keep their plain tinted glass.
 
 ## Grass tufts
 
-- On High and Ultra, grass stands up around you: tufts within 24 m of the camera, one to each 0.6 m or so of grassy ground, shrinking away over the last 11 m so none pops up (`src/world/grass-tufts.ts`, `src/engine/grass-tufts.ts`). Lawns, parks and verges in town are mown, 9–16 cm; the hills are wilder, 15–30 cm, and grow in drifts.
+- On Medium, High and Ultra, grass stands up around you: tufts within 24 m of the camera, one to each 0.6 m or so of grassy ground, shrinking away over the last 11 m so none pops up (`src/world/grass-tufts.ts`, `src/engine/grass-tufts.ts`). Lawns, parks and verges in town are mown, 9–16 cm; the hills are wilder, 15–30 cm, and grow in drifts.
 - Each tuft is the color of the ground it stands in, in every season, a little brighter where that's dry straw, and lit as the ground is. The tips sway with the trees. Snow 14 cm deep buries them.
 - None grow on roads, sidewalks, aprons, docks, pitches, playgrounds, sand, rock, marsh, bare earth, steep banks, inside buildings, or on ground a wildfire has burned.
 - They're for looks alone. All of them are one draw with no shadows of their own, left out of the pass that darkens corners, and none are drawn from more than 24 m up.
 
 ## Water reflections
 
-- On High and Ultra the water mirrors the sky it faces: pale toward the horizon, deep blue overhead, gray under cloud, warm at sunset. It's strongest at a low angle, and each wave turns its own way, so the bay shows bands of light and dark. Low and Medium keep the plain tint.
+- At every level the water mirrors the sky it faces: pale toward the horizon, deep blue overhead, gray under cloud, warm at sunset. It's strongest at a low angle, and each wave turns its own way, so the bay shows bands of light and dark.
 - It's worked out from the sky's own colors, with no picture of the surroundings and no extra pass, so hills and boats aren't mirrored.
 
 ## Spray
@@ -192,6 +211,7 @@ The iPads and iPhones set the budget. An iPad mini 6 has 4 GB, and Safari closes
 - **The activities' map is worked out once.** Where the activities happen (the time trials, the photo spots and the rest) is found once while loading and used both to keep parked cars clear of the trials' starts and for the activities themselves.
 
 - **Scenery lives on the graphics chip only.** Once a chunk's terrain, roads, buildings, street furniture, parked cars, tree positions and its switched lights (windows, porch and holiday lights) are uploaded, the engine's own copy in ordinary memory is freed, and nothing keeps what they were built from. The lights' build data was kept alive by mistake from 25 November to 6 December 2026, by a listener that shared the scope it was built in: about 370 MB at Medium, more after holiday lights came on 1 December, enough to put an iPhone over its 2 GiB. Shared models (a tree, a car, a person) keep theirs, since they're small and reused.
+- **Detailed vehicles are let go.** A vehicle's [detailed model](50-vehicle-silhouettes.md#detailed-bodies) takes about 4 MB, and all 36 together took some 140 MB of ordinary memory and 33 MB on the graphics chip once you'd met each. Now those near you are kept, and the last 8 kinds that were; the one left longest ago goes first, and is built again if you come back to it. A car's own copy of its detailed body, which its dents are pressed into, goes as soon as it's plain again, and comes back with the same dents.
 - **Only the season's own lights are built.** The strings of lights on the houses, and each bulb's glow, are the biggest things in town: at Medium about 100 MB of graphics memory for winter's holiday lights and 55 MB for autumn's Halloween lights. They're built only in their own season, and neither is in summer. The season is set before the town is first built, so nothing is built for summer and then again. When the season changes, the other season's lights go at once, and the chunks whose houses stand get the new ones over the next frames, nearest first, without building the houses again. (Until 11 December 2026 both sets were built for every house close by in every season, and only drawn in their own.)
 - **A graphics reset rebuilds the scenery.** Safari can reset the graphics while the iPad is asleep or the game is in the background. The engine restores what it kept a copy of, and the town then rebuilds every chunk around you from the map, as it does when you arrive somewhere new. The water's depth map is rebuilt from the terrain the same way, so it too keeps no copy. A challenge under way (its landing target keeps no copy either) is drawn afresh on the next frame.
 - **A chunk on a line settles.** A chunk's ground goes finer (5 m, 10 m, 40 m cells) as soon as it's inside a line, and its parked cars to full models, but they go coarser again only once it's 60 m past the line (`src/engine/chunk-levels.ts`), as roads, buildings and trees already did. Without that, a trip on Ultra never finished: it builds around where you land and each frame around the camera, a few meters off, and a chunk 976 m away, on Ultra's 975 m line for 5 m ground, was switched one way and back by each, forever.
@@ -285,9 +305,9 @@ These are unit tests in `tests/unit/graphics.test.ts`, except where marked.
 | Haze | The haze color is bluer than the horizon at noon and the same as the horizon at night. |
 | Shadow casters (`lowpoly.test.ts`, `35-graphics.spec.ts`) | A mesh splits into pieces by ground square with every triangle, normal and color kept. In the browser, no mesh that casts the sun's shadows is more than 2.2 km across. |
 | Surface textures (`surface-textures.test.ts`) | 13 layers of 256 × 256. Each averages the same middle gray in red, green and blue, so none shifts the paint; each has visible contrast without going to black or white over more than a few texels; and each tiles, with no bigger step across its edges than inside it. Painting them twice gives the same texels. The right one is picked for each surface: grass on greens and golds, sand on pale ground, asphalt on gray roads, concrete on pale paving, none on pools or road paint; leaves, needles and bark by a tree's colors; planks on browns and concrete on grays for props, nothing on white, red, blue or glass. |
-| Surface detail (`surface-detail.test.ts`) | On only on High and Ultra, and at any level as `?detail=` says. Every broad pattern stays within its strength of the painted color, and over 600 m its average is within 1.5% of it. Each fades out completely once a pixel covers half of it. Siding boards are 20 cm and shingle courses 33 cm along the slope on a 22° and a 35° roof alike. Only wall faces at decal layer 0 are textured; trim, windows and soffits aren't. The shader is ASCII only and looks up one texture a spot. Each noise repeats every 128 of its cells, so 11 km out it is as fine as near the middle of the map. The noise texture is 512 × 512 and tiles without a seam. |
+| Surface detail (`surface-detail.test.ts`) | Low has shiny paint and glass and water reflections; Medium those and the textures and shop interiors; High and Ultra all of it and the soft puffs; `?detail=on` turns all of it on at any level and `?detail=off` all of it off. Low alone has no close trees or tufts. Every broad pattern stays within its strength of the painted color, and over 600 m its average is within 1.5% of it. Each fades out completely once a pixel covers half of it. Siding boards are 20 cm and shingle courses 33 cm along the slope on a 22° and a 35° roof alike. Only wall faces at decal layer 0 are textured; trim, windows and soffits aren't. The shader is ASCII only and looks up one texture a spot. Each noise repeats every 128 of its cells, so 11 km out it is as fine as near the middle of the map. The noise texture is 512 × 512 and tiles without a seam. |
 | Rock faces (`surface-detail.test.ts`, `35-graphics.spec.ts`) | No rock at 47° or less (the fjords' 45° sides), all rock from 60°, more the steeper in between. None on a triangle steeper than 60° whose corners average under 40°, or lean 45° (a fjord's side); all on a sheer wall whose corners lean 70°; over 30% near a cliff's top where they lean 50°, and more the steeper the corners. Rock is gray whatever the ground's color, keeping a touch of it. Its texture stays within its strength, averages within 1.5% of its color over a 600 m face, and has a darker seam every 1.7 m up (10 ± 1 in 17 m) on a wall facing any way; it fades out fully for a pixel 10 m across. Only the terrain's shader has rock faces, at every level, with its slope taken from the triangle itself. In the game on High, the ground's material carries the rock and the roads' doesn't, with no shader errors. |
-| Surface detail (e2e, `35-graphics.spec.ts`) | On High the town's ground, roads, buildings, trees and props compile with no shader errors and the detail is on, with its 13 textures on the graphics chip; the frame has more fine contrast with it than without; switched to Medium it's off, with the stand-in in the textures' place. |
+| Surface detail (e2e, `35-graphics.spec.ts`) | On High the town's ground, roads, buildings, trees and props compile with no shader errors and the detail is on, with its 13 textures on the graphics chip; the frame has more fine contrast with it than without; switched to Medium it stays, and on Low it's off, with the stand-in in the textures' place, and the paint, glass and water still reflect. On Medium the smoke is solid and there are no curbs, but there are tufts and close trees, with no shader errors. |
 | Smoothed edges (`graphics.test.ts`) | Ultra's pass multisamples 4× without SMAA; High's doesn't multisample and smooths with SMAA; Low and Medium leave it to the canvas. |
 | Ultra levels (`graphics.test.ts`) | Ultra keeps High's shadows, ambient occlusion and grading, adds bloom and smoothed edges, builds the town around you 1.5 times as far out as High, drawn through the same post-processing pass (High and Ultra are the only levels with one), draws to 40 km, and its haze ends at 16 km on the ground and 38 km from 600 m up. Low, Medium and High still draw to 9.5 km with their haze as before. |
 | Far roads (`far-view.test.ts`) | The far ground's road pictures cover the whole map in tiles of at most 2048 texels, 5 m each. The middle of the Bolinas Mesa runway is runway gray and opaque; a residential street's middle is asphalt and mostly opaque; ground 100 m from any road is clear; a bridge's middle over water is clear. |
@@ -310,6 +330,7 @@ These are unit tests in `tests/unit/graphics.test.ts`, except where marked.
 | What the game keeps (e2e, `35-graphics.spec.ts`, Chromium) | After loading at Medium and a full garbage collection, the JavaScript heap holds under 400 MB. |
 | Switched lights (`switched-lights.test.ts`) | Once a chunk's lights are added, the sorted copy they were built from can be collected while the chunk stands; the lights still switch by bedtime (none drawn lit at 14:00, some at 21:00). |
 | The season's lights (`festive.test.ts`) | Asked for the season's lights, a house gets its holiday lights in winter, its Halloween lights in autumn and none in summer, and looks for a yard tree only in winter. |
+| Detailed vehicles let go (`rich-models.test.ts`; e2e, `62-rich-models.spec.ts`) | Those in use are never let go; past the limit the one left longest ago goes, one that can't go yet is tried again later, and coming back to one renews it. In the game, going up to 14 kinds in turn and away again keeps the detailed models of the last 8 alone, and the first is built again on return, dents and all. |
 | The season's lights (e2e, `35-graphics.spec.ts`) | At Medium in summer the town has no holiday or Halloween lights; switched to winter it has only holiday lights, to autumn only Halloween lights, and back in summer none, each time with the houses that stood still standing. Loaded straight into winter, the holiday lights are there before Play. |
 | Loading in steps (`startup.test.ts`) | A job done in steps runs until a step says there's nothing left, with a breath before each step after the first; one with nothing to do takes no breath. |
 | Chunk levels (`chunk-levels.test.ts`) | A chunk's terrain goes finer as soon as it's inside a line and coarser only 60 m past it; built from two distances 7 m apart across Ultra's 975 m line, it settles at the finer level. Parked cars go full inside the close radius and simple again only 60 m past it. |

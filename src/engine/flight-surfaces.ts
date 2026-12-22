@@ -32,6 +32,17 @@ function build(original: Mesh, spec: PlaneSpec, rich: boolean) {
   return result;
 }
 
+/** Lets go of the skin made from `original`, if any; false while an aircraft is drawn in it. */
+export function dropSkin(original: Mesh) {
+  const skin = skins.get(original)?.mesh;
+  if (!skin) return true;
+  if (skin.refCount > 1) return false;
+  skins.delete(original);
+  skin.decRefCount();
+  skin.destroy();
+  return true;
+}
+
 /** Bind in place, preserving the body draw, shadows and cockpit material.
  * Each aircraft keeps its own pose even when two use the same geometry. */
 export class FlightSurfaces {
