@@ -2,17 +2,19 @@
 
 ### [▶ Play free in your browser](https://cialowicz.github.io/anything-simulator-mill-valley/)
 
+![A white and yellow rally car flicked from a left bend into a right on Ridgecrest Boulevard, its tail swinging out and its tires leaving black marks](docs/screenshots/rally-flick.webp)
+
 I built this with my 10-year-old son. He comes up with ideas, I help him refine them, and LLMs do the building. We've been tinkering with it together ever since. We hope you enjoy it!
 
 We made a copy of Mill Valley, California, right down to the traffic lights. If you live here, see if you can find your house.
 
 We also put a dinosaur park on Angel Island.
 
-| ![A green Fiat 126p (Maluch) with its headlights on by the redwoods and glowing shop windows of Lytton Square at dusk](docs/screenshots/first-car.jpg) | ![Mr. Hangreen holding the same Fiat over his head](docs/screenshots/hangreen-lifting-a-car.jpg) |
+| ![A green Fiat 126p (Maluch) with its headlights on by the redwoods and lit shop windows of Lytton Square at dusk](docs/screenshots/first-car.jpg) | ![Mr. Hangreen, big and green in torn purple shorts, holding the same Fiat over his head downtown](docs/screenshots/hangreen-lifting-a-car.jpg) |
 | --- | --- |
 | We left you a car downtown. | Mr. Hangreen can pick it up for you. |
 
-![A T. rex roaring beside the green car in Lytton Square. A sandwich lies on the sidewalk and the game says “Face a sandwich and chomp.”](docs/screenshots/downtown-roar.jpg)
+![Looking up at a T. rex roaring in Lytton Square, with the green car behind it. A dropped sandwich lies on the grass and the game says “Face a sandwich and chomp.”](docs/screenshots/downtown-roar.jpg)
 
 You can also be a T. rex. Try roaring in Lytton Square. People drop their sandwiches and run, and the game gives you directions to the nearest sandwich.
 
@@ -23,12 +25,13 @@ You can play on a computer with a keyboard and mouse, or on an iPad. There's not
 **WASD** walks, the mouse looks around, **E** gets you into a car and **Esc** pauses. On an iPad, use the stick and buttons on the screen. **Settings** lists every key.
 
 - For the sandwich thing, go to **You → Play as → Dinosaur**, pick **T. rex** and hit **Play**. Press **R** or tap **Roar**. There are [seven dinosaurs](docs/how-to-play.md#play-as-a-dinosaur) to choose from. The raptor can jump right over the car.
+- To slide a rally car around a mountain, search **Activities** for **rally** and hit **Go**. Press **E** to get in, drive up to the arch and press **E** again.
 - For a quick race, search **Activities** for **Formula racing** and pick **Garage → AI race**.
 - If you'd like a story, start with **Stories → The Night Things → Start**. Mayor Rosa will tell you what's going on.
 
 If you're still a dinosaur when you're ready to race or start a mission, go back to **You** and pick **Human** or [**Superhero**](docs/how-to-play.md#superheroes).
 
-![Depot Pets downtown, with a dog and a cat in one window and a rabbit and a parrot in the other, and a player at the door with their new dog](docs/screenshots/depot-pets.jpg)
+![A player and their new dog outside Depot Pets downtown, with a dog and a cat in one window and a rabbit and a parrot in the other](docs/screenshots/depot-pets.jpg)
 
 Before you head out, pick up a pet. [Depot Pets](docs/how-to-play.md#pet-stores) downtown gives them away. The dog bites zombies, the rabbit makes you run faster, and a jar of fireflies lights your way at night.
 
@@ -36,25 +39,37 @@ Before you head out, pick up a pet. [Depot Pets](docs/how-to-play.md#pet-stores)
 
 Mr. Henderson's fence got flattened, and the dog park smells like old pickles. Mayor Rosa is waiting in Lytton Square and would like you to look into it.
 
-![The green car's headlights on four zombies on the Old Railroad Grade at dusk, with a fallen redwood and burnt-out cars blocking the road behind them](docs/screenshots/old-railroad-grade.jpg)
+![Zombies closing in on the green car on the Old Railroad Grade at dusk, seen from behind them in the glare of its headlights](docs/screenshots/old-railroad-grade.jpg)
 
 That's how [**The Night Things**](docs/how-to-play.md#the-story-the-night-things) starts. Before long you're bolting weapons onto a car and fighting your way up the Old Railroad Grade, with Ranger Kai riding along, to find out what's living on Mt. Tam.
 
 Then Pilot Frank sees green lights on the beaches at night. In **The Tide Things**, Dee builds you a boat with a machine gun on the bow. She calls it the *Sea Pickle*. You're going to need it.
 
-![The Sea Pickle, a small green boat, facing the Tide Mother at night: a hill of green goo with one huge glowing eye, and the lights of Sausalito behind her](docs/screenshots/the-tide-mother.jpg)
+![The Sea Pickle, a small green boat, firing at the Tide Mother at night: a hill of green goo with one huge glowing eye, and the lights of Sausalito behind her](docs/screenshots/the-tide-mother.jpg)
 
 If you're a parent, you should know there are guns in the game, and you can hit anybody with them. It's all cartoon knockouts. People get back up and run away, and monsters tip over and fade out. The only blood is in the dinosaur park, and you can turn it off under **Settings → Blood and gore**.
 
+## Flick it
+
+We wanted cars you can throw around a corner. Lift off the gas, steer away from the bend for a moment, then steer in and get back on it. The tail swings out, and your foot decides how long it stays there.
+
+| ![The white and yellow GRP-B in front of the blue WR-C, parked in the grass by the start of a stage](docs/screenshots/rally-cars.jpg) | ![The WR-C sliding on a dirt road through the trees. The game says “Left 3, then Right 5” and scores the slide at 243, times three](docs/screenshots/pace-notes.jpg) |
+| --- | --- |
+| The GRP-B and the WR-C wait at the start of every stage. The GRP-B is the scary one. | Your co-driver calls the bends. A 6 is fast. A 1 is very much not. |
+
+There are [three rally stages](docs/how-to-play.md#activities) on the roads around Mt. Tam: one on tarmac, one on dirt and one that starts on tarmac and has a surprise for you. Both cars bang flames out of the exhaust when they change gear.
+
+Slides, jumps and near misses [score points](docs/how-to-play.md#driving-points) whenever you're out for a drive. String them together and they multiply, up to five times. Hit something and you lose the lot.
+
 ## Racing at Lagunitas Ridge
 
-![A red Formula 88 in fourth on the starting grid with all five red lights lit at Lagunitas Ridge](docs/screenshots/lagunitas-grid.jpg)
+![Five Formula 88s bunched up on the main straight at Lagunitas Ridge, with a red one pulling out to pass](docs/screenshots/formula-pack.jpg)
 
-When the lights go out, you've got three laps to get past the three cars in front of you. Go easy on that first corner while your tires are cold.
+You start fourth. When the lights go out, you've got three laps to get past the three cars in front of you. Go easy on that first corner while your tires are cold.
 
-| ![The Formula 88 chasing a translucent blue car on the circuit](docs/screenshots/practice-ghost.jpg) | ![A Formula 88 alongside a yellow school bus downtown](docs/screenshots/formula-downtown.jpg) |
+| ![A yellow school bus following a see-through blue school bus around a bend at Lagunitas Ridge](docs/screenshots/school-bus-ghost.jpg) | ![A Formula 88 alongside a yellow school bus downtown](docs/screenshots/formula-downtown.jpg) |
 | --- | --- |
-| That blue car in [practice](docs/how-to-play.md#formula-racing) is you on your fastest clean lap. See where you can catch up. | Pick **Your car → Performance → Formula 88** and you can drive it around town, too. |
+| Take [anything with wheels](docs/how-to-play.md#driving-lagunitas-ridge) around the track, even the school bus. The blue one is you on your best lap. | Pick **Your car → Performance → Formula 88** and you can drive it around town, too. |
 
 If you'd like to try parking something a little bigger, the team's [18-wheeler](docs/how-to-play.md#driving-the-18-wheeler) is parked across Airfield Road from the planes at Richardson Bay Airfield.
 
@@ -68,11 +83,11 @@ A couple of missions later, you're flying a C-130 with eight smokejumpers in the
 
 There are [eight missions](docs/how-to-play.md#fire-season) in all. By the time you're on the ridge calling in drops over the radio, you'll know the crew pretty well.
 
-![Vega’s C-130 dropping red retardant above the fog in Mill Valley, with Mt. Tam behind it at sunset](docs/screenshots/vegas-drop.jpg)
+![Vega’s C-130 banking over the fog in Mill Valley at sunset with red retardant falling behind it and Mt. Tam in the background](docs/screenshots/vegas-drop.jpg)
 
 ## A drive over Mt. Tam
 
-![A sports car heading along Ridgecrest Boulevard toward the setting sun, with the coast far below](docs/screenshots/ridge-drive.jpg)
+![A sports car on Ridgecrest Boulevard in the last of the sun, with golden hills all around and the coast far below](docs/screenshots/ridge-drive.jpg)
 
 Take Ridgecrest Boulevard around sunset. On a clear evening you can see all the way down to the Pacific.
 
@@ -82,10 +97,10 @@ We did take a few liberties on the other side of Mt. Tam. We let the sea into th
 
 ![A red and white de Havilland Beaver banking above the wooded coves of Lagunitas Fjord in the evening sun](docs/screenshots/lagunitas-floatplane.jpg)
 
-| ![Runners and cheering crowds under the Dipsea start banner on Throckmorton Avenue](docs/screenshots/dipsea-start.jpg) | ![A hiker at the hollow redwood in Muir Woods in the morning mist](docs/screenshots/muir-woods.jpg) |
+| ![Looking over the heads of the runners at the Dipsea start banner on Throckmorton Avenue, with confetti in the air and crowds on both sides](docs/screenshots/dipsea-start.jpg) | ![A hiker at the hollow redwood in Muir Woods in the morning mist](docs/screenshots/muir-woods.jpg) |
 | --- | --- |
 | The [Dipsea](docs/how-to-play.md#the-dipsea) starts downtown. You and 150 other runners are headed over the mountain to Stinson Beach. | You can walk right inside this redwood in Muir Woods. |
-| ![A rider on the Canopy Line, hanging from the cable against the sky between the redwoods, high above the forest floor](docs/screenshots/canopy-line.jpg) | ![A hang glider seen from above, flying over the green ridges toward a gold ring, with the bay beyond](docs/screenshots/hang-glider.jpg) |
+| ![A rider with both hands in the air on the Canopy Line, flying away from a platform high in the redwoods](docs/screenshots/canopy-line.jpg) | ![A hang glider pilot lined up with a gold ring high above the green ridges, with the bay beyond](docs/screenshots/hang-glider.jpg) |
 | Up in the redwoods, the Canopy Line zips you from tree to tree. Search **Activities** for **Canopy Line**. | A [hang glider](docs/how-to-play.md#flight-challenges) waits at Gardner Lookout on the summit. Wren will send you through the rings and down to Bayfront Park. |
 
 If you dented the car on the way down, take it through the [car wash](docs/how-to-play.md#car-washes). It takes eight seconds and somehow gets the dents out, too.
@@ -94,7 +109,7 @@ If you dented the car on the way down, take it through the [car wash](docs/how-t
 
 > I need three sacks of powdered sugar. Two for the cookies and one because I’ve seen you drive.
 
-![A red speedboat turning past Belvedere’s wooded point with puffs of powdered sugar spilling behind it](docs/screenshots/sugar-run.jpg)
+![A red speedboat turning past Belvedere’s wooded point with its bow in the air](docs/screenshots/sugar-run.jpg)
 
 Take the turns gently or you'll spill the sugar. Once Dot's baked the cookies, you can go as fast as you like. She's strapped the tin down.
 
@@ -108,19 +123,19 @@ When you get to her sister Ruth on Angel Island, turn the lid over. The two of t
 
 You can in our version. Search **Activities** for **Mt Tam** and pick **Go in Winter**. Birch will race you down through the gates.
 
-| ![A skier carving down Cascade Run past the gates, with the snowy valley and the bay far below](docs/screenshots/skiing.jpg) | ![Santa's sleigh and reindeer flying over Mill Valley at dusk, with the houses lit up for the holidays](docs/screenshots/santas-sleigh.jpg) |
+| ![A skier carving across a steep slope on Cascade Run, with the snowy valley and the bay far below](docs/screenshots/skiing.jpg) | ![Santa's sleigh and reindeer over snowy Mill Valley at dusk, with presents tumbling down toward the lit houses](docs/screenshots/santas-sleigh.jpg) |
 | --- | --- |
 | [Birch's Cascade Run](docs/how-to-play.md#winter). | Santa's sleigh, back in the air. |
 
 Santa has crashed his sleigh below West Peak, and his reindeer have run off. Juniper the elf is waiting at Pantoll. Once the sleigh is fixed, fly it over Mill Valley after dark and drop presents on 180 houses in five minutes. To play it any time of year, pick **Stories → Santa's rescue → Go in Winter**.
 
-![A mountain biker 6 m in the air at the end of a backflip, above autumn Mill Valley](docs/screenshots/mountain-bike-backflip.jpg)
+![A mountain biker upside down in the middle of a backflip, with autumn Mill Valley and Mt. Tam behind](docs/screenshots/mountain-bike-backflip.jpg)
 
 Come back in autumn and try the downhill run on a mountain bike. If you're still around after dark, there's an old inn you might want to check out.
 
 ## Playing together
 
-![A T. rex charging across a hillside on Angel Island at six superheroes, with Steelsuit in the air](docs/screenshots/heroes-vs-the-t-rex.jpg)
+![Six superheroes seen from behind as a T. rex charges at them on Angel Island, with Steelsuit in the air](docs/screenshots/heroes-vs-the-t-rex.jpg)
 
 That's a six-player game. Everybody picked a different superhero. The T. rex lives on the island.
 
@@ -161,4 +176,4 @@ To build, test, retake the screenshots or rebuild the map, see [Developing Anyth
 
 The game's code, docs and screenshots are under the [MIT License](LICENSE). The map data in `public/data/` is © OpenStreetMap contributors and © Microsoft, under the [ODbL](https://opendatacommons.org/licenses/odbl/). The recordings and motion clips are CC0 or public domain, except some sounds under the Pixabay Content License and Creative Commons licenses that ask for credit. See the [credits](public/ASSET_CREDITS.md) for each source.
 
-The game is TypeScript on [PlayCanvas](https://playcanvas.com/), built with Vite. Every car, person, tree, horse and dinosaur is low poly and made in code.
+The game is TypeScript on [PlayCanvas](https://playcanvas.com/), built with Vite. Every car, person, tree, horse and dinosaur is low poly and made in code, and so are the textures on the ground, trees and buildings.

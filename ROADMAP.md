@@ -12,6 +12,7 @@
 
 ## Completed
 
+- [A new README](docs/development.md#screenshots) — A moving picture of a rally car at the top, sections on the rally stages and racing a school bus against its ghost, and every picture retaken with the new graphics, most from a better angle.
 - [E to race, on a clear road](specs/24-activities.md#time-trials) — Press E under a start gate: the screen dips to black, you're behind the line, and 3-2-1 counts down. Traffic, people in the road and animals are kept off the course until you finish, in a LAN town too.
 - [Level rally stages](specs/85-rally-stages.md#the-stages) — The stages' roads no longer tip the car from side to side on steep hillsides.
 - [Better close-up graphics on Low and Medium](specs/35-graphics.md#up-close-by-level) — Low and Medium now draw the detailed vehicles, people and animals up close, shiny paint and glass, and water reflections. Medium also gets the textures, shop interiors, grass tufts and leafy trees. The detailed models left longest ago are [let go](specs/35-graphics.md#memory) to save memory.

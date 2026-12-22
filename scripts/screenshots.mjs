@@ -283,7 +283,7 @@ async function stage(page, keepHud = false) {
     });
     stage.hold = (eye, at, fov) => (stage.view = () => ({ eye, at, fov }));
     // As orbitCam, around a vehicle's id or a function returning { x, y, z, yaw }.
-    stage.orbit = (subject, { yaw = 0, rise = 0.3, range = 12, ahead = 10, lift = 0, fov }) =>
+    stage.orbit = (subject, { yaw = 0, rise = 0.3, range = 12, ahead = 10, side = 0, lift = 0, low = 1, fov }) =>
       (stage.view = () => {
         let at;
         if (typeof subject === 'function') at = subject();
@@ -297,8 +297,8 @@ async function stage(page, keepHud = false) {
         const ex = at.x - Math.sin(back) * flat,
           ez = at.z - Math.cos(back) * flat;
         return {
-          eye: [ex, Math.max(at.y + range * Math.sin(rise), gy(ex, ez) + 1), ez],
-          at: [at.x - Math.sin(at.yaw) * ahead, at.y + lift, at.z - Math.cos(at.yaw) * ahead],
+          eye: [ex, Math.max(at.y + range * Math.sin(rise), gy(ex, ez) + low), ez],
+          at: [at.x - Math.sin(at.yaw) * ahead + Math.cos(at.yaw) * side, at.y + lift, at.z - Math.cos(at.yaw) * ahead - Math.sin(at.yaw) * side],
           fov,
         };
       });
@@ -308,7 +308,7 @@ async function stage(page, keepHud = false) {
       b.position = new Vec(x, y, z);
       b.orientation = b.orientation.constructor.fromYawPitchRoll(yaw, pitch, roll);
       b.velocity = b.forward.scale(speed);
-      b.angularVelocity = new Vec(0, 0, 0);
+      b.angular = new Vec(0, 0, 0);
       b.wake();
     };
     // Drives the vehicle you're in along the road nearest (x, z), from `at` meters past there.
@@ -351,6 +351,91 @@ async function stage(page, keepHud = false) {
   });
 }
 
+/**
+ * Stops the world and looks at `who` ('walker', 'current' for what you're in, or a vehicle's id)
+ * from `from` degrees round it (0 looks it in the face, 90 at its left side, 180 from behind),
+ * `up` degrees above it and `range` meters off.
+ */
+async function freeze(page, who, { from, up, ...view }) {
+  const degrees = Math.PI / 180;
+  await sim(
+    page,
+    ([who, view]) => {
+      const { app, game } = window.simulator;
+      app.timeScale = 0;
+      window.stage.each = [];
+      const w = game.walker;
+      const subject = who === 'walker' ? () => ({ x: w.x, y: w.y + 1.2, z: w.z, yaw: w.yaw }) : who === 'current' ? game.current.id : who;
+      window.stage.orbit(subject, { ahead: 0, low: 0.35, ...view });
+    },
+    [who, { yaw: (from + 180) * degrees, rise: up * degrees, ...view }],
+  );
+  await wait(page, 900);
+}
+
+/**
+ * Puts you in a `model` car sliding along a rally stage, from `at` meters down it: its nose held
+ * `slip` degrees inside the way it's going (or, with `auto`, inside whichever way the road bends),
+ * from `speed` up to `to` m/s. The springs, tires, smoke, flames and points are all the game's.
+ */
+async function slide(page, options) {
+  await sim(
+    page,
+    (o) => {
+      const { game, world, activities } = window.simulator;
+      const { points } = activities.map.trials.find((t) => t.id === o.stage);
+      const along = (s) => {
+        let left = s;
+        for (let i = 1; i < points.length; i++) {
+          const a = points[i - 1],
+            b = points[i];
+          const d = Math.hypot(b.x - a.x, b.z - a.z);
+          if (d >= left) return { x: a.x + ((b.x - a.x) * left) / d, z: a.z + ((b.z - a.z) * left) / d };
+          left -= d;
+        }
+        return points.at(-1);
+      };
+      const run = (window.slide = { s: o.at, t: 0, speed: o.speed, slip: o.slip ?? 0, going: true });
+      if (o.model) {
+        const a = along(o.at),
+          b = along(o.at + 6);
+        const spot = { x: a.x, y: world.ground(a.x, a.z, 1e4).y, z: a.z, yaw: Math.atan2(a.x - b.x, a.z - b.z) };
+        game.travel(spot);
+        if (!game.takeOut(o.model, [spot])) throw new Error('No room for the ' + o.model);
+      }
+      const { car } = game;
+      const step = car.step.bind(car);
+      car.step = (dt, w) => {
+        if (!run.going) return step(dt, w);
+        run.t += dt;
+        run.speed = Math.min(o.to ?? o.speed, run.speed + 2.6 * dt);
+        run.s += run.speed * dt;
+        const p = along(run.s),
+          q = along(run.s + 5),
+          far = along(run.s + 14);
+        const b = car.body;
+        const dx = q.x - p.x,
+          dz = q.z - p.z,
+          l = Math.hypot(dx, dz) || 1;
+        if (o.auto) {
+          const bend = Math.atan2(dx * (far.z - q.z) - dz * (far.x - q.x), dx * (far.x - q.x) + dz * (far.z - q.z));
+          const want = Math.abs(bend) > 0.12 ? -Math.sign(bend) * o.auto : 0;
+          run.slip += Math.max(-90 * dt, Math.min(90 * dt, want - run.slip));
+        }
+        // Along the road, easing back onto its middle.
+        b.velocity.x = (dx / l) * run.speed + (p.x - b.position.x) * 2;
+        b.velocity.z = (dz / l) * run.speed + (p.z - b.position.z) * 2;
+        const f = b.forward;
+        const turn = Math.atan2(-dx, -dz) + ((run.slip * Math.PI) / 180) * Math.min(1, run.t / 0.6) - Math.atan2(-f.x, -f.z);
+        b.angular.y = Math.atan2(Math.sin(turn), Math.cos(turn)) * 8;
+        car.controls = { ...car.controls, throttle: 1, brake: 0, handbrake: false, steer: Math.sign(run.slip) * 0.9 };
+        return step(dt, w);
+      };
+    },
+    options,
+  );
+}
+
 /** Roars as a T. rex in Lytton Square beside the green car, with a sandwich dropped in front. */
 async function roarDowntown(page) {
   await page.getByRole('tab', { name: 'You' }).click();
@@ -367,22 +452,27 @@ async function roarDowntown(page) {
     const { x, z } = b.position;
     const { x: fx, z: fz } = b.forward;
     w.yaw = Math.atan2(-fx, -fz);
-    window.stage.hold([x + fx * 14 - fz * 5, w.y + 1.1, z + fz * 14 + fx * 5],
-      [w.x + fx, w.y + 3.4, w.z + fz], 39);
+    window.stage.hold([x + fx * 10.5 - fz * 3.4, w.y + 0.8, z + fz * 10.5 + fx * 3.4],
+      [w.x + fx, w.y + 3.2, w.z + fz], 52);
     // Hold a pedestrian in the foreground until the first roar.
     window.stage.each.push(() => {
-      if (game.dinoTown.food.length) return;
+      if (game.dinoTown.food.some((f) => Math.hypot(f.x - w.x, f.z - w.z) < 9)) return;
       const p = traffic.people.find((p) => !p.cycle && !p.bench && !p.down);
       if (p) Object.assign(p, { x: w.x + fx * 6, z: w.z + fz * 6, y: w.y, panic: 0, startledByDino: true });
     });
   });
   await wait(page, 1500);
   // After the first roar, let the pedestrians scatter. Catch the second roar over the dropped food.
-  await tap(page, 'r');
-  await page.waitForFunction(() => {
-    const { walker, dinoTown } = window.simulator.game;
-    return dinoTown.food.some((f) => Math.hypot(f.x - walker.x, f.z - walker.z) < 7);
-  }, null, { timeout: 5000 });
+  // One roar doesn't always shake a sandwich loose.
+  for (let i = 0; ; i++) {
+    await tap(page, 'r');
+    const dropped = await page.waitForFunction(() => {
+      const { walker, dinoTown } = window.simulator.game;
+      return dinoTown.food.some((f) => Math.hypot(f.x - walker.x, f.z - walker.z) < 9);
+    }, null, { timeout: 5000 }).catch(() => null);
+    if (dropped) break;
+    if (i > 4) throw new Error('Nobody dropped a sandwich');
+  }
   await wait(page, 1800);
   await tap(page, 'r');
   await wait(page, 250);
@@ -450,7 +540,7 @@ async function joinAs(ctx, name, options) {
 }
 
 /** Shots that open their own pages. */
-const ownPages = new Set(['preview', 'ipad', 'lobby', 'friends', 'seasons', 'team']);
+const ownPages = new Set(['preview', 'rallymovie', 'ipad', 'lobby', 'friends', 'seasons', 'team']);
 
 async function formulaSession(page, mode) {
   await page.getByRole('tab', { name: 'Activities' }).click();
@@ -503,7 +593,7 @@ const shots = {
     const page = await open(ctx.browser, ctx.url, { context: { deviceScaleFactor: 0.75 } });
     await roarDowntown(page);
     await hideHud(page);
-    const clip = { x: 0, y: 30, width: 1600, height: 840 };
+    const clip = { x: 0, y: 0, width: 1600, height: 840 };
     await page.screenshot({ path: join(root, 'public', 'link-preview.jpg'), type: 'jpeg', quality: 88, clip });
     console.log('  saved public/link-preview.jpg');
   },
@@ -564,10 +654,193 @@ const shots = {
       game.parkExtra({
         id: 'school-run', model: 'schoolBus', x: x - fx * 3 + fz * 4, z: z - fz * 3 - fx * 4, yaw: b.yaw,
       });
-      window.stage.orbit('mine', { yaw: Math.PI - 0.65, rise: 0.14, range: 8.7, ahead: -0.5, lift: 0.85, fov: 36 });
+      window.stage.orbit('mine', { yaw: Math.PI - 0.5, rise: 0.12, range: 7.2, ahead: -0.6, lift: 0.8, fov: 44 });
     });
     await wait(page, 2800);
     await snap(page, 'formula-downtown');
+  },
+  async pack(page) {
+    await formulaSession(page, /AI race/);
+    await setSky(page, 16.6);
+    await stage(page);
+    // Our red car in among the rivals as they come down the straight toward turn one.
+    await sim(page, () => {
+      const { formula, game, world } = window.simulator;
+      const { lap } = world.lagunitas;
+      window.stage.each.push(() => {
+        const g = formula.grid();
+        if (!g || g.start === null || game.time < g.start + 2) return;
+        const rivals = g.drivers.filter((d) => d.ai).map((d) => lap.project(d.x, d.z).s).sort((a, b) => b - a);
+        const p = lap.at(rivals[3] - 9, 2.5);
+        game.car.place(world, p.x, p.z, p.yaw);
+        game.car.body.velocity = game.car.body.forward.scale(45);
+      });
+    });
+    await page.waitForFunction(
+      () => {
+        const { formula, game } = window.simulator;
+        const g = formula.grid();
+        return g && g.start !== null && game.time > g.start + 9.5;
+      },
+      null,
+      { timeout: 40_000, polling: 16 },
+    );
+    // Through a long lens, so the cars stack up.
+    await freeze(page, 'current', { from: 3, up: 6, range: 45, side: -2.6, lift: 0.9, fov: 12 });
+    await snap(page, 'formula-pack');
+  },
+  async busghost(page) {
+    await play(page);
+    await setSky(page, 16.4);
+    await stage(page);
+    // A school bus on its second lap, chasing the ghost of its first.
+    await sim(page, () => {
+      const { game, laps, world } = window.simulator;
+      const { lap, pitLane } = world.lagunitas;
+      game.travel(pitLane[0]);
+      if (!game.takeOut('schoolBus', pitLane)) throw new Error('No room for the school bus');
+      const { car } = game;
+      const start = game.time + 2;
+      const speed = lap.length / 190;
+      const sample = (s, offset = 0) => {
+        const p = lap.at(643 + s, offset);
+        car.place(world, p.x, p.z, p.yaw, p.y + car.cgHeight);
+        car.body.velocity = car.body.forward.scale(speed);
+        game.time = start + s / speed;
+        laps.step();
+      };
+      const turn = 930;
+      for (let s = -6; s < lap.length + 6; s += 3) sample(s);
+      for (let s = lap.length + 6; s < lap.length + turn; s += 3) sample(s, 3.4);
+      if (!laps.laps.ghostAt(game.time)) throw new Error('No ghost');
+      const p = lap.at(643 + turn, 3.4);
+      window.stage.each.push(() => {
+        car.place(world, p.x, p.z, p.yaw);
+        game.time = start + (lap.length + turn + 9) / speed;
+      });
+    });
+    await wait(page, 2500);
+    await freeze(page, 'current', { from: 163, up: 16, range: 19, ahead: 3, lift: -0.4, fov: 40 });
+    await snap(page, 'school-bus-ghost');
+  },
+  async rally(page) {
+    await play(page);
+    await setSky(page, 18.4);
+    await stage(page);
+    // The GRP-B flicked through a bend on Ridgecrest, caught as the exhaust bangs on the upshift.
+    await slide(page, { stage: 'laureldell', model: 'grpb', at: 1095, speed: 13, to: 20, slip: -30 });
+    await page.waitForFunction(
+      () => {
+        const { app } = window.simulator;
+        const flames = app.root.findByName('Exhaust flames');
+        if (!flames?.enabled || flames.render.meshInstances[0].mesh.primitive[0].count < 200 || window.slide.t < 0.8) return false;
+        app.timeScale = 0;
+        return true;
+      },
+      null,
+      { polling: 16 },
+    );
+    await freeze(page, 'current', { from: -140, up: 8, range: 6.6, ahead: 1, lift: 0.45, fov: 45 });
+    await snap(page, 'rally-flick');
+  },
+  // The moving picture at the top of the README: every frame drawn in full, however long it takes.
+  async rallymovie(_, ctx) {
+    const page = await open(ctx.browser, ctx.url, { clock: true, query: '&traffic=off', context: { viewport: { width: 1600, height: 760 }, deviceScaleFactor: 0.55 } });
+    await play(page);
+    await setSky(page, 18.4);
+    await stage(page);
+    // Its own clock from here on: it moves only when a frame is due. Out of a left into a right.
+    await page.clock.pauseAt(await page.evaluate(() => Date.now() + 100));
+    await slide(page, { stage: 'laureldell', model: 'grpb', at: 1036, speed: 14, to: 19, auto: 32 });
+    const frames = mkdtempSync(join(tmpdir(), 'anything-simulator-frames-'));
+    // The camera follows the road rather than the nose, so the tail is seen to swing.
+    await sim(page, () => {
+      const { game } = window.simulator;
+      let yaw = null;
+      window.stage.orbit(
+        () => {
+          const { position: p, velocity: v } = game.car.body;
+          const way = Math.atan2(-v.x, -v.z);
+          yaw = yaw === null ? way : yaw + Math.atan2(Math.sin(way - yaw), Math.cos(way - yaw)) * 0.12;
+          return { x: p.x, y: p.y, z: p.z, yaw };
+        },
+        { yaw: 0.35, rise: 0.17, range: 7.4, ahead: 2, lift: 0.5, low: 0.6, fov: 50 },
+      );
+    });
+    const step = 1000 / 18;
+    for (let i = 0; i < 12; i++) await page.clock.runFor(step);
+    for (let i = 0; i < 84; i++) {
+      await page.clock.runFor(step);
+      await page.screenshot({ path: join(frames, `${String(i).padStart(3, '0')}.png`) });
+    }
+    const encode = `import glob, sys
+from PIL import Image
+f = [Image.open(p).convert('RGB') for p in sorted(glob.glob(sys.argv[1] + '/*.png'))]
+f[0].save(sys.argv[2], save_all=True, append_images=f[1:], duration=56, loop=0, quality=62, method=4)`;
+    const made = spawnSync('python3', ['-c', encode, frames, join(out, 'rally-flick.webp')], { stdio: 'inherit' });
+    rmSync(frames, { recursive: true, force: true });
+    if (made.status !== 0) throw new Error('Could not make the movie: it takes Python 3 with Pillow');
+    console.log('  saved docs/screenshots/rally-flick.webp');
+  },
+  async rallycars(page) {
+    await play(page);
+    await setSky(page, 18.4);
+    await stage(page);
+    await sim(page, () => {
+      const { game } = window.simulator;
+      const { x, z } = game.entry('trial-laureldell-car').physics.body.position;
+      game.travel({ x: x + 3, z: z + 8, yaw: 0 });
+    });
+    await wait(page, 4000);
+    await freeze(page, 'trial-laureldell-car', { from: 38, up: 6, range: 7.4, side: 1.1, lift: 0.25, fov: 42 });
+    await snap(page, 'rally-cars');
+  },
+  async pacenotes(page) {
+    await play(page);
+    await setSky(page, 17.6);
+    await stage(page, true);
+    // From the start of a stage, sliding through its first bends as the co-driver calls the next.
+    await sim(page, () => {
+      const { activities, game } = window.simulator;
+      const [a] = activities.map.trials.find((t) => t.id === 'rockspring').points;
+      game.travel({ x: a.x + 3, z: a.z, yaw: 0 });
+    });
+    await wait(page, 1500);
+    await slide(page, { stage: 'rockspring', model: 'wrc', at: 3, speed: 0.01 });
+    await wait(page, 900);
+    await page.keyboard.press('e');
+    await wait(page, 4600);
+    await sim(page, () => (window.slide.going = false));
+    await slide(page, { stage: 'rockspring', at: 4, speed: 13, to: 17, auto: 28 });
+    await page.waitForFunction(() => window.slide.s > 112, null, { polling: 16 });
+    await freeze(page, 'current', { from: 150, up: 12, range: 7, lift: 0.9, fov: 55 });
+    await snap(page, 'pace-notes');
+  },
+  async pets(page) {
+    await play(page);
+    await setSky(page, 10.5);
+    await stage(page);
+    // At Depot Pets' door with a new dog.
+    const shop = await sim(page, () => {
+      const { game } = window.simulator;
+      const a = { x: 57.7, z: 38.4 },
+        b = { x: 40.9, z: 44.1 };
+      const yaw = Math.atan2(b.z - a.z, a.x - b.x);
+      const x = (a.x + b.x) / 2,
+        z = (a.z + b.z) / 2;
+      game.travel({ x: x + 4.2 * Math.sin(yaw), z: z + 4.2 * Math.cos(yaw), yaw });
+      game.pet = 'dog';
+      return { x, z, yaw: yaw + Math.PI };
+    });
+    await wait(page, 4000);
+    await sim(page, (shop) => {
+      const { app, game } = window.simulator;
+      app.timeScale = 0;
+      const at = { ...shop, y: game.walker.y + 1.45 };
+      window.stage.orbit(() => at, { yaw: Math.PI + 0.5, rise: 0.05, range: 9.6, ahead: 0, lift: 0.35, low: 0.35, fov: 50 });
+    }, shop);
+    await wait(page, 900);
+    await snap(page, 'depot-pets');
   },
   async drive(page) {
     await play(page);
@@ -652,6 +925,8 @@ const shots = {
       return start;
     });
     await page.waitForFunction((start) => window.simulator.game.time >= start + 3.2, start);
+    // From off her right wing: Mt. Tam above the fog, and the line of retardant falling behind.
+    await freeze(page, 'cargo', { from: -68, up: 4, range: 50, ahead: -4, lift: -3, fov: 40 });
     await snap(page, 'vegas-drop');
   },
   async sugar(page) {
@@ -681,6 +956,7 @@ const shots = {
     await page.keyboard.down('a');
     await page.waitForFunction(() => window.simulator.activities.running.run.sugar < 0.985, null, { timeout: 20_000 });
     await wait(page, 900);
+    await freeze(page, 'current', { from: -122, up: 9, range: 11, lift: -0.3, fov: 46 });
     await snap(page, 'sugar-run');
   },
   async rain(page) {
@@ -1048,7 +1324,7 @@ const shots = {
     await setSky(page, 16);
     await wait(page, 1500);
     // Step up to the Maluch's side and lift it over his head.
-    const at = await sim(page, () => {
+    await sim(page, () => {
       const { game } = window.simulator;
       const b = game.entry('mine').physics.body;
       const p = b.position,
@@ -1058,7 +1334,6 @@ const shots = {
         sz = -f.x;
       Object.assign(game.walker, { x: p.x + sx * 2.4, z: p.z + sz * 2.4, yaw: Math.atan2(sx, sz) });
       game.lookPitch = 0;
-      return { x: p.x + sx * 2.4, z: p.z + sz * 2.4, sx, sz, fx: f.x, fz: f.z };
     });
     await wait(page, 300);
     await page.keyboard.press('3');
@@ -1067,19 +1342,9 @@ const shots = {
     await wait(page, 120);
     await page.mouse.up();
     await wait(page, 900);
-    await hideHud(page);
-    // In front of him and off to one side, low, looking up at the car over his head.
-    const view = await sim(
-      page,
-      (at) => {
-        const { game } = window.simulator;
-        const w = game.walker;
-        return { eye: [w.x + at.sx * 5.9 + at.fx * 3, w.y + 0.95, w.z + at.sz * 5.9 + at.fz * 3], at: [w.x, w.y + 2.4, w.z] };
-      },
-      at,
-    );
-    await freeCam(page, view.eye, view.at);
-    await wait(page, 600);
+    await stage(page);
+    // Low in front of him, his face under the car, with downtown behind.
+    await freeze(page, 'walker', { from: 48, up: 0, range: 6, lift: 1.05, fov: 50 });
     await snap(page, 'hangreen-lifting-a-car');
   },
   async tank(page) {
@@ -1459,7 +1724,7 @@ const shots = {
   async skiing(page) {
     await season(page, 'winter');
     await play(page);
-    await setSky(page, 15.2, 'clear');
+    await setSky(page, 15.4, 'clear');
     await hideBeacon(page);
     // Take the skis from the rack nearest the top of Cascade Run: skis go home to their rack
     // once you're far from it.
@@ -1475,31 +1740,26 @@ const shots = {
       await page.keyboard.press('e');
       await wait(page, 800);
     }
-    // A third of the way down Birch's Cascade Run, already gliding, the gates and the valley down
+    // Near the top of Birch's Cascade Run, already gliding, the gates and the valley down
     // to the bay ahead. (Mayor's Drop ends in a street, which looked odd.)
     await sim(page, () => {
       const { game, world, skiRuns } = window.simulator;
       const run = skiRuns().find((r) => r.id === 'cascade');
-      const k = Math.floor(run.points.length * 0.3);
+      const k = Math.floor(run.points.length * 0.12);
       const a = run.points[k],
         b = run.points[k + 3];
       const yaw = Math.atan2(-(b.x - a.x), -(b.z - a.z));
       Object.assign(game.walker, { x: a.x, z: a.z, y: world.ground(a.x, a.z, 1e4).y, vy: 0, yaw });
       const d = Math.hypot(b.x - a.x, b.z - a.z);
-      game.walker.slide = { vx: ((b.x - a.x) / d) * 10, vz: ((b.z - a.z) / d) * 10 };
+      game.walker.slide = { vx: ((b.x - a.x) / d) * 12, vz: ((b.z - a.z) / d) * 12 };
     });
     await hideHud(page);
-    // From behind and above, looking down the run past the skier to the valley.
-    await orbitCam(page, 'walker', { yaw: 0.35, rise: 0.5, range: 9, ahead: 60, lift: -22 });
-    await wait(page, 1000);
-    // Starting a carve, then the world stops (the picture still draws) before the skier turns
-    // away across the slope and takes the camera with him.
+    await stage(page);
+    await wait(page, 200);
+    // Low off the tips of the skis as he starts a carve, the slope dropping away to the bay.
     await page.keyboard.down('d');
-    await wait(page, 300);
-    await sim(page, () => {
-      window.simulator.app.timeScale = 0;
-    });
-    await wait(page, 800);
+    await wait(page, 700);
+    await freeze(page, 'walker', { from: 45, up: 4, range: 4.6, lift: 0.1, fov: 52 });
     await snap(page, 'skiing');
     await page.keyboard.up('d');
   },
@@ -1599,7 +1859,7 @@ const shots = {
   async sleigh(page) {
     await season(page, 'winter');
     await play(page);
-    await setSky(page, 17.3, 'clear');
+    await setSky(page, 16.95, 'clear');
     await travel(page, 'Richardson Bay Airfield');
     await board(page, 'airfield-sleigh');
     // Over the east side of town, heading for Mt. Tam across the lit streets.
@@ -1608,11 +1868,11 @@ const shots = {
       game.entry('airfield-sleigh').physics.place(world, 900, 500, 0);
     });
     await launch(page, 'airfield-sleigh', 170, 24);
-    await hideHud(page);
-    // Above and beside the team, looking down past them at the town, presents spraying out below.
-    await orbitCam(page, 'airfield-sleigh', { yaw: 0.65, rise: 0.15, range: 15, ahead: 30, lift: -8 });
+    await stage(page);
     await page.keyboard.down('Space');
     await wait(page, 3500);
+    // From ahead of the team, the bay shining behind them, presents spraying out over the town.
+    await freeze(page, 'airfield-sleigh', { from: -38, up: 1, range: 17, ahead: 6, lift: -1.2, fov: 45 });
     await snap(page, 'santas-sleigh');
     await page.keyboard.up('Space');
   },
@@ -1685,7 +1945,8 @@ const shots = {
       };
     });
     await wait(page, 3000);
-    await hideHud(page);
+    // Beside the pilot, the ring ahead and the bay beyond.
+    await freeze(page, 'current', { from: 152, up: -3, range: 6.6, side: 0.6, lift: 0.1, fov: 66 });
     await snap(page, 'hang-glider');
   },
   async horses(page) {
@@ -1798,7 +2059,8 @@ const shots = {
     await sim(page, () => {
       for (const puff of window.simulator.app.root.find((n) => n.name === 'Effect')) puff.enabled = false;
     });
-    await wait(page, 1000);
+    // From behind the zombies, looking back into the headlights.
+    await freeze(page, 'current', { from: 4, up: 4, range: 15, lift: 0.5, fov: 35 });
     await snap(page, 'old-railroad-grade');
   },
   async gate(page) {
@@ -1980,17 +2242,19 @@ const shots = {
     });
     await stage(page);
     await wait(page, 14000);
-    // Low over the water off the Sea Pickle's stern, looking past it at her, with Sausalito's lights behind.
-    await sim(page, () => {
-      const { app, story, game } = window.simulator;
+    // Low over the water off the Sea Pickle's stern as she opens fire, with Sausalito's lights behind.
+    await page.mouse.down();
+    // Stop on a frame with a tracer in the air.
+    await sim(page, async () => {
+      const { app } = window.simulator;
+      for (const end = performance.now() + 8000; performance.now() < end; ) {
+        await new Promise((r) => app.once('frameend', r));
+        if (app.root.find((n) => n.name === 'Effect' && n.enabled && n.getLocalScale().z > 5).length) break;
+      }
       app.timeScale = 0;
-      const s = story.map.mother.spots[0];
-      const b = game.current.physics.body.position;
-      const w = game.world.waterLevel;
-      const round = Math.atan2(b.x - s.x, b.z - s.z) + (35 * Math.PI) / 180;
-      window.stage.hold([b.x + Math.sin(round) * 18, w + 1.5, b.z + Math.cos(round) * 18], [b.x + (s.x - b.x) * 0.6, w + 5.4, b.z + (s.z - b.z) * 0.6], 35);
     });
-    await wait(page, 1000);
+    await freeze(page, 'current', { from: -150, up: 6, range: 14, ahead: 3, lift: 3, fov: 48 });
+    await page.mouse.up();
     await snap(page, 'the-tide-mother');
   },
   async ipad(_, ctx) {
@@ -2076,24 +2340,16 @@ const shots = {
   },
   async ridge(page) {
     await play(page);
-    await setSky(page, 19.7);
+    await setSky(page, 19.4);
     await board(page, 'sport');
     await stage(page);
-    // Ridgecrest Boulevard at sunset, low behind the car and toward the sun, the coast below.
+    // Ridgecrest Boulevard in the last sun, from above and behind the car, the coast below.
     await sim(page, () => {
-      const { app, game } = window.simulator;
       const { stage } = window;
       stage.along(-6928, -965, { at: 163 });
-      const sun = app.root.findByName('Sun');
-      stage.view = () => {
-        const b = game.current.physics.body.position;
-        const a = Math.atan2(sun.up.x, sun.up.z) - 0.25;
-        const x = b.x - Math.sin(a) * 9,
-          z = b.z - Math.cos(a) * 9;
-        return { eye: [x, Math.max(b.y + 2.4, stage.gy(x, z) + 0.6), z], at: [b.x, b.y + 1, b.z], fov: 48 };
-      };
     });
     await wait(page, 4000);
+    await freeze(page, 'current', { from: 168, up: 20, range: 12, ahead: 4, side: -2.5, lift: 0.6, fov: 50 });
     await snap(page, 'ridge-drive');
   },
   async viaduct(page) {
@@ -2251,7 +2507,7 @@ const shots = {
   },
   async muirwoods(page) {
     await play(page);
-    await setSky(page, 8.5);
+    await setSky(page, 9, 'foggy');
     await stage(page);
     // You in front of the hollow redwood, in the morning mist.
     await sim(page, () => {
@@ -2261,7 +2517,7 @@ const shots = {
       const fx = -Math.sin(h.yaw),
         fz = -Math.cos(h.yaw);
       game.travel({ x: h.x + fx * 7, z: h.z + fz * 7, yaw: h.yaw + Math.PI });
-      stage.hold([h.x + fx * 16 + 3, stage.gy(h.x + fx * 16, h.z + fz * 16) + 1.2, h.z + fz * 16], [h.x, h.y + 9, h.z], 75);
+      stage.hold([h.x + fx * 17 + 3, stage.gy(h.x + fx * 17, h.z + fz * 17) + 1.5, h.z + fz * 17], [h.x, h.y + 7.4, h.z], 78);
     });
     await wait(page, 5000);
     await snap(page, 'muir-woods');
@@ -2292,6 +2548,7 @@ const shots = {
       });
     });
     await wait(page, 5000);
+    await freeze(page, 'walker', { from: 32, up: -6, range: 4.3, lift: 0.1, fov: 62 });
     await snap(page, 'canopy-line');
   },
   async dipsea(page) {
@@ -2314,6 +2571,8 @@ const shots = {
     // The gun, and your wave coming out from under the arch.
     await page.waitForFunction(() => window.simulator.dipsea.day.phase === 'run', null, { timeout: 60_000, polling: 50 });
     await wait(page, 1900);
+    // From in the pack, over the runners' heads to the banner.
+    await freeze(page, 'walker', { from: 180, up: 14, range: 6, lift: 1, fov: 60 });
     await snap(page, 'dipsea-start');
   },
   async haunted(page) {
@@ -2376,22 +2635,22 @@ const shots = {
     await setSky(page, 16.6);
     await board(page, 'mountainBike');
     await stage(page);
-    // Off the kicker at the Mayor's Lookout, 6 m up over autumn Mill Valley and coming round
-    // the end of a backflip, head up. Earlier in the flip, low down, he looked about to land on it.
+    // Off the kicker at the Mayor's Lookout, upside down 9 m over the hill, with autumn
+    // Mill Valley and Mt. Tam behind. Any lower, he looks about to land on his head.
     await sim(page, () => {
       const { game, world } = window.simulator;
       const { stage } = window;
       const { x: lx, z: lz, yaw } = world.launches[2];
       const at = { x: lx - Math.sin(yaw) * 30, z: lz - Math.cos(yaw) * 30, yaw };
-      at.y = stage.gy(at.x, at.z) + 6;
+      at.y = stage.gy(at.x, at.z) + 9;
       game.placeVehicle(at.x, at.z, yaw);
       const bike = game.entry('mountainBike');
-      const progress = 0.86;
+      const progress = 0.47;
       stage.each.push(() => {
         stage.pose(bike, at);
         Object.assign(bike.physics.tricks, { active: 'backflip', progress, pitch: progress * Math.PI * 2, whip: 0, roll: 0 });
       });
-      stage.orbit(() => at, { yaw: 0.5, rise: 0, range: 7, ahead: 20, lift: 0, fov: 60 });
+      stage.orbit(() => at, { yaw: -1.05, rise: 0, range: 4.3, ahead: -0.5, lift: -0.6, fov: 64 });
     });
     await wait(page, 5000);
     await snap(page, 'mountain-bike-backflip');
@@ -2532,8 +2791,8 @@ const shots = {
         return false;
       });
     }
-    // Look across the charge from beside the T. rex, its jaws toward the heroes.
-    const across = (deg) =>
+    // Low behind the heroes and off to one side, looking up past them at it.
+    const behind = (deg) =>
       sim(
         dad,
         (deg) => {
@@ -2544,16 +2803,16 @@ const shots = {
           const dx = (d.x - c.x) / l,
             dz = (d.z - c.z) / l;
           const a = (deg * Math.PI) / 180;
-          const mx = c.x + dx * l * 0.4,
-            mz = c.z + dz * l * 0.4;
-          const ex = mx - (dx * Math.cos(a) - dz * Math.sin(a)) * 18,
-            ez = mz - (dz * Math.cos(a) + dx * Math.sin(a)) * 18;
-          const view = { eye: [ex, stage.gy(ex, ez) + 2.2, ez], at: [mx, (stage.gy(mx, mz) + stage.gy(d.x, d.z)) / 2 + 3, mz], fov: 50 };
+          const mx = c.x + dx * l * 0.3,
+            mz = c.z + dz * l * 0.3;
+          const ex = mx - (dx * Math.cos(a) - dz * Math.sin(a)) * 11.5,
+            ez = mz - (dz * Math.cos(a) + dx * Math.sin(a)) * 11.5;
+          const view = { eye: [ex, stage.gy(ex, ez) + 1.5, ez], at: [mx, (stage.gy(mx, mz) + stage.gy(d.x, d.z)) / 2 + 2.9, mz], fov: 58 };
           stage.view = () => view;
         },
         deg,
       );
-    await across(-100);
+    await behind(-24);
     await wait(dad, 500);
     await snap(dad, 'heroes-vs-the-t-rex');
   },
@@ -2598,9 +2857,10 @@ async function preview(dist, port) {
  * A fresh page on the game at Ultra graphics (the URL asks for it, so a touch screen keeps it too), with the menu loaded. `context` adds browser
  * context options (a touch screen's size), and `query` more URL options.
  */
-async function open(browser, url, { context: options = {}, query = '', quality = 'ultra' } = {}) {
+async function open(browser, url, { context: options = {}, query = '', quality = 'ultra', clock = false } = {}) {
   const context = await browser.newContext({ viewport, deviceScaleFactor: scale, ...options });
   const page = await context.newPage();
+  if (clock) await page.clock.install();
   page.on('pageerror', (e) => console.log(`  page error: ${e.message}`));
   page.on('crash', () => console.log('  the page crashed'));
   // Stand in for pointer lock, so Play works without a real mouse capture.

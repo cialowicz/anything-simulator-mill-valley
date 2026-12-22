@@ -58,7 +58,7 @@ The browser tests run the game on a fake clock: no frames run until a test advan
 
 ## How it's built
 
-The game is TypeScript on [PlayCanvas](https://playcanvas.com/), built with Vite. Everything you see is made in code: every car, person, tree and building is a low-poly mesh colored with gradients, without textures.
+The game is TypeScript on [PlayCanvas](https://playcanvas.com/), built with Vite. Everything you see is made in code: every car, person, tree and building is a low-poly mesh colored with gradients, and from Medium graphics up the ground, buildings and trees wear [textures painted in code](../specs/35-graphics.md#surface-detail).
 
 | Folder | Purpose |
 | --- | --- |
@@ -86,10 +86,15 @@ The town is real. Streets, trails, buildings, parks and traffic signals come fro
 To retake the new README scenes, run the following command. You can also pick just the names you need.
 
 ```sh
-npm run screenshots -- firstcar hangreen roar grade tide-mother grid ghost streetformula jumpers radio ridge fjord sugar tower team chase
+npm run screenshots -- rallymovie firstcar hangreen roar pets grade tide-mother rallycars pacenotes pack busghost streetformula \
+  jumpers radio ridge fjord dipsea muirwoods zipline glider sugar seasons skiing sleigh backflip team tower chase
 ```
 
-`roar` and `grid` leave the game controls and objectives on screen. `preview` retakes the T. rex without them, cropped to 1200×630, as `public/link-preview.jpg`, the picture a [shared link](../specs/00-project-scaffold.md#playing-on-the-web) shows. `grade` stops the world with the zombies in the headlights, before they reach the car, and `tide-mother` stops it once she's risen. For `ghost`, the script feeds a clean lap to the game's practice recorder, then positions the car alongside the replay. `jumpers` saves two views of the same jump. The README and the [player's guide](how-to-play.md#fire-season) use the one from inside the plane, `open-ramp.jpg`, and `smokejumpers.jpg` shows the crew from behind their parachutes. `team` stops the world on the frame the T. rex reaches the heroes, before it bites, and then moves the camera beside it. Where it charges changes from run to run, so check the picture. `chase` hides the story's route arrows on the road.
+`roar` and `pacenotes` leave the game controls and objectives on screen. `preview` retakes the T. rex without them, cropped to 1200×630, as `public/link-preview.jpg`, the picture a [shared link](../specs/00-project-scaffold.md#playing-on-the-web) shows. Most of the action shots end with `freeze`, which stops the world and picks the camera by its angle round the subject: 0 looks it in the face, 90 at its left side, 180 from behind. That way you can try several views of the same moment. `grade` stops with the zombies in the headlights, before they reach the car, and `tide-mother` with a tracer in the air. For `busghost`, the script feeds a clean lap to the lap clock, then positions the bus behind the replay.
+
+The rally shots use `slide`, which holds a car at an angle along a stage and leaves the springs, tire smoke, flames and points to the game. `rally` waits for the flame of a gear change. `rallymovie` makes the moving picture at the top of the README, `rally-flick.webp`, stepping the game's clock one frame at a time so it plays smoothly however slow the computer is. It needs Python 3 with [Pillow](https://python-pillow.github.io/).
+
+`jumpers` saves two views of the same jump. The README and the [player's guide](how-to-play.md#fire-season) use the one from inside the plane, `open-ramp.jpg`, and `smokejumpers.jpg` shows the crew from behind their parachutes. `team` stops the world on the frame the T. rex reaches the heroes, before it bites, and then moves the camera low behind them. Where it charges changes from run to run, so check the picture. `chase` hides the story's route arrows on the road.
 
 For the two fog shots, `tower` follows Steelsuit past Vindicators Viewtower and `radio` stages Tanker 122's drop over Mill Valley at sunset. The script uses the game's tanker and retardant effects in free roam because the Fire Season mission clears the fog.
 
