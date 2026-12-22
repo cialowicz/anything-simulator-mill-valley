@@ -8,6 +8,7 @@ import { carSections, sanitizeCar } from '../../src/gameplay/your-car';
 import { Car } from '../../src/physics/car';
 import { V3 } from '../../src/physics/math';
 import { flatWorld, type Surface } from '../../src/physics/world';
+import { exhaustTips } from '../../src/world/models/rally-cars';
 import { carModel, closeRoadWheel } from '../../src/world/models/vehicles';
 import type { MeshData } from '../../src/world/lowpoly';
 
@@ -266,4 +267,19 @@ describe('what they look like', () => {
       }
     }
   });
+});
+
+it.each(both)('has the %s’s tailpipe drawn where its flames start', (id) => {
+  const { body } = carModel(spec(id)), [x, y, z] = exhaustTips[id];
+  // The pipe's open end: a ring of points round the tip, and nothing of the car behind it.
+  const p = body.positions, ring: number[] = [];
+  let back = -Infinity;
+  for (let i = 0; i < p.length; i += 3) {
+    const off = Math.hypot(p[i] - x, p[i + 1] - y);
+    if (Math.abs(p[i + 2] - z) < 0.002 && off < 0.08) ring.push(off);
+    if (off < 0.08) back = Math.max(back, p[i + 2]);
+  }
+  expect(ring.length).toBeGreaterThanOrEqual(6);
+  expect(Math.max(...ring)).toBeGreaterThan(0.04);
+  expect(back - z).toBeLessThan(0.02);
 });

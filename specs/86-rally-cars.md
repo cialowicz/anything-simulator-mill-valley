@@ -28,7 +28,31 @@
 
 On the [Default model](82-driving-model.md) both flick easily, and the GRP-B's power holds a slide longest of any car.
 
-**Sound.** The GRP-B has a five-cylinder engine: an off-beat warble rising to a howl at 8,000 rpm, a loud intake, and pops from the exhaust when you lift off. The WR-C has a flat four whose uneven exhausts give it a low burble. Both are synthesized like the rest ([spec 10](10-sound.md)).
+**Sound.** The GRP-B has a ferocious turbocharged inline five (reworked 2026-12-21, by request):
+
+- **The five.** It fires every 144°, never in step with the crank's turns, for the off-beat warble. Its exhaust runners differ in length, so some pulses reach the turbo late. That puts a growl under the note which grows with the revs, until it howls at 8,000 rpm. The exhaust is nearly open: raspy, hard-edged, and about 3 dB louder than before near the redline.
+- **The big turbo.** It lags. Below half revs there's little of it; flat out it takes about a second to spool, its whistle climbing to 6 kHz over a rush of air.
+- **Flutter.** Lift off or change gear on boost and the air chatters back through the compressor, "stu-tu-tu", about 25 beats a second and slowing as the pressure goes.
+- Pops from the exhaust when you lift off, and [a bang with every flame](#flames-on-the-shift).
+
+The WR-C has a flat four whose uneven exhausts give it a low burble. Both are synthesized like the rest ([spec 10](10-sound.md)).
+
+## Flames on the shift
+
+**Requested 2026-12-21.** Both bark flames out of the exhaust when they change gear, as cars with anti-lag do.
+
+| | GRP-B | WR-C |
+| --- | --- | --- |
+| Upshift, on half throttle or more | Three pops in a quarter of a second, the first 1.3 m long, each smaller than the last | Two pops, the first 0.95 m long |
+| Downshift, above 8 m/s (18 mph) | Two pops, up to 0.9 m | Two pops, up to 0.6 m |
+
+- **You hear every pop you see.** Each is a sharp bang from the tailpipe over the engine's note, louder for a bigger flame and muffled from inside the cabin like the rest of the car ([spec 10](10-sound.md#engines)).
+- The shifts are the ones the engine's sound makes, so flames and revs agree, sound on or off.
+- Each is a fat, ragged fireball with a white-hot core, different every frame. It comes out of the tailpipe as drawn, bulges and licks up behind the car where the chase camera sees it, and moves with the car. It lights nothing, burns nothing and changes nothing about how the car drives.
+- Nothing on easing up through the gears, in reverse, standing still, with a dead engine or in a burnt-out car. Getting in at speed or being moved sets nothing off. Pausing freezes it.
+- Only the car you're driving does it. In LAN play you don't see them on someone else's.
+
+They're drawn the way the [Formula 88's flames](73-formula-runoff-and-effects.md#2-make-the-cars-movement-visible) are, in one mesh that's drawn only while something burns.
 
 ## What they look like
 
@@ -52,9 +76,11 @@ Both are drawn from the photos the user sent, through the shared car builder, wi
 
 Their paint can be changed. The stripes, strokes and plates stay as they are.
 
+
 ## Verification
 
+- `tests/unit/shift-flames.test.ts`: the pops at each shift, how they fade, the same at 30, 60 and 120 frames a second, agreement with the engine's gearbox, and everything that must set nothing off. `rally-cars.test.ts` finds each drawn tailpipe where its flame starts. `sound-routing.test.ts` sends the bang through your own car's sounds. `engine-dsp.test.ts` measures the GRP-B's growl, turbo lag, whistle and flutter.
 - `tests/unit/rally-cars.test.ts`: sizes, the launch times and their order, top speeds, clearance and travel against the sports car, that each settles within a second of landing from a drop, dirt grip against the sports car and RS Tron, how far a flick swings each on dirt, the engines, the picker, and each model's lamps, arches, wing, wheels and livery in stock and other paint.
 - Every shared check runs on both: models, seats, sound, damage, explosions, silhouettes and triangle budgets, driving models and aids.
 - `tests/unit/rally.test.ts`: a careful driver finishes each stage in both cars within the silver time, and a tidy run is needed for gold. `tests/unit/activity-list.test.ts`: both stand at every stage start, close together, clear of each other and the road, with a clear run to the gate.
-- `tests/e2e/86-rally-cars.spec.ts`: from the Activities tab to a stage, both cars there, into the WR-C from beside the GRP-B, and away.
+- `tests/e2e/86-rally-cars.spec.ts`: from the Activities tab to a stage, both cars there, into the WR-C from beside the GRP-B, and away. Under power each throws a flame at its shift, seen from behind, and none before it or once it's over.

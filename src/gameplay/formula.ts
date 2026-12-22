@@ -71,6 +71,10 @@ export function order(grid: Grid) {
 const line = 643,
   count = 64,
   edgeAllowance = 1.6;
+/** Faster than any Formula 88 goes, even downhill, m/s: how far a car could have come between two updates. */
+const fastest = 106;
+/** The most ground that updates held up on the network can make up, s: as long as a silent driver counts as there. */
+const heldUp = 3;
 export function gridSpot(lap: Profile, slot: number) {
   return lap.at(634 - slot * 9, slot % 2 ? -3.6 : 3.6);
 }
@@ -101,6 +105,8 @@ interface Trace {
   stale: boolean;
   at: number;
   missing?: number;
+  /** Ground the car could have covered but hasn't yet, m: what late updates may still make up. */
+  spare: number;
   s: number;
   offset: number;
   lateral: number;
@@ -180,7 +186,7 @@ export class FormulaRace {
     };
     ds.push(d);
     numbers(ds.map((r) => r.paint)).forEach((n, i) => (ds[i].number = n));
-    this.traces.set(d, { previous: p, vx: 0, vz: 0, overlap: false, stale: false, at: 0, s: 634 - slot * 9, offset: slot % 2 ? -3.6 : 3.6, lateral: 0 });
+    this.traces.set(d, { previous: p, vx: 0, vz: 0, overlap: false, stale: false, at: 0, spare: 0, s: 634 - slot * 9, offset: slot % 2 ? -3.6 : 3.6, lateral: 0 });
   }
   start(id: string, now: number, fill: boolean) {
     const g = this.state;
@@ -217,6 +223,7 @@ export class FormulaRace {
     d.progress = d.lap ? (d.lap - 1 + d.gate / count) * this.lap.length : -9 * (d.slot + 1);
     const trace = this.traces.get(d)!;
     trace.at = now;
+    trace.spare = 0;
     trace.s = line + d.progress;
     trace.offset = d.lap ? 0 : d.slot % 2 ? -3.6 : 3.6;
     trace.lateral = 0;
@@ -231,6 +238,13 @@ export class FormulaRace {
     delete d.impacts;
   }
 
+  /** Signed distance of station `s` past the last gate, including reversing through start and bypassing the finish in pit lane. */
+  private ahead(d: Driver, s: number) {
+    const length = this.lap.length;
+    const raw = ((s - line + length) % length) - (d.gate * length) / count;
+    return raw - Math.round(raw / length) * length;
+  }
+
   move(d: Driver, p: Location, now: number, velocity?: { x: number; z: number }) {
     const { start, pace } = this.state;
     if (start === null || now < start || d.out || d.finish) return;
@@ -239,15 +253,22 @@ export class FormulaRace {
       dz = p.z - d.z,
       distance = Math.hypot(dx, dz),
       dt = now - t.at;
-    if (dt <= 0 || !Number.isFinite(distance) || !Number.isFinite(p.y) || !Number.isFinite(p.yaw)) return;
-    if (distance > Math.min(220, dt * 106 + 4)) {
+    // Several held-up updates can arrive in the same instant.
+    if (dt < 0 || !Number.isFinite(distance) || !Number.isFinite(p.y) || !Number.isFinite(p.yaw)) return;
+    // Over Wi-Fi updates come late and bunched together, so check the ground covered against all
+    // the time there's been for it, not just the instant since the last one.
+    const possible = t.spare + dt * fastest;
+    const on = this.lap.project(p.x, p.z);
+    if (distance > Math.min(220, possible + 4)) {
       // A long gap breaks the sweep. Resume sampling here without crediting unseen gates.
-      Object.assign(d, { x: p.x, y: p.y, z: p.z, yaw: p.yaw, speed: 0, clean: false, missed: true });
+      Object.assign(d, { x: p.x, y: p.y, z: p.z, yaw: p.yaw, speed: 0, clean: false });
+      d.missed = !on || this.ahead(d, on.s) > (d.lap ? this.lap.length / count : 0);
       t.at = now;
+      t.spare = 0;
       this.reanchor(d, t);
       return;
     }
-    const on = this.lap.project(p.x, p.z);
+    t.spare = Math.max(0, Math.min(heldUp * fastest, possible - distance));
     if (d.lap && (!on || Math.abs(on.d) > widthAt(on.s) + edgeAllowance || Math.abs(p.y - on.y) > 3)) d.clean = false;
     // Sweep the segment through the next gate plane. A delayed sample can span several.
     let prev = -1;
@@ -282,22 +303,20 @@ export class FormulaRace {
     }
     if (on) {
       const length = this.lap.length;
-      const rel = (on.s - line + length) % length;
-      // Signed distance from the last gate, including reversing through start
-      // and bypassing the finish in pit lane.
-      const raw = rel - (d.gate * length) / count;
-      const delta = raw - Math.round(raw / length) * length;
+      const delta = this.ahead(d, on.s);
       if (d.lap && delta > length / count) d.missed = true;
       // Back through the last credited gate after running wide: the
       // next gate is ahead again. The invalid lap stays invalid.
       if (delta <= 0 && delta >= -length / count) d.missed = false;
-      d.progress = d.lap ? (d.lap - 1 + d.gate / count) * length + Math.max(0, Math.min(length / count, delta)) : rel - length;
+      d.progress = d.lap ? (d.lap - 1 + d.gate / count) * length + Math.max(0, Math.min(length / count, delta)) : ((on.s - line + length) % length) - length;
     }
     if (d.missed) d.clean = false;
     if (pace === 'Practice' && d.lap && d.clean) this.ghost?.sample(now - d.since, p);
-    if (!d.ai) d.speed = distance / dt;
-    t.vx = velocity?.x ?? dx / dt;
-    t.vz = velocity?.z ?? dz / dt;
+    if (velocity || dt > 0) {
+      t.vx = velocity?.x ?? dx / dt;
+      t.vz = velocity?.z ?? dz / dt;
+      if (!d.ai) d.speed = Math.hypot(t.vx, t.vz);
+    }
     d.x = p.x;
     d.y = p.y;
     d.z = p.z;

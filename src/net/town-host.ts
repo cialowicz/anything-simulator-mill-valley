@@ -236,6 +236,12 @@ export class TownHost {
     const seat = this.seats.get(id);
     if (seat) Object.assign(seat, { pose, time });
     else this.seats.set(id, { pose, time, effects: [], dinoSince: this.dinoTown.effects.at(-1)?.id ?? 0 });
+    // A racer's every pose counts, not just the newest at each tick: held up on the Wi-Fi, several
+    // come at once, and between them they go through the gates (specs/64-formula-racing.md).
+    if (this.formula && pose.k === 'ride' && pose.model === formulaRaceId) {
+      const driver = this.formula.state.drivers.find((d) => d.id === id);
+      if (driver) this.formula.move(driver, pose, time, { x: -Math.sin(pose.yaw) * pose.speed, z: -Math.cos(pose.yaw) * pose.speed });
+    }
   }
 
   leave(id: string) {
@@ -358,15 +364,7 @@ export class TownHost {
     this.raceDay(dt);
     const race = this.formula;
     if (race) {
-      for (const d of race.state.drivers) {
-        if (d.ai || d.finish || d.out) continue;
-        const seat = this.seats.get(d.id);
-        if (seat?.pose.k === 'ride' && seat.pose.model === formulaRaceId) {
-          const p = seat.pose;
-          race.move(d, p, seat.time, { x: -Math.sin(p.yaw) * p.speed, z: -Math.cos(p.yaw) * p.speed });
-        }
-      }
-      // Sweep all racers together after collecting this tick's player poses.
+      // Sweep all racers together, past every pose that came in since the last tick.
       race.step(now, new Set(town.players.map((p) => p.id)));
       if (!race.state.drivers.some((d) => !d.ai && !d.out && !d.finish)) {
         if (!this.podiumUntil) this.podiumUntil = now + 15;

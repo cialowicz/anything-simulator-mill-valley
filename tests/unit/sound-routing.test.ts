@@ -165,6 +165,8 @@ type Inside = Record<string, unknown> & {
   boom(at: Heard, big?: boolean, shell?: boolean): void;
   crashAt(at: Heard, impact: number): void;
   thump(impact: number): void;
+  backfire(size: number): void;
+  own: Node;
 };
 
 type Thruster = { roar: { gain: Node; src: Node | null }; rush: { gain: Node; src: Node | null }; rumble: Node };
@@ -395,5 +397,26 @@ describe('the way out to the speakers (specs/10-sound.md#recorded-sounds)', () =
     expect(before[0].ratio.value).toBe(6);
     // Nothing reaches the speakers around either.
     for (const n of ctx.made) if (n !== limiter && n !== before[0] && n !== ctx.destination) expect(heard(n, before[0]), n.kind).toBe(false);
+  });
+});
+
+describe('a backfire (specs/86-rally-cars.md#flames-on-the-shift)', () => {
+  it('bangs from your own car, so the cabin muffles it, and louder for a bigger flame', async () => {
+    const { inside, ctx } = await built();
+    const bang = (size: number) => {
+      const before = ctx.made.length;
+      inside.backfire(size);
+      return ctx.made.slice(before);
+    };
+    const loudest = (nodes: Node[]) => Math.max(...nodes.filter((n) => n.kind === 'gain').map((n) => n.gain.value));
+    const big = bang(1);
+    const sources = big.filter((n) => n.kind === 'buffer' || n.kind === 'oscillator');
+    expect(sources.length).toBeGreaterThanOrEqual(2);
+    for (const s of sources) {
+      expect(heard(s), s.kind).toBe(true);
+      expect(heard(s, inside.own), `${s.kind} skips your car's own sounds`).toBe(false);
+    }
+    expect(loudest(bang(0.4))).toBeLessThan(loudest(big));
+    expect(bang(0)).toHaveLength(0);
   });
 });

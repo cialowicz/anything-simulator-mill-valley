@@ -41,6 +41,8 @@ export interface VehicleModel {
   halos?: MeshData;
   /** Brake lamps over the taillights, glowing while the vehicle brakes or stands. */
   brakes?: MeshData;
+  /** White lenses that light in reverse. Without them they're set into `brakes` (reverse-lamps.ts). */
+  reversing?: MeshData;
   /** The body's panes of glass, by vertex, for breaking (specs/14-car-damage.md#broken-glass). */
   panes?: Pane[];
   /** The pool of headlight thrown on the road ahead at night, by cars and motorcycles. */

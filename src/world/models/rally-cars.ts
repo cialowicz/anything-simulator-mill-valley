@@ -24,6 +24,9 @@ const yellow = 0xf6c514,
 /** How far each one's arches stand out from the doors, m: the shared shell is this much narrower a side. */
 export const archDepth: Partial<Record<CarStyle, number>> = { grpb: 0.06, wrc: 0.03 };
 
+/** The middle of each tailpipe's open end, m, where its flames start (specs/86-rally-cars.md#flames-on-the-shift). */
+export const exhaustTips: Record<'grpb' | 'wrc', Vec3> = { grpb: [0.3, 0.27, 2.098], wrc: [0.34, 0.25, 2.305] };
+
 /** What the shared builder hands over: the body so far, its frame and shape, and the light draws. */
 export interface RallyBody {
   m: MeshData;
@@ -430,7 +433,8 @@ export function grpbParts(b: RallyBody) {
   // A plain number plate on the panel under the wing.
   panel(m, s.back - 0.02, 1, [-0.19, 0.965, 0.19, 1.06], white);
   for (const x of [-0.12, -0.06, 0.02, 0.08, 0.14]) panel(m, s.back - 0.017, 1, [x - 0.016, 0.985, x + 0.016, 1.04], black);
-  m.cylinder([0.3, 0.27, s.back - 0.3], [0.3, 0.27, zR - 0.01], 0.05, 0.055, 6, mesh);
+  const [px, py, pz] = exhaustTips.grpb;
+  m.cylinder([px, py, s.back - 0.3], [px, py, pz], 0.05, 0.055, 6, mesh);
 
   mudFlaps(b, 0.24, 1.5, flap);
   antenna(b, 0.35, f.H + 0.05);
@@ -538,7 +542,8 @@ export function wrcParts(b: RallyBody) {
   halo(b, 'tail', 0.52, 0.78, tail + 0.12);
   panel(m, zR + 0.004, 1, [-0.2, 0.41, 0.2, 0.51], 0x202226);
   for (const x of [-0.12, -0.04, 0.04, 0.12]) panel(m, zR + 0.007, 1, [x - 0.016, 0.43, x + 0.016, 0.49], gray);
-  m.cylinder([0.34, 0.25, s.back - 0.3], [0.34, 0.25, zR + 0.015], 0.06, 0.065, 6, 0x9a9da1);
+  const [px, py, pz] = exhaustTips.wrc;
+  m.cylinder([px, py, s.back - 0.3], [px, py, pz], 0.06, 0.065, 6, 0x9a9da1);
   m.polygon([[0.3, 0.21, zR + 0.018], [0.38, 0.21, zR + 0.018], [0.38, 0.29, zR + 0.018], [0.3, 0.29, zR + 0.018]], black);
 
   // The yellow strokes: a tall curve and three slashes across the doors, small ones on the rear

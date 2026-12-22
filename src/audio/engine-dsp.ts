@@ -2,7 +2,7 @@
 // pipe's echoes and the muffler shape the note, and intake roar throbs along with the pulses.
 // Every cycle varies a little, so it sounds like an engine rather than a tone. It's plain
 // sample-by-sample code, so the AudioWorklet and the unit tests run the same thing.
-import type { EngineProfile } from './mix';
+import type { EngineProfile, TurboSound } from './mix';
 
 export interface EngineInput {
   rpm: number;
@@ -12,6 +12,8 @@ export interface EngineInput {
 }
 
 const soundSpeed = 343;
+/** The speed of sound in the hot gas before a turbo, m/s. */
+const hotGas = 520;
 const pulsesPerBank = 8;
 /** Open pipe ends reflect pressure inverted, and lose some on the way. */
 const reflection = -0.6;
@@ -92,8 +94,13 @@ export class EngineSynth {
   private phase2 = 263;
   private sample = 0;
   private rpm = -1;
-  private boost = 0;
+  /** The turbo's shaft speed, 0-1, read by the tests. */
+  boost = 0;
   private whistle = 0;
+  /** Beats of flutter since lifting off. */
+  private beat = 0;
+  private readonly rushTone = new Biquad();
+  private readonly flutterTone = new Biquad();
   private load = 0;
   private gain = 0;
   private seed: number;
@@ -141,6 +148,7 @@ export class EngineSynth {
 
   private build(profile: EngineProfile) {
     this.profile = profile;
+    this.boost = this.beat = 0;
     const count = profile.bank.length ? Math.max(...profile.bank) + 1 : 0;
     this.banks = Array.from({ length: count }, (_, b) => {
       const echo = Math.max(1, Math.round(((2 * profile.pipe[b]) / soundSpeed) * this.rate));
@@ -265,21 +273,42 @@ export class EngineSynth {
       this.dcIn = s;
       this.dcOut = dc;
       // (0.91 rather than 0.98: with the offset off, the peaks stay below 1, even as it follows a sudden change of gas.)
-      const shaped = Math.tanh(dc * 2.2) * 0.91;
+      let shaped = Math.tanh(dc * (p.drive ?? 2.2)) * 0.91;
+      if (p.turbo) shaped = this.spool(p.turbo, shaped, revs);
       this.offset += (shaped - this.offset) * kOffset;
       let level = shaped - this.offset;
-      if (p.name === 'formula') {
-        // Turbine inertia carries the whistle into a short wastegate hiss on lift.
-        this.boost += (revs * this.load - this.boost) * 9 / rate;
-        this.whistle += (950 + this.boost * 2350) * Math.PI * 2 / rate;
-        level += .07 * this.boost * Math.sin(this.whistle)
-          + .28 * Math.max(0, this.boost - this.load) * (this.random() - .5);
-      }
+      if (p.turbo) level += this.whistling(p.turbo);
       if (this.hold > 0) this.hold--;
       this.swap = this.next || this.hold > 0 ? Math.max(0, this.swap - kSwap) : Math.min(1, this.swap + kSwap);
       out[i] = level * this.gain * this.swap;
       this.sample++;
     }
+  }
+
+  /** Turns the turbo's shaft, and gives the engine's `note` with the air a big one moves mixed in. */
+  private spool(t: TurboSound, note: number, revs: number) {
+    const rate = this.rate;
+    // Turbine inertia: it spools up behind the gas, and runs on after a lift.
+    const target = revs ** (t.lag ?? 1) * this.load;
+    this.boost += ((target - this.boost) * (target > this.boost ? t.up : t.down)) / rate;
+    if (t.rush === undefined || t.flutter === undefined) return note;
+    if (this.sample % 32 === 0) {
+      this.rushTone.set('bandpass', 1500 + 2600 * this.boost, 1.1, rate);
+      this.flutterTone.set('bandpass', 900 + 1500 * this.boost, 1.6, rate);
+    }
+    // Pressure with nowhere to go once the throttle shuts chatters back through the compressor:
+    // each beat is a sharp puff dying away, and they slow as the pressure goes.
+    const spare = Math.max(0, this.boost - this.load), white = this.random() * 2 - 1;
+    this.beat = spare > 0.12 ? this.beat + (13 + 17 * this.boost) / rate : 0;
+    const puff = Math.exp(-5 * (this.beat % 1)) * Math.min(1, this.beat * 40);
+    // Held under 0.78, which leaves room for the whistle on top.
+    return 0.78 * Math.tanh(note + t.rush * this.boost ** 2 * this.load * this.rushTone.run(white) + t.flutter * spare * puff * this.flutterTone.run(white));
+  }
+
+  /** The turbo's whistle, and its hiss on lifting off. */
+  private whistling(t: TurboSound) {
+    this.whistle += ((t.pitch[0] + this.boost * t.pitch[1]) * Math.PI * 2) / this.rate;
+    return t.whistle * this.boost * Math.sin(this.whistle) + t.hiss * Math.max(0, this.boost - this.load) * (this.random() - 0.5);
   }
 
   /** How hard a lumpy cam lopes now: fully at idle off the gas, gone near the redline. */
@@ -320,7 +349,8 @@ export class EngineSynth {
     if (!slot) slot = bank.pulses.reduce((oldest, q) => (q.age > oldest.age ? q : oldest));
     slot.active = true;
     slot.age = 0;
-    slot.delay = Math.floor((p.rough + lope) * this.random() * 0.0004 * this.rate);
+    // A longer runner's pulse comes late by the same time at any revs, so it's more uneven the faster it turns.
+    slot.delay = Math.floor(((p.rough + lope) * this.random() * 0.0004 + (p.runners ? p.runners[cylinder] / hotGas : 0)) * this.rate);
     slot.width = width;
     slot.amp = amp;
     slot.noise = noise;

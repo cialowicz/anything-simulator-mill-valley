@@ -2,7 +2,7 @@ import { vehicleModel } from '../../src/world/models/vehicles';
 import { labVehicles } from '../../src/lab/vehicles';
 import { mph } from '../../src/gameplay/units';
 import { specs } from '../../src/gameplay/vehicles';
-import { expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { Car, aeroLoad, tireHeat } from '../../src/physics/car';
 import { flatWorld } from '../../src/physics/world';
 import { formulaSpec, FormulaRace, gridOffer, numbers, paints, storedPaint } from '../../src/gameplay/formula';
@@ -414,4 +414,66 @@ it('updates LAN entry as town snapshots stall, return and show a locked grid', (
   expect(gridOffer(true, race.state).enabled).toBe(false);
   race.retire(race.state.drivers[0]);
   expect(gridOffer(true, race.state)).toMatchObject({ enabled: true, label: 'Open a grid' });
+});
+
+describe('over a real network (specs/64-formula-racing.md)', () => {
+  /** Updates 15 times a second at 80 m/s down the middle, from station 650 at 6 s. */
+  const at = (i: number) => ({ s: 650 + (80 / 15) * i, t: 6 + i / 15 });
+
+  it('credits every gate when updates come late and bunched together', () => {
+    const { d, go } = solo();
+    go(650, 6);
+    for (let i = 1; i <= 15 * 20; i++) {
+      // The link stalls for the last third of every second, then delivers all at once.
+      const { s, t } = at(i), late = t % 1 > 0.66 ? Math.floor(t) + 1 + (t % 1) / 1000 : t;
+      go(s, Math.max(late, 6));
+      expect(d.missed, `at ${t.toFixed(2)} s`).toBe(false);
+      expect(d.clean).toBe(true);
+    }
+    expect(d.gate).toBe(Math.floor(((650 + 1600 - 643) * 64) / lap.length));
+  });
+
+  it('takes in a two-second stall delivered in one instant', () => {
+    const { d, go } = solo();
+    for (let i = 0; i <= 15; i++) go(at(i).s, at(i).t);
+    for (let i = 16; i <= 45; i++) go(at(i).s, at(45).t);
+    expect(d.missed).toBe(false);
+    expect(d.gate).toBe(Math.floor(((at(45).s - 643) * 64) / lap.length));
+    // Speed is what the car reports, not a leap over no time.
+    expect(Number.isFinite(d.speed)).toBe(true);
+  });
+
+  it('still refuses a jump no car could make, and asks for a recovery only if it skipped a gate', () => {
+    const near = solo(), far = solo();
+    // Stopped at the start line by a recovery, then a hundredth of a second later: 40 m on, short of the next gate, or 150 m on.
+    for (const { race, d, go } of [near, far]) {
+      go(645, 6);
+      race.recover(d, 6);
+    }
+    near.go(685, 6.01);
+    expect(near.d).toMatchObject({ gate: 0, missed: false, clean: false, speed: 0 });
+    far.go(795, 6.01);
+    expect(far.d).toMatchObject({ gate: 0, missed: true, clean: false });
+    // Never more ground than time allows: a car can't bank a head start by standing still.
+    const parked = solo();
+    parked.go(645, 6);
+    for (let t = 7; t < 40; t++) parked.go(645, t);
+    parked.go(645 + 400, 40.01);
+    expect(parked.d).toMatchObject({ gate: 0, missed: true });
+  });
+
+  it('is not put off by a recovery the car hears about late', () => {
+    const { race, d, go } = solo();
+    for (let i = 0; i <= 30; i++) go(at(i).s, at(i).t);
+    expect(d.gate).toBe(2);
+    race.recover(d, 8.05);
+    // The car went back to the gate before, as it last knew, then to where the race put it.
+    const gate = (n: number) => 643 + (n * lap.length) / 64;
+    go(gate(1), 8.1);
+    expect(d.missed).toBe(false);
+    go(gate(2), 8.2);
+    expect(d).toMatchObject({ gate: 2, missed: false });
+    for (let i = 1; i < 30; i++) go(gate(2) + 3 * i, 8.2 + i / 15);
+    expect(d).toMatchObject({ gate: 3, missed: false });
+  });
 });

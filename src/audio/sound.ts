@@ -2131,6 +2131,14 @@ export class SoundSystem {
     this.burst(thud * 0.5, 260, 0.3 + 0.3 * thud, 'lowpass', 'own');
   }
 
+  /** A bang out of your car's exhaust on a shift (specs/86-rally-cars.md#flames-on-the-shift), `size` 0-1 as big as its flame: a crack, the burst behind it and a thump. */
+  backfire(size: number) {
+    if (!this.ctx || size <= 0) return;
+    this.burst(0.8 * size, 2600, 0.05, 'bandpass', 'own');
+    this.burst(1.1 * size, 750, 0.16, 'lowpass', 'own');
+    this.tone(95, 0.5 * size, 0.14, 'own');
+  }
+
   /**
    * Another vehicle's crash where it happens (specs/10-sound.md#your-vehicle): the same layers as
    * your own, placed and fading out by 250 m, with the thud only near.

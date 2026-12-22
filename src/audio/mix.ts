@@ -19,6 +19,23 @@ export const recordedSingle = 0.75;
 export const dieselLoopRpm = 640;
 
 /** What the engine model needs to know about an engine. */
+/** What you hear of a turbo. Its shaft speed, 0-1, chases the gas and the revs. */
+export interface TurboSound {
+  /** How quickly the shaft spools up and runs down, per second. */
+  up: number;
+  down: number;
+  /** Over 1, a big turbo that needs revs before it does much. */
+  lag?: number;
+  /** The whistle's pitch at rest, Hz, and how much higher it is at full speed. */
+  pitch: [number, number];
+  whistle: number;
+  /** The hiss as the pressure lets go on lifting off. */
+  hiss: number;
+  /** The rush of air at full boost, and its chatter back through the compressor on lifting off. */
+  rush?: number;
+  flutter?: number;
+}
+
 export interface EngineProfile {
   name: string;
   cylinders: number;
@@ -54,6 +71,11 @@ export interface EngineProfile {
   roar?: number;
   /** Exhaust rasp, 0–: broadband turbulence riding on each pulse, rising with the gas and the revs. */
   rasp?: number;
+  /** How much longer each cylinder's exhaust runner is than the shortest, m: their pulses arrive unevenly, which growls. */
+  runners?: number[];
+  /** How hard the note is overdriven, for a hard edge; 2.2 if not given. */
+  drive?: number;
+  turbo?: TurboSound;
   /** Idles on the recorded big-cam V8, fading into the model as the revs rise. */
   recordedIdle?: boolean;
 }
@@ -88,6 +110,7 @@ const formulaEngine = engine({
   intake: 0.8,
   level: 1.02,
   response: 0.018,
+  turbo: { up: 9, down: 9, pitch: [950, 2350], whistle: 0.07, hiss: 0.28 },
 });
 
 export const engines = {
@@ -109,19 +132,25 @@ export const engines = {
   }),
   // The rally cars' (specs/86-rally-cars.md). The GRP-B's turbocharged five: its firings fall 144°
   // apart, never in step with the crank's turns, for the off-beat warble that rises to a howl.
+  // Unequal runners growl under it, and the big turbo spools late, whistles and flutters.
   five: engine({
     name: 'five',
     firing: [0, 144, 288, 432, 576],
     idle: 1300,
     redline: 8000,
     pipe: [1.1, 1.1],
-    muffler: 3000,
-    rough: 0.13,
+    muffler: 5200,
+    rough: 0.16,
     crackle: 0.12,
-    intake: 0.85,
-    level: 1.12,
+    intake: 1,
+    level: 1.42,
     clatter: 0.12,
     response: 0.022,
+    roar: 0.05,
+    rasp: 0.55,
+    runners: [0, 0.18, 0.05, 0.24, 0.1],
+    drive: 3,
+    turbo: { up: 2.4, down: 1.4, lag: 1.5, pitch: [1400, 4800], whistle: 0.17, hiss: 0.3, rush: 1.2, flutter: 26 },
   }),
   // The WR-C's flat four: each side's pair of firings comes round together down its own pipe, one
   // much longer than the other, so every other beat lags: the burble.

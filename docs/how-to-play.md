@@ -522,7 +522,7 @@ You can do these any time, as often as you like. Only one runs at a time, and **
 | Camino Alto Hill | Camino Alto |
 | Blithedale Ridge Run | Blithedale Ridge Fire Road (dirt!) |
 
-**Rally stages.** Three longer runs on the mountain roads near Lagunitas Ridge work the same way, with two rally cars waiting at each start and pace notes at the top of the screen. The white **GRP-B** is short, light and hugely powerful. The blue **WR-C** is a little calmer and easier to place. "Left 3" is the next bend: 1 is the tightest, 6 the fastest, and orange means slow down.
+**Rally stages.** Three longer runs on the mountain roads near Lagunitas Ridge work the same way, with two rally cars waiting at each start and pace notes at the top of the screen. The white **GRP-B** is short, light and hugely powerful. The blue **WR-C** is a little calmer and easier to place. Both bark flames out of the exhaust when they change gear. "Left 3" is the next bend: 1 is the tightest, 6 the fastest, and orange means slow down.
 
 | Stage | Road |
 | --- | --- |

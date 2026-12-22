@@ -2,10 +2,11 @@
 // there again, and drive.
 import { expect, test, type Page } from '@playwright/test';
 import type { Simulation } from '../../src/gameplay/simulation';
+import { specs } from '../../src/gameplay/vehicles';
 import type { MillValley } from '../../src/world/map';
-import { advanceTime, driveFor, openSettings, skipDrawing, startPlaying, state } from './controls';
+import { advanceTime, drawNow, driveFor, openSettings, skipDrawing, startPlaying, state } from './controls';
 
-type GamePage = { simulator: { game: Simulation; world: MillValley } };
+type GamePage = { simulator: { app: import('playcanvas').AppBase; game: Simulation; world: MillValley } };
 
 /** How far each stage car stands from its spot, and its condition. */
 const cars = (page: Page) =>
@@ -74,3 +75,42 @@ test('both rally cars wait at a stage’s start and come back to it', async ({ p
   await advanceTime(page, 1500);
   expect((await state(page)).mode).toBe('trial-rockspring-car-2');
 });
+
+for (const model of ['grpb', 'wrc'] as const)
+  test(`the ${specs[model].name} barks a flame out of its exhaust at a shift`, async ({ page, browserName }) => {
+    test.setTimeout(120_000);
+    await startPlaying(page, browserName, '?quality=low&traffic=off&at=Lagunitas-Ridge');
+    await skipDrawing(page);
+    await page.evaluate((model) => {
+      const { game, world } = (window as unknown as GamePage).simulator;
+      game.takeOut(model, world.lagunitas!.pitLane);
+      const { x, z, yaw } = world.lagunitas!.lap.at(660);
+      game.car!.place(world, x, z, yaw);
+      game.car!.body.wake();
+    }, model);
+    /** The speed, and the points in the flame drawn, 0 without one. */
+    const now = () =>
+      page.evaluate(() => {
+        const { game, app } = (window as unknown as GamePage).simulator;
+        const flames = app.root.findByName('Exhaust flames') as import('playcanvas').Entity | null;
+        return { speed: game.car!.speed, flame: flames?.enabled ? flames.render!.meshInstances[0].mesh!.primitive[0].count : 0 };
+      });
+    await advanceTime(page, 200);
+    expect((await now()).flame).toBe(0);
+    await page.keyboard.down('w');
+    let seen = await now();
+    while (!seen.flame && seen.speed < 25) {
+      await advanceTime(page, 48);
+      seen = await now();
+    }
+    // Into second at about 35 mph: one tailpipe's flame.
+    expect(seen.flame).toBeGreaterThan(100);
+    expect(seen.speed).toBeGreaterThan(14);
+    expect(seen.speed).toBeLessThan(20);
+    await drawNow(page);
+    await page.screenshot({ path: test.info().outputPath(`${model}-flame.png`) });
+    // Out again well before the next shift.
+    await advanceTime(page, 450);
+    expect((await now()).flame).toBe(0);
+    await page.keyboard.up('w');
+  });

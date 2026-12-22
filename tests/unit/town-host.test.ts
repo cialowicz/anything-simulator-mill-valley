@@ -8,7 +8,8 @@ import { townSystems } from '../../src/gameplay/town-setup';
 import type { LobbyClient } from '../../src/net/client';
 import { testGame } from './helpers';
 import { V3 } from '../../src/physics/math';
-import type { FootPose } from '../../src/net/presence';
+import { formulaRaceId } from '../../src/gameplay/vehicles';
+import type { FootPose, NetPose } from '../../src/net/presence';
 import { readTerrain } from './map-files';
 import { poseFootprint } from '../../src/gameplay/town';
 import { Forest } from '../../src/world/trees';
@@ -474,6 +475,30 @@ it('shares one Formula grid, rejects a solo LAN start, ignores late entrants and
   h.step(0.1, 2);
   h.event('c', join);
   expect(h.snapshot('c')?.formula?.host).toBe('c');
+});
+
+it('credits the gates a racer drove through while their updates were held up on the Wi-Fi', () => {
+  const h = host(), course = h.world.lagunitas!.lap;
+  const ride = (s: number): NetPose => {
+    const { x, y, z, yaw } = course.at(s);
+    return { k: 'ride', model: formulaRaceId, x, y, z, yaw, pitch: 0, roll: 0, speed: 80 } as unknown as NetPose;
+  };
+  for (const id of ['a', 'b']) h.pose(id, foot(0, 0), 1);
+  h.step(0.1, 1);
+  for (const id of ['a', 'b']) h.event(id, { k: 'formula', do: 'join', paint: 0 });
+  h.event('a', { k: 'formula', do: 'start', fill: false });
+  const me = () => h.snapshot('a')!.formula!.drivers[0], begin = h.snapshot('a')!.formula!.start!;
+  // 15 updates a second at 80 m/s into the first bends, all of each second's arriving at its end.
+  let sent = 0;
+  for (let i = 1; i <= 30 * 20; i++) {
+    const now = begin + i / 30, seen = me().missed;
+    if (i % 30 === 0) for (; sent < i / 2; sent++) h.pose('a', ride(634 + (80 * sent) / 15), now);
+    h.pose('b', ride(625), now);
+    h.step(1 / 30, now);
+    expect(seen).toBe(false);
+  }
+  expect(me()).toMatchObject({ lap: 1, missed: false, clean: true });
+  expect(me().gate).toBe(Math.floor(((634 + (80 * (sent - 1)) / 15 - 643) * 64) / course.length));
 });
 
 it('releases a Formula lobby when the organizer stops sending poses but retains a seat', () => {

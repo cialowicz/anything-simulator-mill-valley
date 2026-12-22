@@ -16,7 +16,7 @@ Car and motorcycle engines, tires, wind, rain and horns are synthesized live wit
 | Air-cooled twin | Maluch | 2 cylinders, evenly every 360° | 800–5500 |
 | Inline four | Compact, coupe, hatchback, minivan, sedan, SUV, wagon | 4, every 180° | 900–6000 |
 | Cross-plane V8 | Trail pickup, off-roader, sports car, police cruiser, RS Wagon, RS Tron (electric, really: [spec 51](51-rs-tron.md)) | 8, every 90°, into two exhaust banks that each fire unevenly, which makes the burble | 800–6000 |
-| Turbo five | GRP-B ([rally cars](86-rally-cars.md)) | 5, every 144°: an off-beat warble rising to a howl, with pops off the gas | 1300–8000 |
+| Turbo five | GRP-B ([rally cars](86-rally-cars.md)) | 5, every 144°, through unequal runners into a big turbo: a growling, off-beat warble rising to a howl, with whistle and flutter | 1300–8000 |
 | Flat four | WR-C ([rally cars](86-rally-cars.md)) | 4, into two uneven exhaust banks, which makes the burble | 1000–7200 |
 | V8 diesel | Humvee, fire engine, city bus and school bus, under a recorded diesel ([military vehicles](39-military-vehicles.md#sounds)) | 8, as the V8, slow and clattering | 640–3400 |
 | Gas turbine | Tank, a low rumble under its recorded whine ([military vehicles](39-military-vehicles.md#sounds)) | 4 | 1000–3000 |
@@ -25,12 +25,16 @@ Car and motorcycle engines, tires, wind, rain and horns are synthesized live wit
 | Sport-bike four | Sport bike | 4, every 180°, with an airbox howl | 1200–12000 |
 | 45° V-twin | Cruiser | 2, at 0° and 405°, the uneven "potato" lope, through two straight pipes | 800–5500 |
 
+The two rally cars also bang from the exhaust at each gear change, a crack, a burst and a thump together, one for every [flame you see](86-rally-cars.md#flames-on-the-shift). The biggest is louder than the engine; the ones after it are quieter.
+
   The pitch is the firing rate: RPM ÷ 60 × cylinders ÷ 2. Bicycles have no engine.
 - **Motorcycles** sound rawer than cars: shorter, more open pipes, and a bright tick of valve train and chain with every firing (`clatter`). Their light engines rev up and down about twice as fast as a car's (`response`). Riders feel 1.5 times the wind.
 - **Bicycles**: coasting, the freewheel ticks once per pawl, 24 times per turn of a 2.1 m wheel, so it buzzes faster with speed. Pedaling, the freewheel goes quiet and the chain whirs instead, louder with speed. Braking isn't pedaling.
 - **Gearbox** — Cars and motorcycles shift through five gears. RPM comes from the wheel speed within the engine's range. The box shifts up at 87% of the redline and down below 37%. At each upshift the engine cuts for 0.15 s. Pressing the gas lifts the revs before the car moves. As soon as it rolls, the pitch climbs with speed, joining the wheel-driven RPM before the first upshift. The scooter's CVT holds the revs up with the gas instead of shifting.
 - **A recorded idle.** The speedboat's twin V8s idle on a recording of a big-cammed V8 loping at 720 RPM, played twice, once per engine: from different points in the loop, 0.6% apart in speed, a little left and right. It plays loud, at well over twice the gain of the modeled idle it stands in for, so the lope carries. As the revs rise it fades into the modeled engine as it's played from 1.15 to 1.5 times as fast as recorded (about 830 to 1080 RPM), so it's never sped up enough to turn muddy. If the recording can't load, the modeled engine idles alone.
 - **Lumpy cams and twin engines.** A big cam (`lope`) makes the idle lope: each firing's strength varies widely and the revs hunt up and down about once a second. It smooths out as the revs rise. A twin installation (the speedboat's) runs two engines, the second 0.6% faster, so they beat against each other. An engine with `roar` gets louder with the revs as well as the gas. An open exhaust's `rasp` adds the turbulence that rides on each pulse, a broad band of noise around 650–1750 Hz rising with the revs, loud with the gas down and faint at idle: the speedboat's is matched to a recorded big-cam V8 revving, with about a sixth of its sound above 1 kHz.
+- **Turbos.** A turbo's shaft has inertia, so its whistle climbs behind the gas and lingers after a lift. The Formula 88's small one gives a quick whistle and a hiss. The GRP-B's big one spools slowly, adds a rush of air at full boost, and flutters when you lift ([rally cars](86-rally-cars.md)).
+- **Unequal runners** (`runners`): each cylinder's pulse arrives late by its own pipe's extra length, the same time at any revs, so the note growls more the faster it turns.
 - **Load**: with the gas down, the pulses are stronger and the muffler opens, so the engine is louder and brighter. Lifting off leaves a soft burble. Intake roar rises with the gas.
 - **Rev limiter**: held at the redline with the gas down, the engine cuts its sparks in bursts and bounces off the limiter.
 - **Overrun pops**: lift off at high revs in the sports car, the off-roader, the trail pickup or the sport bike, and the exhaust pops and crackles now and then.

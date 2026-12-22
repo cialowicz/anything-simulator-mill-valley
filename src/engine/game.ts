@@ -5,7 +5,7 @@ import { PlayerDino, DinoSnacks } from './player-dino';
 import { outsideGear, racingGear } from '../gameplay/formula-gear';
 import { formulaRainLight } from '../gameplay/formula-effects';
 import { dressDriver, setFormulaLight } from './formula-actors';
-import { RoadFormulaEffects } from './formula-effects';
+import { hasRoadEffects, RoadEffects, type Driven } from './formula-effects';
 import { installFormula } from './game-formula';
 import { installLaps } from './game-laps';
 import { installPoints } from './game-points';
@@ -988,7 +988,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   // players and what they fire, matches, co-op, and what you send them.
   const multiplayer = installMultiplayer({ app, world, game, storage, settings, clock, weatherClock, hero: () => hero, enterGame, audio, camera, rig, fromEye, hud, town, horses, horseActors, gore, story, santa: () => santa, vehicles, extraKeys, ticks, emoting, wanted, activities, parkOut, hold: () => weapons.hold() });
   const { lobby, remotes, effects, sentFx, othersFx, matchPlay } = multiplayer;
-  const roadFormula = new RoadFormulaEffects(app);
+  const roadEffects = new RoadEffects(app);
   const formula = installFormula(app, game, world.lagunitas, storage, () => lobby.client, pauseFor, {
     look: () => hero.look, creating: () => creator.open, setGear, liveDialog: controls.liveDialog,
   });
@@ -1154,7 +1154,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
       for (const h of frameSteps(dt)) {
         game.step(h, keys);
         formula.step();
-        if (game.current?.model === 'formula' && game.car) roadFormula.step(game.car);
+        if (game.current?.model === 'formula' && game.car) roadEffects.step(game.car);
         laps.step();
         points.step();
         driveLog?.step(h, keys);
@@ -1287,7 +1287,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     pace.frame(dt);
     const viewer = camera.getPosition();
     const richScale = closeScale(settings.quality, camera.camera!.fov);
-    let ownFormula: Parameters<RoadFormulaEffects['draw']>[1] = null;
+    let driven: Driven | null = null;
     for (const v of vehicles.values()) {
       v.update(dt, viewer, richScale);
       // The creator orbits up to five metres out. Keep nearby cars from
@@ -1300,12 +1300,12 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
         const driving = v.entry.id === game.mode;
         dressDriver(app, v.root, driving ? racingGear(hero.look, 0) : null, game.firstPerson);
         setFormulaLight(app, v.root, rainLight && driving && !v.entry.burnt);
-        if (driving && !v.entry.burnt && game.car) ownFormula = { id: v.entry.id, root: v.root, car: game.car };
       }
+      if (v.entry.id === game.mode && !v.entry.burnt && game.car && hasRoadEffects(v.entry.model)) driven = { id: v.entry.id, model: v.entry.model, root: v.root, car: game.car };
       // From your own seat, in first person, its glass isn't drawn (specs/58-seat-view.md#glass).
       v.seatView(!creator.open && game.firstPerson && v.entry.id === game.mode);
     }
-    roadFormula.draw(game.paused ? 0 : dt, ownFormula);
+    audio.backfire(roadEffects.draw(game.paused ? 0 : dt, driven));
     // The herd first, so riders (you and others) sit on it as drawn.
     horseActors?.update(dt, camera.getPosition(), gfx.quality.detail > 1000 ? 500 : 280, richScale);
     // Others in the town, and where you are for them, 15 times a second.

@@ -19,7 +19,7 @@ import { braking } from '../gameplay/vehicle-state';
 import { hash01 } from '../net/objects';
 import { watchedBy } from '../gameplay/notice';
 import { type AppBase, BoundingBox, Color, Entity, type GraphicsDevice, LIGHTFALLOFF_INVERSESQUARED, type Material, Mat4, Mesh, MeshInstance, Quat, type RenderComponent, SHADOW_PCF3_32F, SkinInstance, type StandardMaterial, Vec3 } from 'playcanvas';
-import { BrakeLight, TrafficLook, drawnPropStep, drawnSpinStep, headlightBeam } from '../gameplay/graphics';
+import { BrakeLight, ReverseLight, TrafficLook, drawnPropStep, drawnSpinStep, headlightBeam } from '../gameplay/graphics';
 import type { VehicleEntry, Walker } from '../gameplay/simulation';
 import { Plane } from '../physics/plane';
 import { armorFlightPose } from './flight-pose';
@@ -59,6 +59,7 @@ import { frontOf } from '../world/models/headlight-pool';
 import { foldPoint } from '../gameplay/gear';
 import { crushRules } from '../gameplay/crush';
 import { navColors } from '../world/models/vehicles';
+import { reverseLamps } from '../world/models/reverse-lamps';
 import { ReindeerActor, TeamGait } from './reindeer-actor';
 import { personModelFor, townsfolkCostume, townsfolkKey } from './person-models';
 import { plainLook } from '../gameplay/halloween';
@@ -303,6 +304,9 @@ export class VehicleRig {
   readonly halos?: Entity;
   /** Brake lamps, lit while braking or standing with a driver. */
   readonly brakes?: Entity;
+  /** The white lenses that light in reverse, and their halos at night. */
+  private readonly reversing?: Entity;
+  private readonly reverseHalos?: Entity;
   /** The drawn pool of headlight on the road ahead, at night while it's moving. */
   readonly pool?: Entity;
   /** An aircraft's position lights, beacon and strobes. */
@@ -370,6 +374,17 @@ export class VehicleRig {
       });
       this.brakes.enabled = false;
       this.root.addChild(this.brakes);
+    }
+    const reverse = reverseLamps(model.brakes);
+    if (reverse) {
+      const lamp = (name: string, part: string, mesh: MeshData, material: StandardMaterial) => {
+        const e = meshEntity(app.graphicsDevice, name, cached(app, key + part, () => mesh), { castShadows: false, receiveShadows: false, material });
+        e.enabled = false;
+        this.root.addChild(e);
+        return e;
+      };
+      this.reversing = lamp('Reverse lamps', ':reversing', model.reversing ?? reverse.lenses, glowMaterial());
+      this.reverseHalos = lamp('Reverse lamp halos', ':reversing:halos', reverse.halos, haloMaterial());
     }
     if (model.halos?.vertexCount) {
       this.halos = meshEntity(app.graphicsDevice, 'Lamp halos', cached(app, key + ':halos', () => model.halos!), {
@@ -539,6 +554,7 @@ export class VehicleRig {
         const e = this[part], data = model[part];
         if (e && data) e.render!.meshInstances[0].mesh = cached(app, key + (rich ? ':close:' : ':') + part, () => data);
       }
+      if (hasCloseBody(spec) && this.reversing) this.reversing.render!.meshInstances[0].mesh = cached(app, key + (rich ? ':close' : '') + ':reversing', () => model.reversing ?? reverseLamps(model.brakes)!.lenses);
       for (const holder of this.wheels) (holder.children[0] as Entity).render!.meshInstances[0].mesh = wheel;
     } else {
       const id = rich ? key + ':close' : key;
@@ -572,6 +588,14 @@ export class VehicleRig {
     if (this.brakes) this.brakes.enabled = on && !this.charred;
   }
 
+  /** The white reverse lights on or off (never on a burnt-out shell), with their halos at night. */
+  reverseLights(on: boolean) {
+    this.trailer?.reverseLights(on);
+    if (!this.reversing) return;
+    this.reversing.enabled = on && !this.charred;
+    this.reverseHalos!.enabled = this.reversing.enabled && night.on;
+  }
+
   /** Seen from its own seat: drawn without its glass (specs/58-seat-view.md#glass). */
   private seated = false;
   seatView(on: boolean) {
@@ -597,6 +621,7 @@ export class VehicleRig {
     if (on) {
       this.nightLights(false);
       this.brakeLights(false);
+      this.reverseLights(false);
     }
   }
 }
@@ -877,6 +902,7 @@ export class PlayerVehicleActor {
   /** Someone at the wheel (set by `lights`), for the brake lamps. */
   private driving = false;
   private readonly brakeLight = new BrakeLight();
+  private reverseLight = new ReverseLight();
 
   /** Glowing lamps at night, plus a real headlight beam while you drive. */
   lights(driving: boolean) {
@@ -1111,8 +1137,14 @@ export class PlayerVehicleActor {
       this.rig.ramp.setLocalEulerAngles(((ramp.closed + (ramp.open - ramp.closed) * open) * 180) / Math.PI, 0, 0);
     }
     // Brake lamps while the driver brakes (or backs off the gas into reverse), or stands.
-    if (p instanceof Car && this.driving) this.rig.brakeLights(this.brakeLight.update(dt, p.speed, braking(p.controls, p.speed)));
-    else this.rig.brakeLights(false);
+    if (p instanceof Car && this.driving) {
+      this.rig.brakeLights(this.brakeLight.update(dt, p.speed, braking(p.controls, p.speed)));
+      this.rig.reverseLights(this.reverseLight.update(dt, p.speed, p.controls.throttle));
+    } else {
+      this.rig.brakeLights(false);
+      this.rig.reverseLights(false);
+      this.reverseLight = new ReverseLight();
+    }
     this.updateDents();
     this.updateParts();
     // Steam, then smoke, from the engine; flames once it's on fire, and soot from a burnt shell.
@@ -2219,7 +2251,7 @@ export class NpcRenderer {
   private readonly closePeople = new CloseGroup<number>(3);
   private cars = new Map<
     number,
-    { rig: VehicleRig; spin: number; style: CarStyle; paint: number; rider?: PersonActor; lean: number; yaw: number; smoke?: Smoke; flames?: Smoke; brake: BrakeLight; look: TrafficLook }
+    { rig: VehicleRig; spin: number; style: CarStyle; paint: number; rider?: PersonActor; lean: number; yaw: number; smoke?: Smoke; flames?: Smoke; brake: BrakeLight; reverse: ReverseLight; look: TrafficLook }
   >();
   private people = new Map<number, PersonActor>();
   /** How near a car or townsperson must be to cast the sun's shadows (specs/35-graphics.md#frame-rate). */
@@ -2388,7 +2420,7 @@ export class NpcRenderer {
         if (far) continue;
         const key = `npc-${car.style}-${car.paint.toString(16)}`;
         const rig = new VehicleRig(this.app, key, vehicleModelFor(key, () => carModel(specs[car.style], car.paint)));
-        actor = { rig, spin: 0, style: car.style, paint: car.paint, lean: 0, yaw: car.yaw, brake: new BrakeLight(), look: new TrafficLook() };
+        actor = { rig, spin: 0, style: car.style, paint: car.paint, lean: 0, yaw: car.yaw, brake: new BrakeLight(), reverse: new ReverseLight(), look: new TrafficLook() };
         if (specs[car.style].bike) actor.rider = this.person(car.id % lookCount, false);
         this.cars.set(car.id, actor);
       }
@@ -2402,6 +2434,7 @@ export class NpcRenderer {
       actor.rig.nightLights(true);
       // Brake lamps as it slows for a light or a car ahead, and while it waits.
       actor.rig.brakeLights(actor.brake.update(dt, car.speed) && !car.disabled && !car.burnt);
+      actor.rig.reverseLights(actor.reverse.update(dt, car.speed) && !car.disabled && !car.burnt);
       // A Halloween blockade's cruiser flashes its light bar, silent (specs/52-autumn.md#r4--halloween-night).
       flashBeacons(actor.rig, car.siren || car.id >= halloweenStreetRules.blockadeIds, this.flash);
       actor.rig.root.setPosition(car.x, car.y, car.z);

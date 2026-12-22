@@ -16,6 +16,10 @@
 - [Softer, leafier, livelier scenery](specs/35-graphics.md#soft-smoke-spray-and-clouds) — On High and Ultra smoke, spray, dust, fire and clouds are soft and wispy instead of faceted, [close trees](specs/23-parks-and-trees.md#leafy-edges) have ragged leafy outlines, [grass tufts](specs/35-graphics.md#grass-tufts) grow round you, town streets have [curbs](specs/07-low-poly-look.md#curbs), [shops](specs/35-graphics.md#shop-windows) show goods behind the glass, and the [water](specs/35-graphics.md#water-reflections) mirrors the sky. Frame time on an M1 Max rose 2–5%. The iPad check is open.
 - [Car paint, glass and a close-up Golf](specs/50-vehicle-silhouettes.md#close-up-cars) — On High and Ultra every vehicle's paint and glass reflect the sky, and the Golf has a detailed body up close. The other cars follow.
 
+- [Reverse lights](specs/35-graphics.md#headlights) — Every car, truck and bus lights white lamps at the back while it reverses.
+- [LAN race gates over Wi-Fi](specs/64-formula-racing.md) — Updates held up on the network no longer show a false "Missed gate" or lose laps.
+- [A turbocharged five for the GRP-B](specs/86-rally-cars.md#how-they-drive) — A growling, howling inline five with a big turbo that lags, whistles and flutters.
+- [Flames on the shift](specs/86-rally-cars.md#flames-on-the-shift) — The GRP-B and WR-C bark flames out of the exhaust at every gear change under power, and smaller ones slowing down.
 - [Rally cars and real top speeds](specs/86-rally-cars.md) — Two all-wheel-drive rally cars, the GRP-B and the WR-C, wait at every rally stage. The sports car now does 189 mph and the RS Wagon 192, with four more cars [raised to match the real ones](specs/68-vehicle-calibration.md#top-speeds-against-the-real-cars), and the Formula 88 [throws flames and sparks](specs/73-formula-runoff-and-effects.md) wherever you drive it, not only in races.
 
 - [Flick handling](specs/82-driving-model.md) — Cars now flick into corners, hold a slide on the throttle and catch on the steering. **Settings → Driving Model** picks Default, Realistic or Realistic (No Aids), and the verges and gravel at Lagunitas Ridge no longer feel like ice.

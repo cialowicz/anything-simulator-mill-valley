@@ -34,7 +34,7 @@ import type { PersonLook } from '../world/models';
 import { allyOf, heldPose, releasedRide, playerColor, presenceRules, statusIcons, type FootPose, type NetPose, type Quaternion, type RidePose } from '../net/presence';
 import { pillion, playersAboard, type Ride, type Rides } from '../gameplay/seats';
 import { propRate } from '../world/models/blade-sweep';
-import { BrakeLight, drawnPropStep, drawnSpinStep } from '../gameplay/graphics';
+import { BrakeLight, ReverseLight, drawnPropStep, drawnSpinStep } from '../gameplay/graphics';
 import { weaponIds, type WeaponId } from '../gameplay/weapons';
 import type { DownedFriend } from '../gameplay/help-up';
 import { engineAt, stage, type Dent } from '../gameplay/damage';
@@ -354,6 +354,7 @@ export class RemoteVehicle {
   private prop = 0;
   private flash = 0;
   private readonly brake = new BrakeLight();
+  private readonly reverse = new ReverseLight();
   /** Smoke and flames from its engine, and the dents pressed into its own body (cars). */
   private readonly smoke: Smoke;
   private readonly flames: Smoke;
@@ -438,6 +439,7 @@ export class RemoteVehicle {
     if (this.rig.team) this.gait.update(dt, this.rig, Math.abs(p.speed), p.y - world.ground(p.x, p.z, p.y + 1).y > 1.5);
     this.rig.nightLights(true);
     this.rig.brakeLights(spec.kind === 'car' && this.brake.update(dt, p.speed, p.bk === undefined ? undefined : p.bk === 1));
+    this.rig.reverseLights(spec.kind === 'car' && this.reverse.update(dt, p.speed));
     this.flash = now ?? this.flash + dt;
     if (this.rig.beacons) {
       const lit = p.siren ? beaconColor(this.flash) : null;

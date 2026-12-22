@@ -491,6 +491,32 @@ export class BrakeLight {
   }
 }
 
+export const reverseLightRules = {
+  /** Backing up faster than this, m/s, lights them when nobody says what the pedals do, and they stay lit down to `off`. */
+  on: 0.5,
+  off: 0.2,
+  /** Seconds they stay lit once it has stopped and the driver has let go. */
+  hold: 0.5,
+};
+
+/** A car's white reverse lights: lit while it's in reverse, not while it merely slides or rolls backward. */
+export class ReverseLight {
+  private lit = false;
+  private still = 0;
+
+  /** Steps `dt` seconds at forward speed `speed` (m/s, negative backing up), with the driver's `throttle` (negative in reverse) when it's known; true while lit. */
+  update(dt: number, speed: number, throttle?: number) {
+    const r = reverseLightRules;
+    if (throttle === undefined) return (this.lit = speed < -(this.lit ? r.off : r.on));
+    // Backing off the gas still rolling forward is braking (`braking`); once that's done, it's in reverse.
+    if (throttle < 0 && speed < r.on) this.lit = true;
+    else if (throttle > 0 || speed > r.on) this.lit = false;
+    this.still = throttle === 0 && Math.abs(speed) < r.off ? this.still + dt : 0;
+    if (this.still > r.hold) this.lit = false;
+    return this.lit;
+  }
+}
+
 /**
  * How strongly the band of the fog's color low on the sky shows (0–0.95): always some, so the
  * fogged land never meets the sky in a hard line, and more in haze (0–1) and with rain or snow

@@ -1411,3 +1411,38 @@ test('ambient occlusion sees the water’s surface, not the seabed under it, on 
   expect(Math.abs(ultra - surface)).toBeLessThan(0.6);
   expect(errors).toEqual([]);
 });
+
+test('your white reverse lamps light while you back up, and go out as you brake or drive on', async ({ page, browserName }) => {
+  test.setTimeout(150_000);
+  await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await skipDrawing(page);
+  await advanceTime(page, 300);
+  await page.keyboard.press('e');
+  await advanceTime(page, 300);
+  const now = () =>
+    page.evaluate(() => {
+      const { app, game } = (window as unknown as { simulator: { app: import('playcanvas').AppBase; game: import('../../src/gameplay/simulation').Simulation } }).simulator;
+      const me = game.car!.body.position;
+      const lamps = app.root.find((e) => e.name === 'Reverse lamps') as import('playcanvas').Entity[];
+      const mine = lamps.filter((e) => Math.hypot(e.getPosition().x - me.x, e.getPosition().z - me.z) < 1);
+      return { speed: game.car!.speed, lit: mine.some((e) => e.enabled) };
+    });
+  expect(await now()).toMatchObject({ lit: false });
+  await page.keyboard.down('s');
+  await advanceTime(page, 900);
+  const back = await now();
+  expect(back.lit).toBe(true);
+  expect(back.speed).toBeLessThan(-0.5);
+  await page.keyboard.up('s');
+  await page.keyboard.down('w');
+  await advanceTime(page, 1500);
+  expect(await now()).toMatchObject({ lit: false });
+  // Rolling forward, S is the brake.
+  await page.keyboard.up('w');
+  await page.keyboard.down('s');
+  await advanceTime(page, 100);
+  const slowing = await now();
+  expect(slowing.speed).toBeGreaterThan(0.5);
+  expect(slowing.lit).toBe(false);
+  await page.keyboard.up('s');
+});

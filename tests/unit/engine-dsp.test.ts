@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { EngineSynth, type EngineInput } from '../../src/audio/engine-dsp';
+import { Biquad, EngineSynth, type EngineInput } from '../../src/audio/engine-dsp';
 import { engines, type EngineProfile } from '../../src/audio/mix';
 
 const rate = 48000;
@@ -240,5 +240,78 @@ describe('engine model', () => {
       const steady = Math.max(jump(before), jump(after.subarray(Math.round(0.1 * rate))));
       expect(jump(across), `${from.name} to ${to.name}`).toBeLessThanOrEqual(steady * 1.05);
     }
+  });
+});
+
+/** The strength of one frequency in a sound. */
+function tone(x: Float32Array, f: number) {
+  let re = 0,
+    im = 0;
+  for (let i = 0; i < x.length; i++) {
+    const window = 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / x.length), w = (2 * Math.PI * f * i) / rate;
+    re += window * x[i] * Math.cos(w);
+    im += window * x[i] * Math.sin(w);
+  }
+  return (4 * Math.hypot(re, im)) / x.length;
+}
+
+describe('the GRP-B’s turbo five (specs/86-rally-cars.md)', () => {
+  const five = engines.five, flat = (rpm: number) => ({ rpm, load: 1, gain: 0.5 });
+
+  it('growls between its notes from its unequal runners, more as the revs rise', () => {
+    /** The notes a whole turn apart from the firing note, against it. */
+    const growl = (profile: EngineProfile, rpm: number) => {
+      const x = run(make(profile, 3), 1.5, flat(rpm)).subarray(rate / 2), turn = rpm / 60;
+      return (tone(x, 2 * turn) + tone(x, 3 * turn) + tone(x, 3.5 * turn)) / tone(x, 2.5 * turn);
+    };
+    const even = { ...five, runners: undefined };
+    expect(growl(five, 7000)).toBeGreaterThan(0.4);
+    expect(growl(five, 7000)).toBeGreaterThan(8 * growl(even, 7000));
+    expect(growl(five, 7000)).toBeGreaterThan(1.5 * growl(five, 2500));
+  });
+
+  it('spools its big turbo late and slowly, and whistles higher as it does', () => {
+    const synth = make(five);
+    run(synth, 1, flat(3000));
+    expect(synth.boost).toBeLessThan(0.3);
+    const lagging = make(five);
+    run(lagging, 0.2, flat(7000));
+    expect(lagging.boost).toBeLessThan(0.45);
+    run(lagging, 1.3, flat(7000));
+    expect(lagging.boost).toBeGreaterThan(0.75);
+    // The whistle stands clear of the noise round it.
+    const { pitch } = five.turbo!, note = pitch[0] + pitch[1] * lagging.boost, x = run(lagging, 0.5, flat(7000));
+    let near = 0;
+    for (let f = note - 60; f <= note + 60; f += 2) near = Math.max(near, tone(x, f));
+    expect(near).toBeGreaterThan(4 * tone(x, note + 700));
+    // The shaft keeps turning a while after a lift.
+    run(lagging, 0.2, { rpm: 6800, load: 0, gain: 0.3 });
+    expect(lagging.boost).toBeGreaterThan(0.5);
+    run(lagging, 2.5, { rpm: 4000, load: 0, gain: 0.3 });
+    expect(lagging.boost).toBeLessThan(0.1);
+  });
+
+  it('flutters 15 to 30 times a second on lifting off boost, and only then', () => {
+    /** Loudness every 2 ms of the air between 900 and 3200 Hz or so, through a lift. */
+    const lift = (profile: EngineProfile, rpm: number) => {
+      const synth = make({ ...profile, crackle: 0 }, 3), low = new Biquad(), band = new Biquad();
+      run(synth, 1.5, flat(rpm));
+      const x = run(synth, 0.6, { rpm, load: 0, gain: 0.3 }).subarray(rate / 20), env: number[] = [];
+      band.set('bandpass', 1900, 0.9, rate);
+      low.set('lowpass', 45, 0.7, rate);
+      x.forEach((v, i) => {
+        const e = low.run(band.run(v) ** 2);
+        if (i % 96 === 0) env.push(e);
+      });
+      return env;
+    };
+    const mean = (e: number[]) => e.reduce((s, v) => s + v, 0) / e.length;
+    const beats = (e: number[]) => e.filter((v, i) => i > 4 && i < e.length - 5 && v > mean(e) * 0.7 && v === Math.max(...e.slice(i - 5, i + 6))).length / (e.length * 0.002);
+    const off = lift(five, 7000), without = { ...five, turbo: { ...five.turbo!, flutter: 0 } };
+    expect(beats(off)).toBeGreaterThan(15);
+    expect(beats(off)).toBeLessThan(30);
+    expect(mean(off)).toBeGreaterThan(5 * mean(lift(without, 7000)));
+    // Too few revs for any boost: nothing to let out.
+    expect(mean(lift(five, 2500))).toBeLessThan(0.1 * mean(off));
   });
 });
