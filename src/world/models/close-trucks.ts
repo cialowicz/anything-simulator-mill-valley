@@ -1,95 +1,15 @@
 // The close-up bodies of the trucks and buses (specs/50-vehicle-silhouettes.md#other-vehicles-up-close),
 // each fitted over its plain model in ./armor.ts: the same faces, roofs, wheels, lights and guns.
 import type { CarSpec } from '../../gameplay/vehicles';
-import { closeWheel, rounded, type WheelLook } from './close-kit';
+import { rounded } from './close-kit';
 import { archway, band, chrome, coat, disc, flat, gasket, glaze, lerp, lid, louvers, MeshData, pad, patch, pipe, raise, recess, rect, rim, round, seam, shadow, signText, turnedOver, hoodTop, hoop, shutter, turned, wheelhouse, wrap, type Color, type P2, type Skin, type Tint, type Vec3, type Wrap } from './close-skin';
 import { shade } from '../lowpoly';
 import { textWidth } from '../pixel-font';
-import { markPaint } from './glass';
-import { rearLamps } from './headlight-pool';
 import { isLivery } from './liveries';
+import { amber, chassis, clear, dome, halfGlass, rail, red, Shop, steelWheel, tread, brass } from './close-shop';
+import { farmTractor, humvee, plowTruck } from './close-land';
+import { raider } from './close-raid';
 import type { VehicleModel } from './types';
-
-const amber = 0xf59624,
-  red = 0xc4211c,
-  clear: [Color, Color] = [0xaab4ba, 0xf6f8f9],
-  brass = 0xc9a245,
-  tread = 0xa9b0b6;
-
-/** The meshes a body is drawn in: the right half, mirrored at the end, and what there's one of. */
-class Shop {
-  /** Painted panels, on both sides and on one. */
-  readonly skin = new MeshData();
-  readonly skinOne = new MeshData();
-  /** Everything else. */
-  readonly trim = new MeshData();
-  readonly one = new MeshData();
-  /** What's on the left side only, drawn as if on the right and turned over at the end. */
-  readonly left = new MeshData();
-  readonly leftSkin = new MeshData();
-  readonly lamps = new MeshData();
-  readonly brakes = new MeshData();
-  readonly fa: number;
-  readonly ra: number;
-  readonly nose: number;
-  readonly back: number;
-  constructor(
-    readonly spec: CarSpec,
-    readonly paint: Color,
-    readonly plain: VehicleModel,
-  ) {
-    this.fa = -spec.wheelbase / 2 - spec.cgBehind;
-    this.ra = spec.wheelbase / 2 - spec.cgBehind;
-    this.nose = this.fa - spec.frontOverhang;
-    this.back = this.nose + spec.length;
-  }
-
-  finish(look: WheelLook, extra: Partial<VehicleModel> = {}): VehicleModel {
-    for (const m of [this.skin, this.skinOne, this.leftSkin]) if (m.vertexCount) markPaint(m, this.paint);
-    const body = new MeshData().append(this.skin).append(this.trim).mirrorX().append(this.skinOne).append(this.one).append(turnedOver(this.leftSkin)).append(turnedOver(this.left));
-    return { ...this.plain, body, lamps: this.lamps.mirrorX(), brakes: this.brakes.mirrorX(), wheel: closeWheel(this.spec, look), ...extra };
-  }
-
-  /** A raised trim round a wheel's opening. */
-  arch(skin: Skin, u: number, v: number, r: number, low: number, wide: number, high: number, tint: Tint) {
-    const arc = (k: number) => {
-      const a = archway(u, v, k, low);
-      // From one foot over the top to the other.
-      return low < v ? [a[a.length - 1], ...a.slice(0, -1)] : a;
-    };
-    const [a, b, c] = [arc(r - 0.004), arc(r + wide), arc(r + wide * 0.75)];
-    band(this.trim, skin, b, 0, c, high, tint, 'out', 0, false);
-    band(this.trim, skin, c, high, a, high, tint, 'face', 0, false);
-    band(this.trim, skin, a, high, a, -0.03, tint, 'in', 0, false);
-  }
-
-  /** A lamp: a raised colored lens in a dark or bright bezel. */
-  lens(skin: Skin, outline: P2[], tint: Tint, bezel: Color = chrome, high = 0.022, into = this.trim) {
-    rim(into, skin, outline, 0.014, high * 0.8, bezel, 0);
-    raise(into, skin, outline, high, tint, { bevel: 0.012 });
-  }
-
-  /** Where a lamp glows at night: over a headlight, or a taillight's running and braking faces. */
-  headlit(skin: Skin, outline: P2[], off = 0.028) {
-    patch(this.lamps, skin, outline, 0xfff4d6, { off });
-  }
-  taillit(skin: Skin, outline: P2[], off = 0.028) {
-    patch(this.lamps, skin, outline, [rearLamps.running.bottom, rearLamps.running.top], { off });
-    patch(this.brakes, skin, outline, [rearLamps.braking.bottom, rearLamps.braking.top], { off: off + 0.012 });
-  }
-
-  /** A wiper from its pivot to the middle of its blade, on glass. */
-  wiper(skin: Skin, [pu, pv]: P2, [tu, tv]: P2, blade: number, lean: number, into = this.trim) {
-    pipe(into, [skin.at(pu, pv, 0.012), skin.at(lerp(pu, tu, 0.5), lerp(pv, tv, 0.5), 0.03), skin.at(tu, tv, 0.022)], 0.009, gasket, { sides: 5 });
-    const [c, s] = [Math.cos(lean) * blade * 0.5, Math.sin(lean) * blade * 0.5];
-    pipe(into, [skin.at(tu - c, tv - s, 0.012), skin.at(tu + c, tv + s, 0.012)], 0.009, gasket, { sides: 4 });
-  }
-}
-
-/** A rounded lens on a light bar or a roof, over a dark base. */
-function dome(m: MeshData, [x0, y0, z0]: Vec3, [x1, y1, z1]: Vec3, color: Color) {
-  pad(m, [x0, y0, z0], [x1, y1, z1], Math.min(0.05, (y1 - y0) * 0.4), [shade(color, -0.35), shade(color, 0.1)]);
-}
 
 /** The two fire engines' light bar and corner beacons: dark lenses in the body, and the lit ones over them. */
 function lightBar(k: Shop, y: number, z: number, wide: number, deep: number, high: number) {
@@ -148,23 +68,6 @@ function gauge(m: MeshData, skin: Skin, u: number, v: number, r: number, turn: n
   patch(m, skin, o, 0xeef0ee, { off: 0.008, layer: 1 });
   seam(m, skin, [[u, v], [u + Math.cos(turn) * r * 0.75, v + Math.sin(turn) * r * 0.75]], r * 0.16, red, { off: 0.01 });
 }
-
-/** The chassis under a truck between its wheels' wells: rails, axles, tanks and a dark floor. */
-function chassis(k: Shop, floor: number, half: number, z0: number, z1: number, well: number) {
-  const { spec, fa, ra } = k;
-  for (const [a, b] of [[z0, fa - well], [fa + well, ra - well], [ra + well, z1]]) if (b > a) lid(k.trim, [[0, floor, a], [half, floor, a], [half, floor, b], [0, floor, b]], -1, shadow);
-  lid(k.trim, [[0, floor + 0.35, z0], [0.7, floor + 0.35, z0], [0.7, floor + 0.35, z1], [0, floor + 0.35, z1]], -1, shadow);
-  pad(k.trim, [0.32, floor - 0.12, z0 + 0.1], [0.42, floor + 0.12, z1 - 0.1], 0.015, 0x25282a);
-  for (const z of [fa, ra]) {
-    pipe(k.one, [[-spec.track / 2 + 0.05, spec.wheelRadius, z], [spec.track / 2 - 0.05, spec.wheelRadius, z]], 0.07, 0x2b2d30, { sides: 8 });
-    if (z === ra) turned(k.one, [0, spec.wheelRadius, z - 0.2], [0, 0, 1], [[0, 0], [0.04, 0.14], [0.2, 0.2], [0.36, 0.14], [0.4, 0]], 0x2b2d30, { sides: 12, soft: true });
-  }
-}
-
-const steelWheel: WheelLook = { color: 0xc4cad0, rim: 0.62, spokes: 0, wide: [0, 0, 0], hub: 0.2, cap: 0x8f979d, holes: 10, hole: [0.72, 0.05] };
-
-/** The outline of a windshield's right half, or any that starts at the middle: its corners rounded but for those there. */
-const halfGlass = (points: P2[], r: number, edge = 0.035) => rounded(points, r, ([u]) => u <= edge + 1e-6);
 
 function fireEngine(k: Shop): VehicleModel {
   const { spec, paint, fa, ra, nose, back } = k;
@@ -334,12 +237,6 @@ function fireEngine(k: Shop): VehicleModel {
   for (const z of [fa, ra]) wheelhouse(trim, 0.62, W - 0.002, hub, z, r, low);
   chassis(k, 0.6, W - 0.02, face + 0.05, end - 0.05, r);
   return k.finish(steelWheel, { beacons, turret: waterCannon(spec) });
-}
-
-/** A grab rail standing off a skin on two feet. */
-function rail(m: MeshData, skin: Skin, u: number, v0: number, v1: number, tint: Color = chrome, off = 0.055) {
-  pipe(m, [skin.at(u, v0, 0), skin.at(u, v0, off * 0.7), skin.at(u, v0 + 0.03, off), skin.at(u, v1 - 0.03, off), skin.at(u, v1, off * 0.7), skin.at(u, v1, 0)], 0.014, tint, { sides: 7, caps: false });
-  for (const v of [v0, v1]) raise(m, skin, disc(u, v, 0.028, 6), 0.012, tint);
 }
 
 /** The wildland engine: a crew cab behind a long hood and round fenders, a brush guard, and lockers behind. */
@@ -793,7 +690,7 @@ function schoolBus(k: Shop): VehicleModel {
   return k.finish({ ...steelWheel, color: 0x3a3d40, cap: 0x26282a, rim: 0.58, holes: 5, hole: [0.7, 0.075] }, { beacons });
 }
 
-const trucks: Partial<Record<CarSpec['style'], (k: Shop) => VehicleModel>> = { fireEngine, wildland, bus: cityBus, schoolBus };
+const trucks: Partial<Record<CarSpec['style'], (k: Shop) => VehicleModel>> = { fireEngine, wildland, bus: cityBus, schoolBus, humvee, plow: plowTruck, tractor: farmTractor, rstron: raider };
 
 export const hasTruckBody = (spec: CarSpec) => Object.hasOwn(trucks, spec.style);
 

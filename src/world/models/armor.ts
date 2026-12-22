@@ -21,16 +21,16 @@ function block(m: MeshData, x0: number, y0: number, z0: number, x1: number, y1: 
 }
 
 /** Head- and taillights as lamps that glow at night, with halos around them, and brake lamps. */
-function lights(nose: number, tailZ: number, x: number, y: number, ty: number) {
+function lights(nose: number, tailZ: number, x: number, y: number, ty: number, tx = x) {
   const lamps = new MeshData(),
     halos = new MeshData(),
     brakes = new MeshData();
   for (const s of [-1, 1]) {
     lamps.box(s * x, y, nose - 0.02, 0.22, 0.16, 0.04, head);
-    lamps.box(s * x, ty, tailZ + 0.02, 0.16, 0.12, 0.04, rearLamps.running);
-    brakes.box(s * x, ty, tailZ + 0.045, 0.18, 0.14, 0.02, rearLamps.braking);
+    lamps.box(s * tx, ty, tailZ + 0.02, 0.16, 0.12, 0.04, rearLamps.running);
+    brakes.box(s * tx, ty, tailZ + 0.045, 0.18, 0.14, 0.02, rearLamps.braking);
     lampHalo(halos, s * x, y, nose - 0.12, headTailHalos.head.radius, headTailHalos.head.color);
-    lampHalo(halos, s * x, ty, tailZ + 0.12, headTailHalos.tail.radius, headTailHalos.tail.color);
+    lampHalo(halos, s * tx, ty, tailZ + 0.12, headTailHalos.tail.radius, headTailHalos.tail.color);
   }
   return { lamps, halos, brakes };
 }
@@ -152,7 +152,7 @@ export function humveeModel(spec: CarSpec, paint: Color): VehicleModel {
     body.box(s * 1.145, 1.58, screen + 0.2, 0.05, 0.22, 0.14, black);
     body.box(s * 1.09, 1.48, screen + 0.2, 0.1, 0.03, 0.03, black);
   }
-  const { lamps, halos, brakes } = lights(nose + 0.03, back - 0.01, 0.55, 0.95, 1.0);
+  const { lamps, halos, brakes } = lights(nose + 0.03, back - 0.01, 0.55, 0.95, 1.0, 0.88);
   const wheel = wheelMesh(spec.wheelRadius, spec.wheelWidth, 0x4f5636);
   const mount = (x: number, z: number, steer: boolean): WheelMount => {
     const position: Vec3 = [x, spec.wheelRadius, z];

@@ -273,14 +273,16 @@ test('the rally cars, the police car and the pickup wear their detailed bodies u
   }
 });
 
-test('the fire engines and buses wear their detailed bodies, lights and cannons up close', async ({ page, browserName }) => {
+for (const { group, ids, guns, beacons } of [
+  { group: 'fire engines and buses', ids: ['fireEngine', 'wildland', 'bus', 'schoolBus'], guns: ['fireEngine', 'wildland'], beacons: ['fireEngine', 'wildland', 'schoolBus'] },
+  { group: 'Humvee, plow, tractor and RS Tron', ids: ['humvee', 'plow', 'tractor', 'rstron'], guns: ['humvee'], beacons: ['plow'] },
+] as { group: string; ids: ModelId[]; guns: ModelId[]; beacons: ModelId[] }[]) test(`the ${group} wear their detailed bodies, lights and guns up close`, async ({ page, browserName }) => {
   test.setTimeout(120_000);
   type Sim = {
     game: import('../../src/gameplay/simulation').Simulation;
     world: import('../../src/world/map').MillValley;
     vehicles: Map<string, import('../../src/engine/actors').PlayerVehicleActor>;
   };
-  const ids: ModelId[] = ['fireEngine', 'wildland', 'bus', 'schoolBus'];
   await startPlaying(page, browserName, '?quality=high&traffic=off');
   /** Parks one of each round the player, `away` m off, and counts what its parts draw. */
   const at = async (away: number) => {
@@ -299,8 +301,10 @@ test('the fire engines and buses wear their detailed bodies, lights and cannons 
       const { vehicles } = (window as unknown as { simulator: Sim }).simulator;
       return ids.map((id) => {
         const root = vehicles.get('close-' + id)!.root;
-        const count = (name: string) => (root.findByName(name) as import('playcanvas').Entity | null)?.render!.meshInstances[0].mesh!.primitive[0].count;
-        return { id, body: count('Body')! / 3, parts: { lamps: count('Lamps'), red: count('Beacon red'), gun: count('Gun') } };
+        const drawn = (name: string) => (root.findByName(name) as import('playcanvas').Entity | null)?.render!.meshInstances[0].mesh;
+        // Which mesh a part draws: two can have the same number of triangles.
+        const which = (name: string) => (drawn(name) as unknown as { id: number } | undefined)?.id;
+        return { id, body: drawn('Body')!.primitive[0].count / 3, parts: { lamps: which('Lamps'), red: which('Beacon red'), gun: which('Gun') } };
       });
     }, ids);
   };
@@ -311,8 +315,8 @@ test('the fire engines and buses wear their detailed bodies, lights and cannons 
     expect(far[i].body, v.id).toBeLessThan(3500);
     for (const part of ['lamps', 'red', 'gun'] as const) if (v.parts[part]) expect(v.parts[part], `${v.id} ${part}`).not.toBe(far[i].parts[part]);
   });
-  expect(near.filter((v) => v.parts.gun).map((v) => v.id)).toEqual(['fireEngine', 'wildland']);
-  expect(near.filter((v) => v.parts.red).map((v) => v.id)).toEqual(['fireEngine', 'wildland', 'schoolBus']);
+  expect(near.filter((v) => v.parts.gun).map((v) => v.id)).toEqual(guns);
+  expect(near.filter((v) => v.parts.red).map((v) => v.id)).toEqual(beacons);
 });
 
 test('the aircraft wear their detailed bodies, blades and legs up close, and an ejected canopy stays gone', async ({ page, browserName }) => {

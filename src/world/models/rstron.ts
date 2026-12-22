@@ -34,7 +34,7 @@ const screen = 0x3f7fd8;
  * arch stays open; between them the doors come out to the sills.
  */
 type Section = [number, [number, number][]];
-const sections: Section[] = [
+export const sections: Section[] = [
   [-2.38, [[0.35, 0.84], [0.6, 0.84], [0.72, 0.88], [0.78, 0.95], [0.74, 1.0], [0.5, 1.0], [0.2, 1.0]]],
   [-2.24, [[0.45, 0.3], [0.8, 0.3], [0.92, 0.7], [1.0, 0.98], [0.98, 1.1], [0.7, 1.1], [0.3, 1.07]]],
   [-2.1, [[0.45, 0.3], [0.55, 0.4], [0.62, 1.04], [1.13, 1.06], [1.14, 1.18], [0.85, 1.18], [0.35, 1.12]]],

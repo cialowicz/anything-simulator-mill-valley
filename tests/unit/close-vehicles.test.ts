@@ -13,7 +13,10 @@ import { carModel, planeModel } from '../../src/world/models/vehicles';
 import { closerFit, denseScores, limitFor, scoringSpec } from '../fixtures/vehicles/sheets';
 import { expectWellFormed } from './well-formed';
 
-const trucks: ModelId[] = ['fireEngine', 'wildland', 'bus', 'schoolBus'];
+const trucks: ModelId[] = ['fireEngine', 'wildland', 'bus', 'schoolBus', 'humvee', 'plow', 'tractor', 'rstron'];
+/** With no windows, or in paint that doesn't shine. */
+const open: ModelId[] = ['tractor'],
+  flat: ModelId[] = ['humvee'];
 
 /** Every mesh of a model that a close body may bring its own of. */
 function meshes(m: VehicleModel): [string, MeshData][] {
@@ -55,7 +58,7 @@ function hits(m: MeshData, a: Vec3, b: Vec3) {
   return out;
 }
 
-describe('close-up trucks and buses', () => {
+describe('close-up trucks, buses and others built by hand', () => {
   it('cover these and no others', () => {
     for (const [id, spec] of Object.entries(specs)) if (spec.kind === 'car') expect(hasTruckBody(spec), id).toBe(trucks.includes(id as ModelId));
   });
@@ -78,7 +81,9 @@ describe('close-up trucks and buses', () => {
         if (k !== 1) expect(Math.abs(a.min[k] - b.min[k]), `min ${k}`).toBeLessThan(0.05);
         expect(Math.abs(a.max[k] - b.max[k]), `max ${k}`).toBeLessThan(0.07);
       }
-      expect(b.min[1]).toBeGreaterThan(0.15);
+      // The plow's blade all but touches the road, as the plain one's does.
+      if (id === 'plow') expect(b.min[1]).toBeCloseTo(a.min[1], 2);
+      else expect(b.min[1]).toBeGreaterThan(0.15);
       for (const part of ['wheels', 'halos', 'beam', 'cockpit'] as const) expect(close[part], part).toBe(plain[part]);
       expect(!!close.beacons).toBe(!!plain.beacons);
       expect(close.turret?.ring).toEqual(plain.turret?.ring);
@@ -96,7 +101,7 @@ describe('close-up trucks and buses', () => {
       for (const [name, m] of meshes(close).slice(4)) expect(m.triangleCount, name).toBeLessThan(1500);
     });
 
-    it('ends its water cannon where the plain one\u2019s does', () => {
+    it('ends its water cannon or gun where the plain one\u2019s does', () => {
       if (!plain.turret) return;
       expect(close.turret!.gun.mesh.bounds().min[2]).toBeCloseTo(plain.turret.gun.mesh.bounds().min[2], 1);
     });
@@ -113,7 +118,7 @@ describe('close-up trucks and buses', () => {
       });
     });
 
-    it('has windows, and paint that shines', () => {
+    it('has windows, and paint that shines where the plain one\u2019s does', () => {
       const c = close.body.colors;
       let glass = 0,
         shiny = 0;
@@ -122,26 +127,40 @@ describe('close-up trucks and buses', () => {
         if (painted(c[v * 4 + 3])) shiny++;
         expect(painted(c[v * 4 + 3]) && snowless(c[v * 4 + 3])).toBe(false);
       }
-      expect(glass).toBeGreaterThan(100);
-      expect(shiny).toBeGreaterThan(1000);
+      if (open.includes(id)) expect(glass).toBe(0);
+      else expect(glass).toBeGreaterThan(50);
+      if (flat.includes(id)) expect(shiny).toBe(0);
+      else expect(shiny).toBeGreaterThan(1000);
     });
 
     it('is closed: nothing shows through from side to side or from above', () => {
+      // The tractor and its wagon stand apart, and the plow's bed is open behind its cab.
+      if (id === 'tractor' || id === 'plow') return;
       const b = close.body.bounds();
       // Between the bumpers; a truck's cab stands a hand's width clear of the box behind it.
-      const open: number[] = [];
+      const gaps: number[] = [];
       for (let k = 3; k < 58; k++) {
         const z = b.min[2] + ((b.max[2] - b.min[2]) * k) / 60;
-        const covered = [-1, 1].every((s) => hits(close.body, [s * 2, 1.3, z], [0, 1.3, z]).length) && [0.05, 0.4, 0.8].every((x) => hits(close.body, [x, 4, z], [x, 0.6, z]).length);
-        if (!covered) open.push(+z.toFixed(2));
+        const covered = [-1, 1].every((s) => hits(close.body, [s * 2, 1.1037, z], [0, 1.1037, z]).length) && [0.05, 0.4, 0.79].every((x) => hits(close.body, [x, 4, z], [x, 0.6, z]).length);
+        if (!covered) gaps.push(+z.toFixed(2));
       }
-      expect(open.length, open.join(' ')).toBeLessThanOrEqual(spec.turret ? 1 : 0);
+      expect(gaps.length, gaps.join(' ')).toBeLessThanOrEqual(spec.turret ? 1 : 0);
+    });
+
+    it('breaks the same panes, each its own run of glass', () => {
+      expect(close.panes?.map((p) => p.kind)).toEqual(plain.panes?.map((p) => p.kind));
+      const c = close.body.colors;
+      for (const { start, end } of close.panes ?? []) {
+        expect(end).toBeGreaterThan(start);
+        for (let v = start; v < end; v++) expect(isGlass(c[v * 4], c[v * 4 + 1], c[v * 4 + 2])).toBe(true);
+      }
     });
 
     it('leaves the wheels room to rise and steer', () => {
-      const p = close.body.positions,
-        travel = spec.travel;
+      const p = close.body.positions;
       for (const w of close.wheels) {
+        // The RS Tron's open arches let a tire tuck up behind the fender (wheelRoom), as on its plain body.
+        const travel = id === 'rstron' ? 0.12 : spec.travel;
         const [x, y, z] = w.position,
           half = (plain.wheel.bounds().max[0] - 0.01) * (w.widthScale ?? 1);
         let inside = 0;

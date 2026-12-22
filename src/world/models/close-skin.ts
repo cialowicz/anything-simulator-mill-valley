@@ -391,7 +391,9 @@ export function pipe(m: MeshData, path: readonly Vec3[], r: number, tint: Tint, 
   });
   let up = cross(ahead[0], Math.abs(ahead[0][1]) < 0.9 ? [0, 1, 0] : [1, 0, 0]);
   const rings = path.map((p, i) => {
-    up = unit(plus(up, ahead[i], -dot(up, ahead[i])));
+    const next = plus(up, ahead[i], -dot(up, ahead[i]));
+    // Round a tight bend the path can turn to run straight along it: keep the side it had instead.
+    up = Math.hypot(...next) > 0.2 || !i ? unit(next) : unit(cross(cross(ahead[i - 1], up), ahead[i]));
     const side = cross(ahead[i], up);
     // Wider across a bend, so the pipe keeps its thickness through it.
     const from = i ? unit(sub(p, path[i - 1])) : ahead[i];
