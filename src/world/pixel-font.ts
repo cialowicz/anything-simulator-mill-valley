@@ -54,6 +54,20 @@ export function textWidth(text: string) {
   return [...text].reduce((w, ch, i) => w + glyph(ch)[0].length + (i ? 1 : 0), 0);
 }
 
+/** The boxes `text` is made of, in pixels from its bottom left as it's read: [left, bottom, right, top]. */
+export function textBoxes(text: string) {
+  const boxes: [number, number, number, number][] = [];
+  let x = 0;
+  for (const ch of text) {
+    const rows = glyph(ch);
+    rows.forEach((row, r) => {
+      for (const run of row.matchAll(/1+/g)) boxes.push([x + run.index, 4 - r, x + run.index + run[0].length, 5 - r]);
+    });
+    x += rows[0].length + 1;
+  }
+  return boxes;
+}
+
 /**
  * `text` in the plane z = `z` (raised `depth` toward −z, the side it's read from), centered on
  * x = `cx`, its middle row at `y`, `px` meters a pixel. Seen from −z the reader's right is −x,

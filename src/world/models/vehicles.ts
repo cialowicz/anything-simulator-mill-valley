@@ -2844,6 +2844,9 @@ function details(m: MeshData, f: Frame, s: CarShape, style: CarStyle, paint: Col
   }
 }
 
+/** A truck or bus whose paint shines on High and Ultra, as a car's does; the rescue truck's markings are left dull. */
+const glossy = (model: VehicleModel, paint: Color): VehicleModel => (isLivery(paint) ? model : { ...model, paint });
+
 /** A car of any style, in its spec paint or another color for traffic. */
 export function carModel(spec: CarSpec, paint: Color = spec.paint): VehicleModel {
   if (spec.formula) return formulaCarModel(paint);
@@ -2851,13 +2854,13 @@ export function carModel(spec: CarSpec, paint: Color = spec.paint): VehicleModel
   if (spec.bike) return bikeModel(spec, paint);
   if (spec.style === 'humvee') return humveeModel(spec, paint);
   if (spec.style === 'tank') return tankModel(spec, paint);
-  if (spec.style === 'fireEngine') return fireEngineModel(spec, paint);
-  if (spec.style === 'wildland') return wildlandModel(spec, paint);
-  if (spec.style === 'bus' || spec.style === 'schoolBus') return busModel(spec, paint);
+  if (spec.style === 'fireEngine') return glossy(fireEngineModel(spec, paint), paint);
+  if (spec.style === 'wildland') return glossy(wildlandModel(spec, paint), paint);
+  if (spec.style === 'bus' || spec.style === 'schoolBus') return glossy(busModel(spec, paint), paint);
   if (spec.style === 'webcar') return webCarModel(spec, paint);
   if (spec.style === 'rstron') return rstronModel(spec, paint);
   if (spec.style === 'snowmobile') return snowmobileModel(spec, paint);
-  if (spec.style === 'plow') return plowTruckModel(spec, paint);
+  if (spec.style === 'plow') return glossy(plowTruckModel(spec, paint), paint);
   if (spec.style === 'tractor') return tractorModel(spec, paint);
   const f = frameOf(spec);
   const s = shapes[spec.style as Exclude<CarStyle, BikeStyle | 'humvee' | 'tank' | 'webcar' | 'rstron' | 'fireEngine' | 'wildland' | 'bus' | 'schoolBus' | 'transporter' | 'snowmobile' | 'plow' | 'tractor'>](f, paint);

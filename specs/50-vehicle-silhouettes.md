@@ -68,13 +68,26 @@ On High and Ultra a car near the camera is drawn better than the ones in traffic
 
 - **When.** Within 8 body half-lengths of the camera, as with [rich models](62-models-and-motion.md#integrate-rich-on-high-and-ultra), a car with a detailed body swaps to it, and swaps back beyond 10. The body is one mesh either way, so the draw calls don't change.
 - **Same car.** It keeps the plain model's size, stance, wheels, seats, lamps and glass panes, so nothing about driving, damage or the view from the seat changes. Dents and broken windows show on both.
-- **Which cars.** Every car built from the [shapes above](#closer-fit), the two [rally cars](86-rally-cars.md) included, in its own paint: the compact, coupe, Golf GTI, GRP-B, Maluch, minivan, off-roader, pickup, police car, RS Wagon, sedan, sports car, SUV, wagon and WR-C, and the Nightcar. Buses, trucks, bikes, the Formula cars, the RS Tron and the Webcar keep their own builders' models. Mesozoic Mountain's cars, whose markings are painted on the plain body, keep that one.
+- **Which cars.** Every car built from the [shapes above](#closer-fit), the two [rally cars](86-rally-cars.md) included, in its own paint: the compact, coupe, Golf GTI, GRP-B, Maluch, minivan, off-roader, pickup, police car, RS Wagon, sedan, sports car, SUV, wagon and WR-C, and the Nightcar. Fire engines and buses have [bodies of their own](#other-vehicles-up-close); other trucks, bikes, the Formula cars, the RS Tron and the Webcar keep their own builders' models. Mesozoic Mountain's cars, whose markings are painted on the plain body, keep that one.
 - **One kit builds them** ([close-kit.ts](../src/world/models/close-kit.ts)). It reads the car's own profile, then sweeps one smooth wall round its plan and lays a hood, trunk, roof and glass over it. Each car adds its own lamps, grille, bumpers, trim and wheels ([close-cars.ts](../src/world/models/close-cars.ts)). The Golf came first and keeps its own body ([close-car.ts](../src/world/models/close-car.ts)).
 - **What each shows up close**, against its [sheet](../docs/vehicle-references/index.html): round wheel arches; headlamps with bowls or projectors set into the nose; grilles and intakes with depth; taillights in their own colors; seals round the windows; shut lines for the doors, hood and trunk; handles, wipers, mirrors, a plate and exhausts; and wheels of its own pattern with a brake disc behind.
 - **No maker's names or badges.** A plain ring or chevron stands where a badge would.
 - **Reversing lamps.** Where a car's taillight has a clear lens of its own, that lens lights. On the rest the [reversing light](35-graphics.md#headlights) sits in the brake lamp.
 - **Limit.** 10,000 triangles for the body and 1,500 a wheel.
 - **Checked** in `tests/unit/car-paint.test.ts`, for every one: size, stance, panes, lamps, budget, room for the wheels, that no paint covers a window, and that the rally cars' tailpipes end where their flames start.
+
+### Other vehicles up close
+
+**Requested 2026-12-21**, after the cars: the same treatment for the vehicles that aren't built from a car's shape, one group at a time: fire engines and buses; the aircraft; the Humvee, tractor, plow and RS Tron; then the motorcycles, scooter, snowmobile, jet ski and boats. The Formula 88, truck cab, cruiser, bicycles, sailboat, hang glider, sleigh and tank keep the bodies they have.
+
+- **The same rules as [the cars](#detailed-bodies).** High and Ultra only, swapped by distance, with the plain model's size, stance, wheels, lights, moving parts and seats, no maker's names, and the same draw calls.
+- **The seat.** From inside a car, truck or bus you see its plain body. An aircraft keeps its detailed one, so its windows are glass there too and clear away with the rest.
+- **Built on skins** ([close-skin.ts](../src/world/models/close-skin.ts)). A body is a few curved skins, a cab's wall or a fuselage, and everything on one is a flat outline laid on it: windows set in rubber, shut lines, lamps, shutters, vents and stripes. Pipes, rails and turned parts are shaded round.
+- **Limit.** 14,000 triangles for a truck's, bus's or aircraft's body, 10,000 for anything smaller, and 1,500 a wheel.
+- **Fire engines and buses** ([close-trucks.ts](../src/world/models/close-trucks.ts)). The pumper has roller shutters, a pump panel with gauges and valves, a ladder and a hose bed; the wildland engine a brush guard, a winch and a hose reel; the city bus a lit route sign, folding doors and its engine's louvers; the school bus its stop arm, crossing mirrors and SCHOOL BUS over both ends. The light bars, stop lights and water cannons are swapped with the body. The school bus's body starts behind its front wheel, as on its sheet, where the plain one's stands over it.
+- **In traffic too.** Buses and trucks are few, so those in traffic also change up close, sharing one mesh for each paint. Cars in traffic, met by the dozen, stay plain.
+- **Paint shines** on the plain fire engines, buses and plow too, on High and Ultra, so they don't dull as they change.
+- **Checked** in `tests/unit/close-vehicles.test.ts`: size, mounts, moving parts, budget, lamps, glass, that nothing shows through, and room for the wheels.
 
 ## Triangle and rendering limits
 

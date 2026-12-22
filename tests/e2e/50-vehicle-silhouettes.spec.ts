@@ -272,3 +272,45 @@ test('the rally cars, the police car and the pickup wear their detailed bodies u
     expect(car.brakes, car.style).toBe(true);
   }
 });
+
+test('the fire engines and buses wear their detailed bodies, lights and cannons up close', async ({ page, browserName }) => {
+  test.setTimeout(120_000);
+  type Sim = {
+    game: import('../../src/gameplay/simulation').Simulation;
+    world: import('../../src/world/map').MillValley;
+    vehicles: Map<string, import('../../src/engine/actors').PlayerVehicleActor>;
+  };
+  const ids: ModelId[] = ['fireEngine', 'wildland', 'bus', 'schoolBus'];
+  await startPlaying(page, browserName, '?quality=high&traffic=off');
+  /** Parks one of each round the player, `away` m off, and counts what its parts draw. */
+  const at = async (away: number) => {
+    await page.evaluate(([ids, away]) => {
+      const { game, world } = (window as unknown as { simulator: Sim }).simulator;
+      const { x, z } = game.walker;
+      (ids as ModelId[]).forEach((model, i) => {
+        const id = 'close-' + model,
+          a = (i * Math.PI) / 2;
+        if (!game.entry(id)) game.parkExtra({ id, model, x, z, yaw: 0 });
+        (game.entry(id)!.physics as import('../../src/physics/car').Car).place(world, x + Math.cos(a) * (away as number), z + Math.sin(a) * (away as number), 0);
+      });
+    }, [ids, away] as const);
+    await advanceTime(page, 600);
+    return page.evaluate((ids) => {
+      const { vehicles } = (window as unknown as { simulator: Sim }).simulator;
+      return ids.map((id) => {
+        const root = vehicles.get('close-' + id)!.root;
+        const count = (name: string) => (root.findByName(name) as import('playcanvas').Entity | null)?.render!.meshInstances[0].mesh!.primitive[0].count;
+        return { id, body: count('Body')! / 3, parts: { lamps: count('Lamps'), red: count('Beacon red'), gun: count('Gun') } };
+      });
+    }, ids);
+  };
+  const near = await at(11),
+    far = await at(75);
+  near.forEach((v, i) => {
+    expect(v.body, v.id).toBeGreaterThan(6000);
+    expect(far[i].body, v.id).toBeLessThan(3500);
+    for (const part of ['lamps', 'red', 'gun'] as const) if (v.parts[part]) expect(v.parts[part], `${v.id} ${part}`).not.toBe(far[i].parts[part]);
+  });
+  expect(near.filter((v) => v.parts.gun).map((v) => v.id)).toEqual(['fireEngine', 'wildland']);
+  expect(near.filter((v) => v.parts.red).map((v) => v.id)).toEqual(['fireEngine', 'wildland', 'schoolBus']);
+});

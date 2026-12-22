@@ -27,7 +27,7 @@ import { Helicopter } from '../physics/helicopter';
 import { Gyro } from '../physics/gyro';
 import { Boat } from '../physics/boat';
 import { Car } from '../physics/car';
-import { leanAngle, pedalRate, postureOf, specs, type BoatStyle, type CarStyle, type PlaneSpec } from '../gameplay/vehicles';
+import { leanAngle, pedalRate, postureOf, specs, type BoatStyle, type CarSpec, type CarStyle, type PlaneSpec } from '../gameplay/vehicles';
 import type { Traffic } from '../gameplay/traffic';
 import type { AirTraffic } from '../gameplay/air-traffic';
 import { cupModel, songbookModel } from '../world/models/winter';
@@ -50,6 +50,8 @@ import { Instances } from './instances';
 import { castShadowsIf, charredMaterial, glowMaterial, haloMaterial, lowPolyMaterial, meshEntity, night, poolMaterial, seatMaterial, toMesh, toSkinnedMesh, vehicleMaterial } from './meshes';
 import { puffBlob, softPuffMaterial } from './soft';
 import { closeCar, hasCloseBody } from '../world/models/close-car';
+import { hasTruckBody } from '../world/models/close-trucks';
+import { isLivery } from '../world/models/liveries';
 import { keepSnowOffGlass, shinePaint } from '../world/models/glass';
 import { type Cockpit, seatInterior } from '../world/models/interior';
 import { bindPerson, halfTurn, restOrigins, shoeJoints, shoeOrigins } from '../gameplay/skinning';
@@ -111,9 +113,9 @@ export function vehicleModelFor(key: string, build: () => VehicleModel) {
 }
 
 /** A car's detailed body for up close (specs/50-vehicle-silhouettes.md#detailed-bodies), built once per model and paint; null if it has none. */
-function closeCarFor(key: string, entry: VehicleEntry, plain: VehicleModel) {
+function closeCarFor(key: string, entry: Pick<VehicleEntry, 'spec' | 'paint'>, plain: VehicleModel) {
   const spec = entry.spec;
-  if (spec.kind !== 'car' || !hasCloseBody(spec) || plain.paint === undefined) return null;
+  if (spec.kind !== 'car' || !hasCloseBody(spec) || (hasTruckBody(spec) ? isLivery(entry.paint ?? spec.paint) : plain.paint === undefined)) return null;
   return vehicleModelFor(key + ':close', () => {
     const close = closeCar(spec, entry.paint ?? spec.paint, plain)!;
     keepSnowOffGlass(close);
@@ -543,7 +545,7 @@ export class VehicleRig {
   }
 
   /** Change only shared exterior draws. A car's deformable body belongs to its own damage rig. */
-  exterior(app: AppBase, entry: VehicleEntry, rich: boolean) {
+  exterior(app: AppBase, entry: Pick<VehicleEntry, 'spec' | 'paint'>, rich: boolean) {
     const key = this.root.name, spec = entry.spec;
     if (spec.kind === 'car') {
       // One with a detailed body gets its own wheel and lamps too (its body is swapped by its damage, below).
@@ -556,6 +558,16 @@ export class VehicleRig {
       }
       if (hasCloseBody(spec) && this.reversing) this.reversing.render!.meshInstances[0].mesh = cached(app, key + (rich ? ':close' : '') + ':reversing', () => model.reversing ?? reverseLamps(model.brakes)!.lenses);
       for (const holder of this.wheels) (holder.children[0] as Entity).render!.meshInstances[0].mesh = wheel;
+      if (hasTruckBody(spec)) {
+        const at = key + (model === this.model ? ':' : ':close:');
+        const put = (e: Entity | undefined, part: string, data: MeshData | undefined) => {
+          if (e && data) e.render!.meshInstances[0].mesh = cached(app, at + part, () => data);
+        };
+        put(this.beacons?.red, 'red', model.beacons?.red);
+        put(this.beacons?.blue, 'blue', model.beacons?.blue);
+        put(this.turret?.yaw, 'turret', model.turret?.mesh);
+        put(this.turret?.gun, 'gun', model.turret?.gun.mesh);
+      }
     } else {
       const id = rich ? key + ':close' : key;
       const model = rich ? vehicleModelFor(id, () => {
@@ -570,6 +582,13 @@ export class VehicleRig {
       this.blades![0].replace(cached(app, id + ':prop', () => prop.mesh),
         () => cached(app, id + ':sweep:z', () => bladeSweep(prop.mesh, prop.sweep)));
     }
+  }
+
+  /** A truck or bus in traffic, which shares its meshes with others like it, in its detailed body or its plain one. */
+  dress(app: AppBase, spec: CarSpec, paint: number, rich: boolean) {
+    this.exterior(app, { spec, paint }, rich);
+    const model = (rich && closeCarFor(this.root.name, { spec, paint }, this.model)) || this.model;
+    (this.root.findByName('Body') as Entity).render!.meshInstances[0].mesh = cached(app, this.root.name + (model === this.model ? ':body' : ':close:body'), () => model.body);
   }
 
   /** Lamps glow at night; `pool` also throws the headlight's pool on the road ahead. */
@@ -772,7 +791,7 @@ export class PlayerVehicleActor {
     this.detailSize = spec.kind === 'plane' && (spec.style === 'cessna' || spec.floats || spec.style === 'cargo' || spec.style === 'md500' || spec.style === 'apache')
       ? spec.wingspan * 0.5 :
       spec.kind === 'boat' ? spec.length * 0.5 :
-      spec.kind === 'car' && !spec.formula && Object.hasOwn(shapeStyles, spec.style) ? (hasCloseBody(spec) ? spec.length * 0.5 : spec.wheelRadius * 5) : 0;
+      spec.kind === 'car' && !spec.formula && (hasCloseBody(spec) || Object.hasOwn(shapeStyles, spec.style)) ? (hasCloseBody(spec) ? spec.length * 0.5 : spec.wheelRadius * 5) : 0;
     this.paint = entry.paint;
     const key = entry.paint === undefined ? entry.model : `${entry.model}-${entry.paint.toString(16)}`;
     const model = vehicleModelFor(key, () => (spec.kind === 'car' ? carModel(spec, entry.paint) : spec.kind === 'boat' ? boatModel(spec) : planeModel(spec)));
@@ -2251,7 +2270,7 @@ export class NpcRenderer {
   private readonly closePeople = new CloseGroup<number>(3);
   private cars = new Map<
     number,
-    { rig: VehicleRig; spin: number; style: CarStyle; paint: number; rider?: PersonActor; lean: number; yaw: number; smoke?: Smoke; flames?: Smoke; brake: BrakeLight; reverse: ReverseLight; look: TrafficLook }
+    { rig: VehicleRig; spin: number; style: CarStyle; paint: number; rich?: boolean; rider?: PersonActor; lean: number; yaw: number; smoke?: Smoke; flames?: Smoke; brake: BrakeLight; reverse: ReverseLight; look: TrafficLook }
   >();
   private people = new Map<number, PersonActor>();
   /** How near a car or townsperson must be to cast the sun's shadows (specs/35-graphics.md#frame-rate). */
@@ -2431,6 +2450,11 @@ export class NpcRenderer {
       const casts = Math.hypot(car.x - camera.x, car.z - camera.z) < reach;
       castShadowsIf(actor.rig.root, casts);
       if (actor.rider) castShadowsIf(actor.rider.root, casts);
+      // The few trucks and buses wear their detailed bodies up close; cars, met by the dozen, stay plain.
+      if (hasTruckBody(specs[car.style]) && (scale || actor.rich)) {
+        const close = closeEnough(scale, Math.hypot(car.x - camera.x, car.y - camera.y, car.z - camera.z), specs[car.style].length * 0.5, !!actor.rich);
+        if (close !== !!actor.rich) actor.rig.dress(this.app, specs[car.style], car.paint, (actor.rich = close));
+      }
       actor.rig.nightLights(true);
       // Brake lamps as it slows for a light or a car ahead, and while it waits.
       actor.rig.brakeLights(actor.brake.update(dt, car.speed) && !car.disabled && !car.burnt);

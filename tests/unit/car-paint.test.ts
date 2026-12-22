@@ -5,6 +5,7 @@ import { specs, type CarSpec } from '../../src/gameplay/vehicles';
 import { keepSnowOffGlass, painted, shinePaint, snowless } from '../../src/world/models/glass';
 import { exhaustTips } from '../../src/world/models/rally-cars';
 import { closeCar, hasCloseBody } from '../../src/world/models/close-car';
+import { hasTruckBody } from '../../src/world/models/close-trucks';
 import { carModel, shapeStyles } from '../../src/world/models/vehicles';
 import { shattered, type Dent } from '../../src/gameplay/damage';
 import { expectWellFormed } from './well-formed';
@@ -93,9 +94,9 @@ describe('close-up cars', () => {
   const styles = ['compact', 'coupe', 'grpb', 'hatchback', 'maluch', 'minivan', 'nightcar', 'offroad', 'pickup', 'police', 'rs6', 'sedan', 'sport', 'suv', 'wagon', 'wrc'];
   const cars = Object.values(specs).filter((s): s is CarSpec => s.kind === 'car' && Object.hasOwn(shapeStyles, s.style) && !s.formula);
 
-  it('cover every car built from a shape, and no other', () => {
+  it('cover every car built from a shape, and the trucks', () => {
     expect([...new Set(cars.map((s) => s.style))].sort()).toEqual(styles);
-    for (const spec of Object.values(specs)) if (spec.kind === 'car') expect(hasCloseBody(spec), spec.name).toBe(cars.includes(spec));
+    for (const spec of Object.values(specs)) if (spec.kind === 'car') expect(hasCloseBody(spec), spec.name).toBe(cars.includes(spec) || hasTruckBody(spec));
   });
 
   it('end the rally cars’ pipes where the exhaust’s flames start', () => {

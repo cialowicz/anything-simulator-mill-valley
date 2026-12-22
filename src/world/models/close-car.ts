@@ -9,6 +9,7 @@ import type { CarSpec } from '../../gameplay/vehicles';
 import type { Pane } from '../../gameplay/damage';
 import { gradient, MeshData, mix, shade, type Color, type Vec3 } from '../lowpoly';
 import { hasKitBody, kitCar } from './close-cars';
+import { closeTruck, hasTruckBody } from './close-trucks';
 import { along, amber, annulus, black, clamp, face, flip, lamp, lerp, lerp3, plastic, red, rounded, rubber, silver, skin, underbody, type P2 } from './close-kit';
 import type { VehicleModel } from './types';
 
@@ -25,10 +26,11 @@ interface Station {
 }
 
 /** Whether a car has a detailed body to show up close. */
-export const hasCloseBody = (spec: CarSpec) => spec.style === 'hatchback' || hasKitBody(spec);
+export const hasCloseBody = (spec: CarSpec) => spec.style === 'hatchback' || hasKitBody(spec) || hasTruckBody(spec);
 
 /** The close-up body and wheel for a car that has one, or null. */
 export function closeCar(spec: CarSpec, paint: Color, plain: VehicleModel): VehicleModel | null {
+  if (hasTruckBody(spec)) return closeTruck(spec, paint, plain);
   if (!hasCloseBody(spec) || plain.paint === undefined) return null;
   return spec.style === 'hatchback' ? golf(spec, paint, plain) : kitCar(spec, paint, plain);
 }
