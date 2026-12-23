@@ -36,10 +36,12 @@ export const radioRules = {
   drop: { long: 120, wide: 18 },
   /** The tanker: over the smoke `out` s after it's thrown, at `speed` m/s; on final from `ask` s before; comes round again in `again` s; at least `over` m over the ground. */
   tanker: { out: 18, ask: 8, again: 20, speed: 78, over: 62, gone: 2600 },
-  /** The crew: walking out, m/s; leaving up to `slow` s after the smoke; and the one who goes back for a saw, s. */
+  /** The crew: cutting line this far ahead of the flames, m, each a little farther, gone by when they're `off` m from the road, or `close` m from them; walking out, m/s; leaving up to `slow` s after the smoke; and the one who goes back for a saw, s; but all out this long after it, s, a moment before she'd need the word. */
+  cut: { ahead: 16, each: 4, off: 32, close: 9 },
   jog: 2.8,
   slow: 4,
-  saw: 13,
+  saw: 10,
+  out: 13.5,
   hit: 11,
   /** Afterwards they run to you, m/s, for up to `wait` s before it's called over; so far from each other and from you, m; and cheer, s. */
   join: { pace: 4.2, wait: 22, apart: 1.5, you: 1, cheer: 7 },
@@ -122,11 +124,13 @@ export class HaveTheRadio implements FireRun {
   private clicked = false;
   /** Each of the crew's wait before walking out, s; null while they're working. */
   private readonly wait: (number | null)[];
+  /** Who's gone back for a saw, till Teo shouts, s. */
+  private saw: { who: number; at: number } | null = null;
   private seed: number;
   /** Since the crew set off to you at the end, and since they all got there, s; null before. */
   private joined: number | null = null;
   private here: number | null = null;
-  private told = { start: false, all: 0, wasted: 0 };
+  private told = { start: false, all: 0, wasted: 0, saw: false };
 
   constructor(
     readonly line: BurnLine,
@@ -175,7 +179,7 @@ export class HaveTheRadio implements FireRun {
     return { x: p.x - p.out.x * 2, z: p.z - p.out.z * 2, yaw: Math.atan2(-p.out.x, -p.out.z) };
   }
 
-  /** Where each works: in front of their head, cutting line; Teo on the road by the middle. */
+  /** Where each works: just in front of their head's flames, cutting line; Teo on the road by the middle. */
   private work(i: number): Point {
     const h = this.heads.findIndex((q) => q.crew.includes(i));
     if (h < 0) {
@@ -185,7 +189,7 @@ export class HaveTheRadio implements FireRun {
     const { piece, crew } = this.heads[h];
     const k = crew.indexOf(i);
     const side = (k - (crew.length - 1) / 2) * 16,
-      out = 15 + k * 4;
+      out = Math.max(R.edge, this.front(this.heads[h]) - R.cut.ahead - k * R.cut.each);
     return { x: piece.x + piece.dir.x * side + piece.out.x * out, z: piece.z + piece.dir.z * side + piece.out.z * out };
   }
 
@@ -209,6 +213,15 @@ export class HaveTheRadio implements FireRun {
     const along = Math.abs((p.x - d.x) * d.dir.x + (p.z - d.z) * d.dir.z),
       off = Math.abs((p.x - d.x) * d.dir.z - (p.z - d.z) * d.dir.x);
     return along <= R.drop.long / 2 + R.hit + spare && off <= R.drop.wide + spare;
+  }
+
+  /** How far `c` has to walk to be out from under `d`, m. */
+  private wayOut(c: CrewMember, d: Drop) {
+    const to = this.safe(c);
+    const all = dist(c, to) || 1;
+    let m = 0;
+    while (m < all && this.under({ x: c.x + ((to.x - c.x) / all) * m, z: c.z + ((to.z - c.z) / all) * m }, d)) m++;
+    return m;
   }
 
   private clearOf(c: CrewMember) {
@@ -279,10 +292,21 @@ export class HaveTheRadio implements FireRun {
     const d: Drop = { x: at.x, z: at.z, dir, left: T.out, cleared: false, dropped: false, landed: 0, passes: 1, y: 0 };
     d.y = this.height(d);
     this.drop = d;
-    // Those under it pick up and go, some sooner than others; the second time, somebody goes back for a saw.
+    // Those under it pick up and go, some sooner than others; once, from the second time on, somebody goes back for a saw.
     const under = this.crew.flatMap((c, i) => (this.under(c, d, 6) ? [i] : []));
-    for (const i of under) this.wait[i] = 0.5 + this.random() * R.slow;
-    if (this.calls === 2 && under.length) this.wait[under[0]] = R.saw;
+    // Everyone else stays where they are till it's down, rather than walk in under it.
+    for (const [i, c] of this.crew.entries()) if (!under.includes(i)) c.goal = { x: c.x, z: c.z };
+    const spare = (i: number) => R.out - this.wayOut(this.crew[i], d) / R.jog;
+    for (const i of under) this.wait[i] = Math.max(0.3, Math.min(0.5 + this.random() * R.slow, spare(i)));
+    if (this.calls > 1 && !this.told.saw && under.length) {
+      const i = under.reduce((m, q) => (spare(q) > spare(m) ? q : m));
+      // Only if there's time to.
+      if (spare(i) > R.slow + 1) {
+        this.told.saw = true;
+        this.wait[i] = Math.min(R.saw, spare(i));
+        this.saw = { who: i, at: this.time + 2.5 };
+      }
+    }
     this.say(`📻 Vega: Smoke in sight. ${T.out} seconds. Tell me when your people are clear.`, 5);
   }
 
@@ -427,14 +451,26 @@ export class HaveTheRadio implements FireRun {
   }
 
   private walk(dt: number) {
+    if (this.saw && this.time >= this.saw.at) {
+      this.say(`Teo: ${this.crew[this.saw.who].name}! Leave the saw! Come on!`, 3.5);
+      this.saw = null;
+    }
     this.crew.forEach((c, i) => {
       const w = this.wait[i];
       const h = this.heads.find((q) => q.crew.includes(i));
       if (w !== null) {
         this.wait[i] = Math.max(0, w - dt);
-        if (w > 0 && w - dt <= 9 && w > 9) this.say(`Teo: ${c.name}! Leave the saw! Come on!`, 3.5);
-        if (w - dt <= 0) c.goal = this.safe(this.work(i));
-      } else if (h && (h.state !== 'burning' || this.front(h) < 32)) c.goal = this.safe(this.work(i));
+        // From where they are, the way it was worked out.
+        if (w > 0 && w - dt <= 0) c.goal = this.safe(c);
+      } else if (this.drop && !this.drop.dropped) {
+        // Waiting for it to go by, unless the flames are coming.
+        if (h?.state === 'burning' && this.front(h) - ((c.x - h.piece.x) * h.piece.out.x + (c.z - h.piece.z) * h.piece.out.z) < R.cut.close) c.goal = this.safe(c);
+      } else if (h && (h.state !== 'burning' || this.front(h) < R.cut.off)) c.goal = this.safe(this.work(i));
+      else if (h) {
+        // Backing up the hill as it comes, a few steps at a time.
+        const at = this.work(i);
+        if (dist(c.goal, at) > 3) c.goal = at;
+      }
       const p = this.line.pieces.reduce((m, q) => (dist(q, c) < dist(m, c) ? q : m));
       walkCrew(c, dt, R.jog, Math.atan2(-p.out.x, -p.out.z));
     });

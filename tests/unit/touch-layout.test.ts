@@ -635,6 +635,9 @@ it("offers to skip the story's dull drive from the menu, on foot or in anything 
   for (const s of [onFoot, { ...onFoot, mode: 'car' }, { ...onFoot, mode: 'plane' }] as TouchSituation[]) {
     expect(touchActions(s).some((i) => i.id === 'skip')).toBe(false);
     expect(touchActions({ ...s, dullDrive: true }).find((i) => i.id === 'skip')).toEqual({ id: 'skip', label: 'Skip the drive', key: 'KeyY' });
+    // Fire Season's next mission (specs/63-fire-season.md#the-story).
+    expect(touchActions({ ...s, goOn: 'Next mission' })[0]).toEqual({ id: 'go-on', label: 'Next mission', key: 'KeyY' });
+    expect(touchActions(s).some((i) => i.id === 'go-on')).toBe(false);
   }
 });
 

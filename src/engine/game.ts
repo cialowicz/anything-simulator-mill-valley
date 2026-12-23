@@ -946,8 +946,16 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   // The story's next stop is far off with nothing on the way, and it's what the HUD shows (specs/22-story.md#skipping-a-dull-drive).
   const dullDrive = () => !game.paused && !game.dino && !game.handsOff && !activities.running && !activities.nextLeg && story.trip(game) !== null && goal()?.text === story.objective(game).text;
   hud.dullDrive = dullDrive;
+  // Fire Season's next mission, while it's what the HUD shows (specs/63-fire-season.md#the-story).
+  const goOn = () => {
+    const offer = game.paused || game.dino || game.handsOff || game.helpless ? null : activities.storyOffer;
+    if (!offer || goal()?.text !== activities.objective(game)?.text) return null;
+    return offer.again ? { key: 'Try again', touch: 'Try again' } : { key: 'Go on', touch: 'Next mission' };
+  };
+  hud.goOn = goOn;
   extraKeys.KeyY = () => {
     const next = activities.nextLeg;
+    if (!next && goOn()) return void activities.goOn(game);
     if (!next && dullDrive()) return void story.skip(game);
     if (game.paused || !next || game.mode !== next.vehicle) return;
     pauseFor(() => dialogue.showLines(giverNames.dot, [{
@@ -1047,6 +1055,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     usable: () => document.getElementById('prompt')!.textContent!.startsWith('Use ·'),
     nextLeg: () => !!activities.nextLeg,
     dullDrive,
+    goOn: () => goOn()?.touch,
     retry: () => !!formula.running() || dipsea.day.canRetry() || activities.canRetry(game),
     drop: () => activities.canDrop(game) || autumn.canDropC130Pumpkin(),
     // At the chunkin' cannon, Fire rather than Punch (specs/52-autumn.md).

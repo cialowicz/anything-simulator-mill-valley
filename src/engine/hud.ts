@@ -336,6 +336,8 @@ export function createHud(
     touch: () => false,
     /** The story's next stop can be skipped to (specs/22-story.md#skipping-a-dull-drive). */
     dullDrive: () => false,
+    /** Y goes on to Fire Season's next mission, or tries again the one just lost: what it says, by key and in the ⋯ menu (specs/63-fire-season.md#the-story). */
+    goOn: (): { key: string; touch: string } | null => null,
     /** A time trial or challenge, running or just over, that Delete starts again (specs/24-activities.md#time-trials). */
     retry: () => false,
     /** The big map closed: back into the game. */
@@ -626,7 +628,10 @@ export function createHud(
       // The story's next stop far off with nothing on the way (specs/22-story.md#skipping-a-dull-drive).
       const skip = self.dullDrive() ? (self.touch() ? ' · ⋯ Skip the drive' : ' · Y · Skip the drive') : '';
       set('record', d < 8 ? '' : `${target.label} · ${distanceText(d)} ${compass(target.x - p.x, target.z - p.z)}${skip}`);
-    } else set('record', '');
+    } else {
+      const on = self.goOn();
+      set('record', on ? (self.touch() ? `⋯ ${on.touch}` : `Y · ${on.key}`) : '');
+    }
     load.hidden = !plane?.flightEffects;
     if (plane?.flightEffects) {
       load.textContent = (Math.abs(plane.normalG) < 0.05 ? 0 : plane.normalG).toFixed(1) + ' g';
@@ -782,7 +787,8 @@ export function createHud(
       else if (jet && jet.pack.fuel < 0.999 && game.rackNear() !== null) prompt = 'G · Hang it on the rack';
       else if (jet && !game.walker.jet && self.retry()) prompt = 'Delete · Fly again';
       else if (jet && jet.pack.fuel < jetpackRules.low) prompt = jet.pack.fuel > 0 ? '⚠ Fuel low' : '⚠ Out of fuel';
-      else if (!c) prompt = '';
+      // A job lost or won on foot (Y says so for the story's): Backburn, say (specs/63-fire-season.md#backburn).
+      else if (!c) prompt = self.retry() && !self.goOn() ? 'Delete · Go again' : '';
       // Driving through Mesozoic Mountain: a flare out of the window.
       else if (game.parkOffer?.()) prompt = 'E · ' + game.parkOffer!();
       else if (c.burning !== undefined) prompt = '🔥 On fire! Get out · E';
@@ -1783,6 +1789,9 @@ export function createHud(
     },
     set dullDrive(fn: () => boolean) {
       self.dullDrive = fn;
+    },
+    set goOn(fn: () => { key: string; touch: string } | null) {
+      self.goOn = fn;
     },
     /** Set to say when R races a time trial again. */
     set dropReady(fn: () => boolean) {

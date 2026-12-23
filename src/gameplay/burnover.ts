@@ -55,8 +55,8 @@ export const burnoverRules = {
     [60, "One minute! It's getting close!"],
     [30, 'Thirty seconds!'],
   ] as const,
-  /** Straight on as you're flying closes this share of a side: it's the one you're heading for, after `sure` s, within `ahead` m. */
-  heading: { share: 0.5, sure: 1.5, ahead: 2500 },
+  /** Straight on as you're flying closes this share of a side: it's the one you're heading for, after `sure` s, within `ahead` m; within `close` m, even while you're still correcting. */
+  heading: { share: 0.5, sure: 1.5, ahead: 2500, close: 600 },
   /** Turning faster than this, radians/s, you aren't heading for anywhere yet. */
   turning: 0.04,
   /** Teo steers you when you're within this of flying along a side, radians. */
@@ -568,7 +568,7 @@ export class Burnover {
 
   // The talk-in ----------------------------------------------------------------------
 
-  /** Flying straight on from where a drop would land now: how far till it helps, if it would, how far till it's nearest them, and the open side it'd do most of. */
+  /** Flying straight on from where a drop would land now: how far till it helps, if it would, how far till it's nearest them, the open side it'd do most of, and how much of the marked one. */
   private ahead(plane: Dropper) {
     const speed = Math.hypot(plane.vx, plane.vz);
     if (!plane.aim || speed < 1) return null;
@@ -581,7 +581,7 @@ export class Burnover {
     const helps = points.find(({ p }) => this.helps(p));
     const shares = this.phase === 'box' ? this.ring.shares(points.map((q) => q.p)) : [];
     const side = shares.reduce((m, v, i) => (v > (shares[m] ?? 0) ? i : m), -1);
-    return { speed, dir, nearest, helps: helps?.s ?? null, side, share: side < 0 ? 0 : shares[side] };
+    return { speed, dir, nearest, helps: helps?.s ?? null, side, share: side < 0 ? 0 : shares[side], marked: shares[this.current] ?? 0 };
   }
 
   private helps(p: Point) {
@@ -592,7 +592,8 @@ export class Burnover {
   private follow(dt: number, plane: Dropper | null) {
     const H = B.heading;
     const a = plane && this.ahead(plane);
-    if (!a || this.turning || a.share < H.share || a.side === this.current || a.nearest < 0 || a.nearest > H.ahead) return void (this.sure.t = 0);
+    // On a run at the marked side already, it stays, though going straight on would finish what's left of the next one too.
+    if (!a || (this.turning && a.nearest > H.close) || a.share < H.share || a.marked >= H.share || a.nearest < 0 || a.nearest > H.ahead) return void (this.sure.t = 0);
     this.sure = { side: a.side, t: this.sure.side === a.side ? this.sure.t + dt : dt };
     if (this.sure.t >= H.sure) this.current = a.side;
   }

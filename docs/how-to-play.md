@@ -416,7 +416,7 @@ The **Character** button still changes your own look, and you see yourself out o
 
 ## Fire Season
 
-Open **Stories → Fire Season** and choose **Start** or **Continue**. The story runs in summer and autumn. In winter, choose **Start in Summer**. The story sets its own weather, so you can start even if it's raining. The individual jobs from Captain Hollis and Air Boss Vega need fire weather.
+Open **Stories → Fire Season** and choose **Start** or **Continue**. The story runs in summer and autumn. In winter, choose **Start in Summer**. After a mission, press **Y** to go straight on to the next, or to try again (on an iPad, **⋯**, then **Next mission** or **Try again**). The story sets its own weather, so you can start even if it's raining. The individual jobs from Captain Hollis and Air Boss Vega need fire weather.
 
 1. **First Smoke.** Walk around Gardner Lookout with your binoculars (**B** or **⋯ → Binoculars**). Hold the gray smoke in the middle of the view until you call it in. Follow the road in the wildland engine and use its water cannon.
 2. **Red Flag Day.** Six fires start at different times. Watch which ones are spreading fastest. You can fly a drop from any direction.

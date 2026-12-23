@@ -124,7 +124,7 @@ describe('the order', () => {
       }
       s.step(20);
       expect(s.said.at(-2)).toBe(m.after);
-      expect(s.said.at(-1)).toBe(`Next: ${fireStoryMissions[i + 1].name} · Continue on the Stories tab`);
+      expect(s.said.at(-1)).toBe(`Next: ${fireStoryMissions[i + 1].name} · whenever you’re ready`);
     }
     expect(jobs).toEqual(['firstSmoke', 'redFlag', 'smokejumpers', 'dangerClose', 'burnover', 'backburn', 'radio', 'homecoming']);
     // Homecoming isn't a job for stars; the rest are.
@@ -180,8 +180,9 @@ describe('the order', () => {
     s.blocked = true;
     s.step(25);
     expect(s.a.running).toBeNull();
-    expect(s.said.at(-1)).toBe('Next: Danger Close · Continue on the Stories tab');
-    expect(s.a.objective(s.host)).toBeNull();
+    expect(s.said.at(-1)).toBe('Next: Danger Close · whenever you’re ready');
+    // Nor does it leave you with nothing to go on: Y does what Continue does.
+    expect(s.a.objective(s.host)).toEqual({ text: 'Fire Season · Next: Danger Close', target: null, here: true });
     expect(s.a.storyWeather).toBeNull();
     const t = won();
     t.fair = true;
@@ -189,6 +190,63 @@ describe('the order', () => {
     expect(t.a.running?.kind).toBe('redFlag');
     t.step(25);
     expect(t.a.running?.kind).toBe('redFlag');
+  });
+
+  it('after a win, what’s next is on the HUD for two minutes, and Y goes on to it; gone once you start something else', () => {
+    const won = () => {
+      const s = new Season();
+      s.a.progress.fireStory = { step: 1 };
+      s.a.startStory(s.host);
+      expect(s.a.storyOffer).toBeNull();
+      s.step(0.5);
+      s.end();
+      return s;
+    };
+    const s = won();
+    expect(s.a.storyOffer).toEqual({ name: 'Smokejumpers', again: false });
+    expect(s.a.objective(s.host)).toEqual({ text: 'Fire Season · Next: Smokejumpers', target: null, here: true });
+    s.step(110);
+    expect(s.a.goOn(s.host)).toBe(true);
+    expect(s.a.running?.kind).toBe('smokejumpers');
+    expect(s.a.storyOffer).toBeNull();
+    const t = won();
+    t.step(121);
+    expect(t.a.storyOffer).toBeNull();
+    expect(t.a.objective(t.host)).toBeNull();
+    expect(t.a.goOn(t.host)).toBe(false);
+    const u = won();
+    u.fair = true;
+    u.a.finishTalk('vega', u.host, true, 4);
+    u.a.quit(u.host);
+    expect(u.a.storyOffer).toBeNull();
+    // Where it can't cut from, it stays, and says so.
+    const v = won();
+    v.blocked = true;
+    expect(v.a.goOn(v.host)).toBe(false);
+    expect(v.said.at(-1)).toBe('You can’t go on from here right now');
+    expect(v.a.storyOffer).not.toBeNull();
+    // Not in winter, nor in the 15 s before it goes straight on.
+    const w = won();
+    w.a.season = 'winter';
+    expect(w.a.storyOffer).toBeNull();
+  });
+
+  it('after a loss, Y tries it again, while Delete would', () => {
+    const s = new Season();
+    s.a.progress.fireStory = { step: 5 };
+    s.a.startStory(s.host);
+    s.step(0.5);
+    s.end(false);
+    expect(s.a.storyOffer).toEqual({ name: 'Backburn', again: true });
+    expect(s.a.objective(s.host)).toMatchObject({ text: 'Fire Season · Backburn', here: true });
+    expect(s.a.goOn(s.host)).toBe(true);
+    expect(s.a.running?.kind).toBe('backburn');
+    // Not a new day: the same one again.
+    expect(s.cuts.at(-1)).toMatch(/^The last ridge · /);
+    s.end(false);
+    s.step(31);
+    expect(s.a.storyOffer).toBeNull();
+    expect(s.a.objective(s.host)).toBeNull();
   });
 
   it('a loss or quitting leaves you on it; Delete and Continue start it over, without the days', () => {

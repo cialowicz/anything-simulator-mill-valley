@@ -600,3 +600,42 @@ test('The story: its card starts First Smoke, a win moves it on, Continue cuts t
   await page.locator('#tab-stories').click();
   await expect(page.locator('#story-cards')).toContainText('Finished · Crew helmet earned');
 });
+
+// No menu between missions (specs/63-fire-season.md#the-story).
+test('On to the next with Y: after a win it says what’s next, and after a loss Y tries it again', async ({ page, browserName }) => {
+  test.setTimeout(180_000);
+  await startPlaying(page, browserName, '?quality=low&traffic=off&weather=clear&season=summer');
+  await skipDrawing(page);
+  await advanceTime(page, 300);
+  /** Starts the story's mission `step`, and ends it, won or not, as its own test plays it. */
+  const play = async (step: number, won: boolean) => {
+    await page.evaluate((step) => {
+      const { game, activities } = (window as unknown as { simulator: Sim }).simulator;
+      activities.progress.fireStory = { step };
+      activities.startStory(game);
+    }, step);
+    await expect(page.locator('#cut')).toBeHidden({ timeout: 10_000 });
+    await advanceTime(page, 500);
+    await expect(page.locator('#record')).not.toContainText('Y · ');
+    await page.evaluate((won) => {
+      const { activities } = (window as unknown as { simulator: Sim }).simulator;
+      activities.fireRun!.ended = { won, stars: won ? 3 : 0, said: won ? 'Won!' : 'Lost!' };
+    }, won);
+    await advanceTime(page, 300);
+  };
+  await play(0, true);
+  await expect(page.locator('#objective')).toHaveText('Fire Season · Next: Red Flag Day');
+  await expect(page.locator('#record')).toHaveText('Y · Go on');
+  await page.keyboard.press('y');
+  await expect(page.locator('#cut')).toHaveText(/^Two days later · Over .+ · Tanker 122$/);
+  await expect(page.locator('#cut')).toBeHidden({ timeout: 10_000 });
+  await advanceTime(page, 300);
+  await expect(page.locator('#mode')).toHaveText('C-130 Cal Fire tanker');
+  await play(5, false);
+  await expect(page.locator('#objective')).toHaveText('Fire Season · Backburn');
+  await expect(page.locator('#record')).toHaveText('Y · Try again');
+  await page.keyboard.press('y');
+  await expect(page.locator('#cut')).toHaveText(/^The last ridge · /);
+  await advanceTime(page, 300);
+  expect(await sim(page, ({ activities }) => activities.running?.kind)).toBe('backburn');
+});

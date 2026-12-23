@@ -1082,6 +1082,7 @@ export class Activities {
     this.storyOn = null;
     if (run.kind !== this.storyRun) this.storyRun = null;
     this.storyNews = [];
+    this.nextFor = 0;
     this.again = null;
     if (run.kind === 'challenge' || this.flightAgain?.next) this.flightAgain = null;
     if (run.kind === 'challenge' || this.result?.course.voyage) this.result = null;
@@ -2485,6 +2486,25 @@ export class Activities {
   private storyNews: { text: string; seconds: number; left: number }[] = [];
   /** The next is the same day, and starts by itself in `left` s: the one just won, and where it was. */
   private storyOn: { job: FireJob; left: number; near: { x: number; z: number } | null } | null = null;
+  /** What's next is on the HUD for this much longer after a win, s, with Y to go on to it. */
+  private nextFor = 0;
+
+  /** The story's mission Y would start: the next, a while after a win; or the one just lost, while Delete would start it over. */
+  get storyOffer(): { name: string; again: boolean } | null {
+    const m = this.storyMission;
+    if (!m || this.running || this.storyOn || this.season === 'winter') return null;
+    const again = this.storyRun !== null && this.storyAgain();
+    return again || this.nextFor > 0 ? { name: m.name, again } : null;
+  }
+
+  /** Y: on to it, or that one again from as far as it got; false if not from here (specs/63-fire-season.md#the-story). */
+  goOn(host: ActivityHost) {
+    const offer = this.storyOffer;
+    if (!offer) return false;
+    if (offer.again ? this.retry(host) : this.startStory(host)) return true;
+    host.message('You can’t go on from here right now', 3);
+    return false;
+  }
 
   /** Its next mission; null once it's finished. */
   get storyMission() {
@@ -2571,7 +2591,8 @@ export class Activities {
           { text: after, seconds: R.after, left: seconds + R.pause },
           ...(wait ? [] : [this.storyNextUp(R.after + R.pause)!]),
         ];
-        if (wait) this.storyOn = { job, left: seconds + 2 * R.pause + R.after, near: this.lingering?.scene?.()?.center ?? null };
+        if (!wait) this.nextFor = R.offer;
+        else this.storyOn = { job, left: seconds + 2 * R.pause + R.after, near: this.lingering?.scene?.()?.center ?? null };
       }
       this.storyRun = null;
     }
@@ -2581,15 +2602,17 @@ export class Activities {
   /** "Next: Danger Close", said in `left` s. */
   private storyNextUp(left: number) {
     const next = this.storyMission;
-    return next && { text: `Next: ${next.name} · Continue on the Stories tab`, seconds: fireStoryRules.next, left };
+    return next && { text: `Next: ${next.name} · whenever you’re ready`, seconds: fireStoryRules.next, left };
   }
 
   private tellStory(dt: number, host: ActivityHost) {
+    this.nextFor = Math.max(0, this.nextFor - dt);
     const on = this.storyOn;
     if (on && !this.running && (on.left -= dt) <= 0 && !host.helpless) {
       // Straight on; or, if it can't cut from here, whenever you like.
       if (this.startStory(host, on.near ?? undefined)) return;
       this.storyOn = null;
+      this.nextFor = fireStoryRules.offer;
       const next = this.storyNextUp(0);
       if (next) this.storyNews = [next];
     }
@@ -2818,7 +2841,9 @@ export class Activities {
       if (next) return { text: `Y · Next leg → ${next.voyage?.to}`, target: null, here: true };
       // Straight on to the next in a moment: nowhere to go meanwhile.
       const wait = this.storyOn && fireStoryMissions.find((m) => m.job === this.storyOn!.job)?.wait;
-      return wait ? { text: `Fire Season · ${wait}`, target: null, here: true } : null;
+      if (wait) return { text: `Fire Season · ${wait}`, target: null, here: true };
+      const offer = this.storyOffer;
+      return offer && { text: `Fire Season · ${offer.again ? '' : 'Next: '}${offer.name}`, target: null, here: true };
     }
     if (r.kind === 'trial') {
       const t = this.map.trials[r.trial];

@@ -369,6 +369,51 @@ describe('a run of Burnover', () => {
     expect(r.game.current).toBe(1);
   });
 
+  it('on a run along the side it’s on, the marker stays there, though you’d run on to finish what’s left of the next', () => {
+    // Each side done but for the end by the corner you'd run on over: going straight on would finish that too.
+    const moved: string[] = [];
+    let tried = 0;
+    for (const site of sites.slice(0, 12))
+      for (const i of [0, 1, 2, 3])
+        for (const [j, from, to] of [
+          [(i + 1) % 4, 0.3, 1],
+          [(i + 3) % 4, 0, 0.7],
+        ]) {
+          const r = new Run(site, i);
+          const s = site.sides[j];
+          const d = dist(s.from, s.to);
+          r.drop(at(s.from, s.dir, d * from), at(s.from, s.dir, d * to));
+          r.go(0.2);
+          if (r.game.ring.closed.some(Boolean)) continue;
+          tried++;
+          for (let lead = 900; lead > 100; lead -= 15) {
+            r.fly(i, lead);
+            r.go(0.2, 0.2);
+          }
+          if (r.game.current !== i) moved.push(`${site.name}: from ${i} to ${r.game.current}`);
+        }
+    expect(tried).toBeGreaterThan(20);
+    expect(moved).toEqual([]);
+  });
+
+  it('close in on a side, the marker comes to it, though you’re still correcting all the way', () => {
+    const wrong: string[] = [];
+    for (const site of sites.slice(0, 12))
+      for (const i of [0, 1, 2, 3]) {
+        const r = new Run(site, (i + 1) % 4);
+        const s = site.sides[i];
+        for (let lead = 900, k = 0; lead > 60; lead -= 7.5, k++) {
+          // Weaving 2° to either side, at up to 5° a second.
+          const a = Math.atan2(s.dir.z, s.dir.x) + 0.035 * Math.sin(k * 0.25);
+          const p = at(s.from, s.dir, -lead);
+          r.plane = { ...at(p, s.dir, -90), vx: Math.cos(a) * 75, vz: Math.sin(a) * 75, aim: p };
+          r.go(0.1, 0.1);
+        }
+        if (r.game.current !== i) wrong.push(`${site.name}: ${r.game.current}, not ${i}`);
+      }
+    expect(wrong).toEqual([]);
+  });
+
   it('in a turn, the marker stays where it was till you roll out', () => {
     const r = new Run(site);
     r.side(2);

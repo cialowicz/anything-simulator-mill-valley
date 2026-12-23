@@ -94,6 +94,8 @@ export const fireStoryRules = {
   pause: 1,
   after: 8,
   next: 7,
+  /** What's next stays on the HUD, with Y to go on to it, this long after a win, s. */
+  offer: 120,
   /** The forecast's weather comes back over this long, s. */
   ease: 20,
   /** How orange the smoke turns the daylight, 0–1, by mission. */

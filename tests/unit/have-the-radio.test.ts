@@ -160,6 +160,56 @@ describe('a drop', () => {
     expect(n.said.filter((t) => /all red/.test(t))).toHaveLength(1);
   });
 
+  it('however soon it’s called, there’s somebody to get out from under it, and time to; one goes back for a saw, once', () => {
+    for (const line of all)
+      for (const wait of [3, 25]) {
+        const n = new Night(line);
+        n.step(wait);
+        const took: number[] = [];
+        for (let k = 0; k < 4 && n.next; k++) {
+          // The crew of a head right by the road has gone already.
+          const near = n.run.front(n.next) < 40;
+          n.throw(n.ahead(n.next, 10));
+          const { passes } = n.run.drop!;
+          if (!near) expect(n.run.allClear, `${line.name}, drop ${k + 1}`).toBe(false);
+          let t = 0;
+          for (; t < 30 && !n.run.allClear; t += 0.1) n.step(0.1);
+          if (!near) took.push(t);
+          n.word();
+          expect(passes).toBe(1);
+        }
+        const told = `${line.name}, from ${wait} s: ${took.map((t) => t.toFixed(1)).join(' ')}`;
+        expect(took.length, told).toBeGreaterThanOrEqual(3);
+        for (const t of took) expect(t, told).toBeGreaterThan(2);
+        for (const t of took) expect(t, told).toBeLessThan(15.5);
+        expect(n.said.filter((t) => /Leave the saw/.test(t)), told).toHaveLength(1);
+        expect(n.said.some((t) => /Going around/.test(t)), told).toBe(false);
+        expect(n.run.painted).toBe(false);
+      }
+  }, 60_000);
+
+  it('the flames never get to anyone, left alone, or with the tanker sent round and round', () => {
+    for (const line of all)
+      for (const throws of [false, true]) {
+        const n = new Night(line);
+        let least = Infinity;
+        for (let t = 0; t < 200 && !n.run.ended; t += 0.5) {
+          if (throws && !n.run.drop && n.next) n.throw(n.ahead(n.next, 10));
+          n.step(0.5);
+          for (const h of n.run.heads) {
+            if (h.state !== 'burning') continue;
+            for (const i of h.crew) {
+              const c = n.run.crew[i];
+              // In front of it, that is: it's 56 m wide, and the road bends away to either side.
+              if (Math.abs((c.x - h.piece.x) * h.piece.dir.x + (c.z - h.piece.z) * h.piece.dir.z) > 36) continue;
+              least = Math.min(least, n.run.front(h) - ((c.x - h.piece.x) * h.piece.out.x + (c.z - h.piece.z) * h.piece.out.z));
+            }
+          }
+        }
+        expect(least, `${line.name}, ${throws}`).toBeGreaterThan(5);
+      }
+  }, 60_000);
+
   it('only one at a time', () => {
     const n = new Night();
     n.step(5);

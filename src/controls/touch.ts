@@ -45,6 +45,7 @@ export interface TouchHooks {
   retry?: () => boolean;
   nextLeg?: () => boolean;
   dullDrive?: () => boolean;
+  goOn?: () => string | undefined;
   /** A crate can go out the C-130's open ramp. */
   drop?: () => boolean;
   /** Manning the chunkin' cannon. */
@@ -245,6 +246,7 @@ export class TouchControls {
     const s = situationOf(this.game, this.hooks.lobby(), this.hooks.retry?.() ?? false, this.hooks.drop?.() ?? false, this.hooks.cannon?.() ?? false);
     s.nextLeg = this.hooks.nextLeg?.();
     s.dullDrive = this.hooks.dullDrive?.();
+    s.goOn = this.hooks.goOn?.();
     if (this.situation?.mode !== s.mode) this.showPanel(null);
     this.situation = s;
     this.view.hidden = Boolean(s.dino);

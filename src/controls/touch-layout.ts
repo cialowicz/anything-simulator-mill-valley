@@ -263,6 +263,8 @@ export interface TouchSituation {
   nextLeg?: boolean;
   /** The story's next stop is far off, with nothing on the way (specs/22-story.md#skipping-a-dull-drive). */
   dullDrive?: boolean;
+  /** Fire Season's next mission, or the one just lost, is there to start: what the item says. */
+  goOn?: string;
   /** Flying the Cal Fire tanker: its primary action drops retardant (specs/27-cargo-plane.md#retardant). */
   retardant?: boolean;
   /** A crate can go out the C-130's open ramp now (specs/42-jobs.md#cargo-drops). */
@@ -460,6 +462,7 @@ export function touchActions(s: TouchSituation): MenuItem[] {
   const goggles: MenuItem[] = s.goggles ? [{ id: 'nightvision', label: 'Night vision', key: 'KeyN' }] : [];
   if (s.mode === 'passenger') return goggles;
   const list: MenuItem[] = [...goggles];
+  if (s.goOn) list.push({ id: 'go-on', label: s.goOn, key: 'KeyY' });
   if (s.dullDrive) list.push({ id: 'skip', label: 'Skip the drive', key: 'KeyY' });
   if (s.mode === 'car' && (s.mounted || (s.oneHanded && s.weapon))) list.push({ id: 'horn', label: s.bicycle ? 'Bell' : 'Horn', key: 'KeyH' });
   if (s.mode === 'car' && s.police) list.push({ id: 'siren', label: 'Lights & siren', key: 'KeyL' });
