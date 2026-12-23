@@ -23,6 +23,9 @@ export default defineConfig({
   testDir: 'tests/e2e',
   use: { baseURL: previewUrl, trace: 'on-first-retry' },
   workers: 1,
+  // Loading the game alone takes up to 30 s on a slow CI runner, Playwright's default for a whole
+  // test. Leave room for the load (`loadTimeout` in controls.ts, 60 s) and a short test after it.
+  timeout: 90_000,
   // Sharded by test rather than by file, so a file of long tests doesn't load one shard. The
   // multiplayer tests run in order on one LAN server, with individual retries. CI gives the
   // file a job of its own and leaves it out of the shards.

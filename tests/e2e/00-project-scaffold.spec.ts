@@ -5,7 +5,7 @@ import { extname, join, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import { gzip } from 'node:zlib';
 import { expect, test, type Page } from '@playwright/test';
-import { advanceTime, drawNow, keepDrawing, skipDrawing, startPlaying, until } from './controls';
+import { advanceTime, drawNow, keepDrawing, loadTimeout, skipDrawing, startPlaying, until, waitForPlay } from './controls';
 
 const zip = promisify(gzip);
 
@@ -35,9 +35,9 @@ test('the static build starts PlayCanvas and loads the Mill Valley map', async (
   });
   await page.goto('/?quality=low');
   await expect(page).toHaveTitle('Anything Simulator');
-  await expect(page.getByRole('status')).toHaveText('Ready to play', { timeout: 30_000 });
+  await expect(page.getByRole('status')).toHaveText('Ready to play', { timeout: loadTimeout });
   await expect(page.locator('#game')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Play' })).toBeEnabled({ timeout: 30_000 });
+  await waitForPlay(page);
   await page.waitForLoadState('networkidle');
   const resources = await page.evaluate(() => performance.getEntriesByType('resource').map((entry) => entry.name));
   for (const file of ['data/mill-valley.json', 'data/mill-valley.pack.bin'])
@@ -72,8 +72,6 @@ async function serveAsPages(folder: string, missed: string[]) {
 }
 
 test('the build plays from a subfolder, as on GitHub Pages', async ({ page }) => {
-  // Loads the map and plays: close to the usual 30 s on a busy or GPU-less machine.
-  test.slow();
   const folder = '/anything-simulator-mill-valley/';
   const missed: string[] = [];
   const { url, server } = await serveAsPages(folder, missed);
@@ -88,7 +86,7 @@ test('the build plays from a subfolder, as on GitHub Pages', async ({ page }) =>
       });
     });
     await page.goto(url + '?quality=low');
-    await expect(page.getByRole('button', { name: 'Play' })).toBeEnabled({ timeout: 30_000 });
+    await waitForPlay(page);
     await expect(page.getByRole('button', { name: 'Join game' })).toBeHidden();
     // The loading bar knows how much is coming, though the server doesn't say.
     const said = await page.evaluate(() => (window as unknown as { said: string[] }).said);
@@ -115,7 +113,7 @@ test('the build plays from a subfolder, as on GitHub Pages', async ({ page }) =>
 
 test('?stats shows the frame rate and draw calls', async ({ page }) => {
   await page.goto('/?quality=low&stats');
-  await expect(page.getByRole('button', { name: 'Play' })).toBeEnabled({ timeout: 30_000 });
+  await waitForPlay(page);
   const overlay = page.locator('#stats');
   await expect(overlay).toContainText(/\d+ fps/);
   await expect(overlay).toContainText(/worst \d+\.\d ms/);
@@ -125,7 +123,7 @@ test('?stats shows the frame rate and draw calls', async ({ page }) => {
 
 test('without ?stats there is no overlay', async ({ page }) => {
   await page.goto('/?quality=low');
-  await expect(page.getByRole('button', { name: 'Play' })).toBeEnabled({ timeout: 30_000 });
+  await waitForPlay(page);
   await expect(page.locator('#stats')).toHaveCount(0);
 });
 

@@ -3,11 +3,11 @@ import { dinoModel } from '../../src/gameplay/dino-motion';
 import { animalModel } from '../../src/world/models/animals';
 import { shade } from '../../src/world/lowpoly';
 import { heroLook } from '../../src/world/models/people';
-import { advanceTime, skipDrawing, startPlaying } from './controls';
+import { advanceTime, loadTimeout, skipDrawing, startPlaying } from './controls';
 
 test('the game ships no image textures or model files', async ({ page }) => {
   await page.goto('/?quality=low');
-  await expect(page.getByRole('status')).toHaveText('Ready to play', { timeout: 30_000 });
+  await expect(page.getByRole('status')).toHaveText('Ready to play', { timeout: loadTimeout });
   await page.waitForLoadState('networkidle');
   const resources = await page.evaluate(() => performance.getEntriesByType('resource').map((entry) => entry.name));
   // The Home Screen icons aren't textures; Firefox fetches the Apple one as the page loads.
@@ -21,7 +21,7 @@ test('buildings near you are drawn in full detail, and simple ones farther away'
     if (/Shader chunk '(diffusePS|emissivePS)' is API version|failed to (compile|link)/i.test(m.text())) warnings.push(m.text());
   });
   await page.goto('/?quality=low&traffic=off');
-  await expect(page.getByRole('status')).toHaveText('Ready to play', { timeout: 30_000 });
+  await expect(page.getByRole('status')).toHaveText('Ready to play', { timeout: loadTimeout });
   const counts = await page.evaluate(() => {
     const { app } = (window as unknown as { simulator: { app: import('playcanvas').AppBase } }).simulator;
     const named = (name: string) => app.root.find((e) => e.name === name) as import('playcanvas').Entity[];
@@ -45,7 +45,7 @@ test('road surfaces hold still as the camera creeps over a junction', async ({ p
   test.setTimeout(120_000);
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.goto('/?quality=low&traffic=off');
-  await expect(page.getByRole('status')).toHaveText('Ready to play', { timeout: 30_000 });
+  await expect(page.getByRole('status')).toHaveText('Ready to play', { timeout: loadTimeout });
   const flicker = await page.evaluate(async () => {
     type Sim = { app: import('playcanvas').AppBase; world: import('../../src/world/map').MillValley };
     const { app, world } = (window as unknown as { simulator: Sim }).simulator;

@@ -32,7 +32,7 @@ The e2e jobs cache the system packages' `.deb` files per runner image and browse
 
 On Linux, Chromium runs as the full browser in its new headless mode (`channel: 'chromium'`), not Playwright's default headless shell. With the shell, each 80 ms test step took about 370 ms on llvmpipe. With the full browser it takes about 200 ms, against about 120 ms in Firefox. Before the switch, the longest Chromium cases ran into their 3-minute limits.
 
-On these software renderers, the map takes several seconds to load before Play is enabled. Tests wait for Play through the shared `waitForPlay` helper, which allows 30 s rather than Playwright's 5 s default.
+On these software renderers, the game takes a while to load before Play is enabled: about 15–20 s on most CI runners and 20–30 s on the slower ones, which a run gets by chance. Tests wait for Play through the shared `waitForPlay` helper, which allows 60 s rather than Playwright's 5 s default. A test that sets no limit of its own gets 90 s in all, enough for the slowest load and a short test after it. Playwright's default of 30 s ran out during the load on slow runners, and the retry, on the same runner, ran out too.
 
 Playwright loads the browser-test files, and any game module they import, with Node's own module loader rather than Vite. Node 24 refuses a JSON module imported without `with { type: 'json' }`, and one such import anywhere below a test file stops the whole file loading, failing every shard before a test runs. So every JSON import in `src/` carries the attribute, which a unit test checks.
 

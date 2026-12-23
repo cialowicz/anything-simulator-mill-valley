@@ -1,4 +1,4 @@
-import { skipDrawing } from './controls';
+import { skipDrawing, waitForPlay } from './controls';
 import { spawn, type ChildProcess } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -169,7 +169,7 @@ test('the name is remembered for next time', async ({ browser }) => {
   const context = await newContext(browser);
   const page = await context.newPage();
   await page.goto(base + '/?quality=low&input=mouse');
-  await expect(page.getByRole('button', { name: 'Play' })).toBeEnabled({ timeout: 30_000 });
+  await waitForPlay(page);
   await page.getByRole('button', { name: 'Join game' }).click();
   const field = page.getByRole('textbox', { name: 'Your name' });
   await field.fill('Leo');
@@ -177,7 +177,7 @@ test('the name is remembered for next time', async ({ browser }) => {
   await expect(page.locator('#lobby')).toContainText('Leo');
   await page.getByRole('button', { name: 'Leave' }).click();
   await page.reload();
-  await expect(page.getByRole('button', { name: 'Play' })).toBeEnabled({ timeout: 30_000 });
+  await waitForPlay(page);
   await page.getByRole('button', { name: 'Join game' }).click();
   await expect(page.getByRole('textbox', { name: 'Your name' })).toHaveValue('Leo');
   await expect(players(page).filter({ hasText: 'Leo' })).toHaveCount(1);
@@ -185,7 +185,7 @@ test('the name is remembered for next time', async ({ browser }) => {
 
 test('a copy of the game without the server shows no Join game', async ({ page }) => {
   await page.goto('/?quality=low');
-  await expect(page.getByRole('button', { name: 'Play' })).toBeEnabled({ timeout: 30_000 });
+  await waitForPlay(page);
   await page.waitForLoadState('networkidle');
   await expect(page.getByRole('button', { name: 'Join game' })).toBeHidden();
 });

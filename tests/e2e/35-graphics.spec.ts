@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { shadowRules } from '../../src/world/ground-shadows';
-import { advanceTime, captureMouse, jumpTo, skipDrawing, startPlaying, openSettings, pickGraphics, until, waitForPlay } from './controls';
+import { advanceTime, captureMouse, jumpTo, openSettings, pickGraphics, skipDrawing, startPlaying, until, waitForPlay } from './controls';
 
 test.use({ deviceScaleFactor: 0.5 });
 
@@ -60,7 +60,7 @@ test('High graphics draws through its pass at night with no bloom, its edges smo
   expect(await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.post.frame!.effects.filter((e) => e.active).map((e) => e.id))).toContain('smaa');
   expect(shaderErrors).toEqual([]);
   await page.goto('/?quality=low');
-  await expect(page.getByRole('button', { name: 'Play' })).toBeEnabled({ timeout: 30_000 });
+  await waitForPlay(page);
   expect(await sim(page)).toBe(false);
 });
 

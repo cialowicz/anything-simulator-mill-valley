@@ -30,7 +30,7 @@ test('the loading bar fills as the map downloads and the town is built, then giv
     document.addEventListener('DOMContentLoaded', watch);
   });
   await page.goto('/?quality=low');
-  await expect(page.getByRole('button', { name: 'Play' })).toBeEnabled({ timeout: 30_000 });
+  await waitForPlay(page);
   await expect(page.getByRole('status')).toHaveText('Ready to play');
   await expect(page.getByRole('progressbar', { name: 'Loading' })).toBeHidden();
   const seen = await page.evaluate(() => (window as unknown as { loadingSeen: { value: number[]; text: string[]; placed?: { centered: boolean; onScreen: boolean } } }).loadingSeen);
@@ -272,7 +272,7 @@ test('the pause menu is a card: the choices on top, lined up, the tabs and Resum
 test('the season toggle beside Play turns winter on and off, and remembers it', async ({ page }) => {
   test.setTimeout(120_000);
   await page.goto('/?quality=low&traffic=off');
-  await expect(page.getByRole('button', { name: 'Play' })).toBeEnabled({ timeout: 30_000 });
+  await waitForPlay(page);
   const season = page.getByRole('radiogroup', { name: 'Season' });
   const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem('anything-simulator:settings') ?? '{}').season);
   await expect(season.getByRole('radio', { name: /Summer/ })).toBeChecked();
@@ -280,7 +280,7 @@ test('the season toggle beside Play turns winter on and off, and remembers it', 
   await expect(season.getByRole('radio', { name: /Winter/ })).toBeChecked();
   expect(await saved()).toBe('winter');
   await page.reload();
-  await expect(page.getByRole('button', { name: 'Play' })).toBeEnabled({ timeout: 30_000 });
+  await waitForPlay(page);
   await expect(season.getByRole('radio', { name: /Winter/ })).toBeChecked();
   await season.getByText(/Summer/).click();
   expect(await saved()).toBe('summer');
@@ -294,7 +294,7 @@ test('a map that cannot be downloaded says so and offers to try again; an error 
   await expect(page.getByRole('button', { name: 'Play' })).toBeDisabled();
   await page.unroute(/\/data\/mill-valley\.pack\.bin/);
   await page.getByRole('button', { name: 'Try again' }).click();
-  await expect(page.getByRole('button', { name: 'Play' })).toBeEnabled({ timeout: 30_000 });
+  await waitForPlay(page);
   await page.evaluate(() => void setTimeout(() => {
     throw new Error('the frame broke');
   }));
@@ -349,7 +349,7 @@ test('your save: back it up to a file, start over, and restore it from the file'
     localStorage.setItem('tamed-horses', '["comet"]');
   });
   await page.goto('/?quality=low');
-  await expect(page.getByRole('button', { name: 'Play' })).toBeEnabled({ timeout: 30_000 });
+  await waitForPlay(page);
   // The horses moved to the game's own key.
   expect(await page.evaluate(() => [localStorage.getItem('tamed-horses'), localStorage.getItem('anything-simulator.horses.v1')])).toEqual([null, '["comet"]']);
   await openSettings(page);
@@ -365,7 +365,7 @@ test('your save: back it up to a file, start over, and restore it from the file'
   await Promise.all([page.waitForEvent('load'), page.getByRole('button', { name: 'Start over' }).click()]);
   // Loading again: Play is disabled until it's done, though Firefox puts back a button's state on a reload.
   await expect(page.getByRole('button', { name: 'Play' })).toBeDisabled();
-  await expect(page.getByRole('button', { name: 'Play' })).toBeEnabled({ timeout: 30_000 });
+  await waitForPlay(page);
   const step = () => page.evaluate(() => (JSON.parse(localStorage.getItem('anything-simulator.story.v1') ?? '{"step":"meet"}') as { step: string }).step);
   expect(await step()).toBe('meet');
   // Restore it from the file.
@@ -373,7 +373,7 @@ test('your save: back it up to a file, start over, and restore it from the file'
   page.once('dialog', (d) => void d.accept());
   const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.getByRole('button', { name: 'Restore' }).click()]);
   await Promise.all([page.waitForEvent('load'), chooser.setFiles(path)]);
-  await expect(page.getByRole('button', { name: 'Play' })).toBeEnabled({ timeout: 30_000 });
+  await waitForPlay(page);
   expect(await step()).toBe('gear');
 });
 
