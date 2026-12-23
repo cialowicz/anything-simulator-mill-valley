@@ -156,6 +156,72 @@ describe('each monster', () => {
     expect(flung).toBe(true);
   });
 
+  // The smash landed the instant you were in reach: nothing to see coming, nothing to do about it.
+  it('brutes raise their fists before a smash, long enough to step out of it', () => {
+    const start = () => {
+      const { game, monsters } = setup();
+      const [b] = monsters.addGroup('brute', 301.5, 0, 1);
+      run(game, 0.1);
+      expect(b.windup).toBeGreaterThan(0.6);
+      return { game, monsters, b };
+    };
+    // Stand there: nothing for most of a second, then flying.
+    const stay = start();
+    run(stay.game, 0.6);
+    expect(stay.game.health).toBe(100);
+    expect(stay.b.speed).toBe(0);
+    run(stay.game, 0.3);
+    expect(stay.game.health).toBeLessThanOrEqual(70 + 1e-6);
+    expect(stay.monsters.slams).toHaveLength(1);
+    // Step back, or round behind it: it misses.
+    for (const to of [{ x: 298, z: 0 }, { x: 303.2, z: 0 }]) {
+      const { game, monsters } = start();
+      run(game, 0.4);
+      Object.assign(game.walker, to);
+      run(game, 0.45);
+      expect(monsters.slams).toHaveLength(1);
+      expect(game.health).toBe(100);
+    }
+  });
+
+  it('enough damage at once staggers a brute out of its smash, but not again for 3 s', () => {
+    const { game, monsters } = setup();
+    const [b] = monsters.addGroup('brute', 301.5, 0, 1);
+    b.health = 5000;
+    run(game, 0.3);
+    monsters.hit(b, 34, { x: 1, z: 0 }, true, 'bat');
+    expect(b.windup).toBeGreaterThan(0);
+    monsters.hit(b, 70, { x: 1, z: 0 }, false, 'rifle');
+    expect(b.windup ?? 0).toBe(0);
+    expect(b.flinch).toBeCloseTo(0.9, 5);
+    run(game, 0.8);
+    expect(game.health).toBe(100);
+    // Back at it, and this time it won't be stopped.
+    run(game, 0.4);
+    expect(b.windup).toBeGreaterThan(0);
+    monsters.hit(b, 70, { x: 1, z: 0 }, false, 'rifle');
+    expect(b.windup).toBeGreaterThan(0);
+    run(game, 0.8);
+    expect(game.health).toBeLessThan(100);
+  });
+
+  it('a bullet stops a zombie for a moment, and not a slime', () => {
+    const { game, monsters } = setup();
+    const [z] = monsters.addGroup('zombie', 320, 0, 1);
+    const [s] = monsters.addGroup('slime', 320, 12, 1);
+    run(game, 0.5);
+    const from = { z: z.x, s: s.x };
+    monsters.hit(z, 20, { x: 2, z: 0 }, false, 'pistol');
+    monsters.hit(s, 20, { x: 2, z: 0 }, false, 'pistol');
+    run(game, 0.3);
+    expect(z.speed).toBe(0);
+    expect(z.x - from.z).toBeCloseTo(0.25, 2);
+    expect(s.x).toBeLessThan(from.s - 0.3);
+    run(game, 1);
+    expect(z.speed).toBeGreaterThan(0);
+    expect(z.x).toBeLessThan(from.z);
+  });
+
   it('stops a car that drives into a brute, and the car is damaged', () => {
     const { game, monsters } = setup();
     monsters.addGroup('brute', 300, 285, 1);

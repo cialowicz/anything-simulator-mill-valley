@@ -358,6 +358,8 @@ Press **B** to look through your **binoculars**, and the mouse wheel to zoom fro
 
 On a bicycle, a motorcycle or a horse you have one hand free, enough for the **pistol**: press **2** to draw it and **0** to put it away. The view moves over your shoulder and the mouse aims, up to 150° to either side, while you keep riding. On horseback, steer with **A** and **D** while the pistol is out. On a touch screen, tap **Weapon**.
 
+Aim for the **head** of a zombie, a runner or a brute: a pistol, shotgun or rifle round there does double damage. Ticks flash around the crosshair when a shot lands: white for a hit, gold for a headshot, red when it finishes a monster off. A bar over a monster you've hurt shows what it has left.
+
 Ammo never runs out, but magazines do. Every hit is a cartoon knockout with no gore. People fall over and get back up, crowds run off, cars stall and smoke, and coyotes and mountain lions fade away.
 
 Cars can carry weapons too. See [Garages](#garages).
@@ -438,7 +440,7 @@ Monsters roam outside the safe areas, and there are more at night. **Downtown, t
 | --- | --- | --- |
 | **Zombie** | Shambles in packs of 4–8 and bites. Slow, but there are lots of them. | Shotgun |
 | **Runner** | Sprints out of the dark, only at night. Hard to hit. | Anything. Every hit knocks it over. |
-| **Brute** | Huge, 3 m tall. Smashes you flying, and cars bounce off it. | Rifle, or a car with a ram plate at speed |
+| **Brute** | Huge, 3 m tall. Smashes you flying, and cars bounce off it. It roars and raises its fists first: step back or round it, or stagger it with a rifle shot. | Rifle, or a car with a ram plate at speed |
 | **Slime** | Oozes along the creeks. Bullets mostly pass through, and big ones split in two. | The bat |
 
 On foot, monsters notice you from 40 m (60 m at night). In a car you can run over zombies, runners and slimes, but they claw at the car, and a brute's smash costs a lot of condition.

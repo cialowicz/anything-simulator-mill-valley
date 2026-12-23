@@ -18,7 +18,10 @@ import {
   heroLook,
   carParts,
   monsterLook,
+  scuttlerModel,
   slimeModel,
+  swimmerModel,
+  weaponGrips,
   weaponModel,
   animalKinds,
   animalModel,
@@ -40,6 +43,7 @@ import {
   type PersonModel,
 } from '../../src/world/models';
 import { parkBadge, parkPaint } from '../../src/world/models/liveries';
+import { mawColor, monsterFaces } from '../../src/world/models/monster-face';
 import { archDepth } from '../../src/world/models/rally-cars';
 
 // The open-wheel Formula 88 has no road lamps, fenders or glazed cabin. Its race mesh
@@ -804,6 +808,37 @@ function personBounds(person: PersonModel) {
 }
 
 describe('monsters', () => {
+  it('builds the sea’s, small enough', () => {
+    for (const m of [scuttlerModel(), swimmerModel()]) {
+      expectWellFormed(m);
+      expect(m.triangleCount).toBeLessThan(700);
+    }
+  });
+
+  // They had townspeople's faces, smile and all.
+  it('gives each a scowl, teeth and eyes of its own', () => {
+    for (const kind of ['zombie', 'runner', 'brute'] as const)
+      for (let v = 0; v < 6; v++) {
+        const { mesh } = personModel(monsterLook(kind, v)).parts.head;
+        const points = (color: number) => {
+          const out: number[][] = [];
+          for (let i = 0; i < mesh.vertexCount; i++)
+            if (((mesh.colors[i * 4] << 16) | (mesh.colors[i * 4 + 1] << 8) | mesh.colors[i * 4 + 2]) === color) out.push(mesh.positions.slice(i * 3, i * 3 + 3));
+          return out;
+        };
+        const { eye, teeth } = monsterFaces[kind];
+        expect(points(teeth).length, kind).toBeGreaterThan(20);
+        expect(points(eye).length, kind).toBeGreaterThan(8);
+        expect(points(eyeWhite), kind).toHaveLength(0);
+        // The maw below the eyes: its top edge is highest in the middle.
+        const low = Math.min(...points(eye).map((p) => p[1]));
+        const maw = points(mawColor).filter((p) => p[1] < low);
+        const wide = Math.max(...maw.map((p) => p[0]));
+        const top = (from: number, to: number) => Math.max(...maw.filter((p) => Math.abs(p[0]) >= from * wide && Math.abs(p[0]) <= to * wide).map((p) => p[1]));
+        expect(top(0.95, 1), kind).toBeLessThan(top(0, 0.2) - 0.005);
+      }
+  });
+
   it('builds every monster look and both slimes', () => {
     for (const kind of ['zombie', 'runner', 'brute'] as const)
       for (let v = 0; v < 6; v++) {
@@ -824,10 +859,14 @@ describe('weapons', () => {
   it.each(['bat', 'pistol', 'shotgun', 'rifle', 'rpg'] as const)('%s is well formed, small, and points forward', (id) => {
     const m = weaponModel(id);
     expectWellFormed(m);
-    expect(m.triangleCount).toBeLessThan(300);
+    expect(m.triangleCount).toBeLessThan(600);
     const zs = m.positions.filter((_, i) => i % 3 === 2);
-    // The business end is ahead of the grip.
-    expect(Math.min(...zs)).toBeLessThan(-0.15);
+    // The business end is ahead of the grip, where shots come from.
+    expect(Math.min(...zs)).toBeCloseTo(weaponGrips[id].muzzle[2], 2);
+    // Something to hold at each grip, and against the shoulder.
+    const near = (p: readonly number[]) => Math.min(...zs.map((z, i) => Math.hypot(m.positions[i * 3] - p[0], m.positions[i * 3 + 1] - p[1], z - p[2])));
+    const { right, left, butt } = weaponGrips[id];
+    for (const p of butt ? [right, left, butt] : [right, left]) expect(near(p)).toBeLessThan(0.1);
   });
 });
 

@@ -89,6 +89,11 @@ export interface Motion {
   sitting?: boolean;
   /** Monsters move their own way. */
   monster?: 'zombie' | 'runner' | 'brute';
+  /** A monster raising its fists to smash: 0 (down) to 1 (as it slams them); and slamming, 1 fading to 0. */
+  windup?: number;
+  slam?: number;
+  /** Reeling from a hit, 1 as it lands fading to 0. */
+  flinch?: number;
   /** Pedal rate in radians per second and, for a bike's driver, the frame and crank angle. */
   riding?: { posture: Posture; pedal: number; bike?: BikeModel; phase?: number };
   /** The right arm reaching out straight this way, in the body frame: up a web line, or shooting one. */
@@ -602,6 +607,7 @@ export class Animator {
       this.shoulderSpeed = undefined;
     }
     if (m.monster && m.monster !== 'zombie' && !m.tumble && !m.ragdoll) this.monsterGait(pose, m.monster);
+    if (m.monster && !m.tumble && !m.ragdoll && (m.windup || m.slam || m.flinch)) this.monsterBlow(pose, m);
     const hold = m.hold && !m.tumble && !m.ragdoll && !m.riding && !gettingUp && !m.swimming && m.help === undefined ? m.hold : undefined;
     // On a bike or a horse, a one-handed gun (specs/18-weapons.md#while-riding).
     const mounted = m.riding && m.hold && weaponStats[m.hold.weapon].oneHanded ? m.hold : undefined;
@@ -1022,6 +1028,32 @@ export class Animator {
     const k = 1 - Math.exp(-dt * 4);
     g.yaw += (g.targetYaw - g.yaw) * k;
     g.pitch += (g.targetPitch - g.pitch) * k;
+  }
+
+  /** A monster's fists going up for a smash and coming down, or its shoulders thrown back by a hit. */
+  private monsterBlow(pose: Pose, m: Motion) {
+    const j = pose.joints;
+    if (m.windup || m.slam) {
+      // Up in the first two thirds, then held, shaking a little: the time to step away.
+      const up = smooth(clamp((m.windup ?? 0) / 0.65, 0, 1));
+      const down = m.windup ? 0 : (m.slam ?? 0);
+      const w = Math.max(up, down);
+      const shake = up >= 1 ? Math.sin(this.time * 45) * 2 : 0;
+      const arm = down ? 45 : 168;
+      for (const [part, side] of [['leftUpperArm', -1], ['rightUpperArm', 1]] as const) {
+        const [ax, ay, az] = j[part];
+        j[part] = [ax + (arm + shake - ax) * w, ay * (1 - w), az + (side * 8 - az) * w];
+      }
+      for (const part of ['leftForearm', 'rightForearm'] as const) j[part] = [j[part][0] + ((down ? 10 : 35) - j[part][0]) * w, 0, 0];
+      j.torso = [j.torso[0] + ((down ? -40 : 14) - j.torso[0]) * w, j.torso[1], j.torso[2]];
+      j.head = [j.head[0] + ((down ? 20 : 12) - j.head[0]) * w, j.head[1], j.head[2]];
+    }
+    const f = clamp(m.flinch ?? 0, 0, 1);
+    if (f > 0) {
+      j.torso = [j.torso[0] + 26 * f, j.torso[1] + 10 * f, j.torso[2]];
+      j.head = [j.head[0] + 18 * f, j.head[1], j.head[2]];
+      for (const [part, side] of [['leftUpperArm', -1], ['rightUpperArm', 1]] as const) j[part] = [j[part][0] * (1 - 0.6 * f), j[part][1], j[part][2] + side * 40 * f];
+    }
   }
 
   /** Arms and posture for monsters, over the walk cycle. */

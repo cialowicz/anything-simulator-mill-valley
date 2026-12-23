@@ -3,7 +3,8 @@
 //   ?only=rex|brachio|chestnut|plane&geometry=current|rich|maximum[&close][&count=12]
 //   &shine=1       paint and glass as in the game; &close=1 the detailed body, on a car that has one
 //   ?only=<name>   frame one item closely (a vehicle id, tree kind, prop kind, park kind, "people", "heroes", "headgear",
-//                  "costumes" ("costumes1", "costumes2" for the other colorways), "jacks", "inflatables", "yard", "porch" or "depot")
+//                  "costumes" ("costumes1", "costumes2" for the other colorways), "jacks", "inflatables", "yard", "porch",
+//                  "depot" or "weapons")
 //   &angle=<deg>   fix the orbit angle instead of orbiting
 //   &pitch=<deg>   camera elevation (default 22)
 //   &view=eye      for vehicles: look forward from the driver's or pilot's eye
@@ -47,6 +48,7 @@ import { seatInterior } from './world/models/interior';
 import { modelIds, seatTilt, specs, type VehicleSpec } from './gameplay/vehicles';
 import { heroIds } from './gameplay/heroes';
 import type { Angles, Pose } from './gameplay/animation';
+import { weaponIds } from './gameplay/weapons';
 import { posedPerson } from './gameplay/skinning';
 import { personJoints } from './world/models/types';
 import { galleryLayout, overlapsLabel, type GalleryLabel } from './gallery-layout';
@@ -69,10 +71,14 @@ import {
   animalModel,
   dogKinds,
   monsterLook,
+  scuttlerModel,
+  slimeModel,
+  swimmerModel,
   type AnimalKind,
 } from './world/models';
 import { horseKinds } from './world/models/animals';
 import { dinoModel, dinoSpecies } from './world/models/dinosaurs';
+import { weaponModel } from './world/models/weapons';
 import { depotHarvestModel, halloweenPropMeshes } from './world/models/halloween-props';
 import { heroHQAircraft, heroHQModel, heroHQRules } from './world/hero-hq';
 import { paneMaterial } from './engine/hero-hq-render';
@@ -344,6 +350,10 @@ async function start() {
   };
   people('people', Array.from({ length: 8 }, (_, i) => randomLook(random, i >= 5)), 0.9);
   people('heroes', heroIds.map((suit) => ({ ...heroLook, suit })), 1.4);
+  // The weapons, one above another, pointing left.
+  const rack = new MeshData();
+  weaponIds.forEach((id, i) => rack.append(weaponModel(id), ([x, y, z]) => [z, y + 1.2 - i * 0.27, -x], ([x, y, z]) => [z, y, -x]));
+  add('weapons', meshEntity(device, 'weapons', rack), rack);
   // Every hat and helmet, on an adult and a child.
   const bare: PersonLook = { ...heroLook, height: 1.75, beard: 'none', glasses: 'none', cap: 0x2f5f9e };
   people(
@@ -437,7 +447,11 @@ async function start() {
   jointed('dogs', dogKinds.map(animal), 1.6);
   jointed('deer', (['doe', 'buck', 'fawn', 'coyote', 'lion'] as AnimalKind[]).map(animal), 2.2);
   jointed('horses', horseKinds.slice(0, 4).map(animal), 3.2);
-  people('zombies', (['zombie', 'runner', 'brute'] as const).flatMap((k) => [0, 1].map((v) => monsterLook(k, v))), 1.1);
+  people('zombies', [...[0, 1, 2, 3].map((v) => monsterLook('zombie', v)), monsterLook('runner', 0), monsterLook('brute', 0)], 1.1);
+  // Slimes big and small, and the sea's.
+  const goo = new MeshData();
+  [slimeModel(false), slimeModel(true), scuttlerModel(), swimmerModel()].forEach((g, i) => goo.append(g, ([x, y, z]) => [x + (1.5 - i) * 1.6, y, z]));
+  add('slimes', meshEntity(device, 'slimes', goo), goo);
   for (const species of dinoSpecies) {
     const d = dinoModel(species);
     jointed(species, [d.parts.map((p) => ({ name: p.name, mesh: p.mesh, pivot: p.pivot, parent: p.parent }))], 1);

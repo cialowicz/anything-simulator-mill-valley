@@ -9,7 +9,7 @@ import type { Habitat } from './animals';
 import type { Carriable, HitWeapon, Target } from './simulation';
 import { webRules } from './web';
 import { aloft, farFromAll, inPlainView, inReach, nearestPlayer, type Town, type TownPlayer, townShare } from './town';
-import type { WeaponId } from './weapons';
+import { headRules, type WeaponId } from './weapons';
 import { Ragdoll, type DollMover } from './ragdoll';
 
 export type MonsterKind = 'zombie' | 'runner' | 'brute' | 'slime' | 'smallSlime' | 'nest' | 'pod' | 'scuttler' | 'clutch' | 'swimmer' | 'mother' | 'barnacle';
@@ -31,6 +31,8 @@ interface KindRules {
   height: number;
   /** Damage multipliers by weapon. */
   weak: Partial<Record<WeaponId, number>>;
+  /** Seconds it raises its fists before an attack lands: time to step out of the way (brutes). */
+  windup?: number;
   /** Any hit knocks it over (runners). */
   fragile?: boolean;
   /** Can't be shoved or knocked over (brutes). */
@@ -49,7 +51,7 @@ export const monsterRules = {
   kinds: {
     zombie: { health: 60, walk: 0.7, run: 1.1, lunge: 2, lungeRange: 8, damage: 6, every: 1.2, radius: 0.35, height: 1.75, weak: { shotgun: 1.5, rpg: 1.5 } },
     runner: { health: 40, walk: 1.4, run: 6.5, damage: 10, every: 0.8, radius: 0.35, height: 1.7, weak: {}, fragile: true },
-    brute: { health: 400, walk: 1.2, run: 2, damage: 30, every: 2, radius: 0.95, height: 3, weak: { rifle: 2 }, immovable: true },
+    brute: { health: 400, walk: 1.2, run: 2, damage: 30, every: 2, windup: 0.8, radius: 0.95, height: 3, weak: { rifle: 2 }, immovable: true },
     slime: { health: 50, walk: 1, run: 1.5, damage: 5, every: 1, radius: 0.6, height: 0.9, weak: { bat: 2, pistol: 0.6, shotgun: 0.6, rifle: 0.6, rpg: 0.6 }, splits: 'smallSlime' },
     smallSlime: { health: 25, walk: 1, run: 1.7, damage: 3, every: 1, radius: 0.4, height: 0.55, weak: { bat: 2, pistol: 0.6, shotgun: 0.6, rifle: 0.6, rpg: 0.6 } },
     // The nest on Mt. Tamalpais: a huge pod that never moves. Rocket blasts hurt as the shotgun does.
@@ -64,6 +66,12 @@ export const monsterRules = {
     barnacle: { health: 150, walk: 0, run: 0, damage: 0, every: 99, radius: 1.1, height: 2, weak: {}, immovable: true, stationary: true },
     clutch: { health: 150, walk: 0, run: 0, damage: 0, every: 99, radius: 0.9, height: 1, weak: { bat: 2 }, immovable: true, stationary: true },
   } satisfies Record<MonsterKind, KindRules> as Record<MonsterKind, KindRules>,
+  /** A hit of `least` damage or more makes a zombie stop for `time` s, pushed `back` m (specs/19-monsters.md#the-monsters). */
+  flinch: { least: 8, time: 0.35, back: 0.25 },
+  /** `health` lost within about `within` s staggers a brute for `time` s, stopping its smash, and then not again for `wait` s. */
+  stagger: { health: 60, within: 1, time: 0.9, wait: 3 },
+  /** A wound-up smash lands on what's this much past its reach, m, and within this angle of where it faces, rad. */
+  smashing: { past: 0.4, angle: (75 * Math.PI) / 180 },
   sense: 40,
   senseNight: 60,
   lose: 20,
@@ -136,6 +144,13 @@ export interface Monster {
   timer: number;
   /** Seconds until it can attack again. */
   cooldown: number;
+  /** Seconds left with its fists up before its smash lands. */
+  windup?: number;
+  /** Seconds left flinching from a hit (a brute, staggering), and how hard it's been hit of late. */
+  flinch?: number;
+  battered?: number;
+  /** Seconds before it can be staggered again. */
+  steady?: number;
   /** Seconds since it last noticed the player while chasing. */
   lost: number;
   target: { x: number; z: number } | null;
@@ -152,7 +167,7 @@ export interface Monster {
   wary?: number;
 }
 
-/** Monsters with bodies like ours, which fall as rag dolls. */
+/** Monsters with bodies like ours, which fall as rag dolls and have a head to aim for. */
 const jointed = (m: Monster) => m.kind === 'zombie' || m.kind === 'runner' || m.kind === 'brute';
 /** Most monster rag dolls moving at once. */
 const movingDolls = 6;
@@ -179,6 +194,8 @@ export class Monsters {
   /** Attacks since the audio last collected them, for sounds. */
   /** Attacks since last asked, by monster number (for the shared town's events). */
   readonly events: { kind: MonsterKind; x: number; z: number; id: number; choice?: number }[] = [];
+  /** Where a brute's fists came down since the renderer last collected them. */
+  readonly slams: { x: number; z: number; id: number }[] = [];
   /** Defeats and arrivals at their goal since the story last collected them. */
   readonly defeats: { kind: MonsterKind; x: number; z: number; tag?: string }[] = [];
   readonly arrivals: { kind: MonsterKind; tag?: string }[] = [];
@@ -293,11 +310,41 @@ export class Monsters {
     const rules = monsterRules.kinds[m.kind];
     if (m.hold) this.spring(m.group);
     if (weapon === 'web') return this.web(m);
-    m.health -= damage * (weapon ? ((rules.weak as Partial<Record<HitWeapon, number>>)[weapon] ?? 1) : 1) * (m.armor ?? 1);
+    const dealt = this.dealt(m, damage, weapon);
+    m.health -= dealt;
     m.state = m.state === 'down' ? 'down' : 'chase';
     if (m.health <= 0) return this.defeat(m, push);
-    if (rules.immovable) return;
-    if (rules.fragile || melee) this.knock(m, push);
+    if (rules.stationary) return;
+    if (rules.immovable) return this.batter(m, dealt);
+    if (rules.fragile || melee) return this.knock(m, push);
+    const F = monsterRules.flinch;
+    if (dealt < F.least || m.state === 'down') return;
+    m.flinch = F.time;
+    const l = Math.hypot(push.x, push.z);
+    if (jointed(m) && l > 0) {
+      const yaw = m.yaw;
+      this.move(m, { x: push.x / l, z: push.z / l }, F.back, 1);
+      // Shoved, not turned.
+      m.yaw = yaw;
+      m.speed = 0;
+    }
+  }
+
+  /** What a hit takes off, with each kind's strengths and weaknesses. */
+  private dealt(m: Monster, damage: number, weapon?: HitWeapon) {
+    const weak = monsterRules.kinds[m.kind].weak as Partial<Record<HitWeapon, number>>;
+    return damage * (weapon ? (weak[weapon] ?? 1) : 1) * (m.armor ?? 1);
+  }
+
+  /** Too big to flinch: hurt enough at once, though, it staggers, and drops a smash it was winding up. */
+  private batter(m: Monster, dealt: number) {
+    const S = monsterRules.stagger;
+    m.battered = (m.battered ?? 0) + dealt;
+    if (m.battered < S.health || (m.steady ?? 0) > 0) return;
+    m.battered = 0;
+    m.steady = S.time + S.wait;
+    m.flinch = S.time;
+    m.windup = 0;
   }
 
   /** An ambush springs: everyone in the group lying in wait comes for you. */
@@ -315,6 +362,7 @@ export class Monsters {
   private web(m: Monster) {
     const rules = monsterRules.kinds[m.kind];
     if (rules.stationary || m.state === 'down') return;
+    m.windup = 0;
     m.state = 'webbed';
     m.timer = m.kind === 'brute' ? webRules.hold.brute : webRules.hold.monster;
     m.speed = 0;
@@ -323,6 +371,7 @@ export class Monsters {
   /** Knocked over: a rag doll for zombies and runners (swept off their feet by a `vehicle`). */
   private knock(m: Monster, push: { x: number; z: number }, vehicle = false) {
     m.state = 'down';
+    m.windup = m.flinch = 0;
     m.timer = 1.5;
     if (jointed(m)) return this.fall(m, push, vehicle);
     const l = Math.hypot(push.x, push.z) || 1;
@@ -389,6 +438,7 @@ export class Monsters {
   private defeat(m: Monster, push: { x: number; z: number } = { x: 0, z: 0 }, vehicle = false) {
     this.defeats.push({ kind: m.kind, x: m.x, z: m.z, tag: m.tag });
     m.state = 'defeated';
+    m.windup = m.flinch = 0;
     m.timer = 2;
     m.speed = 0;
     if (jointed(m)) this.fall(m, push, vehicle);
@@ -417,6 +467,8 @@ export class Monsters {
           y1: m.y + (m.state === 'down' ? r.height * 0.35 : r.height),
           radius: m.state === 'down' ? r.radius * 1.6 : r.radius,
           ref: { on: 'monster' as const, id: m.id },
+          ...(jointed(m) && m.state !== 'down' ? { head: m.y + r.height * headRules.from } : {}),
+          fells: (damage: number, weapon?: HitWeapon) => weapon !== 'web' && this.dealt(m, damage, weapon) >= m.health,
           hit: (damage: number, push: { x: number; z: number }, _point: V3, melee: boolean, weapon?: HitWeapon) =>
             this.hit(m, damage, push, melee, weapon),
         };
@@ -547,6 +599,9 @@ export class Monsters {
       return;
     }
     m.cooldown = Math.max(0, m.cooldown - dt);
+    m.flinch = Math.max(0, (m.flinch ?? 0) - dt);
+    m.steady = Math.max(0, (m.steady ?? 0) - dt);
+    m.battered = Math.max(0, (m.battered ?? 0) - (monsterRules.stagger.health / monsterRules.stagger.within) * dt);
     if (m.state === 'webbed') {
       m.timer -= dt;
       m.speed = 0;
@@ -563,9 +618,18 @@ export class Monsters {
       }
       return;
     }
-    if ((m.startledUntil ?? 0) > town.time) return;
+    if ((m.startledUntil ?? 0) > town.time) {
+      m.windup = 0;
+      return;
+    }
+    // Reeling from a hit (a slime squashes, a swimmer rolls, and on they come).
+    if (m.flinch > 0 && jointed(m)) {
+      m.speed = 0;
+      return;
+    }
     const danger = visibleDino(town, m);
     if (danger) {
+      m.windup = 0;
       m.state = 'wander';
       m.lost = 0;
       const dx = m.x - danger.x, dz = m.z - danger.z;
@@ -577,6 +641,7 @@ export class Monsters {
       // Losing sight of a dinosaur must never turn it back into prey.
       const other = town.players.filter(p => !p.dino);
       if (!other.length) {
+        m.windup = 0;
         m.state = 'wander';
         m.speed = 0;
         return;
@@ -607,7 +672,8 @@ export class Monsters {
         m.group.home = { x: m.x, z: m.z };
       }
     }
-    if (m.rush && m.state === 'chase') {
+    if (m.state !== 'chase') m.windup = 0;
+    if (m.rush && m.state === 'chase' && !m.windup) {
       const rx = m.rush.x - m.x,
         rz = m.rush.z - m.z;
       const far = Math.hypot(rx, rz);
@@ -617,13 +683,32 @@ export class Monsters {
     if (m.state === 'chase') {
       if (!r.swims && player.companion?.defend(m, () => this.hit(m, 20, { x: 0, z: 0 }, false))) return;
       const reach = r.radius + monsterRules.reach + (player.foot ? 0 : 1.2);
+      const toward = { x: dx / (d || 1), z: dz / (d || 1) };
+      if (m.windup) {
+        // Committed: facing where you were as it raised its fists.
+        m.speed = 0;
+        m.windup = Math.max(0, m.windup - dt);
+        if (m.windup > 0) return;
+        m.cooldown = r.every;
+        const ahead = { x: -Math.sin(m.yaw), z: -Math.cos(m.yaw) };
+        this.slams.push({ x: m.x + ahead.x * (r.radius + 0.5), z: m.z + ahead.z * (r.radius + 0.5), id: m.id });
+        const S = monsterRules.smashing;
+        if (d <= reach + S.past && toward.x * ahead.x + toward.z * ahead.z >= Math.cos(S.angle) && inReach(player, m.y, r.height + monsterRules.overhead)) this.attack(m, player, toward);
+        return;
+      }
       if (d <= reach) {
         m.speed = 0;
         m.yaw = Math.atan2(-dx, -dz);
         // A little above its own head, no higher (specs/15-animals.md#reach).
         if (m.cooldown <= 0 && inReach(player, m.y, r.height + monsterRules.overhead)) {
+          if (r.windup) {
+            m.windup = r.windup;
+            this.cry(m);
+            return;
+          }
           m.cooldown = r.every;
-          this.attack(m, player, { x: dx / (d || 1), z: dz / (d || 1) });
+          this.cry(m);
+          this.attack(m, player, toward);
         }
         return;
       }
@@ -674,9 +759,13 @@ export class Monsters {
     if (this.move(m, { x: tx / td, z: tz / td }, r.walk, dt) === 'blocked') m.target = null;
   }
 
+  /** Its groan, roar or squelch as it goes for someone. */
+  private cry(m: Monster) {
+    this.events.push({ kind: m.kind, x: m.x, z: m.z, id: m.id });
+  }
+
   private attack(m: Monster, player: TownPlayer, toward: { x: number; z: number }) {
     const r = monsterRules.kinds[m.kind];
-    this.events.push({ kind: m.kind, x: m.x, z: m.z, id: m.id });
     if (player.vehicle) {
       // At a vehicle: claw it, or a brute smashes and shoves it.
       player.damageVehicle(m.kind === 'brute' ? monsterRules.smash : monsterRules.claw);

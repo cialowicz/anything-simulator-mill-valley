@@ -607,6 +607,15 @@ describe('monster gaits', () => {
     const brute = cycle({ ...still, forward: 2, monster: 'brute' }, 0.5).at(-1)!;
     expect(Math.abs(brute.joints.leftUpperArm[2])).toBeGreaterThan(15);
   });
+
+  it('raises a brute’s fists over its head as it winds up, and throws a zombie’s shoulders back as it flinches', () => {
+    const up = cycle({ ...still, forward: 0, monster: 'brute', windup: 0.8 }, 0.5).at(-1)!;
+    expect(x(up, 'leftUpperArm')).toBeGreaterThan(140);
+    expect(x(up, 'rightUpperArm')).toBeGreaterThan(140);
+    const calm = cycle({ ...still, forward: 0, monster: 'zombie' }, 0.5).at(-1)!;
+    const hit = cycle({ ...still, forward: 0, monster: 'zombie', flinch: 1 }, 0.5).at(-1)!;
+    expect(x(hit, 'torso')).toBeGreaterThan(x(calm, 'torso') + 15);
+  });
 });
 
 describe('punching', () => {

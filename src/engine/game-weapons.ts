@@ -59,6 +59,7 @@ export function installWeapons(setting: WeaponsSetting) {
   let lastShot = -Infinity,
     lastSwing = -Infinity,
     wasReloading = false;
+  let lastMark: Simulation['hitMark'] = null;
   let lastPunch: { hand: 'left' | 'right'; at: number } | null = null;
   let lastSlash: { move: 'swipe' | 'jab'; hand: 'left' | 'right'; at: number } | null = null;
   // Webshot's webs (specs/37-superheroes.md): cocoons, webbed cars, swing lines and strands.
@@ -166,6 +167,16 @@ export function installWeapons(setting: WeaponsSetting) {
     }
     game.pounds.length = 0;
     remotes.pounds.length = 0;
+    // A brute's fists coming down (specs/19-monsters.md#the-monsters): a ring of dust and a thump.
+    for (const s of monsters.slams.splice(0)) {
+      const at = { x: s.x, y: monsters.monsters.find((m) => m.id === s.id)?.y ?? game.walker.y, z: s.z };
+      effects.pound(at, 1.6);
+      audio.slam(at);
+      if (fromEye(at) < 12) rig.shake.blast(shakeRules.smallReach * 0.4, false);
+    }
+    // A headshot pings and a defeat knocks (specs/18-weapons.md#on-screen-and-in-your-ears).
+    if (game.hitMark && game.hitMark !== lastMark) audio.hitMark(game.hitMark.kind);
+    lastMark = game.hitMark;
     // Felled trees stand again once nobody's near.
     forest.now = game.time;
     forest.standAgain(hangreenRules.fell.back, hangreenRules.fell.away, [game.active, ...remotes.markers()]);

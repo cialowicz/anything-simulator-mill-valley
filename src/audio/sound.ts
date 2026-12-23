@@ -46,6 +46,7 @@ import { calibrationFile, encoded, gainOf, measureDelay, trimRange } from './enc
 import type { FxWeapon } from '../net/outbox';
 import type { Snow, Surface } from '../physics/world';
 import type { MonsterKind } from '../gameplay/monsters';
+import type { HitMark } from '../gameplay/weapons';
 import type { DinoCall } from '../gameplay/dinosaurs';
 import type { DinoSpecies } from '../world/models/dinosaurs';
 import engineWorklet from './engine-worklet.ts?worker&url';
@@ -2646,6 +2647,22 @@ export class SoundSystem {
       this.glances = 0;
       this.play('ricochet', 0.4 * level, at);
     } else this.play('debris', 0.1 * level, at, 1.7);
+  }
+
+  /** Your round landed on a head (a bright ping), or was a monster's last (a low knock); nothing extra for any other. */
+  hitMark(kind: HitMark) {
+    if (!this.ctx || kind === 'hit') return;
+    if (kind === 'head') this.tone(1500, 0.07, 0.12);
+    else this.tone(420, 0.1, 0.14);
+  }
+
+  /** A brute's fists hitting the ground where it stands. */
+  slam(at: Heard) {
+    if (!this.ctx) return;
+    const level = attenuate(this.distanceTo(at), 80);
+    if (level <= 0) return;
+    this.play('thud', 0.6 * level, at, 0.7);
+    this.tone(55, 0.3 * level, 0.25, at);
   }
 
   /** You, hurt: a grunt, at most once a second. */

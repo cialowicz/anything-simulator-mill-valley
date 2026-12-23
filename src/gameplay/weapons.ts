@@ -37,6 +37,16 @@ export const weaponStats: Record<WeaponId, WeaponStats> = {
   rpg: { name: 'RPG', damage: 450, rate: 0.3, magazine: 1, reload: 2.5, range: 300, spread: 0.5 * degree, pellets: 1, speed: 70, power: { damage: 450, radius: 6, shove: 10 } },
 };
 
+/**
+ * Headshots (specs/18-weapons.md#what-happens-when-you-hit-something): a round from one of these
+ * guns landing `from` of the way up something with a head, or higher, does `times` the damage.
+ */
+export const headRules = { guns: ['pistol', 'shotgun', 'rifle'] as readonly WeaponId[], from: 0.8, times: 2 };
+
+/** What a round just did, flashed at the crosshair (specs/18-weapons.md#on-screen-and-in-your-ears). */
+export type HitMark = 'hit' | 'head' | 'down';
+export const hitMarkTime = 0.2;
+
 /** The weapons you can use from a bike or a horse (specs/18-weapons.md#while-riding). */
 export const ridingWeapons = weaponIds.filter((id) => weaponStats[id].oneHanded);
 
@@ -103,7 +113,7 @@ export class Armory {
     this.reloading = 0;
   }
 
-    /** Starts reloading early (F). */
+  /** Starts reloading early (R). */
   reload() {
     const s = this.stats;
     if (!s?.magazine || this.reloading > 0 || this.loaded[this.current!] === s.magazine) return;

@@ -1,6 +1,6 @@
 // Monster looks: green-skinned zombies in torn, faded clothes, gaunt runners, hulking
-// brutes (people scaled up by the renderer), and wobbling slimes with googly eyes.
-import { MeshData, mix } from '../lowpoly';
+// brutes (people scaled up by the renderer), and wobbling slimes with slit eyes.
+import { MeshData, mix, type Vec3 } from '../lowpoly';
 import type { PersonLook } from './types';
 
 const faded = (c: number) => mix(c, 0x8a8a7a, 0.45);
@@ -12,6 +12,7 @@ export function monsterLook(kind: 'zombie' | 'runner' | 'brute', variant: number
   const v = Math.abs(variant);
   if (kind === 'zombie')
     return {
+      monster: kind,
       skin: [0x8fb56a, 0x7fa66a, 0x9cbc7a][v % 3],
       hair: [0x3b3328, 0x55503f, 0x2a2a28][v % 3],
       shirt: faded(shirts[v % shirts.length]),
@@ -25,6 +26,7 @@ export function monsterLook(kind: 'zombie' | 'runner' | 'brute', variant: number
     };
   if (kind === 'runner')
     return {
+      monster: kind,
       skin: 0xa6b89a,
       hair: 0x1b1b1d,
       shirt: 0x3d3f45,
@@ -37,6 +39,7 @@ export function monsterLook(kind: 'zombie' | 'runner' | 'brute', variant: number
       glasses: 'none',
     };
   return {
+    monster: kind,
     skin: 0x8c7f9e,
     hair: 0x2a2228,
     shirt: 0x5a4636,
@@ -50,15 +53,31 @@ export function monsterLook(kind: 'zombie' | 'runner' | 'brute', variant: number
   };
 }
 
-/** A wobbling green blob with two eyes, facing -z. Small slimes are half size. */
+/** A wobbling green blob with two glaring eyes and a gaping mouth, facing -z. Small slimes are half size. */
 export function slimeModel(small: boolean): MeshData {
   const m = new MeshData();
   const s = small ? 0.6 : 1;
   m.blob(0, 0.42 * s, 0, 0.62 * s, 0.45 * s, 0.6 * s, { bottom: 0x3c8f2e, top: 0x8fe063 }, 7);
   m.blob(0.05 * s, 0.72 * s, 0.1 * s, 0.25 * s, 0.18 * s, 0.25 * s, 0xa6ee7c, 5);
-  for (const x of [-0.2, 0.2]) {
-    m.blob(x * s, 0.62 * s, -0.5 * s, 0.12 * s, 0.13 * s, 0.08 * s, 0xf6f4ef, 5);
-    m.blob(x * s, 0.62 * s, -0.57 * s, 0.05 * s, 0.06 * s, 0.04 * s, 0x141414, 4);
+  // Yellow eyes with slits for pupils, under lids slanting down to the middle.
+  for (const side of [-1, 1]) {
+    const x = side * 0.21 * s;
+    m.blob(x, 0.575 * s, -0.5 * s, 0.12 * s, 0.09 * s, 0.08 * s, 0xf3e25c, 6);
+    m.blob(x - side * 0.01 * s, 0.57 * s, -0.565 * s, 0.022 * s, 0.065 * s, 0.03 * s, 0x141414, 4);
+    // Its outer end tucks back into the slime.
+    const lid = (dx: number, y: number, back: number): Vec3[] => {
+      const at = x + side * dx * s;
+      return [[at, y * s, (back - 0.42) * s], [at, (y - 0.02) * s, (back - 0.61) * s], [at, (y + 0.12) * s, (back - 0.4) * s]];
+    };
+    m.tube([lid(-0.16, 0.6, 0), lid(0.02, 0.655, 0.01), lid(0.15, 0.69, 0.12)], 0x2f7a26);
+  }
+  // A gaping mouth, dripping goo for teeth.
+  m.blob(0, 0.32 * s, -0.5 * s, 0.33 * s, 0.13 * s, 0.13 * s, 0x12260f, 8);
+  for (const [x, long] of [[-0.21, 0.09], [-0.12, 0.15], [-0.02, 0.1], [0.08, 0.17], [0.19, 0.1]]) {
+    const y = 0.42 - 1.1 * x * x,
+      z = -0.62 + 1.4 * x * x;
+    m.cone([x * s, y * s, z * s], [x * s, (y - long) * s, (z - 0.01) * s], 0.045 * s, 4, 0xc9f5a4);
+    if (long > 0.12) m.cone([(x + 0.05) * s, (0.225 + 1.1 * x * x) * s, z * s], [(x + 0.05) * s, (0.33 + x * x) * s, (z - 0.01) * s], 0.04 * s, 4, 0xc9f5a4);
   }
   return m;
 }
@@ -157,6 +176,7 @@ export function scuttlerModel(): MeshData {
   const shell = { bottom: 0x1f6b34, top: 0x7fe08a };
   m.blob(0, 0.3, 0, 0.45, 0.2, 0.38, shell, 7);
   m.blob(0, 0.42, 0.04, 0.26, 0.1, 0.22, 0x9cf0a4, 5);
+  m.blob(0, 0.29, -0.31, 0.18, 0.08, 0.08, 0x0d2414, 7);
   for (const s of [-1, 1]) {
     // A claw: an arm forward, and a pincer.
     m.cylinder([s * 0.28, 0.3, -0.22], [s * 0.46, 0.36, -0.52], 0.07, 0.05, 5, 0x2e8a44);
@@ -168,6 +188,9 @@ export function scuttlerModel(): MeshData {
       m.cylinder([s * 0.34, 0.28, z], [s * 0.62, 0.32, z * 1.2], 0.045, 0.035, 4, 0x2e8a44);
       m.cylinder([s * 0.62, 0.32, z * 1.2], [s * 0.74, 0, z * 1.35], 0.035, 0.015, 4, 0x2e8a44);
     }
+    // Fangs either side of its mouth, one up and one down.
+    m.cone([s * 0.1, 0.36, -0.37], [s * 0.08, 0.2, -0.42], 0.035, 4, 0xd8ffe0);
+    m.cone([s * 0.03, 0.22, -0.37], [s * 0.035, 0.34, -0.42], 0.03, 4, 0xd8ffe0);
     // An eye stalk (the eyes themselves glow, drawn by the renderer).
     m.cylinder([s * 0.12, 0.44, -0.26], [s * 0.14, 0.58, -0.3], 0.03, 0.025, 4, 0x2e8a44);
   }
@@ -187,10 +210,13 @@ export function swimmerModel(): MeshData {
   m.cylinder([0, 0.2, 0.05], [0, 0.55, 0.3], 0.12, 0.01, 4, 0x2e8a44);
   for (const s of [-1, 1]) {
     m.cylinder([0, 0, 0.8], [s * 0.32, 0.05, 1.15], 0.1, 0.02, 4, 0x2e8a44);
-    // Flippers, and the jaw's teeth of goo.
+    // Flippers, and the jaws' teeth of goo.
     m.cylinder([s * 0.3, -0.05, -0.2], [s * 0.62, -0.12, 0.05], 0.08, 0.02, 4, 0x2e8a44);
-    m.cylinder([s * 0.1, -0.06, -0.92], [s * 0.1, -0.16, -0.95], 0.03, 0.005, 3, 0xd8ffe0);
+    for (const [x, long] of [[0.04, 0.09], [0.11, 0.13], [0.17, 0.08]]) m.cone([s * x, 0.08, -1.0 + x * 0.7], [s * x, 0.08 - long, -1.03 + x * 0.7], 0.03, 4, 0xd8ffe0);
+    for (const x of [0.075, 0.14]) m.cone([s * x, -0.09, -0.98 + x * 0.7], [s * x, 0.01, -1.01 + x * 0.7], 0.026, 4, 0xd8ffe0);
   }
+  // Its mouth, wide open.
+  m.blob(0, 0, -0.88, 0.2, 0.1, 0.12, 0x0d2414, 8);
   return m;
 }
 

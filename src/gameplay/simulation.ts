@@ -44,7 +44,7 @@ import { mtbTrickFits } from './mtb';
 import { strikeRules } from './strike-force';
 import { parkedRules, type ParkedSpot } from './parked';
 import { freeSeat, rideSpec, seatPoints, settleSeat, type Ride, type Rides } from './seats';
-import { Armory, binocularRules, fistStats, ridingAim, ridingWeapons, weaponIds, weaponStats, type WeaponId, type WeaponStats } from './weapons';
+import { Armory, binocularRules, fistStats, headRules, ridingAim, ridingWeapons, weaponIds, weaponStats, type HitMark, type WeaponId, type WeaponStats } from './weapons';
 import type { Tool } from './activities';
 import { conditionLoss, damageRules, enginePower, onBody, type Dent } from './damage';
 import { blastDistance, blastRules, blastTargets, burns, falloff, fate, toughness, type BlastPower } from './explosions';
@@ -467,6 +467,10 @@ export interface Target {
   townCar?: boolean;
   /** Which NPC this is, so a hit can be told to a shared town's server. */
   ref?: TargetRef;
+  /** How high its head starts, m, while it's standing: a round there does double (specs/18-weapons.md). */
+  head?: number;
+  /** Whether a hit this hard would defeat it. */
+  fells?: (damage: number, weapon?: HitWeapon) => boolean;
   /** `push` is the shove direction (m/s), `melee` true for the bat, and `weapon` what hit it. */
   hit(damage: number, push: { x: number; z: number }, point: V3, melee: boolean, weapon?: HitWeapon): void;
 }
@@ -942,6 +946,8 @@ export class Simulation {
   /** Shots and swings since the renderer last collected them. */
   readonly shots: Shot[] = [];
   readonly swings: { at: V3; time: number; hit: boolean; hand?: 'left' | 'right'; move?: ClawMove }[] = [];
+  /** The last of your rounds to land on somebody or something, and when (game time). */
+  hitMark: { kind: HitMark; at: number } | null = null;
   /** The binoculars' zoom while they're up, 0 while they're down. */
   binoculars = 0;
   /** Wearing night vision goggles, and having them down (specs/16-character.md#night-vision). */
@@ -3592,12 +3598,22 @@ export class Simulation {
     const { origin, dir } = this.aimLine();
     const from = this.muzzle();
     if (fire.weapon === 'rpg') return this.launch(from, origin, this.armory.spread(dir, fire.pellets)[0], stats);
+    // A shotgun's pellets make one mark between them: the best of what they did.
+    const marks: HitMark[] = [];
     for (const d of this.armory.spread(dir, fire.pellets)) {
       const hit = this.raycast(origin, d, stats.range);
       const to = hit ? hit.point : origin.addScaled(d, stats.range);
-      if (hit?.target) hit.target.hit(stats.damage, { x: d.x * 2, z: d.z * 2 }, hit.point, false, fire.weapon);
-      this.shots.push({ weapon: fire.weapon, from, to, hit: hit ? (hit.target?.kind ?? 'world') : null });
+      const t = hit?.target;
+      if (hit && t) {
+        const head = t.head !== undefined && hit.point.y >= t.head && headRules.guns.includes(fire.weapon);
+        const damage = stats.damage * (head ? headRules.times : 1);
+        marks.push(t.fells?.(damage, fire.weapon) ? 'down' : head ? 'head' : 'hit');
+        t.hit(damage, { x: d.x * 2, z: d.z * 2 }, hit.point, false, fire.weapon);
+      }
+      this.shots.push({ weapon: fire.weapon, from, to, hit: hit ? (t?.kind ?? 'world') : null });
     }
+    const kind = (['down', 'head', 'hit'] as const).find((k) => marks.includes(k));
+    if (kind) this.hitMark = { kind, at: this.time };
     const at = this.rider ?? this.walker;
     this.npcs?.alarm?.(at.x, at.z, 40);
   }

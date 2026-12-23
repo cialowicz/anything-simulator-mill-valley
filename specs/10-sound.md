@@ -83,7 +83,7 @@ The two rally cars and the Formula 88 also bang from the exhaust at each gear ch
 - **Sirens in town**: the two nearest NPC cruisers with their sirens on, within 400 m, wail where they are, out of step with each other and shifted by Doppler as they pass. So does a cruiser you left with its siren on.
 - **Townspeople** cry out when they're hit, and yelp in surprise when they jump out of a vehicle's way, at most once every 3 s each. Adults have higher or lower voices, and children's are higher still. A dog that's hit yelps, and dogs out on a walk bark now and then when you're near.
 - **Wild animals**: when a herd of deer takes fright, its nearest adult snorts. Coyotes snarl as they bite, and a mountain lion snarls as it pounces. Any animal knocked over or defeated cries out. At night, coyotes howl in the distance now and then.
-- **Monsters**: zombies and runners groan, brutes roar when they smash, and slimes squelch. Each happens with an attack, and now and then from monsters within 40 m.
+- **Monsters**: zombies and runners groan, brutes roar as they raise their fists to smash (which lands with a thump), and slimes squelch. Each happens with an attack, and now and then from monsters within 40 m.
 
 ## Impacts
 

@@ -218,6 +218,28 @@ describe('wildlife and monsters', () => {
     expect(t.device.wildlife.animals.find((a) => a.id === coyote.id)!.health).toBe(12);
     expect(t.device.monsters.monsters.find((m) => m.id === serverMonster + brute.id)!.health).toBe(30);
   });
+
+  it('show a brute’s raised fists, a stagger and the slam on every device', () => {
+    const t = town();
+    const [brute] = t.h.systems.monsters.addGroup('brute', t.sam.x + 1.5, t.sam.z, 1);
+    const here = () => t.device.monsters.monsters.find((m) => m.id === serverMonster + brute.id)!;
+    t.run(0.3);
+    expect(brute.windup).toBeGreaterThan(0);
+    t.sync();
+    expect(here().windup).toBeGreaterThan(0);
+    t.h.systems.monsters.hit(brute, 70, { x: 1, z: 0 }, false, 'rifle');
+    t.run(0.1);
+    t.sync();
+    expect(here().windup).toBe(0);
+    expect(here().flinch).toBeGreaterThan(0);
+    // Over it, and the next one lands.
+    t.device.monsters.slams.length = 0;
+    for (let i = 0; i < 40 && !t.device.monsters.slams.length; i++) {
+      t.run(0.1);
+      t.sync();
+    }
+    expect(t.device.monsters.slams).toHaveLength(1);
+  });
 });
 
 describe('sea life in the shared town', () => {

@@ -50,11 +50,15 @@ On a bicycle, a motorcycle (the scooter too) or a horse you can shoot with one h
 | Coyotes (40 points) and mountain lions (120) | Knocked back with each hit. At 0 points they tip over and fade away over 2 s. A hit coyote's pack runs off. |
 
 - The bat shoves people and animals 3 m/s away from you.
+- **Headshots.** A pistol, shotgun or rifle round that lands on the top fifth of a standing [zombie, runner or brute](19-monsters.md) does double damage (`headRules` in `src/gameplay/weapons.ts`). Down, it has no head to aim for. It's a cartoon bonk like any other hit.
 
 ## On screen and in your ears
 
 - A crosshair marks the center of the screen while you hold a gun. The weapon panel shows its name and ammunition, for example **Pistol · 9 / 12**, or **Reloading…**.
 - Your character holds the weapon in both hands, posed by [arm IK](33-animation.md#holding-weapons-phase-1): the bat over the right shoulder until it swings, the pistol out in front, the long guns with the butt in the shoulder, and the RPG resting on the right shoulder with both hands on its grips. The gun points along your aim, and legs keep walking and running.
+- **Hit markers.** When a round from your gun lands on somebody or something (not the ground or a wall), four short white ticks, edged in black, flash around the crosshair for 0.2 s. A headshot's are gold and bigger, with a bright ping; the hit that defeats a monster's are red, with a low knock. A bat, fists, rockets and powers have their own puffs and blasts instead.
+- **How hurt a monster is.** Any monster hurt in the last 4 s has a small bar over its head, up to 80 m away, with the health it has left. The nest and the Tide Mother show theirs with the mission.
+- **The models.** The pistol has a chamfered slide, sights, a raked grip and a trigger guard; the shotgun a ribbed pump, a magazine tube and a rubber butt pad; the rifle a carved stock, a bolt handle and a scope with a glass lens; the RPG a wooden heat guard, sights and a stepped warhead; the bat a taped handle and a smooth barrel. Up to 600 triangles each.
 - Each shot has a muzzle flash, a brief bright tracer line and a puff of dust or sparks where it lands. A hit person or animal shows a white "pow" puff.
 - Each gun has its own [recorded shot](10-sound.md#recorded-sounds): a 9 mm pistol's crack, a pump shotgun's boom and then its pump worked, an M1 Garand's crack with a long tail. The bat whooshes and thwacks. A reload changes the magazine (a shotgun works its pump instead), and clicks as it ends.
 
@@ -79,6 +83,8 @@ These checks are unit tests in `tests/unit/weapons.test.ts`, except where marked
 | Thin things at range (`weapons.test.ts`) | A shot stops within 5 cm of the near side of a 10 cm pole at 12 or 60 m (even 8 cm off center), a 6 cm post at 347.5 m and a trunk at 800 m; it flies over a post it passes above and lands where it meets the ground. |
 | Bat | A swing hits someone 1.5 m in front and shoves them away. It misses someone 1.5 m behind. |
 | Townspeople | A shot person falls, gets up after 3 s and runs away. People within 40 m of a gunshot run away, and those farther off don't. |
+| Headshots (`weapons.test.ts`) | A pistol round at a zombie's head does 40, at its chest 20; a rifle round at a brute's head 280. Knocked down, or with the bat, there's no bonus. A person's and a car's hits are as before. |
+| Hit markers (`weapons.test.ts`) | A round into a zombie's chest marks a hit, into its head a headshot, and the one that defeats it a defeat, whichever it hit. A round into a wall or a swing of the bat marks nothing. |
 | NPC cars | Five pistol hits stall an NPC sedan for good, and its driver runs away. |
 | Animals | Enough hits defeat a coyote, which fades out and is removed after 2 s. A deer is knocked over and runs away, and is never removed. |
 | Your vehicles | Shooting your parked Maluch costs condition and adds a dent. |

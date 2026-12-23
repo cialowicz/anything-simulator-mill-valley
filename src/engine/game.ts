@@ -1005,6 +1005,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   hud.places = () => [...activities.places(), ...stationMark];
   hud.people = () => characterIds.map((id) => ({ ...story.placeOf(id), news: story.hasNews(id) }));
   // Not the Last Clutch: nothing in it fights, and finding it up the creek is the point (specs/55-muir-woods.md#the-last-clutch).
+  hud.monsters = () => monsters.monsters;
   hud.threats = () => monsters.monsters.filter((m) => m.state !== 'defeated' && m.tag !== lastClutchTag);
   // Sound starts with the Play click, since browsers only allow audio after one.
   const audio = new SoundSystem();

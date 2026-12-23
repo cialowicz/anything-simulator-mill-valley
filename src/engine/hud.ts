@@ -42,7 +42,8 @@ import { labelsThatFit } from '../gameplay/travel';
 import { centerOn, clampView, maxZoom, panBy, scaleOf, useTiles, viewRect, wholeView, zoomAt, type MapView } from './map-view';
 import { quietFocus } from './quiet-focus';
 import { boardVerbs, formulaRaceId, gunOf } from '../gameplay/vehicles';
-import { monstersNearby } from '../gameplay/monsters';
+import { monsterRules, monstersNearby, type Monster } from '../gameplay/monsters';
+import { hitMarkTime } from '../gameplay/weapons';
 import type { Boat } from '../physics/boat';
 import type { FireMark } from '../gameplay/fire-run';
 import { northMarker, turnAround } from './minimap-turn';
@@ -288,6 +289,8 @@ export function createHud(
     roadWay: { route: Route; at: { x: number; z: number } } | null = null;
   const self = {
     threats: (): { x: number; y: number; z: number }[] => [],
+    /** Every monster about, for the bars over those just hurt. */
+    monsters: (): readonly Monster[] => [],
     /** Whether F would drop a crate out of the C-130 now (specs/42-jobs.md#cargo-drops). */
     dropReady: (): boolean => false,
     /** What it would do: the crate, or Smokejumpers' green light. */
@@ -1541,6 +1544,8 @@ export function createHud(
 
   /** Whether anything was drawn on the overlay last frame: cleared only then, not every frame for nothing. */
   let overlayDrawn = true;
+  /** Each monster's health when last drawn, the most it's had, and when it last lost some. */
+  const hurt = new Map<number, { health: number; most: number; at: number }>();
   /** Aim circle and nose marker for mouse flying. Call every frame. */
   function reticle() {
     const plane = game.plane;
@@ -1601,6 +1606,59 @@ export function createHud(
       octx.textAlign = 'center';
       octx.fillText(`${Math.round(game.binoculars * 10) / 10}×`, cx, cy - r * 0.62);
       octx.restore();
+    }
+    // How hurt a monster is, over its head for a while after each hit (specs/18-weapons.md#on-screen-and-in-your-ears).
+    if (!game.paused && !game.binoculars) {
+      const me = game.active;
+      const about = self.monsters();
+      for (const m of about) {
+        const rules = monsterRules.kinds[m.kind];
+        const had = hurt.get(m.id) ?? { health: m.health, most: Math.max(rules.health, m.health), at: -Infinity };
+        if (m.health < had.health - 0.01) had.at = game.time;
+        had.health = m.health;
+        hurt.set(m.id, had);
+        const age = game.time - had.at;
+        // The nest and the Tide Mother have theirs with the mission.
+        if (m.state === 'defeated' || age > 4 || (rules.stationary && rules.health > 1000)) continue;
+        if (Math.hypot(m.x - me.x, m.y - me.y, m.z - me.z) > 80) continue;
+        const at = project(m.x, m.y + rules.height * 1.05 + 0.1, m.z);
+        if (!at) continue;
+        overlayDrawn = true;
+        const wide = m.kind === 'brute' ? 74 : 44,
+          left = at.x - wide / 2;
+        octx.globalAlpha = Math.min(1, (4 - age) / 0.5);
+        octx.fillStyle = 'rgba(8,12,14,0.65)';
+        octx.fillRect(left - 1.5, at.y - 4.5, wide + 3, 8);
+        const share = Math.max(0, m.health / had.most);
+        octx.fillStyle = share > 0.5 ? '#9be36b' : share > 0.25 ? '#ffc94d' : '#ff6a4d';
+        octx.fillRect(left, at.y - 3, wide * share, 5);
+        octx.globalAlpha = 1;
+      }
+      if (hurt.size > 64) for (const id of hurt.keys()) if (!about.some((m) => m.id === id)) hurt.delete(id);
+    }
+    // A round of yours landed: four ticks around the crosshair, gold for a head, red for a defeat.
+    const mark = game.hitMark;
+    const landed = mark ? game.time - mark.at : Infinity;
+    if (mark && landed < hitMarkTime && !game.paused) {
+      overlayDrawn = true;
+      const big = mark.kind !== 'hit',
+        near = 13 + landed * 20,
+        long = big ? 13 : 9;
+      octx.globalAlpha = 1 - landed / hitMarkTime;
+      octx.beginPath();
+      for (const [dx, dy] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+        octx.moveTo(w / 2 + dx * near * 0.71, h / 2 + dy * near * 0.71);
+        octx.lineTo(w / 2 + dx * (near + long) * 0.71, h / 2 + dy * (near + long) * 0.71);
+      }
+      // Edged in black, to show against the puff where the round landed.
+      const thick = big ? 4 : 3;
+      octx.strokeStyle = 'rgba(0,0,0,0.8)';
+      octx.lineWidth = thick + 3;
+      octx.stroke();
+      octx.strokeStyle = mark.kind === 'down' ? '#ff5a45' : mark.kind === 'head' ? '#ffd24a' : 'white';
+      octx.lineWidth = thick;
+      octx.stroke();
+      octx.globalAlpha = 1;
     }
     // A crosshair for guns, a dot for the bat.
     const gunner = game.current?.spec;
@@ -1755,6 +1813,9 @@ export function createHud(
     },
     set places(fn: typeof self.places) {
       self.places = fn;
+    },
+    set monsters(fn: () => readonly Monster[]) {
+      self.monsters = fn;
     },
     set threats(fn: () => { x: number; y: number; z: number }[]) {
       self.threats = fn;

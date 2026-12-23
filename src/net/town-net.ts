@@ -135,6 +135,9 @@ export interface MonsterNet {
   rd?: number[];
   /** Its health, where it has one, so a device's own hit counts against the real number. */
   hp?: number;
+  /** Seconds left with its fists up before a smash, and flinching or staggering from a hit. */
+  wu?: number;
+  fl?: number;
 }
 
 export interface OfficerNet {

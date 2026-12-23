@@ -238,6 +238,8 @@ export interface PersonLook {
   hatOnly?: boolean;
   /** Trick-or-treat candy bag carried in hand (specs/52-autumn.md#costumes). */
   candyBag?: 'none' | 'bucket' | 'pillowcase' | 'paper';
+  /** A monster's face in place of a person's (specs/19-monsters.md#looks-and-sounds). */
+  monster?: 'zombie' | 'runner' | 'brute';
   /** Older: gray or white hair and a slight stoop. */
   senior?: boolean;
   /**

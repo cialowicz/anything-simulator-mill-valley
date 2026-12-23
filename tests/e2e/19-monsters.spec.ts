@@ -48,21 +48,48 @@ test('monsters roam the Old Railroad Grade at night, and a rifle shot makes one 
   });
   await advanceTime(page, 300);
   await expect(page.locator('#threat')).toBeVisible();
-  await page.keyboard.press('4');
+  await page.keyboard.press('2');
   // First person, so the crosshair looks straight out from the eyes.
   await page.keyboard.press('v');
   await advanceTime(page, 200);
   // Aim at it, wherever it has shambled to.
-  await page.evaluate((zid) => {
+  const aimAt = async (height: number) => {
+    await page.evaluate(([zid, up]) => {
+      const { game, monsters } = (window as unknown as { simulator: Sim }).simulator;
+      const z = monsters.monsters.find((m) => m.id === zid)!;
+      const w = game.walker;
+      const dx = z.x - w.x,
+        dz = z.z - w.z;
+      w.yaw = Math.atan2(-dx, -dz);
+      game.lookPitch = Math.atan2(z.y + up - (w.y + 1.5), Math.hypot(dx, dz));
+    }, [id, height]);
+    await advanceTime(page, 50);
+  };
+  // A pistol round to the head: double, marked at the crosshair, and it staggers
+  // (specs/18-weapons.md#what-happens-when-you-hit-something).
+  await aimAt(1.62);
+  await page.mouse.down();
+  await advanceTime(page, 50);
+  await page.mouse.up();
+  await advanceTime(page, 50);
+  const shot = await page.evaluate((zid) => {
     const { game, monsters } = (window as unknown as { simulator: Sim }).simulator;
-    const z = monsters.monsters.find((m) => m.id === zid)!;
-    const w = game.walker;
-    const dx = z.x - w.x,
-      dz = z.z - w.z;
-    w.yaw = Math.atan2(-dx, -dz);
-    game.lookPitch = Math.atan2(z.y + 1.1 - (w.y + 1.5), Math.hypot(dx, dz));
+    return { mark: game.hitMark?.kind, health: monsters.monsters.find((m) => m.id === zid)?.health };
   }, id);
-  await advanceTime(page, 100);
+  expect(shot).toEqual({ mark: 'head', health: 20 });
+  // A bar over it shows what's left: a third, so amber.
+  const amber = await page.evaluate(() => {
+    const c = document.getElementById('overlay') as HTMLCanvasElement;
+    const { data } = c.getContext('2d')!.getImageData(0, 0, c.width, c.height);
+    let n = 0;
+    for (let i = 0; i < data.length; i += 4) if (data[i] > 230 && Math.abs(data[i + 1] - 201) < 14 && Math.abs(data[i + 2] - 77) < 14 && data[i + 3] > 200) n++;
+    return n;
+  });
+  expect(amber).toBeGreaterThan(5);
+  // The rifle finishes it.
+  await page.keyboard.press('4');
+  await advanceTime(page, 300);
+  await aimAt(1.1);
   await page.mouse.down();
   await advanceTime(page, 100);
   await page.mouse.up();

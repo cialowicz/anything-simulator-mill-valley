@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Armory, fistStats, weaponIds, weaponStats } from '../../src/gameplay/weapons';
 import { matchRules } from '../../src/net/match';
-import { monsterRules } from '../../src/gameplay/monsters';
+import { Monsters, monsterRules } from '../../src/gameplay/monsters';
 import { Traffic, type RoadNetwork } from '../../src/gameplay/traffic';
 import { Wildlife } from '../../src/gameplay/animals';
 import { buildEdge, Kind } from '../../src/world/map';
@@ -102,6 +102,71 @@ function bystander(traffic: Traffic, edge: RoadNetwork['edges'][number], ahead: 
   p.pace = 0.0001;
   return p;
 }
+
+describe('headshots and hit markers', () => {
+  /** You, and one monster `ahead` m north of you, standing still. */
+  function facing(kind: 'zombie' | 'brute', ahead = 12) {
+    const { game } = town();
+    const monsters = new Monsters(game.world, () => 'open', { seed: 5, night: () => false, safe: [], groupsDay: 0, groupsNight: 0 });
+    game.monsters = monsters;
+    const [m] = monsters.addGroup(kind, 0, -ahead, 1);
+    Object.assign(m, { x: 0, z: -ahead });
+    /** Fires one round at `height` m up it. */
+    const shoot = (weapon: 'pistol' | 'rifle', height: number) => {
+      game.selectWeapon(null);
+      run(game, 1.2);
+      Object.assign(m, { x: 0, z: -ahead, flinch: 0 });
+      game.selectWeapon(weapon);
+      game.lookPitch = Math.atan2(m.y + height - (game.walker.y + 1.5), Math.hypot(m.x - game.walker.x, m.z - game.walker.z));
+      const before = m.health;
+      game.hitMark = null;
+      run(game, dt, trigger);
+      return before - m.health;
+    };
+    return { game, monsters, m, shoot };
+  }
+
+  it('do double, on the head of a zombie or a brute standing up', () => {
+    const { m, shoot } = facing('zombie');
+    m.health = 1000;
+    expect(shoot('pistol', 1.1)).toBeCloseTo(20, 5);
+    expect(shoot('pistol', 1.6)).toBeCloseTo(40, 5);
+    m.state = 'down';
+    m.timer = 60;
+    expect(shoot('pistol', 0.4)).toBeCloseTo(20, 5);
+    const b = facing('brute');
+    expect(b.shoot('rifle', 2.8)).toBeCloseTo(280, 5);
+  });
+
+  it('mark a hit, a headshot and a defeat, and nothing for a wall or the bat', () => {
+    const { game, m, shoot } = facing('zombie');
+    m.health = 90;
+    shoot('pistol', 1.1);
+    expect(game.hitMark?.kind).toBe('hit');
+    shoot('pistol', 1.6);
+    expect(game.hitMark?.kind).toBe('head');
+    shoot('rifle', 1.1);
+    expect(m.state).toBe('defeated');
+    expect(game.hitMark?.kind).toBe('down');
+    // The wall 30 m off.
+    game.hitMark = null;
+    game.monsters = undefined;
+    game.selectWeapon('pistol');
+    game.lookPitch = 0;
+    run(game, 0.5, trigger);
+    expect(game.shots.at(-1)!.hit).toBe('world');
+    expect(game.hitMark).toBeNull();
+  });
+
+  it('mark nothing for a swing of the bat', () => {
+    const { game, m } = facing('brute', 2);
+    game.selectWeapon('bat');
+    const before = m.health;
+    run(game, 0.2, trigger);
+    expect(before - m.health).toBeCloseTo(34, 5);
+    expect(game.hitMark).toBeNull();
+  });
+});
 
 describe('shooting', () => {
   it('works on foot only', () => {

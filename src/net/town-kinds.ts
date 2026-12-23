@@ -227,14 +227,18 @@ function monsters(system: Monsters): SharedKind {
     on: ['monster'],
     range: townNetRules.ranges.wild,
     pack: (near) =>
-      system.monsters.filter(near).map((m) => ({ i: m.id, k: m.kind, x: r2(m.x), y: r2(m.y), z: r2(m.z), h: r3(m.yaw), v: r2(m.speed), st: m.state, t: r2(Math.min(m.timer, 1e6)), hp: r2(m.health), ...dollNet(m.doll) })),
+      system.monsters.filter(near).map((m) => ({ i: m.id, k: m.kind, x: r2(m.x), y: r2(m.y), z: r2(m.z), h: r3(m.yaw), v: r2(m.speed), st: m.state, t: r2(Math.min(m.timer, 1e6)), hp: r2(m.health), ...(m.windup ? { wu: r2(m.windup) } : {}), ...(m.flinch ? { fl: r2(m.flinch) } : {}), ...dollNet(m.doll) })),
     targets: (x, z, range) => system.targets(x, z, range),
     remoteId: (id) => (id < serverMonster ? null : id - serverMonster),
     // On the server: their attacks, for the snapshot's events.
-    drain: () => system.events.splice(0).map((e) => ({ k: 'monster', i: e.id, e: 'attack', x: e.x, z: e.z })),
+    drain: () => [
+      ...system.events.splice(0).map((e) => ({ k: 'monster', i: e.id, e: 'attack', x: e.x, z: e.z })),
+      ...system.slams.splice(0).map((e) => ({ k: 'monster', i: e.id, e: 'slam', x: e.x, z: e.z })),
+    ],
     // On a device: an attack, from the monster as drawn here.
     heard(e) {
       const m = system.monsters.find((q) => q.id === serverMonster + e.i);
+      if (m && e.e === 'slam') system.slams.push({ x: e.x ?? m.x, z: e.z ?? m.z, id: m.id });
       if (m && e.e === 'attack') system.events.push({ kind: m.kind, x: m.x, z: m.z, id: m.id, choice: hash01(`monster:${e.i}`, e.n) });
     },
     mirror(list) {
@@ -250,7 +254,7 @@ function monsters(system: Monsters): SharedKind {
         const id = serverMonster + n.i;
         let m = have.get(id);
         if (!m || m.kind !== n.k) m = blankMonster(id, n.k as MonsterKind);
-        Object.assign(m, { x: n.x, y: n.y, z: n.z, yaw: n.h, speed: n.v, state: n.st as MonsterState, timer: n.t, health: n.hp ?? m.health, doll: doll(1.8, n.dc, n.rd) });
+        Object.assign(m, { x: n.x, y: n.y, z: n.z, yaw: n.h, speed: n.v, state: n.st as MonsterState, timer: n.t, health: n.hp ?? m.health, windup: n.wu ?? 0, flinch: n.fl ?? 0, doll: doll(1.8, n.dc, n.rd) });
         system.monsters.push(m);
         system.groups.push(m.group);
       }

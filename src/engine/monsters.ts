@@ -26,7 +26,13 @@ interface Actor {
   /** The Tide Mother, rising and sinking; a barnacle on her side. */
   mother?: boolean;
   barnacle?: boolean;
+  /** Its fists were up last frame, and seconds since they came down. */
+  raised?: boolean;
+  slammed?: number;
 }
+
+/** How long a brute's slam takes to settle, s. */
+const slamTime = 0.4;
 
 export class MonsterRenderer {
   private actors = new Map<number, Actor>();
@@ -57,7 +63,11 @@ export class MonsterRenderer {
         'Eyes',
         this.mesh(`eyes-${spread}-${y}-${z}`, () => {
           const e = new MeshData();
-          for (const x of [-spread, spread]) e.box(x, y, z, 0.035, 0.025, 0.02, 0xd8ff6a);
+          // Slits, slanting down to the middle.
+          for (const s of [-1, 1]) {
+            const slit = (dx: number, dy: number): [number, number, number][] => [[s * (spread + dx), y + dy - 0.011, z], [s * (spread + dx), y + dy + 0.011, z], [s * (spread + dx), y + dy, z - 0.012]];
+            e.tube([slit(-0.02, -0.008), slit(0.022, 0.012)], 0xd8ff6a);
+          }
           return e;
         }),
         { castShadows: false, receiveShadows: false, material: glowMaterial() },
@@ -183,7 +193,7 @@ export class MonsterRenderer {
         const leap = m.cooldown > monsterRules.kinds.swimmer.every - 0.7 ? Math.sin(((monsterRules.kinds.swimmer.every - m.cooldown) / 0.7) * Math.PI) : 0;
         const bob = Math.sin(a.time * 4) * 0.06;
         a.blob.setPosition(m.x, m.y + bob + leap * 1.3 - (lying ? 0.2 : 0), m.z);
-        a.blob.setEulerAngles(leap * 25, (m.yaw * 180) / Math.PI, lying ? 180 : Math.sin(a.time * 3) * 6);
+        a.blob.setEulerAngles(leap * 25, (m.yaw * 180) / Math.PI, lying ? 180 : Math.sin(a.time * 3) * 6 + 70 * Math.min(1, (m.flinch ?? 0) / monsterRules.flinch.time));
         a.blob.setLocalScale(fade, fade, fade);
         continue;
       }
@@ -192,11 +202,19 @@ export class MonsterRenderer {
         const wobble = 1 + Math.sin(a.time * (a.nest ? (a.open ? 3.2 : 1.6) : m.speed > 0 ? 9 : 3)) * (a.nest ? 0.05 : 0.08);
         a.blob.setPosition(m.x, m.y, m.z);
         a.blob.setEulerAngles(0, (m.yaw * 180) / Math.PI, 0);
+        // Squashed by a hit, springing back.
+        const squash = 1 - 0.3 * Math.min(1, (m.flinch ?? 0) / monsterRules.flinch.time);
         const s = fade * (1 + swell);
-        a.blob.setLocalScale(s / wobble, s * wobble * (lying ? 0.5 : 1), s / wobble);
+        a.blob.setLocalScale(s / wobble / Math.sqrt(squash), s * wobble * squash * (lying ? 0.5 : 1), s / wobble / Math.sqrt(squash));
         continue;
       }
       const p = a.person!;
+      // Fists up, then down: a slam unless a stagger, a web or a knockout stopped it.
+      const windup = monsterRules.kinds[m.kind].windup;
+      const raised = Boolean(windup && m.windup);
+      if (a.raised && !raised && !m.flinch && m.state === 'chase') a.slammed = 0;
+      else if (a.slammed !== undefined && (a.slammed += dt) > slamTime) a.slammed = undefined;
+      a.raised = raised;
       const pose = p.animator.update(dt, {
         forward: m.speed,
         side: 0,
@@ -205,6 +223,9 @@ export class MonsterRenderer {
         swimming: false,
         height: 1.7,
         monster: m.kind === 'zombie' || m.kind === 'runner' || m.kind === 'brute' ? m.kind : undefined,
+        windup: raised ? 1 - m.windup! / windup! : undefined,
+        slam: a.slammed !== undefined ? 1 - a.slammed / slamTime : undefined,
+        flinch: m.flinch ? Math.min(1, m.flinch / monsterRules.flinch.time) : undefined,
         tumble: lying && !m.doll ? { mode: 'flop', energy: 0, seed: m.id % 7 } : undefined,
         ragdoll: m.doll ? dollPose(m.doll) : undefined,
       });

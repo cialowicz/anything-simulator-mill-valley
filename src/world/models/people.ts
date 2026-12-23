@@ -9,6 +9,7 @@ import { suitModel } from './suits';
 import { camoAt, camouflage, headGear } from './army';
 import { crewHeadGear, crewKit, vestOrange } from './crew-gear';
 import { headRings, headShape, measureBody, ringPoints, ShellBuilder, skullCover, skullRound, skullSides, type CoverCut, type Ring } from './body-shell';
+import { monsterFace } from './monster-face';
 import { candyBagModel, costumeLook, costumeShellPaint, dressCostume } from './costumes';
 
 const skins = [0xf6d5b8, 0xefc39c, 0xdfa97c, 0xc68a5c, 0xa66c43, 0x7d4e2f, 0x5c3a24];
@@ -413,6 +414,7 @@ function bodyModel(worn: PersonLook, suitFace = false, close = false): PersonMod
       head.blob(sign * (w * widen * 0.98 + face * 0.048), yAt(0.5), face * 0.04,
         face * 0.014, face * 0.074, face * 0.041, skinShade(-0.18), 6);
     }
+    if (look.monster) continue;
     const ex = sign * rx * 0.38,
       ey = yAt(0.56);
     const brow = look.hairStyle === 'bald' ? shade(look.skin, -0.35) : look.hair;
@@ -467,6 +469,15 @@ function bodyModel(worn: PersonLook, suitFace = false, close = false): PersonMod
     head.polygon(orientToward([low, end, high], [0, ey, -1]), brow);
     brows.push([browStart, head.vertexCount]);
   }
+  if (look.monster) {
+    const own = monsterFace(head, look.monster, {
+      at: (x, u, proud) => [x * face, yAt(u), eyeZ(yAt(u), x * face) - proud],
+      eye: { x: (rx * 0.4) / face, u: 0.55, size: eye / face },
+      skin: look.skin,
+    });
+    spans.push(...own.spans);
+    brows.push(...own.brows);
+  }
   const nose = [
     [0, yAt(0.6), faceZ(0.6, 0) + 0.004],
     [-face * 0.075, yAt(0.38), faceZ(0.38, face * 0.075) + 0.002],
@@ -484,7 +495,7 @@ function bodyModel(worn: PersonLook, suitFace = false, close = false): PersonMod
     head.polygon(orientToward([nose[a], nose[b2], nose[c]], [0, yAt(0.45), -1]), noseColor);
   if (suitFace) decal(0, yAt(0.22), face * 0.24, 0.014 * s, 0.003, shade(look.skin, -0.3), 1);
   // A short crease that rises slightly at the corners.
-  else for (const side of [-1, 1]) {
+  else if (!look.monster) for (const side of [-1, 1]) {
     const lip = (x: number, u: number): Vec3 => [side * x * face, yAt(u), faceZ(u, x * face) - 0.004];
     head.polygon(orientToward([lip(0, 0.2), lip(0.123, 0.235), lip(0.123, 0.253), lip(0, 0.238)], [0, yAt(0.22), -1]), skinShade(-0.43), 1);
   }
