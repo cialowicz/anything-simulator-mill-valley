@@ -69,14 +69,28 @@ test('drive a taxi fare for Lou: pick them up at the curb and drop them off for 
     return activities.objective(game)!.target!;
   });
   await parkAt(page, drop);
-  await expect(page.locator('#objective')).toHaveText(/Pick up your fare · .* · 2 \/ 5/);
+  await expect(page.locator('#objective')).toHaveText(/Pick up Mrs\. Abernathy · .* · 2 \/ 5/);
   expect(await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.activities.progress.taxi.runs)).toBe(1);
+  // The second is a regular, with a cake, and a tip if it gets there (specs/42-jobs.md#regulars).
+  const goal = () => page.evaluate(() => {
+    const { activities, game } = (window as unknown as { simulator: Sim }).simulator;
+    return activities.objective(game)!.target!;
+  });
+  await parkAt(page, await goal());
+  await expect(page.locator('#objective')).toHaveText(/Drive Mrs\. Abernathy to .* · cake 100% · .* · 2 \/ 5/);
+  await parkAt(page, await goal());
+  await expect(page.locator('#objective')).toHaveText(/Pick up Dex · .* · 3 \/ 5/);
+  expect(await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.activities.progress)).toMatchObject({ taxi: { runs: 2, stars: 8 }, regulars: { taxi: 1 } });
+  // Dex wants a car followed: a real one, pulling out near by.
+  await parkAt(page, await goal());
+  await expect(page.locator('#objective')).toHaveText(/Follow that car · .* · 3 \/ 5/);
+  expect(await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.game.vehicles.filter((v) => v.mission).length)).toBe(1);
   await page.keyboard.press('x');
   await page.keyboard.press('x');
   await advanceTime(page, 200);
   await page.keyboard.press('j');
   await advanceTime(page, 100);
-  await expect(page.locator('#journal-errands')).toContainText('1 fare driven');
+  await expect(page.locator('#journal-errands')).toContainText('2 fares driven');
 });
 
 test('drop a crate for Jo: the C-130 over the zone, ramp open, and Q pushes it out under its parachute', async ({ page, browserName }) => {

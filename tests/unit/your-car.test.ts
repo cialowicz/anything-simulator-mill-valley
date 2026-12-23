@@ -292,3 +292,16 @@ describe('your car', () => {
     expect(carSections()[0].cars[0]).toEqual({ model: 'maluch', name: 'Maluch 126p' });
   });
 });
+
+it('remembers a job’s sign, on a car or a scooter, and drops one that doesn’t fit', () => {
+  const game = testGame({}, [{ id: 'maluch', model: 'maluch', x: 0, z: 0, yaw: 0 }]);
+  game.resume();
+  expect(game.chooseCar({ model: 'sedan', badge: 'taxi' })).toBe(true);
+  expect(game.entry('maluch')!.loadout?.badge).toBe('taxi');
+  expect(sanitizeCar(JSON.parse(JSON.stringify(game.yourCar())))).toMatchObject({ model: 'sedan', badge: 'taxi' });
+  expect(game.chooseCar({ model: 'scooter', badge: 'pizza' })).toBe(true);
+  expect(sanitizeCar(JSON.parse(JSON.stringify(game.yourCar())))).toEqual({ model: 'scooter', badge: 'pizza' });
+  expect(sanitizeCar({ model: 'scooter', badge: 'taxi' })).toEqual({ model: 'scooter' });
+  expect(sanitizeCar({ model: 'bus', badge: 'checker' })).toEqual({ model: 'bus' });
+  expect(sanitizeCar({ model: 'sedan', badge: 'gold' })).toEqual({ model: 'sedan' });
+});

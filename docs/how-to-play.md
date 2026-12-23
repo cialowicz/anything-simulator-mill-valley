@@ -492,6 +492,7 @@ Mill Valley's real repair shops, tire shops and car dealers are garages, marked 
 - **Weapon:** twin machine guns (300 rounds) or a rocket pod (12 rockets). Click to fire straight ahead. Shots lean toward a target close to the line the car is pointing.
 - **Front:** a steel **ram plate** takes the hit in head-on crashes and hurts monsters you run into.
 - **Armor plates** halve all damage to the car.
+- **Sign:** a taxi sign, a checker cab or a pizza sign, once you've [earned it](#regulars-tips-and-signs). A roof weapon takes the sign's place.
 - **Paint:** eight colors, plus gold after ten discoveries.
 - **Make this my car** sets the car that waits for you at the start.
 
@@ -544,7 +545,7 @@ The Trail pickup still waits at the **Old Railroad Grade** trailhead, and its tr
 
 **Find Biscuit.** Maya is in the park near downtown with a blue **?** over her. Her dog Biscuit has run off again. A circle on the map shows where to search, and every few seconds you hear him bark and which way he is. Walk up to him, and he follows you home.
 
-**Pizza delivery.** Chef Gio at the pizza place downtown has a shift of 5 deliveries to real houses around town. Stop at the curb before the timer runs out. Faster deliveries earn more stars. If the time runs out, the pizza gets cold and the shift ends.
+**Pizza delivery.** Chef Gio at the pizza place downtown has a shift of 5 deliveries to real houses around town. Stop at the curb before the timer runs out. Faster deliveries earn more stars. If the time runs out, the pizza gets cold and the shift ends. [Regulars](#regulars-tips-and-signs) have special requests.
 
 **Photos.** Camera tripods stand on the town's peaks and lookouts. Walk up, face Mt. Tamalpais, Richardson Bay or downtown (the game tells you which), and press **P**. The photo goes in your journal's album. Away from a tripod, **P** tells you where the nearest one is.
 
@@ -579,9 +580,29 @@ People around town have work for you, any time and as often as you like. Someone
 | **Taxi** | Lou, at the gas station nearest downtown | Five fares. Pick each one up at the curb in a car with a passenger seat, and drop them at a café, school, park or other place in town before the time runs out. |
 | **Ambulance** | Dana, at the fire station downtown | Three calls. Reach a hurt hiker at a park or trail, stop beside them, and drive them back to Dana. |
 | **Fires** | Chief Ruiz, beside Dana | Take the fire engine to a brush fire. Its water cannon on the roof turns to where you look: hold the click to spray, and arc the water onto every burning patch until it's out. The stream reaches about 100 m: aim higher to reach farther. |
-| **Seaplane tours** | Captain Mara, on the seaplane base's dock | Three tours. Board a floatplane with room for the tourists, fly low past three sights, and land back at the dock. |
+| **Seaplane tours** | Captain Vanessa, on the seaplane base's dock | Three tours. Board a floatplane with room for the tourists, fly low past three sights, and land back at the dock. |
 | **Cargo drops** | Jo, beside the C-130 at Richardson Bay Airfield | Three drops. Fly over the drop zone with the ramp open (**B**) and press **Q** to push a crate out. Drop from at least 120 m up, or the parachute can't open in time. The closer it lands, the more stars. |
 | **The sergeant's missions** | Sergeant Ogden, at the police station's door | One at a time, in turn. **Getaway:** wreck or box in a robber's car before it reaches its hideout. It eases off if you fall well behind, so any car can catch it. **Escort:** guard an armored van to the bank, past a pack of zombies. **Roadblock:** park across a speeder's road before it gets there. |
+
+### Regulars, tips and signs
+
+Some customers come back. The second, third and fifth taxi fares and pizza orders of a shift are **regulars**, each with a story in three parts and something to ask. Do it well for a **2-star tip**.
+
+| Who | What they want |
+| --- | --- |
+| **Mrs. Abernathy** (taxi), **Coach Rita** (pizza) | A cake, or a tower of ten pizzas, that mustn't spill. Brake early and take bends gently: get there with 60% of it left. |
+| **Dex** (taxi) | "Follow that car!" Stay behind it, not too close and not too far, until it parks. Then stop near it. |
+| **Professor Quill** (taxi) | A stop on the way for something forgotten. |
+| **Zip** (taxi) | Late, as always. The clock is shorter. |
+| **The Treehouse Club** (pizza) | The password: stop, then sound the horn (**H**) twice. |
+| **Mr. Pell** (pizza) | The baby's asleep. Near the house, stay under 15 mph and don't honk. |
+
+Stars add up to things you keep, including the stars you already have:
+
+- **15 taxi stars:** a taxi sign for your roof, at any garage.
+- **40 taxi stars:** the yellow checker cab.
+- **15 pizza stars:** a pizza sign for your roof.
+- **40 pizza stars:** a red pizza scooter, parked beside Chef Gio.
 
 | | |
 | --- | --- |

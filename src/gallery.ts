@@ -4,7 +4,7 @@
 //   &shine=1       paint and glass as in the game; &close=1 the detailed body, on a car that has one
 //   ?only=<name>   frame one item closely (a vehicle id, tree kind, prop kind, park kind, "people", "heroes", "headgear",
 //                  "costumes" ("costumes1", "costumes2" for the other colorways), "jacks", "inflatables", "yard", "porch",
-//                  "depot" or "weapons")
+//                  "depot", "weapons" or "signs")
 //   &angle=<deg>   fix the orbit angle instead of orbiting
 //   &pitch=<deg>   camera elevation (default 22)
 //   &view=eye      for vehicles: look forward from the driver's or pilot's eye
@@ -45,7 +45,8 @@ import { closeCar } from './world/models/close-car';
 import { boatModel } from './world/models/boats';
 import { keepSnowOffGlass, shinePaint } from './world/models/glass';
 import { seatInterior } from './world/models/interior';
-import { modelIds, seatTilt, specs, type VehicleSpec } from './gameplay/vehicles';
+import { cabYellow, emptyLoadout } from './gameplay/garage';
+import { modelIds, seatTilt, specs, type CarSpec, type VehicleSpec } from './gameplay/vehicles';
 import { heroIds } from './gameplay/heroes';
 import type { Angles, Pose } from './gameplay/animation';
 import { weaponIds } from './gameplay/weapons';
@@ -56,6 +57,8 @@ import { assemble, vertices } from './gallery-parts';
 import { foldPoint } from './gameplay/gear';
 import { MeshData, type Vec3 as V3 } from './world/lowpoly';
 import {
+  carModel,
+  carParts,
   parkKinds,
   parkModel,
   personModel,
@@ -449,6 +452,13 @@ async function start() {
   jointed('horses', horseKinds.slice(0, 4).map(animal), 3.2);
   people('zombies', [...[0, 1, 2, 3].map((v) => monsterLook('zombie', v)), monsterLook('runner', 0), monsterLook('brute', 0)], 1.1);
   // Slimes big and small, and the sea's.
+  // The jobs' signs (specs/21-garage.md#signs), each on a car, and Gio's box on a scooter.
+  const signs = new MeshData();
+  ([['sedan', 'checker', cabYellow], ['maluch', 'taxi', undefined], ['pickup', 'pizza', undefined], ['sport', 'checker', cabYellow], ['scooter', 'pizza', 0xc9302a]] as const).forEach(([id, badge, paint], i) => {
+    const spec = specs[id] as CarSpec, body = carModel(spec, paint).body;
+    for (const part of [body, carParts(spec, { ...emptyLoadout(), badge }, body)]) signs.append(part, ([x, y, z]) => [x + (2 - i) * 2.6, y, z]);
+  });
+  add('signs', meshEntity(device, 'signs', signs), signs);
   const goo = new MeshData();
   [slimeModel(false), slimeModel(true), scuttlerModel(), swimmerModel()].forEach((g, i) => goo.append(g, ([x, y, z]) => [x + (1.5 - i) * 1.6, y, z]));
   add('slimes', meshEntity(device, 'slimes', goo), goo);

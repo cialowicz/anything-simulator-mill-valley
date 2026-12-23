@@ -2,12 +2,15 @@
 // Biscuit, delivering pizzas for Chef Gio, and photographing the views. One runs at a time,
 // and records, rescues, deliveries and photos are saved in the browser.
 import { missionNames, missionOrder, type MissionId } from './missions';
+import { Guest, isEarned, jobRewards, jobStars, quoted, regularAt, regularRules, rewardStatus, smallTalk, spoken, storyRides, tailRules, type Regular, type RegularJob, type RewardId } from './regulars';
 import type { Season } from './seasons';
 import type { Fires } from './fires';
 import { Wildfire, wildfireRules, type WildfireOptions, type WildGround } from './wildfire';
 
 /** The vehicles a job needs, by id, brought back to their spots as it starts (specs/42-jobs.md). */
 const jobVehicles: Partial<Record<Running['kind'], readonly string[]>> = {
+  // Any vehicle will do, but it's waiting once it's earned.
+  pizza: ['pizza-scooter'],
   drop: ['cargo'],
   airAttack: ['cargo'],
   fire: ['fire-engine'],
@@ -169,6 +172,8 @@ export interface ActivityHost {
   carLength?: number;
   /** Brings a parked vehicle back to its spot, repaired, as a job that needs it starts (specs/42-jobs.md). */
   bringHome?(id: string): void;
+  /** How often you've sounded your horn or bell. */
+  honks?: number;
   /** Puts you on foot at a spot: Ash sends you up to the Canopy Line's launch deck. */
   placeWalker?(at: { x: number; z: number; y?: number; yaw?: number }): void;
 }
@@ -190,6 +195,8 @@ export interface ActivityProgress {
   airAttacks?: { contained: number; stars: number; best: number };
   /** Fire Season's jobs: runs finished, their stars in all and the best (specs/63-fire-season.md). */
   fireSeason?: Partial<Record<FireJob, { runs: number; stars: number; best: number }>>;
+  /** Rides and orders had with each job's regulars (specs/42-jobs.md#regulars). */
+  regulars?: Record<RegularJob, number>;
   /** How far the story's got (specs/63-fire-season.md#the-story). */
   fireStory?: FireStoryProgress;
   /** The sergeant's missions won, of each kind, and whose turn is next (missions given so far). */
@@ -241,6 +248,17 @@ export interface MissionRunner {
   stop(host: ActivityHost): void;
 }
 
+/** The car a fare wants followed (specs/42-jobs.md#regulars). */
+export interface TailRunner {
+  /** Pulls out near you; false with no road for it here. */
+  start(host: ActivityHost): boolean;
+  step(dt: number, host: ActivityHost): { gap: number; parked: boolean; lost: boolean; share: number };
+  at(): { x: number; z: number };
+  /** Leaves it parked; `tidy` takes it away once you can't see it. */
+  stop(host: ActivityHost): void;
+  tidy(host: ActivityHost): void;
+}
+
 export interface ShiftTotals {
   runs: number;
   stars: number;
@@ -265,7 +283,7 @@ type Running =
       split: number | null;
     }
   | { kind: 'dog'; found: boolean; circle: { x: number; z: number }; bark: number }
-  | { kind: 'pizza'; target: { x: number; z: number }; left: number; limit: number; done: number; stars: number; orders: number }
+  | { kind: 'pizza'; target: { x: number; z: number }; left: number; limit: number; done: number; stars: number; orders: number; guest: Guest | null }
   | {
       kind: 'fare';
       job: FareJob;
@@ -273,6 +291,13 @@ type Running =
       phase: 'pickup' | 'ride';
       pick: { x: number; z: number };
       drop: { x: number; z: number; name: string };
+      /** Where they're going after a stop on the way. */
+      then: { x: number; z: number; name: string } | null;
+      /** A regular (specs/42-jobs.md#regulars), or a passer-by with one of the looks. */
+      guest: Guest | null;
+      passer: number;
+      /** How far behind the car to follow you are, m. */
+      gap: number;
       left: number;
       limit: number;
       done: number;
@@ -402,6 +427,8 @@ export function loadActivityProgress(storage: StorageLike | undefined, map?: Act
       const t = fs[id];
       if (t && isCount(t.runs) && isCount(t.stars) && isCount(t.best) && (t.best as number) <= 3) (out.fireSeason ??= {})[id] = { runs: t.runs as number, stars: t.stars as number, best: t.best as number };
     }
+  const rg = raw.regulars as Record<string, unknown> | undefined;
+  if (rg && isCount(rg.taxi) && isCount(rg.pizza)) out.regulars = { taxi: rg.taxi as number, pizza: rg.pizza as number };
   const told = loadFireStory(raw.fireStory);
   if (told) out.fireStory = told;
   const hk = raw.hikers as Record<string, unknown> | undefined;
@@ -608,7 +635,7 @@ export class Activities {
       return [
         { text: t.runs ? `${name}! My favorite driver. ${t.runs} fares so far!` : `Hey there, I'm Lou. I run the cabs in this town, and every one of my drivers is out sick.` },
         {
-          text: `I've got ${activityRules.taxi.shift} fares waiting. Pick them up anywhere you like, as long as there's a seat for them. Can you drive?`,
+          text: `I've got ${activityRules.taxi.shift} fares waiting, and ${this.nextRegular('taxi').name}'s asking for you. Any car will do, as long as there's a seat for them. Can you drive?`,
           choices: [
             { label: "Let's roll!", next: 2 },
             { label: 'Not now', next: 3 },
@@ -811,7 +838,7 @@ export class Activities {
         text: p.delivered ? `${name}! My best driver is back. ${p.delivered} pizzas delivered so far!` : `Ciao! I'm Gio. The orders are piling up and my delivery driver has the flu.`,
       },
       {
-        text: `Can you deliver ${activityRules.pizza.shift} pizzas? Hot ones get the big tips.`,
+        text: `Can you deliver ${activityRules.pizza.shift} orders? One's for ${this.nextRegular('pizza').name}. Hot ones get the big stars!`,
         choices: [
           { label: "Let's go!", next: 2 },
           { label: 'Maybe later', next: 3 },
@@ -1056,7 +1083,11 @@ export class Activities {
     const r = this.running;
     this.running = null;
     if (r.kind === 'pizza') this.endShift(r);
-    if (r.kind === 'fare') this.endFares(r);
+    if (r.kind === 'fare') {
+      this.endFares(r);
+      this.tail?.stop(host);
+    }
+    this.lines = this.lines.filter((l) => l.keep);
     if (r.kind === 'tour') this.endTotals('tours', r.done);
     if (r.kind === 'drop') this.endTotals('drops', r.done);
     if (r.kind === 'mission') this.missions?.stop(host);
@@ -1094,6 +1125,9 @@ export class Activities {
   // Each frame
 
   step(dt: number, host: ActivityHost) {
+    this.sayNext(dt, host);
+    if (this.seenOff && (this.seenOff.left -= dt) <= 0) this.seenOff = null;
+    this.tail?.tidy(host);
     if (this.again && (this.again.left -= dt) <= 0) this.again = null;
     // The Canopy Line's news, taken every step so none of it waits for a run.
     const zips = host.zipEvents?.splice(0) ?? [];
@@ -1792,7 +1826,7 @@ export class Activities {
   private startPizza(host: ActivityHost) {
     const o = this.order(host, 0);
     if (!o) return;
-    this.begin({ kind: 'pizza', target: o.target, left: o.limit, limit: o.limit, done: 0, stars: 0, orders: 1 }, host);
+    this.begin({ kind: 'pizza', target: o.target, left: o.limit, limit: o.limit, done: 0, stars: 0, orders: 1, guest: null }, host);
     host.message(`Pizza order! Deliver it in ${clockTime(o.limit).replace(/\.0$/, '')}`, 3);
   }
 
@@ -1805,30 +1839,37 @@ export class Activities {
       this.endShift(r);
       return;
     }
+    const wrong = r.guest?.step(dt, host, r.target);
+    if (wrong) host.message(wrong === 'woke' ? 'WAAAH! The baby’s awake.' : 'The tower’s tipping! Easy!', 3);
     if (host.plane) return;
     const a = host.active;
     if (Math.hypot(r.target.x - a.x, r.target.z - a.z) > P.reach || Math.abs(a.speed) > P.stopSpeed) return;
+    if (r.guest && !r.guest.passes(host.mode === 'foot')) return;
     const stars = r.left >= r.limit / 2 ? 3 : r.left >= r.limit / 4 ? 2 : 1;
     r.done++;
-    r.stars += stars;
     this.progress.pizzas.delivered++;
-    this.progress.pizzas.stars += stars;
-    const cheer = stars === 3 ? 'Piping hot!' : stars === 2 ? 'Still warm.' : 'A bit lukewarm…';
+    const paid = this.pay('pizza', stars, r);
+    const cheer = r.guest ? quoted(r.guest.who.name, r.guest.ride.bye) : `Delivered! ${stars === 3 ? 'Piping hot!' : stars === 2 ? 'Still warm.' : 'A bit lukewarm…'}`;
+    if (r.guest) this.seeOff(host, r.target, r.guest.who);
     if (r.done >= P.shift) {
       this.running = null;
-      host.message(`Delivered! ${cheer} ${stars} stars. Shift complete: ${r.stars} stars!`, 4);
+      host.message(`${cheer} ${paid}. Shift complete: ${r.stars} stars!`, r.guest ? 6 : 4);
       this.endShift(r);
       return;
     }
     const next = this.order(host, r.orders);
     if (!next) {
       this.running = null;
-      host.message(`Delivered! ${stars} stars. No more orders today.`, 4);
+      host.message(`${cheer} ${paid}. No more orders today.`, r.guest ? 6 : 4);
       this.endShift(r);
       return;
     }
-    Object.assign(r, { target: next.target, left: next.limit, limit: next.limit, orders: r.orders + 1 });
-    host.message(`Delivered! ${cheer} ${stars} stars. Next order: ${r.done + 1} / ${P.shift}`, 3.5);
+    const was = r.guest;
+    const guest = this.guestFor('pizza', r.orders);
+    const limit = guest?.limit(next.limit) ?? next.limit;
+    Object.assign(r, { target: next.target, left: limit, limit, orders: r.orders + 1, guest });
+    host.message(`${cheer} ${paid}. Next order: ${r.done + 1} / ${P.shift}`, was ? 5.5 : 3.5);
+    if (guest) this.say(quoted(guest.who.name, guest.ride.hello), was ? 5.5 : 3.5, 6);
     this.save();
   }
 
@@ -1883,18 +1924,22 @@ export class Activities {
   private startFares(job: FareJob, host: ActivityHost) {
     const f = this.nextFare(job, host, 0);
     if (!f) return;
-    this.begin({ kind: 'fare', job, phase: 'pickup', pick: f.pick, drop: f.drop, left: f.limit, limit: f.limit, done: 0, stars: 0, orders: 1 }, host);
+    this.begin({ kind: 'fare', job, phase: 'pickup', pick: f.pick, drop: f.drop, then: null, guest: null, passer: this.progress[job].runs, gap: 0, left: f.limit, limit: f.limit, done: 0, stars: 0, orders: 1 }, host);
     host.message(job === 'taxi' ? 'A fare is waiting at the curb!' : 'A hiker needs help! Find them on the map.', 3);
   }
 
   private fare(dt: number, host: ActivityHost, r: Extract<Running, { kind: 'fare' }>) {
     const R = activityRules[r.job];
-    r.left -= dt;
+    const g = r.guest;
+    const following = g?.ask === 'follow' && r.phase === 'ride';
+    // No clock on a car that waits for you.
+    if (!following) r.left -= dt;
     if (r.left <= 0) {
       this.running = null;
+      this.lines = this.lines.filter((l) => l.keep);
       host.message(
         r.job === 'taxi'
-          ? `Too slow! Your fare got out and walked. Shift over: ${r.done} fare${r.done === 1 ? '' : 's'}.`
+          ? `Too slow! ${g?.who.name ?? 'Your fare'} got out and walked. Shift over: ${r.done} fare${r.done === 1 ? '' : 's'}.`
           : `Too late: the hiker was picked up by a helicopter instead. Shift over: ${r.done} rescued.`,
         4,
       );
@@ -1915,36 +1960,166 @@ export class Activities {
         return;
       }
       // Aboard: now to the drop-off, against a new clock.
+      if (g) return this.boarded(r, g, host);
       const limit = this.limit(this.meters(r.pick, r.drop), r.job);
       Object.assign(r, { phase: 'ride', left: limit, limit });
-      host.message(r.job === 'taxi' ? `Hop in! To ${r.drop.name}, please.` : 'The hiker is aboard. Get them to Dana!', 3);
+      host.message(r.job === 'taxi' ? `“To ${r.drop.name}, please.”` : 'The hiker is aboard. Get them to Dana!', 3);
+      if (r.job === 'taxi') this.say(`“${smallTalk[r.passer % smallTalk.length]}”`, regularRules.chat, 4);
       this.onChange?.();
       return;
     }
-    if (Math.hypot(r.drop.x - a.x, r.drop.z - a.z) > R.drop || !slow) return;
-    const stars = r.left >= r.limit / 2 ? 3 : r.left >= r.limit / 4 ? 2 : 1;
+    const wrong = g?.step(dt, host, r.drop);
+    if (wrong === 'spilled') host.message(`${g!.who.name}: “Oh! The ${g!.who.cargo}!”`, 3);
+    let lost = false;
+    if (following) {
+      const t = this.tail!.step(dt, host);
+      const at = this.tail!.at();
+      Object.assign(r.drop, at);
+      r.gap = t.gap;
+      g.parked = t.parked;
+      g.share = t.share;
+      lost = t.lost;
+      if (!lost && !(t.parked && slow && t.gap <= tailRules.stop)) return;
+    } else if (Math.hypot(r.drop.x - a.x, r.drop.z - a.z) > R.drop || !slow) return;
+    if (r.then) {
+      // The stop on the way: back in a moment, with the time for the rest of it.
+      const more = this.limit(this.meters(r.drop, r.then), r.job);
+      Object.assign(r, { drop: r.then, then: null, left: r.left + more, limit: r.limit + more });
+      host.message(quoted(g!.who.name, g!.ride.way ?? ''), 4.5);
+      this.onChange?.();
+      return;
+    }
+    let stars = r.left >= r.limit / 2 ? 3 : r.left >= r.limit / 4 ? 2 : 1;
+    if (following) {
+      stars = lost ? 1 : g.share >= tailRules.good ? 3 : g.share >= tailRules.fair ? 2 : 1;
+      this.tail!.stop(host);
+      // Lost it: their story keeps for next time.
+      if (lost) g.settle();
+    }
     r.done++;
-    r.stars += stars;
     const totals = this.progress[r.job];
     totals.runs++;
-    totals.stars += stars;
-    const thanks = r.job === 'taxi' ? (stars === 3 ? 'Great ride!' : stars === 2 ? 'Thanks!' : 'Finally…') : stars === 3 ? 'Just in time!' : stars === 2 ? 'Well done.' : 'Phew, made it.';
+    let paid = `${stars} star${stars === 1 ? '' : 's'}`;
+    if (r.job === 'taxi') {
+      paid = this.pay('taxi', stars, r);
+      this.seeOff(host, r.drop, g?.who ?? null, r.passer);
+    } else {
+      r.stars += stars;
+      totals.stars += stars;
+    }
+    const thanks = lost
+      ? quoted(g!.who.name, "We've lost them! Never mind. There's always another car.")
+      : g ? quoted(g.who.name, g.ride.bye)
+      : r.job === 'taxi' ? (stars === 3 ? 'Great ride!' : stars === 2 ? 'Thanks!' : 'Finally…') : stars === 3 ? 'Just in time!' : stars === 2 ? 'Well done.' : 'Phew, made it.';
     if (r.done >= R.shift) {
       this.running = null;
-      host.message(`${thanks} ${stars} stars. Shift complete: ${r.stars} stars!`, 4);
+      host.message(`${thanks} ${paid}. Shift complete: ${r.stars} stars!`, g ? 6 : 4);
       this.endFares(r);
       return;
     }
     const next = this.nextFare(r.job, host, r.orders);
     if (!next) {
       this.running = null;
-      host.message(`${thanks} ${stars} stars. That's all for today.`, 4);
+      host.message(`${thanks} ${paid}. That's all for today.`, g ? 6 : 4);
       this.endFares(r);
       return;
     }
-    Object.assign(r, { phase: 'pickup', pick: next.pick, drop: next.drop, left: next.limit, limit: next.limit, orders: r.orders + 1 });
-    host.message(`${thanks} ${stars} stars. ${r.job === 'taxi' ? 'Next fare' : 'Next call'}: ${r.done + 1} / ${R.shift}`, 3.5);
+    const guest = r.job === 'taxi' ? this.guestFor('taxi', r.orders) : null;
+    Object.assign(r, { phase: 'pickup', pick: next.pick, drop: next.drop, then: null, guest, passer: totals.runs, left: next.limit, limit: next.limit, orders: r.orders + 1 });
+    host.message(`${thanks} ${paid}. ${r.job === 'taxi' ? `Next fare${guest ? `, ${guest.who.name}` : ''}` : 'Next call'}: ${r.done + 1} / ${R.shift}`, g ? 5.5 : 3.5);
     this.save();
+  }
+
+  /** A regular's in: what they ask for, and where to. */
+  private boarded(r: Extract<Running, { kind: 'fare' }>, g: Guest, host: ActivityHost) {
+    const name = g.who.name;
+    if (g.ask === 'follow') {
+      if (this.tail?.start(host)) {
+        Object.assign(r, { phase: 'ride', drop: { ...this.tail.at(), name: 'that car' }, gap: 0 });
+        host.message(quoted(name, g.ride.hello), 6);
+        this.say(quoted(name, g.ride.way ?? ''), regularRules.chat, 4.5);
+        this.onChange?.();
+        return;
+      }
+      g.settle();
+    }
+    let stop: { x: number; z: number; name: string } | null = null;
+    if (g.ask === 'via') {
+      // The least out of the way, and neither where they got in nor where they're going.
+      const way = (q: { x: number; z: number }) => Math.hypot(q.x - r.pick.x, q.z - r.pick.z) + Math.hypot(q.x - r.drop.x, q.z - r.drop.z);
+      const apart = (q: { x: number; z: number }) => Math.hypot(q.x - r.pick.x, q.z - r.pick.z) > 150 && Math.hypot(q.x - r.drop.x, q.z - r.drop.z) > 150;
+      for (const q of this.map.places) if (apart(q) && (!stop || way(q) < way(stop))) stop = q;
+      if (!stop) g.settle();
+    }
+    const to = stop ?? r.drop;
+    const limit = g.limit(this.limit(this.meters(r.pick, to), 'taxi'));
+    const hello = g.ask ? spoken(g.ride.hello, r.drop.name, stop?.name) : `No car worth following today. Just ${r.drop.name}, please.`;
+    Object.assign(r, { phase: 'ride', left: limit, limit, then: stop ? r.drop : null, drop: to });
+    host.message(quoted(name, hello), 6);
+    if (g.ask && !stop) this.say(quoted(name, g.ride.way ?? ''), regularRules.chat, 4.5);
+    this.onChange?.();
+  }
+
+  /** Whoever's next of a job's regulars. */
+  private nextRegular(job: RegularJob) {
+    return regularAt(job, this.progress.regulars?.[job] ?? 0).who;
+  }
+
+  /** The regular whose run it is, the shift's `turn`th from 0, or null. */
+  private guestFor(job: RegularJob, turn: number) {
+    return regularRules.turns.includes(turn) ? new Guest(job, this.progress.regulars?.[job] ?? 0) : null;
+  }
+
+  /** Stars for a run, with a regular's tip; the words for them. Whatever they earn is told after. */
+  private pay(job: RegularJob, stars: number, r: { stars: number; left: number; limit: number; guest: Guest | null }) {
+    // Whatever they'd still have said on the way.
+    this.lines = this.lines.filter((l) => l.keep);
+    const tip = r.guest?.tip(r.left / r.limit) ?? 0;
+    const had = jobStars(this.progress, job);
+    r.stars += stars + tip;
+    (job === 'taxi' ? this.progress.taxi : this.progress.pizzas).stars += stars + tip;
+    // After the story's last part they still take turns.
+    if (r.guest && (r.guest.story || r.guest.ask)) (this.progress.regulars ??= { taxi: 0, pizza: 0 })[job]++;
+    for (const w of jobRewards) if (w.job === job && had < w.stars && had + stars + tip >= w.stars) this.say(w.news, 6, 5, true);
+    return `${stars} star${stars === 1 ? '' : 's'}${tip ? ` + ${tip} tip` : ''}`;
+  }
+
+  /** Whether stars have earned `id` (specs/42-jobs.md#what-stars-earn). */
+  earned(id: RewardId) {
+    return isEarned(this.progress, id);
+  }
+
+  /** Things still to be said, one after another: what, after how long, and for how long. News is kept when the job ends. */
+  private lines: { text: string; after: number; hold: number; keep: boolean }[] = [];
+
+  private say(text: string, after: number, hold: number, keep = false) {
+    // News waits for what somebody has to say.
+    if (text) this.lines[keep ? 'push' : 'unshift']({ text, after, hold, keep });
+  }
+
+  private sayNext(dt: number, host: ActivityHost) {
+    const next = this.lines[0];
+    if (!next || (next.after -= dt) > 0) return;
+    this.lines.shift();
+    host.message(next.text, next.hold);
+    if (this.lines[0]) this.lines[0].after = Math.max(this.lines[0].after, next.hold);
+  }
+
+  /** Somebody waving where they got out, or at their door with a pizza: a regular, or a passer-by's look. */
+  seenOff: { x: number; z: number; who: Regular | null; passer: number; left: number } | null = null;
+
+  private seeOff(host: ActivityHost, at: { x: number; z: number }, who: Regular | null, passer = 0) {
+    // On the car's right, clear of it; at the curb if you came on foot.
+    const a = host.active;
+    const out = host.mode === 'foot' ? at : { x: a.x + Math.cos(a.yaw) * 2.4, z: a.z - Math.sin(a.yaw) * 2.4 };
+    this.seenOff = { x: out.x, z: out.z, who, passer, left: regularRules.wave };
+  }
+
+  /** Who's waiting for you: a fare to pick up, or a regular at the curb for a pizza. */
+  get waiting(): { x: number; z: number; who: Regular | null; passer: number } | null {
+    const r = this.running;
+    if (r?.kind === 'fare' && r.job === 'taxi' && r.phase === 'pickup') return { ...r.pick, who: r.guest?.who ?? null, passer: r.passer };
+    return r?.kind === 'pizza' && r.guest ? { ...r.target, who: r.guest.who, passer: 0 } : null;
   }
 
   private askedSeat = -Infinity;
@@ -1954,7 +2129,7 @@ export class Activities {
     const r = this.running;
     const out: { name: string; color: string }[] = [];
     if (host.mode === 'foot') return out;
-    if (r?.kind === 'fare' && r.phase === 'ride' && host.car) out.push({ name: r.job === 'taxi' ? 'Taxi fare' : 'Hurt hiker', color: '#ffd166' });
+    if (r?.kind === 'fare' && r.phase === 'ride' && host.car) out.push({ name: r.guest?.who.name ?? (r.job === 'taxi' ? 'Taxi fare' : 'Hurt hiker'), color: r.guest?.who.color ?? '#ffd166' });
     if (r?.kind === 'tour' && r.phase !== 'board' && host.plane) out.push({ name: 'Tourists', color: '#ffd166' });
     if (r?.kind === 'dog' && r.found && this.dog?.riding) out.push({ name: 'Biscuit', color: '#e8b27a' });
     return out;
@@ -2780,6 +2955,8 @@ export class Activities {
 
   /** Runs the sergeant's missions, set by the game. */
   missions?: MissionRunner;
+  /** The car a fare wants followed (specs/42-jobs.md#regulars). */
+  tail?: TailRunner;
 
   private startMission(host: ActivityHost) {
     if ((host.wantedStars ?? 0) > 0) return host.message("Come back when you're not on our list", 3);
@@ -2925,14 +3102,22 @@ export class Activities {
       const clock = `${clockTime(Math.max(0, r.left)).replace(/\.\d$/, '')} left · ${r.done + 1} / ${R.shift}`;
       if (r.phase === 'pickup')
         return r.job === 'taxi'
-          ? { text: `Pick up your fare · ${clock}`, target: { ...r.pick, label: 'Fare' } }
+          ? { text: `Pick up ${r.guest?.who.name ?? 'your fare'} · ${clock}`, target: { ...r.pick, label: 'Fare' } }
           : { text: `Reach the hurt hiker · ${clock}`, target: { ...r.pick, label: 'Hiker' } };
+      const g = r.guest;
+      if (g?.ask === 'follow') {
+        const how = r.gap < tailRules.keep[0] ? 'too close!' : r.gap > tailRules.keep[1] ? 'catch up!' : 'not too close';
+        return { text: `${g.parked ? 'Stop by the car' : `Follow that car · ${how}`} · ${r.done + 1} / ${R.shift}`, target: { x: r.drop.x, z: r.drop.z, label: 'the car' } };
+      }
+      if (r.then) return { text: `Stop at ${r.drop.name} for ${g!.who.name} · ${clock}`, target: { x: r.drop.x, z: r.drop.z, label: r.drop.name } };
+      const how = g?.status ? ` · ${g.status}` : '';
       return r.job === 'taxi'
-        ? { text: `Drive your fare to ${r.drop.name} · ${clock}`, target: { x: r.drop.x, z: r.drop.z, label: r.drop.name } }
+        ? { text: `Drive ${g?.who.name ?? 'your fare'} to ${r.drop.name}${how} · ${clock}`, target: { x: r.drop.x, z: r.drop.z, label: r.drop.name } }
         : { text: `Bring the hiker to Dana · ${clock}`, target: { x: r.drop.x, z: r.drop.z, label: 'Dana' } };
     }
+    const how = r.guest?.status ? ` · ${r.guest.status}` : '';
     return {
-      text: `Deliver the pizza · ${clockTime(Math.max(0, r.left)).replace(/\.\d$/, '')} left · ${r.done + 1} / ${activityRules.pizza.shift}`,
+      text: `${r.guest ? `Deliver to ${r.guest.who.name}` : 'Deliver the pizza'}${how} · ${clockTime(Math.max(0, r.left)).replace(/\.\d$/, '')} left · ${r.done + 1} / ${activityRules.pizza.shift}`,
       target: { ...r.target, label: 'Delivery' },
     };
   }
@@ -2977,14 +3162,15 @@ export class Activities {
 
   journal() {
     const p = this.progress;
+    const more = (job: RegularJob) => ` · regulars’ stories ${Math.min(p.regulars?.[job] ?? 0, storyRides(job))} of ${storyRides(job)} · ${rewardStatus(p, job)}`;
     return {
       trials: this.map.trials.map((t) => {
         const rec = p.trials[t.id];
         return rec ? `${t.name}: ${rec.medal ? rec.medal[0].toUpperCase() + rec.medal.slice(1) : 'no medal'} · best ${clockTime(rec.best)}` : `${t.name}: not raced yet`;
       }),
       rescues: p.rescues ? `Biscuit found ${p.rescues} time${p.rescues > 1 ? 's' : ''}` : 'Biscuit is safe at home (for now)',
-      pizzas: p.pizzas.delivered ? `${p.pizzas.delivered} pizza${p.pizzas.delivered > 1 ? 's' : ''} delivered · ${p.pizzas.stars} stars · best shift ${p.pizzas.bestShift}` : 'No pizzas delivered yet',
-      taxi: p.taxi.runs ? `${p.taxi.runs} fare${p.taxi.runs > 1 ? 's' : ''} driven · ${p.taxi.stars} stars · best shift ${p.taxi.bestShift}` : 'No fares driven yet',
+      pizzas: p.pizzas.delivered ? `${p.pizzas.delivered} pizza${p.pizzas.delivered > 1 ? 's' : ''} delivered · ${p.pizzas.stars} stars · best shift ${p.pizzas.bestShift}${more('pizza')}` : 'No pizzas delivered yet',
+      taxi: p.taxi.runs ? `${p.taxi.runs} fare${p.taxi.runs > 1 ? 's' : ''} driven · ${p.taxi.stars} stars · best shift ${p.taxi.bestShift}${more('taxi')}` : 'No fares driven yet',
       missions: missionOrder.some((k) => p.missions[k]) ? `Missions for Sergeant Ogden: ${missionOrder.map((k) => `${missionNames[k]} ${p.missions[k]}`).join(' · ')}` : 'No missions for Sergeant Ogden yet',
       fires: p.fires.runs ? `${p.fires.runs} fire${p.fires.runs > 1 ? 's' : ''} put out · ${p.fires.stars} stars · best shift ${p.fires.bestShift}` : 'No fires put out yet',
       wildfires: p.wildfires?.contained

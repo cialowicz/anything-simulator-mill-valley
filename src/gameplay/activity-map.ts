@@ -56,6 +56,8 @@ export interface ActivityMap {
   maya: Point & { yaw: number; park: string };
   dogSpots: Point[];
   gio: Point & { yaw: number; shop: string };
+  /** Where the pizza scooter parks, once it's earned (specs/42-jobs.md#what-stars-earn). */
+  scooter: Point & { yaw: number };
   /** Curbside delivery points in front of houses. */
   houses: Point[];
   /** Lou the cab dispatcher at a gas station, and Dana the paramedic at a fire station (specs/42-jobs.md). */
@@ -438,7 +440,10 @@ export function activityMap(world: MillValley, layout?: Pick<Layout, 'vehicles' 
   };
   const gioSpot = clearSpot(world, shop, [], { min: 2, max: 30, ok: seesStreet }) ?? clearSpot(world, shop, [], { min: 2, max: 30 }) ?? shop;
   const street = world.streetNear(gioSpot.x, gioSpot.z, 40);
+  const beside = clearSpot(world, gioSpot, [{ ...gioSpot, r: 2.5 }], { min: 3.5, max: 14, ok: seesStreet }) ?? clearSpot(world, gioSpot, [{ ...gioSpot, r: 2.5 }], { min: 3.5, max: 25 }) ?? { x: gioSpot.x + 4, z: gioSpot.z };
   const gio = { ...gioSpot, yaw: street ? Math.atan2(gioSpot.x - street.x, gioSpot.z - street.z) : 0, shop: shop.name || 'the pizzeria' };
+  // Side-on to the street, beside him.
+  const scooter = { ...beside, yaw: gio.yaw + Math.PI / 2 };
   // Houses that order pizza: the street point in front of each.
   const houses: Point[] = [];
   world.buildings.forEach((b, i) => {
@@ -578,5 +583,5 @@ export function activityMap(world: MillValley, layout?: Pick<Layout, 'vehicles' 
   const woodsJobs = woods
     ? { redds: woods.redds, lostSpots: woods.lostSpots, creekDistance: (x: number, z: number) => woods.creekDistance(x, z, 12), ...(woods.clutch ? { clutchAlong: woods.clutch.along } : {}) }
     : {};
-  return { dangerSite: (pick, flown, near) => pickDangerSite(world, wildGround(world), pick, flown, near), burnoverSite: (pick, flown) => pickBurnoverSite(world, wildGround(world), pick, flown), redFlagSite: (pick, flown) => pickRedFlagSite(world, wildGround(world), pick, flown), jumpSite: (pick, flown) => pickJumpSite(world, wildGround(world), pick, flown), burnLine: (pick, done) => pickBurnLine(world, wildGround(world), pick, done), radioLine: (pick, done, near) => pickRadioLine(world, wildGround(world), pick, done, near), smokeSite: (pick, done) => (ridge ? pickSmokeSite(world, wildGround(world), wildfires, ridge, pick, done) : null), homecoming: () => homecomingSite(world, layout?.places?.find((p) => p.name === 'Downtown Mill Valley')?.place ?? null), trials, maya, dogSpots, gio, houses, photos: photoSpots(world), lou, dana, places, hikers, brushFires, mara, jo, sights, zones, ortiz, ruiz, hollis, wildfires, vega, airAttacks, tanker: { x: herc.x, z: herc.z }, wren, kestrel, swift, dot, ruth, courses, ash, canopy, ...woodsJobs };
+  return { dangerSite: (pick, flown, near) => pickDangerSite(world, wildGround(world), pick, flown, near), burnoverSite: (pick, flown) => pickBurnoverSite(world, wildGround(world), pick, flown), redFlagSite: (pick, flown) => pickRedFlagSite(world, wildGround(world), pick, flown), jumpSite: (pick, flown) => pickJumpSite(world, wildGround(world), pick, flown), burnLine: (pick, done) => pickBurnLine(world, wildGround(world), pick, done), radioLine: (pick, done, near) => pickRadioLine(world, wildGround(world), pick, done, near), smokeSite: (pick, done) => (ridge ? pickSmokeSite(world, wildGround(world), wildfires, ridge, pick, done) : null), homecoming: () => homecomingSite(world, layout?.places?.find((p) => p.name === 'Downtown Mill Valley')?.place ?? null), trials, maya, dogSpots, gio, scooter, houses, photos: photoSpots(world), lou, dana, places, hikers, brushFires, mara, jo, sights, zones, ortiz, ruiz, hollis, wildfires, vega, airAttacks, tanker: { x: herc.x, z: herc.z }, wren, kestrel, swift, dot, ruth, courses, ash, canopy, ...woodsJobs };
 }

@@ -15,6 +15,7 @@ import { standSpot } from './destinations';
 import { storyPost, storySpots } from '../world/mesozoic';
 import type { Layout } from './fleet';
 import { missionOrder } from './missions';
+import { rewardStatus } from './regulars';
 import { actOneMissions, actOneOver, actTwoMissions, actTwoSteps, characterIds, missionTitles, stepIds, storyRules, type Story } from './story';
 import { specs } from './vehicles';
 import { strikeRules } from './strike-force';
@@ -40,7 +41,7 @@ const sectionText: Record<SectionId, { title: string; about: string }> = {
   flight: { title: 'Flight challenges', about: 'Fly rings, pop balloons, climb and land on targets for medals. Each instructor has three.' },
   trials: { title: 'Racing & time trials', about: 'Open the garage for Formula racing. Press E in a green arch for a road time trial, or meet Grandma Dot in Tiburon to race a speedboat.' },
   outdoors: { title: 'Outdoors', about: 'Ride or ski down Mt. Tam, skate on the bay, or set sail from Sausalito.' },
-  jobs: { title: 'Jobs', about: 'Runs against the clock for stars. Talk to whoever is hiring.' },
+  jobs: { title: 'Jobs', about: 'Runs against the clock for stars. Talk to whoever is hiring. Taxi and pizza regulars have stories, and their stars earn signs and a scooter.' },
   town: { title: 'Around town', about: 'Things to do at your own pace, any time.' },
   heroes: { title: 'Hero rescues', about: 'Suit up as a hero and ride to the top of Vindicators Viewtower: Ops Chief Nova, in the Mission Room, has emergencies made for your powers. Medals for each.' },
 };
@@ -70,6 +71,7 @@ export const progressRows: Record<keyof ActivityProgress, (map: ActivityMap) => 
   rescues: () => ['maya'],
   pizzas: () => ['gio'],
   taxi: () => ['lou'],
+  regulars: () => ['lou', 'gio'],
   ambulance: () => ['dana'],
   tours: () => ['mara'],
   drops: () => ['jo'],
@@ -354,8 +356,8 @@ export function activityList({ world, layout, activities, story, objective, plan
       const record = progress().dashRecord;
       return map.courses.some((c) => c.craft === 'speedboat') ? medals('dot') + (record ? ` · Dash ${clockTime(record.time)}` : '') : '';
     },
-    gio: () => (progress().pizzas.delivered ? `${progress().pizzas.delivered} delivered` : ''),
-    lou: () => (progress().taxi.runs ? plural(progress().taxi.runs, 'fare') : ''),
+    gio: () => (progress().pizzas.delivered ? `${progress().pizzas.delivered} delivered · ${rewardStatus(progress(), 'pizza')}` : ''),
+    lou: () => (progress().taxi.runs ? `${plural(progress().taxi.runs, 'fare')} · ${rewardStatus(progress(), 'taxi')}` : ''),
     dana: () => (progress().ambulance.runs ? `${progress().ambulance.runs} rescued` : ''),
     ruiz: () => (progress().fires.runs ? `${progress().fires.runs} put out` : ''),
     // Only on clear, dry days (specs/42-jobs.md#wildfires).

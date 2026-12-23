@@ -580,7 +580,8 @@ describe('taxi', () => {
     host.at(ride.target!, 1);
     run(a, host, 0.3);
     expect(host.messages.some((m) => /3 stars/.test(m))).toBe(true);
-    expect(a.objective(host)!.text).toMatch(/^Pick up your fare/);
+    // The shift's second is a regular's (regulars.test.ts).
+    expect(a.objective(host)!.text).toMatch(/^Pick up Mrs\. Abernathy/);
     // The next one waits too long.
     run(a, host, 2000);
     expect(a.running).toBeNull();
@@ -1537,7 +1538,8 @@ describe('the job’s vehicle (specs/42-jobs.md)', () => {
 
   it('isn’t, for jobs done in any car, or when you say no', () => {
     expect(take('lou')).toEqual([]);
-    expect(take('gio')).toEqual([]);
+    // Gio's scooter, if it's been earned: any vehicle will do.
+    expect(take('gio')).toEqual(['pizza-scooter']);
     expect(take('jo', false)).toEqual([]);
   });
 });

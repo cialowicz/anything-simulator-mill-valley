@@ -314,8 +314,10 @@ describe('the statuses', () => {
     expect(row('wren').status()).toBe('1 of 3 medals');
     expect(row('kestrel').status()).toBe('0 of 3 medals');
     expect(row('photos').status()).toBe(`1 of ${map.photos.length}`);
-    expect(row('gio').status()).toBe('1 delivered');
-    expect(row('lou').status()).toBe('3 fares');
+    expect(row('gio').status()).toBe('1 delivered · pizza sign at 15 stars');
+    expect(row('lou').status()).toBe('3 fares · taxi sign at 15 stars');
+    p.taxi.stars = 40;
+    expect(row('lou').status()).toBe('3 fares · checker cab earned');
     expect(row('dana').status()).toBe('1 rescued');
     expect(row('ruiz').status()).toBe('2 put out');
     expect(row('mara').status()).toBe('1 flown');

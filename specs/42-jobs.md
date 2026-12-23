@@ -4,7 +4,7 @@
 
 Repeatable work around town, alongside Chef Gio's pizzas ([activities](24-activities.md)): each job has a person who gives it, a blue **?** over them while they have work, a shift of a few runs against the clock, stars for each, and totals in the journal. Like the other activities, only one runs at a time, its objective takes the HUD, the beacon and the minimap star, **X** quits it, and its progress is saved in the browser with the rest.
 
-- **The job's vehicle is waiting.** A job that needs one vehicle brings it back to its spot, repaired, the moment you take the job, wherever you left it and even with you standing there: the C-130 for Jo's drops and Vega's air attack, the fire engine for Chief Ruiz, the wildland engine for Captain Hollis, and the Beaver and the Super Cub for Captain Vanessa's tours. Not one you're in or that rides in the C-130's hold, and not in a multiplayer town, where vehicles stay where they're left. Jobs done in any car (taxi, ambulance, pizzas, the sergeant's missions) bring nothing.
+- **The job's vehicle is waiting.** A job that needs one vehicle brings it back to its spot, repaired, the moment you take the job, wherever you left it and even with you standing there: the C-130 for Jo's drops and Vega's air attack, the fire engine for Chief Ruiz, the wildland engine for Captain Hollis, and the Beaver and the Super Cub for Captain Vanessa's tours. Not one you're in or that rides in the C-130's hold, and not in a multiplayer town, where vehicles stay where they're left. Jobs done in any car (taxi, ambulance, the sergeant's missions) bring nothing; a pizza shift brings the [pizza scooter](#what-stars-earn) once it's earned.
 
 ## Who gives them
 
@@ -26,7 +26,51 @@ Repeatable work around town, alongside Chef Gio's pizzas ([activities](24-activi
 - **The ride.** The destination is a named place in town (a café, restaurant, school, library, park, post office, museum or town hall) 500–2500 m from the pick-up. The time limit is the driving route ÷ 10 m/s plus 30 s, rounded up to 5 s, and it starts at the pick-up. Stop within 12 m of the place, under 2 m/s, to drop them off.
 - **Stars.** Half the time or more left earns 3 stars, a quarter or more 2, and less 1. The next fare is waiting right away.
 - **Late.** When the time runs out, the fare gets out and walks: the shift is over.
-- The fare is hidden while riding, and drawn standing at the drop-off for a moment after.
+- **Everyone's somebody.** Most fares are passers-by, with one of a handful of looks and something to say on the way. The second, third and fifth fares of a shift are [regulars](#regulars).
+- The fare is hidden while riding, and stands waving where they got out for 8 seconds after.
+
+## Regulars
+
+Lou's cab and [Gio's pizzas](24-activities.md#pizza-deliveries) have customers who come back: each has a name, a look of their own, a story in three parts, and an odd request. They're the **second, third and fifth** fare or order of a shift, taking turns, so a story moves on once each time round. When all of a job's stories are told they keep coming, with the same kind of request.
+
+| Job | Who | Asks | Their story |
+| --- | --- | --- | --- |
+| Taxi | Mrs. Abernathy, a baker | Don't spill the cake | Her sister's birthday cake, the bake-off entry, the winner's cake for the whole town |
+| Taxi | Dex, who has always wanted to be a detective | Follow that car! | Somebody is moving the town's garden gnomes about at night |
+| Taxi | Professor Quill, who forgets things | A stop on the way | Lecture notes, then shoes, then what the prize is for |
+| Taxi | Zip, a drummer | Late again: hurry! | Rehearsal, the audition, the big show |
+| Pizza | The Treehouse Club | The password: sound your horn twice | A secret club, a rival club, one big club |
+| Pizza | Mr. Pell, with a new baby | Quiet: the baby's asleep | Two in the morning, the first tooth, the first pizza crust |
+| Pizza | Coach Rita | A tower of ten boxes: don't tip it | Lost every game, won one, won the cup |
+
+**What they ask.** Doing it well earns a **tip of 2 stars** on top of the usual stars. Getting it wrong costs only the tip.
+
+| Request | What to do | The tip |
+| --- | --- | --- |
+| Don't spill it | The HUD shows how much is left, from 100%. Braking, turning or speeding up harder than 8 m/s² (about 0.8 g) spills 2% a second for every m/s² over: 3–10% on a careful drive across town, 30–60% on an ordinary one, and up to a half in one bad crash. The time limit is half as long again. | 60% or more left |
+| Follow that car! | A car pulls out nearby, and drives 900–1600 m at up to 17 m/s, waiting for you if you drop back. Keep 8–130 m behind it. When it parks, stop within 40 m of it. More than 350 m off for 10 seconds loses it: 1 star, and the same part of the story next time. | Within 8–130 m for 80% of the way, which also earns the 3 stars (half earns 2) |
+| A stop on the way | Somewhere else first. Stop there and they're back in a moment, with the time for the second leg added. | A quarter of the time left at the end |
+| Hurry! | The time limit is a quarter shorter. | A quarter of the time left |
+| The password | Stop at the curb, then sound the horn (or ring the bell) twice. On foot you just knock. | Always |
+| Quiet | Within 60 m of the house, stay under 7 m/s (15 mph) and off the horn. | Not waking the baby |
+
+- With no road for a car to follow near by, Dex takes an ordinary ride and saves his story for next time.
+- They say hello when they get in, something on the way, and goodbye as they go. Pizza regulars wait at the curb.
+- The car Dex follows is a real one driven by the game, like the sergeant's. It stays parked where it stopped until you can't see it.
+- Your place in each job's stories is saved, and the journal shows how many parts you've had.
+
+## What stars earn
+
+Your stars from a job, tips included, earn things to keep. Stars you already had count.
+
+| Stars | Taxi | Pizza |
+| --- | --- | --- |
+| 15 | A **taxi sign** for the roof, at any [garage](21-garage.md#signs) | A **pizza sign** for the roof |
+| 40 | The **checker cab**: the sign, yellow paint and a checkered stripe | A **pizza scooter**, red with a delivery box, parked by Chef Gio |
+
+- The message for the delivery or ride that earns one says so. The journal and the [Activities tab](46-activities-tab.md) show the next one and what it takes.
+- The pizza scooter comes back to its spot when a pizza shift starts, like any [job's vehicle](#jobs), though any vehicle will do.
+- They're yours alone: like a ram plate, other players in your town don't see a sign.
 
 ## Ambulance
 
@@ -116,6 +160,9 @@ These are unit tests in `tests/unit/activities.test.ts`, except where marked.
 | --- | --- |
 | Givers | Lou stands near a gas station and Dana near a fire station, both on clear ground; each is talkable within 3 m and has a **?** until their job starts. |
 | Taxi | A fare waits 300–1200 m away at a curb. On foot they don't get in, and you're told you need a car. In a car stopping beside them, they get in and the objective names the destination 500–2500 m away. Stopping there quickly gives 3 stars and the next fare; letting the time run out ends the shift; the totals are saved. |
+| Regulars (`regulars.test.ts`) | Every regular has a look, a request and three parts. They're the second, third and fifth runs; each request can be done well for a 2-star tip or got wrong; losing Dex's car keeps his story. Real streets: a careful drive keeps the cake, a wild one doesn't. |
+| The followed car (`road-driver.test.ts`) | From six places round the real map it drives 600 m or more to where it parks, within 5 minutes and never much over 17 m/s. Leave it and it's lost. |
+| What stars earn (`regulars.test.ts`) | 14 stars earn nothing, 15 the sign, 40 the big one, said once. |
 | Ambulance | A call is 300–2000 m from the fire station. Stopping by the hiker in a car takes them aboard and sets the objective to Dana. Back at the fire station the call counts with its stars; three calls finish the shift. Out of time ends it. |
 | Seaplane tours | Vanessa stands on the dock. Not in a floatplane, nothing starts; aboard one, three sights come up 1–6 km from the base. Passing one too high doesn't count; low and near, it does. After the third, a landing back by the dock counts the tour with its stars. |
 | Cargo drops | Jo stands beside the C-130. A zone comes up 2–8 km away. F with the ramp shut does nothing; with it open, high over the zone's middle, the crate lands within 40 m for 3 stars. Dropped from 60 m it smashes; dropped 2 km off, it's a miss. Three drops finish the shift. |

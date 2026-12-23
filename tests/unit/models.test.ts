@@ -1,6 +1,7 @@
 import { frontDepth } from './front-depth';
 import { describe, expect, it } from 'vitest';
-import { boatDeck, hullShape, specs, type BoatSpec, type CarSpec, type PlaneSpec } from '../../src/gameplay/vehicles';
+import { boatDeck, hullShape, modelIds, specs, type BoatSpec, type CarSpec, type PlaneSpec } from '../../src/gameplay/vehicles';
+import { badges, takesBadge } from '../../src/gameplay/garage';
 import { boatModel } from '../../src/world/models/boats';
 import { canopyModel } from '../../src/world/models/canopy';
 import { gradient, MeshData, type Vec3 } from '../../src/world/lowpoly';
@@ -1398,6 +1399,30 @@ describe('garage parts', () => {
     const armor = carParts(car, loadout({ armor: true })).bounds();
     expect(armor.max[0]).toBeGreaterThan(car.width / 2);
     expect(armor.min[0]).toBeLessThan(-car.width / 2);
+  });
+
+  it('puts a job’s sign on the roof, a checker cab’s stripe on its sides, and Gio’s box behind a scooter’s seat', () => {
+    for (const id of modelIds) for (const badge of badges) {
+      const spec = specs[id];
+      if (spec.kind !== 'car' || !takesBadge(spec, badge)) continue;
+      const body = carModel(spec).body;
+      const m = carParts(spec, loadout({ badge }), body);
+      expectWellFormed(m);
+      expect(m.triangleCount, `${id} ${badge}`).toBeLessThan(700);
+      const b = m.bounds(), all = body.bounds();
+      // Standing on the roof under it, not floating over it nor sunk in it.
+      if (badge === 'taxi') {
+        let roof = 0;
+        for (let i = 0; i < body.positions.length; i += 3) if (Math.abs(body.positions[i + 2] - (b.min[2] + b.max[2]) / 2) < 0.6 && Math.abs(body.positions[i]) < 0.7) roof = Math.max(roof, body.positions[i + 1]);
+        expect(b.min[1], id).toBeLessThan(roof + 0.01);
+        expect(b.max[1], id).toBeGreaterThan(roof);
+      }
+      expect(b.max[1] - all.max[1], `${id} ${badge}`).toBeGreaterThan(0);
+      expect(b.max[1] - all.max[1], `${id} ${badge}`).toBeLessThan(0.65);
+      if (badge === 'checker') expect(b.max[0], id).toBeLessThan(spec.width / 2 + 0.05);
+      // A roof weapon takes its place.
+      if (badge === 'taxi') expect(carParts(spec, loadout({ badge, weapon: 'guns' }), body).triangleCount).toBe(carParts(spec, loadout({ weapon: 'guns' })).triangleCount);
+    }
   });
 });
 

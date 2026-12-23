@@ -878,13 +878,15 @@ export class PlayerVehicleActor {
     this.updateTires();
     const lo = this.entry.loadout;
     const spec = this.entry.spec;
-    const fitted = lo && spec.kind === 'car' ? `${lo.weapon}|${lo.ram}|${lo.armor}` : '';
+    const fitted = lo && spec.kind === 'car' ? `${lo.weapon}|${lo.ram}|${lo.armor}|${lo.badge ?? ''}|${lo.badge === 'checker' && this.closeBody ? 'close' : ''}` : '';
     if (fitted === this.fitted) return;
     this.fitted = fitted;
     this.parts?.destroy();
     this.parts = null;
     if (!lo || spec.kind !== 'car') return;
-    const mesh = carParts(spec, lo);
+    // A sign sits on the body that's showing.
+    const shown = lo.badge ? ((this.closeBody && closeCarFor(this.rig.root.name, this.entry, this.rig.model)) || this.rig.model).body : undefined;
+    const mesh = carParts(spec, lo, shown);
     if (!mesh.triangleCount) return;
     this.parts = meshEntity(this.device, 'Garage parts', toMesh(this.device, mesh), { material: vehicleMaterial() });
     this.rig.root.addChild(this.parts);

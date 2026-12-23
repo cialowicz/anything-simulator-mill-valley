@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { parseMap, type MapJson } from '../../src/world/map';
-import { garageSpots, mountStats, type Garage } from '../../src/gameplay/garage';
+import { cabYellow, emptyLoadout, garageSpots, mountStats, paints, takesBadge, type Badge, type Garage } from '../../src/gameplay/garage';
+import { modelIds, specs } from '../../src/gameplay/vehicles';
 import { Monsters, monsterRules } from '../../src/gameplay/monsters';
 import { Car } from '../../src/physics/car';
 import type { Simulation } from '../../src/gameplay/simulation';
@@ -15,6 +16,33 @@ const run = (game: Simulation, seconds: number, keys: Set<string> = new Set(), e
   }
 };
 const trigger = new Set(['Mouse0']);
+
+describe('signs (specs/21-garage.md#signs)', () => {
+  it('fit cars, trucks and SUVs with a plain roof, and the delivery box a scooter', () => {
+    const fits = (badge: Badge) => modelIds.filter((m) => takesBadge(specs[m], badge));
+    expect(fits('taxi')).toEqual(fits('checker'));
+    for (const m of ['maluch', 'sedan', 'pickup', 'suv', 'sport'] as const) expect(fits('taxi')).toContain(m);
+    for (const m of ['bus', 'tank', 'humvee', 'police', 'formula', 'fireEngine', 'nightcar', 'scooter', 'bmx', 'tractor', 'transporter'] as const) expect(fits('taxi')).not.toContain(m);
+    expect(fits('pizza')).toEqual(expect.arrayContaining(['scooter', 'sedan']));
+    expect(fits('pizza')).not.toContain('dirtBike');
+  });
+
+  it('go on and come off, and a checker cab is yellow till you paint it', () => {
+    const { game, e } = setup();
+    expect(game.fit(e, { badge: 'taxi' })).toBe(true);
+    expect(e.loadout?.badge).toBe('taxi');
+    expect(e.paint).toBeUndefined();
+    expect(game.fit(e, { badge: 'checker' })).toBe(true);
+    expect(e.paint).toBe(cabYellow);
+    expect(paints).toContain(cabYellow);
+    game.fit(e, { paint: 0x123456 });
+    expect(e).toMatchObject({ paint: 0x123456, loadout: { badge: 'checker' } });
+    game.fit(e, { badge: null });
+    expect(e.loadout).toEqual(emptyLoadout());
+    const bike = setup({ model: 'bmx' });
+    expect(bike.game.fit(bike.e, { badge: 'pizza' })).toBe(false);
+  });
+});
 
 describe('garages on the map', () => {
   it('puts a pad on the street in front of every repair shop, tire shop and car dealer', () => {

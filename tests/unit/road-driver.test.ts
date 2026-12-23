@@ -3,7 +3,8 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { buildTrial, trialPlan } from '../../src/gameplay/activity-map';
-import { missionRules, SergeantMissions } from '../../src/gameplay/missions';
+import { missionRules, SergeantMissions, TailedCar } from '../../src/gameplay/missions';
+import { tailRules } from '../../src/gameplay/regulars';
 import type { Simulation, VehicleEntry } from '../../src/gameplay/simulation';
 import { specs, type CarSpec } from '../../src/gameplay/vehicles';
 import { followRoute, pursue, roadsFrom, Trail, unstick, wantedRules, type Driver } from '../../src/gameplay/wanted';
@@ -174,5 +175,54 @@ describe("the sergeant's other cars on real streets", () => {
     const { out, t } = drive('escort', me, i, (van) => ({ x: van.x + 20, z: van.z }));
     expect(out?.won).toBe(true);
     expect(t).toBeLessThan(420);
+  }, 60_000);
+});
+
+describe('the car a fare wants followed, on real streets (specs/42-jobs.md#regulars)', () => {
+  const from = [{ x: 0, z: 0 }, { x: 1500, z: 1500 }, { x: -600, z: 900 }, { x: 77, z: 311 }, { x: 1000, z: 200 }, { x: 300, z: 700 }];
+  /** Follows it from `me`, `back` m behind along the way it came. */
+  function follow(me: Point, turn: number, back: number) {
+    const cars: VehicleEntry[] = [], dropped: VehicleEntry[] = [];
+    const sim = { active: { ...me, yaw: 0, speed: 0 }, world, addVehicle: (e: VehicleEntry) => cars.push(e), dropVehicle: (e: VehicleEntry) => dropped.push(e), message: () => {}, outOfSight: () => true } as unknown as Simulation;
+    const tail = new TailedCar(roads);
+    (tail as unknown as { count: number }).count = turn;
+    expect(tail.start(sim)).toBe(true);
+    const car = cars[0].physics as Car, start = { ...car.body.position }, trail: Point[] = [me];
+    let out = tail.step(1 / 60, sim), fastest = 0, t = 0, way = 0;
+    for (; !out.parked && !out.lost && t < tailRules.time + 20; t += 1 / 60) {
+      const p = car.body.position, last = trail[trail.length - 1];
+      if (dist(p, last) > 1) {
+        way += trail.length > 1 ? dist(p, last) : 0;
+        trail.push({ x: p.x, z: p.z });
+      }
+      Object.assign(sim.active, trail[Math.max(0, trail.length - 1 - back)]);
+      out = tail.step(1 / 60, sim);
+      for (let i = 0; i < 2; i++) car.step(1 / 120, world);
+      fastest = Math.max(fastest, car.speed);
+    }
+    return { out, t, fastest, way, start, tail, sim, dropped, car: cars[0] };
+  }
+
+  it.each(from.map((p, i) => [i, p] as const))('from place %i it drives to where it parks, at a pace any car can keep', (i, me) => {
+    const { out, t, fastest, way, start, tail, sim, dropped, car } = follow(me, i, 40);
+    expect(dist(start, me)).toBeLessThan(tailRules.far + 5);
+    expect(out).toMatchObject({ parked: true, lost: false });
+    expect(out.share).toBeGreaterThan(tailRules.good);
+    expect(t).toBeGreaterThan(45);
+    expect(t).toBeLessThan(tailRules.time);
+    expect(way).toBeGreaterThan(600);
+    // It coasts a little over on a steep hill down.
+    expect(fastest).toBeLessThan(tailRules.top + 4);
+    tail.stop(sim);
+    expect(dropped).toEqual([car]);
+  }, 60_000);
+
+  it('waits if you drop back, and is lost if you leave', () => {
+    const { tail, sim, car } = follow(from[0], 0, 40);
+    tail.start(sim);
+    Object.assign(sim.active, { x: car.spot.x, z: car.spot.z + 3000 });
+    let out = tail.step(1 / 60, sim);
+    for (let t = 0; t < tailRules.loseFor + 1; t += 1 / 60) out = tail.step(1 / 60, sim);
+    expect(out.lost).toBe(true);
   }, 60_000);
 });

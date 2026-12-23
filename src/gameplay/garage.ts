@@ -112,6 +112,22 @@ export interface Loadout {
   ram: boolean;
   armor: boolean;
   ammo: number;
+  /** A job's sign on the roof (specs/21-garage.md#signs); left out for none. */
+  badge?: Badge;
+}
+
+/** A taxi's sign, a checker cab's sign and stripe, or a pizza sign: a delivery box on a scooter. */
+export const badges = ['taxi', 'checker', 'pizza'] as const;
+export type Badge = (typeof badges)[number];
+/** A checker cab's yellow: one of the garage's paints. */
+export const cabYellow = 0xf2c230;
+
+const signed: ReadonlySet<string> = new Set(['maluch', 'compact', 'coupe', 'hatchback', 'minivan', 'sedan', 'wagon', 'suv', 'sport', 'rs6', 'grpb', 'wrc', 'pickup', 'offroad', 'rstron']);
+
+/** Whether `badge` fits a vehicle: signs on cars, trucks and SUVs with a plain roof, the delivery box on a scooter. */
+export function takesBadge(spec: VehicleSpec, badge: Badge) {
+  if (spec.kind !== 'car') return false;
+  return spec.bike ? badge === 'pizza' && spec.style === 'scooter' : !spec.formula && signed.has(spec.style);
 }
 
 export const emptyLoadout = (): Loadout => ({ weapon: null, ram: false, armor: false, ammo: 0 });

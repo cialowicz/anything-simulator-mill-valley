@@ -66,6 +66,7 @@ Four routes follow real roads, and three longer [rally stages](85-rally-stages.m
 - Chef Gio works at the real pizza place nearest downtown (`cuisine=pizza` in OpenStreetMap), standing out front, within 12 m of a street and in sight of it. Talking to him starts a shift of 5 deliveries.
 - **Orders.** Each order goes to a real house 400–1800 m from where you are, delivered at the curb in front of it. The time limit is the driving route's length ÷ 9 m/s, plus 25 s, rounded up to 5 s.
 - **Delivering.** Stop within 10 m of the curb, under 2 m/s, in any vehicle or on foot. Delivering with half the time or more left earns 3 stars, a quarter or more earns 2, and less earns 1. The next order starts right away from there.
+- **Regulars.** The second, third and fifth orders of a shift are for [regulars](42-jobs.md#regulars), who have a request and a story, and tip. Pizza stars [earn a roof sign and a scooter](42-jobs.md#what-stars-earn).
 - **Ending.** The shift ends after 5 deliveries, when an order's time runs out ("the pizza got cold"), or with **X**. Your total deliveries, total stars and best shift are saved.
 
 ## Photo spots

@@ -40,3 +40,34 @@ test('stop at a garage, fit twin machine guns, and fire them', async ({ page, br
   expect(left).toBeLessThan(300);
   expect(left).toBeGreaterThan(280);
 });
+
+test('fit a sign earned at the taxi job, and find the pizza scooter by Gio', async ({ page, browserName }) => {
+  test.setTimeout(120_000);
+  await page.addInitScript(() => {
+    localStorage.setItem('anything-simulator.activities.v1', JSON.stringify({ taxi: { runs: 20, stars: 45, bestShift: 5 }, pizzas: { delivered: 20, stars: 45, bestShift: 5 } }));
+  });
+  await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await skipDrawing(page);
+  await advanceTime(page, 200);
+  expect(await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.game.entry('pizza-scooter')?.loadout?.badge)).toBe('pizza');
+  await page.evaluate(() => {
+    const { game, world } = (window as unknown as { simulator: Sim }).simulator;
+    const g = game.garages[0];
+    game.travel({ x: g.x + 8, z: g.z, yaw: 0 });
+    const e = game.entry('pickup')!;
+    e.physics.place(world, g.x, g.z, g.yaw);
+    e.physics.body.wake();
+    Object.assign(game.walker, game.entryPoint('pickup', -1));
+    game.interact();
+  });
+  await advanceTime(page, 2000);
+  await expect(page.locator('#garage')).toBeVisible();
+  await page.getByLabel('Yellow checker cab').check();
+  await expect(page.getByLabel('Yellow', { exact: true })).toBeChecked();
+  await page.locator('#garage-done').click();
+  const fitted = await page.evaluate(() => {
+    const e = (window as unknown as { simulator: Sim }).simulator.game.entry('pickup')!;
+    return { badge: e.loadout?.badge, paint: e.paint };
+  });
+  expect(fitted).toEqual({ badge: 'checker', paint: 0xf2c230 });
+});

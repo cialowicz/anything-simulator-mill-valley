@@ -69,6 +69,9 @@ import { arrivalGrade, newRide, rideStep, riderVelocity, ziplineRules, type Ride
 import { canopyRules as canopyLineRules } from '../world/canopy-line';
 import { onBaldHill } from './bald-hill';
 import {
+  cabYellow,
+  takesBadge,
+  type Badge,
   MountTrigger,
   autoAim,
   crashShare,
@@ -2419,9 +2422,13 @@ export class Simulation {
     this.wanted?.report(what, this);
   }
 
+  /** How often you've sounded your horn or bell: a password, for one (specs/42-jobs.md#regulars). */
+  honks = 0;
+
   /** You sounded your horn or bell: on the story's business, the police may let you off (specs/32-wanted.md#official-mayoral-business). */
   honked() {
     if (!this.current || this.inMatch) return;
+    this.honks++;
     this.wanted?.honk(this);
   }
 
@@ -3314,6 +3321,7 @@ export class Simulation {
       const lo = e.loadout;
       out.loadout = { weapon: lo?.weapon ?? null, ram: lo?.ram ?? false, armor: lo?.armor ?? false };
     }
+    if (e.loadout?.badge) out.badge = e.loadout.badge;
     if (e.physics.tires !== 'standard') out.tires = e.physics.tires;
     return out;
   }
@@ -3361,6 +3369,7 @@ export class Simulation {
       const w = choice.loadout.weapon;
       e.loadout = { ...choice.loadout, ammo: w ? mountStats[w].ammo : 0 };
     }
+    if (choice.badge && takesBadge(spec, choice.badge)) (e.loadout ??= emptyLoadout()).badge = choice.badge;
     if (choice.tires && takesTires(spec)) e.physics.tires = choice.tires;
     const old = this.byId.get(yours);
     const index = old ? this.vehicles.indexOf(old) : -1;
@@ -4989,11 +4998,12 @@ export class Simulation {
    * Fits weapons, a ram plate, armor or paint to a vehicle. Bikes only take paint. Returns
    * false if the change isn't allowed. A new weapon comes fully loaded.
    */
-  fit(e: VehicleEntry, change: Partial<Omit<Loadout, 'ammo'>> & { paint?: number; tires?: Tires }): boolean {
+  fit(e: VehicleEntry, change: Partial<Omit<Loadout, 'ammo' | 'badge'>> & { badge?: Badge | null; paint?: number; tires?: Tires }): boolean {
     const spec = e.spec;
     if (spec.kind !== 'car') return false;
     if (spec.bike && (change.weapon || change.ram || change.armor)) return false;
     if (change.tires !== undefined && change.tires !== 'standard' && !takesTires(spec)) return false;
+    if (change.badge && !takesBadge(spec, change.badge)) return false;
     if (change.tires !== undefined) e.physics.tires = change.tires;
     const lo = (e.loadout ??= emptyLoadout());
     if (change.weapon !== undefined && change.weapon !== lo.weapon) {
@@ -5002,6 +5012,10 @@ export class Simulation {
     }
     if (change.ram !== undefined) lo.ram = change.ram;
     if (change.armor !== undefined) lo.armor = change.armor;
+    if (change.badge) lo.badge = change.badge;
+    else if (change.badge === null) delete lo.badge;
+    // A checker cab is yellow, till you paint it.
+    if (change.badge === 'checker') e.paint = cabYellow;
     if (change.paint !== undefined) e.paint = change.paint;
     return true;
   }

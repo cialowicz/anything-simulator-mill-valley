@@ -106,7 +106,9 @@ import { barricade } from '../gameplay/climb';
 import { StoryRenderer } from './story-actors';
 import { DialoguePanel, JournalPanel } from './story-ui';
 import { Activities, activityRules, giverIds, giverNames, type GiverId } from '../gameplay/activities';
-import { SergeantMissions } from '../gameplay/missions';
+import { SergeantMissions, TailedCar } from '../gameplay/missions';
+import { badges } from '../gameplay/garage';
+import { pizzaScooter } from './pizza-scooter';
 import { Fires } from '../gameplay/fires';
 import { fireStoryRules } from '../gameplay/fire-story';
 import { fireWeather, plumeHaze, plumeOf, smokeSlant } from '../gameplay/wildfire';
@@ -626,6 +628,17 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     objective: () => sergeant.objective(),
     stop: () => sergeant.stop(game),
   };
+  // The car a fare wants followed, on the same roads (specs/42-jobs.md#regulars).
+  const tailed = new TailedCar(wanted.roads);
+  activities.tail = {
+    start: () => tailed.start(game),
+    step: (dt) => tailed.step(dt, game),
+    at: () => tailed.at(),
+    stop: () => tailed.stop(game),
+    tidy: () => tailed.tidy(game),
+  };
+  // Gio's scooter, once it's earned (specs/42-jobs.md#what-stars-earn).
+  const parkScooter = pizzaScooter(game, activities);
   // Time trial gates are solid while they stand (specs/24-activities.md).
   const gateSolid = propColliders('raceGate');
   obstacles.add((x, z, r, out) => {
@@ -734,6 +747,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     step: (dt, sim) => {
       story.step(dt, sim);
       activities.step(dt, sim);
+      parkScooter();
       cleared.step();
       fireGround.hold(activities.quietGround());
     },
@@ -795,6 +809,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     costume: () => costume,
     seeNight,
     rememberCar,
+    signs: () => badges.filter((b) => activities.earned(b)),
     controls: () => controls,
     lobby: () => lobby,
   });

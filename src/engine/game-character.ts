@@ -18,6 +18,7 @@ import { type Hero, sanitizeHero, saveHero } from '../gameplay/character';
 import { HeroPicker } from './hero-picker';
 import { shopTitle } from '../gameplay/shops';
 import { takesTires } from '../gameplay/your-car';
+import { badges, takesBadge, type Badge } from '../gameplay/garage';
 
 /** What your character needs of the game around it. */
 export interface CharacterSetting {
@@ -37,6 +38,8 @@ export interface CharacterSetting {
   /** Seeing through the goggles, or not. */
   seeNight: (seeing: boolean) => void;
   rememberCar: () => void;
+  /** The signs you've earned (specs/21-garage.md#signs). */
+  signs: () => readonly Badge[];
   /** The mouse and keys, and the lobby: made after this is installed. */
   controls: () => ReturnType<typeof bindControls>;
   lobby: () => LobbyPanel;
@@ -162,6 +165,7 @@ export function installCharacter(setting: CharacterSetting) {
       story.unlockedPaints(),
       e.id === layout.yours,
       takesTires(spec) ? e.physics.tires : null,
+      badges.filter((b) => takesBadge(spec, b) && setting.signs().includes(b)),
     );
     game.pause();
     setting.controls().release();

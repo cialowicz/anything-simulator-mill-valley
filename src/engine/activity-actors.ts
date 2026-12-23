@@ -4,6 +4,7 @@
 // on a tripod at every photo spot.
 import { type AppBase, Entity, type Mesh, Quat, Vec3 } from 'playcanvas';
 import { giverIds, type Activities, type ActivityHost, type GiverId } from '../gameplay/activities';
+import { passersBy } from '../gameplay/regulars';
 import type { PhysicsWorld } from '../physics/world';
 import { MeshData } from '../world/lowpoly';
 import { personModel, propModel, type PersonLook } from '../world/models';
@@ -58,8 +59,7 @@ function canopyModel() {
   return m;
 }
 
-/** The fare waiting at the curb, and the hurt hiker (specs/42-jobs.md). */
-const fareLook: PersonLook = { skin: 0xe0b089, hair: 0x6b3f22, shirt: 0x7a4fa0, pants: 0x2f3e55, shoes: 0x3a2a1a, height: 1.7, build: 0.45, hairStyle: 'short', bag: 'backpack' };
+/** The hurt hiker (specs/42-jobs.md). */
 const hikerLook: PersonLook = { skin: 0xa8714a, hair: 0x2a1a10, shirt: 0xd9532f, pants: 0x5a5a40, shoes: 0x5a3a1a, height: 1.72, build: 0.5, hairStyle: 'beanie', cap: 0x2d6b4f, bag: 'backpack' };
 
 /** Ranger Ash's lost hiker, in a yellow rain jacket (specs/55-muir-woods.md#lost-hiker). */
@@ -117,8 +117,9 @@ export class ActivityRenderer {
   /** A crate falling from the C-130. */
   private crate: Entity | null = null;
   private canopy: Entity | null = null;
-  /** Whoever a job is picking up: a fare waving at the curb, or a hiker lying hurt. */
-  private waiting: { taxi?: PersonActor; ambulance?: PersonActor } = {};
+  /** Fares and pizza regulars, waving at the curb or where you left them, by who they are; and a hiker lying hurt. */
+  private readonly folk = new Map<string, { actor: PersonActor; look: PersonLook }>();
+  private hurt?: PersonActor;
   private dog: AnimalActor;
   /** Ash's lost hiker, and the phone they wave about while lost. */
   private lost: PersonActor | null = null;
@@ -268,28 +269,32 @@ export class ActivityRenderer {
         this.crate.setEulerAngles(open ? 0 : c.t * 90, 0, open ? Math.sin(this.time * 1.5) * 4 : 0);
       }
     }
-    // The fare or the hiker, waiting to be picked up.
-    const r = a.running;
-    for (const job of ['taxi', 'ambulance'] as const) {
-      const here = r?.kind === 'fare' && r.job === job && r.phase === 'pickup' && near(r.pick, 250) ? r.pick : null;
-      let actor = this.waiting[job];
-      if (!here) {
-        if (actor) actor.visible = false;
-        continue;
+    // Fares and regulars: waiting for you, or waving you off (specs/42-jobs.md#regulars).
+    const shown = new Set<string>();
+    for (const f of [a.seenOff, a.waiting]) {
+      if (!f || !near(f, 250)) continue;
+      const look = f.passer % passersBy.length;
+      const key = f.who?.id ?? `passer-${look}`;
+      let p = this.folk.get(key);
+      if (!p) {
+        const worn = f.who?.look ?? passersBy[look];
+        this.folk.set(key, (p = { actor: new PersonActor(this.app, `job-${key}`, personModel(worn)), look: worn }));
       }
-      actor ??= this.waiting[job] = new PersonActor(this.app, `job-${job}`, personModel(job === 'taxi' ? fareLook : hikerLook));
-      actor.visible = true;
-      const y = this.ground(here.x, here.z);
-      if (job === 'taxi') {
-        // Waving you down, facing you.
-        actor.apply(actor.animator.update(dt, { forward: 0, side: 0, airborne: false, vy: 0, swimming: false, height: fareLook.height, gesture: 'wave' }));
-        actor.stand(here.x, y, here.z, Math.atan2(-(camera.x - here.x), -(camera.z - here.z)));
-      } else {
-        // Lying hurt on the ground.
-        actor.apply(actor.animator.update(dt, { forward: 0, side: 0, airborne: false, vy: 0, swimming: false, height: hikerLook.height, tumble: { mode: 'flop', energy: 0, seed: 3 } }));
-        actor.tumble(new Vec3(here.x, y + 0.15, here.z), new Quat().setFromEulerAngles(-90, 30, 0));
-      }
+      shown.add(key);
+      p.actor.visible = true;
+      p.actor.apply(p.actor.animator.update(dt, { forward: 0, side: 0, airborne: false, vy: 0, swimming: false, height: p.look.height, gesture: 'wave' }));
+      p.actor.stand(f.x, this.ground(f.x, f.z), f.z, Math.atan2(-(camera.x - f.x), -(camera.z - f.z)));
     }
+    for (const [key, p] of this.folk) if (!shown.has(key)) p.actor.visible = false;
+    // The hiker, lying hurt on the ground till you pick them up.
+    const r = a.running;
+    const hiker = r?.kind === 'fare' && r.job === 'ambulance' && r.phase === 'pickup' && near(r.pick, 250) ? r.pick : null;
+    if (hiker) {
+      const actor = (this.hurt ??= new PersonActor(this.app, 'job-ambulance', personModel(hikerLook)));
+      actor.visible = true;
+      actor.apply(actor.animator.update(dt, { forward: 0, side: 0, airborne: false, vy: 0, swimming: false, height: hikerLook.height, tumble: { mode: 'flop', energy: 0, seed: 3 } }));
+      actor.tumble(new Vec3(hiker.x, this.ground(hiker.x, hiker.z) + 0.15, hiker.z), new Quat().setFromEulerAngles(-90, 30, 0));
+    } else if (this.hurt) this.hurt.visible = false;
     // Biscuit: sitting and wagging while lost, trotting after you once found, hidden in a car.
     const dog = a.dog;
     const showDog = dog !== null && !dog.riding && near(dog, 250);

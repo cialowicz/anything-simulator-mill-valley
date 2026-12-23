@@ -1,7 +1,7 @@
 // Your car: the one waiting at the start, remembered by the browser. Plus the rules for
 // sending left vehicles home once you can't see them.
 import { degrees } from '../physics/math';
-import type { MountId } from './garage';
+import { badges, takesBadge, type Badge, type MountId } from './garage';
 import { modelIds, specs, type ModelId, type VehicleSpec } from './vehicles';
 import type { Tires } from '../physics/world';
 import { saveKeys } from './saves';
@@ -27,6 +27,8 @@ export interface CarChoice {
   model: ModelId;
   paint?: number;
   loadout?: { weapon: MountId | null; ram: boolean; armor: boolean };
+  /** A job's sign (specs/21-garage.md#signs). */
+  badge?: Badge;
   /** Snow tires or chains (specs/48-seasons.md#snow-tires-and-chains); standard when left out. */
   tires?: Tires;
 }
@@ -80,6 +82,7 @@ export function sanitizeCar(raw: unknown): CarChoice | null {
       ram: lo.ram === true,
       armor: lo.armor === true,
     };
+  if (badges.includes(r.badge as Badge) && takesBadge(spec, r.badge as Badge)) out.badge = r.badge as Badge;
   if (takesTires(spec) && (r.tires === 'snow' || r.tires === 'chains')) out.tires = r.tires;
   return out;
 }
