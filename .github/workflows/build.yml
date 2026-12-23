@@ -44,7 +44,8 @@ jobs:
     # The file gets a job of its own. The rest split into shards by test, not
     # by file, so the long flight and town files don't load one shard. Chromium takes about 1.75
     # times as long per test on llvmpipe (six shards each: Chromium 23–37 minutes, Firefox 17–27 on
-    # 8 December), so it gets eight shards and Firefox five.
+    # 8 December), so it gets eight shards and Firefox six (with five, one ran past 50 minutes
+    # on slow runners on 22 December, with nothing failing).
     # The tests get their own 50 minutes (below); the job's extra time is for setup, which once
     # took 15–42 minutes on a slow Ubuntu mirror and left the tests too little.
     timeout-minutes: 70
@@ -52,11 +53,10 @@ jobs:
       fail-fast: false
       matrix:
         browser: [chromium, firefox]
-        # Shard n of 8 for Chromium or 5 for Firefox (an artifact's name can't hold a slash), or the
+        # Shard n of 8 for Chromium or 6 for Firefox (an artifact's name can't hold a slash), or the
         # multiplayer file.
         shard: [1, 2, 3, 4, 5, 6, 7, 8, multiplayer]
         exclude:
-          - { browser: firefox, shard: 6 }
           - { browser: firefox, shard: 7 }
           - { browser: firefox, shard: 8 }
     steps:
@@ -134,7 +134,7 @@ jobs:
         run: xvfb-run -a npx playwright test --project=${{ matrix.browser }} tests/e2e/31-multiplayer.spec.ts
       - if: matrix.shard != 'multiplayer'
         timeout-minutes: 50
-        run: xvfb-run -a npx playwright test --project=${{ matrix.browser }} --shard=${{ matrix.shard }}/${{ matrix.browser == 'chromium' && 8 || 5 }}
+        run: xvfb-run -a npx playwright test --project=${{ matrix.browser }} --shard=${{ matrix.shard }}/${{ matrix.browser == 'chromium' && 8 || 6 }}
         env:
           E2E_WITHOUT_MULTIPLAYER: '1'
       - if: failure()

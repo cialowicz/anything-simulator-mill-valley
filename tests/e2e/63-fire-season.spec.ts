@@ -45,13 +45,23 @@ test('Danger Close: from Vega, the cut to Tanker 122 in the air, the crew cleari
   // Flying in, they clear the line.
   await advanceTime(page, 25_000);
   await expect(page.locator('#objective')).toHaveText(/CLEARED, fly \d{3} or \d{3}/);
-  // Short of the line, level over it: hold the click from one end to the other.
-  await sim(page, ({ game, activities }) => {
-    const s = activities.danger!.stretch;
-    const h = Math.max(...[0, 110, 220].map((d) => game.world.ground(s.from.x + s.dir.x * d, s.from.z + s.dir.z * d, 1e4).y));
-    const yaw = Math.atan2(-s.dir.x, -s.dir.z);
-    game.startFlight('cargo', { x: s.from.x - s.dir.x * 420, z: s.from.z - s.dir.z * 420, y: h + 90, yaw, speed: 75 });
-  });
+  // Short of the line, level over it. For the picture, high enough to see the fire's foot over any
+  // ridge on the way: where the line goes depends on the map, and a rise can hide the flames.
+  const shortOfLine = (seeFire: boolean) =>
+    page.evaluate((seeFire) => {
+      const { game, activities } = (window as unknown as { simulator: Sim }).simulator;
+      const { stretch: s, site } = activities.danger!;
+      const ground = (x: number, z: number) => game.world.ground(x, z, 1e4).y;
+      const h = Math.max(...[0, 110, 220].map((d) => ground(s.from.x + s.dir.x * d, s.from.z + s.dir.z * d)));
+      const x = s.from.x - s.dir.x * 420, z = s.from.z - s.dir.z * 420;
+      const foot = ground(site.fire.x, site.fire.z) + 3;
+      const sees = (y: number) =>
+        Array.from({ length: 45 }, (_, i) => i / 50).every((t) => y + (foot - y) * t > ground(x + (site.fire.x - x) * t, z + (site.fire.z - z) * t) + 5);
+      let y = h + 90;
+      while (seeFire && !sees(y) && y < h + 400) y += 10;
+      game.startFlight('cargo', { x, z, y, yaw: Math.atan2(-s.dir.x, -s.dir.z), speed: 75 });
+    }, seeFire);
+  await shortOfLine(true);
   // With the half-scale browser, draw at 800 × 480 physical pixels. The
   // distant flames on the ridge flicker below a pixel at 400 × 240.
   await page.setViewportSize({ width: 1600, height: 960 });
@@ -82,6 +92,9 @@ test('Danger Close: from Vega, the cut to Tanker 122 in the air, the crew cleari
     for (let k = 0; k < whole.pixels.length; k += whole.channels) if (Math.abs(whole.pixels[k] - without.pixels[k]) + Math.abs(whole.pixels[k + 2] - without.pixels[k + 2]) > 40) changed++;
     expect(changed, i ? 'smoke columns' : 'the hillside’s fire').toBeGreaterThan(15);
   }
+  // Back down to drop from: hold the click from one end of the line to the other.
+  await shortOfLine(false);
+  await advanceTime(page, 500);
   // The compass shows the way you point, and the two ways to fly the line.
   await expect(page.locator('#compass')).toHaveAttribute('aria-label', /^Heading \d{3}, to fly \d{3} or \d{3}$/);
   await page.mouse.down();

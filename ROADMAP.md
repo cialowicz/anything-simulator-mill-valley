@@ -450,7 +450,7 @@
   - [Police](specs/32-wanted.md#the-chase) who lose sight of you fan out and search past where they lost you, instead of all parking there.
   - [Traffic](specs/06-living-town.md#traffic) stops for deer, monsters and loose horses in the road instead of driving through them.
   - [Traffic](specs/06-living-town.md#traffic) gives you right of way at junctions and doesn't change lanes into you: left-turners no longer cut across you.
-  - [CI](specs/00-project-scaffold.md) runs the multiplayer browser tests in their own job and splits the rest into five shards by test, so no shard takes much longer than the others.
+  - [CI](specs/00-project-scaffold.md) runs the multiplayer browser tests in their own job and splits the rest into shards by test, so no shard takes much longer than the others.
   - [The story](specs/22-story.md#the-missions): Hold the Line starts when Coach Sam warns you, not as you arrive, and fast travel during a fight brings your armed car along.
   - [The sergeant's missions](specs/42-jobs.md#the-sergeants-missions): a lost one can be tried again, and only your own car on the spot wins Roadblock.
   - [Police](specs/32-wanted.md#pull-over) don't pull you over for speeding on a job, a mission, or with your siren on; and a knockout mid-fight now wakes you at the fight in the browser too, not just in tests.
