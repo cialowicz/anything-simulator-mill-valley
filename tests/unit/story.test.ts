@@ -7,6 +7,8 @@ import { Monsters, type Monster } from '../../src/gameplay/monsters';
 import { healthRules, type Simulation } from '../../src/gameplay/simulation';
 import { dt, testGame } from './helpers';
 import { nestRules } from '../../src/gameplay/nest-fight';
+import { sendoffs } from '../../src/gameplay/rides';
+import { tripRules } from '../../src/gameplay/trips';
 import { clutchLines, lastClutchTag } from '../../src/gameplay/last-clutch';
 
 /** A flat little town: downtown safe around the origin, the school safe 1 km east. */
@@ -647,8 +649,11 @@ describe('the climb (specs/22-story.md#the-climb)', () => {
     run(game, 3);
     expect(zombie.health < 60 || zombie.state === 'defeated').toBe(true);
     expect(story.kaiShots.length).toBeGreaterThan(0);
-    // Back at his place once the mission is over.
+    // Over, he rides on till you get out, then he's back at his place.
     story.progress.step = 'home';
+    run(game, 0.1);
+    expect(story.kai.with).toBe(true);
+    game.interact();
     run(game, 0.1);
     expect(story.kai.with).toBe(false);
   });
@@ -698,6 +703,12 @@ describe('the nest fight (specs/22-story.md#the-nest-fight)', () => {
     expect(before - game.health).toBeGreaterThanOrEqual(nestRules.lob.foot);
     expect(game.helpless).toBe(true);
     expect(story.gripAt(lob!.x, lob!.z)).toBe(nestRules.puddle.grip);
+    // Down, and just up again: nothing more knocks you over for a moment.
+    const hurt = game.health;
+    for (let t = 0; t < 6 && game.helpless; t += dt) run(game, dt);
+    run(game, nestRules.grace - 0.2);
+    expect(game.helpless).toBe(false);
+    expect(game.health).toBeGreaterThanOrEqual(hurt);
     // Out of its reach, so no more come down there: the puddle dries.
     for (let t = 0; t < 6 && game.helpless; t += dt) run(game, dt);
     go(game, 1850, 0);
@@ -789,7 +800,7 @@ describe('the second act (specs/49-the-tide-things.md)', () => {
     expect(story.hasNews('coach')).toBe(true);
   });
 
-  it('takes Frank along in an aircraft near him after his briefing, not in a car, and he goes home after', () => {
+  it('takes Frank along in an aircraft near him after his briefing, not in a car, and he stays till you get out after', () => {
     const f = map.characters.pilot;
     const { game, story, messages } = setup('glow', [
       { id: 'cessna', model: 'plane', x: f.x + 12, z: f.z, yaw: 0 },
@@ -814,6 +825,12 @@ describe('the second act (specs/49-the-tide-things.md)', () => {
     expect(messages).toContain("Frank: Mind if I ride along? I'll keep an eye out for those glows!");
     expect(story.away('pilot')).toBe(true);
     story.progress.step = 'pools';
+    run(game, 0.1);
+    expect(story.frank.with).toBe(true);
+    expect(story.away('pilot')).toBe(true);
+    run(game, 6);
+    expect(messages).toContain(sendoffs.pilot!.pools);
+    game.interact();
     run(game, 0.1);
     expect(story.frank.with).toBe(false);
     expect(story.away('pilot')).toBe(false);
@@ -866,7 +883,7 @@ describe('the second act (specs/49-the-tide-things.md)', () => {
     expect(story.hasNews('mechanic')).toBe(true);
   });
 
-  it("takes Kai along after Coach Sam's briefing, not before, and he goes home after", () => {
+  it("takes Kai along after Coach Sam's briefing, not before, and he stays till you get out after", () => {
     const { game, story, messages } = setup('pools', [{ id: 'jeep', model: 'maluch', x: 12, z: -200, yaw: 0 }]);
     const board = () => {
       if (game.mode !== 'foot') game.interact();
@@ -885,7 +902,11 @@ describe('the second act (specs/49-the-tide-things.md)', () => {
     expect(messages).toContain("Kai: Eggs on the beach? I'm coming. I'll ride shotgun!");
     story.progress.step = 'boat';
     run(game, 0.1);
+    expect(story.kai.with).toBe(true);
+    game.interact();
+    run(game, 0.1);
     expect(story.kai.with).toBe(false);
+    expect(story.kaiAway).toBe(false);
   });
 
   it('on Tide Pools wakes you beside your car near the beach, or else at Muir Beach', () => {
@@ -968,6 +989,7 @@ describe('the second act (specs/49-the-tide-things.md)', () => {
     expect(story.nightHeld).toBe(false);
     expect(story.objective(game).text).toBe('Talk to Dee on the dock at Schoonmaker Point');
     expect(story.hasNews('mechanic')).toBe(true);
+    // He's in the boat you left, farther off than he waits for you (specs/22-story.md#ranger-kai-rides-along).
     run(game, 0.1);
     expect(story.kai.with).toBe(false);
   });
@@ -1005,6 +1027,9 @@ describe('the second act (specs/49-the-tide-things.md)', () => {
     const [a] = map.dive.pods;
     expect(story.objective(game)).toMatchObject({ text: 'Dive for the pods off Fort Baker · 0 / 3', target: { x: a.x, z: a.z, label: 'Pod' } });
     story.progress.step = 'mother';
+    run(game, 0.1);
+    expect(story.dee.with).toBe(true);
+    game.interact();
     run(game, 0.1);
     expect(story.dee.with).toBe(false);
     expect(story.away('mechanic')).toBe(false);
@@ -1352,6 +1377,115 @@ describe('co-op', () => {
     const before = game.health;
     run(game, nestRules.lob.flight + 0.2);
     expect(before - game.health).toBeGreaterThanOrEqual(nestRules.lob.foot);
+  });
+});
+
+describe('seeing you home (specs/22-story.md#ranger-kai-rides-along)', () => {
+  it('has Kai stay in the car when the nest dies, say so once the news has gone, and shoot on', () => {
+    const { game, story, monsters, messages } = setup('nest', [{ id: 'jeep', model: 'maluch', x: 12, z: -200, yaw: 0 }]);
+    Object.assign(game.walker, game.entryPoint('jeep', -1));
+    game.interact();
+    run(game, 0.2);
+    expect(story.kai.with).toBe(true);
+    game.interact();
+    const jeep = game.entry('jeep')!.physics;
+    jeep.place(game.world, 1950, 0, 0);
+    go(game, 1955, 0);
+    run(game, 0.2);
+    monsters.hit(monsters.monsters.find((m) => m.kind === 'nest')!, 999999, { x: 0, z: 0 }, false);
+    run(game, 0.2);
+    expect(story.progress.step).toBe('home');
+    expect(story.kai.with).toBe(true);
+    expect(messages).not.toContain(sendoffs.ranger!.home);
+    run(game, 6);
+    expect(messages.filter((m) => m === sendoffs.ranger!.home)).toHaveLength(1);
+    story.reset();
+    expect(story.kai.with).toBe(false);
+  });
+
+  it('has a line for each mission someone rides along on', () => {
+    for (const [id, step] of [['ranger', 'home'], ['ranger', 'boat'], ['ranger', 'dive'], ['ranger', 'homecoming'], ['pilot', 'pools'], ['mechanic', 'mother']] as const) expect(sendoffs[id]?.[step], `${id} ${step}`).toMatch(new RegExp(`^${id === 'ranger' ? 'Kai' : id === 'pilot' ? 'Frank' : 'Dee'}: `));
+  });
+});
+
+describe('skipping a dull drive (specs/22-story.md#skipping-a-dull-drive)', () => {
+  const beside = (p: { x: number; z: number }) => ({ x: p.x + 4, z: p.z, yaw: 0 });
+
+  it('offers it more than 2 km from the next stop, and not nearer', () => {
+    const { game, story } = setup('home');
+    go(game, 2000, 0);
+    expect(story.trip(game)).toBeNull();
+    go(game, 2100, 0);
+    expect(story.trip(game)).toEqual({ title: 'A little later · Lytton Square', to: { x: 5, z: 0 } });
+    expect(tripRules.far).toBe(2000);
+  });
+
+  it('offers none on a drive with an ambush, on the way up to the nest, before the story starts, or knocked out', () => {
+    for (const step of ['meet', 'scout', 'gear', 'defend', 'source', 'nest', 'bay', 'done', 'over'] as const) {
+      const { game, story } = setup(step);
+      go(game, -2900, -2900);
+      expect(story.trip(game), step).toBeNull();
+    }
+    const { game, story } = setup('home');
+    go(game, 2500, 0);
+    game.knockedOut = 2;
+    expect(story.trip(game)).toBeNull();
+  });
+
+  it('goes where each briefing is, then to the beach or the dock once briefed', () => {
+    const { game, story } = setup('glow');
+    go(game, 2900, -2900);
+    expect(story.trip(game)?.to).toMatchObject({ x: 200, z: 200 });
+    story.progress.rallied = true;
+    // The flight is the mission.
+    expect(story.trip(game)).toBeNull();
+    story.progress.step = 'pools';
+    expect(story.trip(game)).toMatchObject({ title: 'A little later · Muir Beach' });
+    for (const step of ['boat', 'mother'] as const) {
+      story.progress.step = step;
+      expect(story.trip(game), step).toMatchObject({ title: 'A little later · Schoonmaker Point Marina', to: { x: map.bay.kai.x, z: map.bay.kai.z } });
+    }
+  });
+
+  it('cuts to black and puts you there with the last car you drove, and Kai no longer aboard', () => {
+    const { game, story } = setup('home');
+    const cuts: string[] = [];
+    game.onCut = (title) => cuts.push(title);
+    Object.assign(game.walker, game.entryPoint('maluch', -1));
+    game.interact();
+    run(game, 0.2);
+    game.entry('maluch')!.physics.place(game.world, 2500, 100, 0);
+    run(game, 0.1);
+    // Nowhere to go without the town's places: nothing happens.
+    expect(story.skip(game)).toBe(false);
+    story.landing = () => beside(map.characters.mayor);
+    expect(story.skip(game)).toBe(true);
+    expect(cuts).toEqual(['A little later · Lytton Square']);
+    expect(game.mode).toBe('foot');
+    expect(Math.hypot(game.walker.x - 9, game.walker.z)).toBeLessThan(1);
+    const car = game.entry('maluch')!.physics.body.position;
+    expect(Math.hypot(car.x - 9, car.z)).toBeLessThan(10);
+    expect(story.trip(game)).toBeNull();
+    expect(story.skip(game)).toBe(false);
+  });
+
+  it('sends the airplane you skip out of home, and still brings the car you drove before it', () => {
+    const { game, story } = setup('pools', [{ id: 'cessna', model: 'plane', x: 60, z: 60, yaw: 0 }]);
+    story.landing = () => beside(map.characters.coach);
+    Object.assign(game.walker, game.entryPoint('maluch', -1));
+    game.interact();
+    run(game, 0.2);
+    game.interact();
+    Object.assign(game.walker, game.entryPoint('cessna', -1));
+    game.interact();
+    expect(game.mode).toBe('cessna');
+    game.entry('cessna')!.physics.place(game.world, -2500, 500, 0);
+    run(game, 0.1);
+    expect(story.skip(game)).toBe(true);
+    const plane = game.entry('cessna')!.physics.body.position;
+    expect(Math.hypot(plane.x - 60, plane.z - 60)).toBeLessThan(3);
+    const car = game.entry('maluch')!.physics.body.position;
+    expect(Math.hypot(car.x - 1004, car.z - 20)).toBeLessThan(10);
   });
 });
 

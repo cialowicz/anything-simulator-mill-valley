@@ -11,6 +11,7 @@
 - [Eight-phase visual refinement pass](specs/62-models-and-motion.md#eight-phase-refinement-pass) — Dinosaur movement and encounters, wildlife, characters, vehicles, landscape, architecture and lighting, followed by paired performance and visual checks. [Watch the second animation pass](docs/model-review-2026-12-13/index.html#close) and [see the open checks](specs/62-models-and-motion.md#second-pass--close-animation).
 
 ## Completed
+- [The main story, tuned after a playthrough](specs/22-story.md#skipping-a-dull-drive) — **Y** skips any trip of more than about 2 miles with nothing on it, cutting to black and on to the next mission with your car. The three sightings make one 4 km loop, not 13 km. Kai, Frank and Dee stay aboard after a mission's won, with something to say. The nest can't knock you down again the moment you're up. The Pack runs out onto the road, the Hairpin and the Guardian send a second bunch, and the brute in the road gets two clear warnings. The directions no longer cover the objective on an iPad.
 
 - [A new README](docs/development.md#screenshots) — A moving picture of a rally car at the top, sections on the rally stages and racing a school bus against its ghost, and every picture retaken with the new graphics, most from a better angle.
 - [Ghosts on time trials and rally stages](specs/24-activities.md#ghosts) — Race a route again and your best run drives with you, see-through blue: your best in that vehicle, or your quickest in any. Splits compare with it. Lagunitas laps no longer lose the odd best when the game reloads.

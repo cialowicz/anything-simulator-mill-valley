@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { KaiRide, kaiRules, type KaiView } from '../../src/gameplay/kai';
+import { rideRules } from '../../src/gameplay/rides';
 
 // Ranger Kai rides along up the Old Railroad Grade and shoots out of the window
 // (specs/22-story.md#ranger-kai-rides-along).
@@ -75,12 +76,54 @@ describe('Ranger Kai', () => {
     expect(kai.aboard).toBe('b');
   });
 
-  it("is back at his place once the mission ends", () => {
+  it('rides on with you once the mission is won, still shooting, until you get out', () => {
     const kai = new KaiRide();
-    kai.step(0.1, view({ driving: car('a', 5, 0) }), [], always);
+    const a = car('a', 5, 0);
+    kai.step(0.1, view({ driving: a }), [], always);
+    const won = kai.step(0.1, view({ on: false, driving: a }), [], always);
+    expect(won.stayed).toBe(true);
     expect(kai.with).toBe(true);
-    kai.step(0.1, view({ on: false, driving: car('a', 5, 0) }), [], always);
+    // Said once, and he goes wherever you drive.
+    const far = kai.step(1, view({ on: false, driving: car('a', 3000, 0) }), [{ id: 1, x: 3010, z: 0 }], always);
+    expect(far.stayed).toBeFalsy();
+    expect(far.shot?.target.id).toBe(1);
+    expect(kai.aboard).toBe('a');
+    kai.step(0.1, view({ on: false, you: { x: 3002, z: 0 }, vehicle: () => ({ x: 3000, z: 0, fit: true }) }), [], always);
     expect(kai.with).toBe(false);
     expect(kai.aboard).toBeNull();
+  });
+
+  it('waits in the car for you to get back in if you were on foot when it was won, and goes once you are 60 m off', () => {
+    const parked = () => ({ x: 5, z: 0, fit: true });
+    const won = () => {
+      const kai = new KaiRide();
+      kai.step(0.1, view({ driving: car('a', 5, 0) }), [], always);
+      kai.step(0.1, view({ on: false, you: { x: 40, z: 0 }, vehicle: parked }), [], always);
+      expect(kai.with).toBe(true);
+      return kai;
+    };
+    const back = won();
+    back.step(0.1, view({ on: false, driving: car('a', 5, 0) }), [], always);
+    expect(back.with).toBe(true);
+    const gone = won();
+    gone.step(0.1, view({ on: false, you: { x: 5 + rideRules.leave + 1, z: 0 }, vehicle: parked }), [], always);
+    expect(gone.with).toBe(false);
+    // Or you take another car, or his is wrecked.
+    const other = won();
+    other.step(0.1, view({ on: false, driving: car('b', 10, 0), vehicle: parked }), [], always);
+    expect(other.with).toBe(false);
+    const wrecked = won();
+    wrecked.step(0.1, view({ on: false, vehicle: () => ({ x: 5, z: 0, fit: false }) }), [], always);
+    expect(wrecked.with).toBe(false);
+  });
+
+  it('joins you afresh from his place when his next mission starts', () => {
+    const kai = new KaiRide();
+    const a = car('a', 5, 0);
+    kai.step(0.1, view({ driving: a }), [], always);
+    kai.step(0.1, view({ on: false, driving: a }), [], always);
+    expect(kai.step(0.1, view({ driving: car('a', 900, 0) }), [], always).joined).toBeFalsy();
+    expect(kai.with).toBe(false);
+    expect(kai.step(0.1, view({ driving: a }), [], always).joined).toBe(true);
   });
 });

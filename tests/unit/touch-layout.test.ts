@@ -631,6 +631,13 @@ describe('speedboat challenges', () => {
   });
 });
 
+it("offers to skip the story's dull drive from the menu, on foot or in anything you drive (specs/22-story.md#skipping-a-dull-drive)", () => {
+  for (const s of [onFoot, { ...onFoot, mode: 'car' }, { ...onFoot, mode: 'plane' }] as TouchSituation[]) {
+    expect(touchActions(s).some((i) => i.id === 'skip')).toBe(false);
+    expect(touchActions({ ...s, dullDrive: true }).find((i) => i.id === 'skip')).toEqual({ id: 'skip', label: 'Skip the drive', key: 'KeyY' });
+  }
+});
+
 describe("the big map's title", () => {
   // It said "Tab to close" on a touch screen, where there's no Tab key; there, Close is a button on the map.
   it('says how to move and zoom, and names the key with a keyboard', () => {

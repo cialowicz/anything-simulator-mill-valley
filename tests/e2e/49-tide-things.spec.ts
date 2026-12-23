@@ -93,6 +93,15 @@ test('Sea Smell to Glow Watch: Patel, Frank and the night, then a glow spotted w
   expect(after.drawn).toBe(3);
   expect(after.glows).toEqual([0]);
   await expect(page.locator('#objective')).toHaveText(/· 1 \/ 3/);
+
+  // The other two spotted, in the air: the story moves on, and Frank's still in his seat.
+  await page.evaluate(() => {
+    const { story } = (window as unknown as { simulator: Sim }).simulator;
+    story.progress.glows = [1, 2];
+  });
+  await advanceTime(page, 300);
+  await expect(page.locator('#objective')).toHaveText(/Talk to Coach Sam/);
+  await expect(page.locator('#aboard')).toContainText('Pilot Frank');
 });
 
 test("Tide Pools: Coach Sam's talk brings out the eggs at Muir Beach and scuttlers from the surf; smashing the three moves on", async ({ page, browserName }) => {
@@ -359,3 +368,42 @@ test("The Tide Mother to Homecoming: Patel's briefing and the night, her barnacl
   expect(await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.story.progress.step)).toBe('over');
   await expect(page.locator('#objective')).toHaveText(/^Explore · /);
 });
+
+// The finale's long objective ran under the directions' sign on an iPad (specs/22-story.md, specs/30-touch-controls.md).
+for (const [width, height] of [
+  [1180, 820],
+  [820, 1180],
+])
+  test.describe(`on an iPad at ${width} × ${height}`, () => {
+    test.use({ hasTouch: true });
+    test('the directions, the monster warning and the objective keep clear of each other', async ({ page, browserName }) => {
+      test.setTimeout(120_000);
+      await startPlaying(page, browserName, '?quality=low&traffic=off&input=touch');
+      await page.setViewportSize({ width, height });
+      await skipDrawing(page);
+      await advanceTime(page, 200);
+      await page.evaluate(() => {
+        const { story } = (window as unknown as { simulator: Sim }).simulator;
+        story.progress = { ...story.progress, step: 'mother', rallied: true };
+      });
+      await advanceTime(page, 200);
+      await page.evaluate(() => {
+        const { game, story } = (window as unknown as { simulator: Sim }).simulator;
+        const e = game.entry(story.map.bay.pickle)!;
+        Object.assign(game.walker, game.entryPoint(e.id, -1));
+        game.interact();
+        const r = story.map.mother.spots[0];
+        e.physics.place(game.world, r.x + 60, r.z, Math.PI / 2);
+        e.physics.body.wake();
+      });
+      await advanceTime(page, 800);
+      await expect(page.locator('#objective')).toHaveText(/Shoot the Tide Mother's glowing barnacles/);
+      const boxes = await Promise.all(['.mission', '#direction', '#threat', '.map', '.mode'].map(async (q) => ({ q, box: (await page.locator(q).boundingBox())! })));
+      for (const a of boxes)
+        for (const b of boxes)
+          if (a.q < b.q) {
+            const apart = a.box.x + a.box.width <= b.box.x || b.box.x + b.box.width <= a.box.x || a.box.y + a.box.height <= b.box.y || b.box.y + b.box.height <= a.box.y;
+            expect(apart, `${a.q} and ${b.q}`).toBe(true);
+          }
+    });
+  });

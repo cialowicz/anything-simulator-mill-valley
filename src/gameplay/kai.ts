@@ -47,12 +47,8 @@ export class KaiRide extends Ride {
     this.cooldown = 0;
   }
 
-  step<T extends Place>(dt: number, v: KaiView, foes: readonly T[], random: () => number): { joined?: boolean; shot?: KaiShot<T> } {
-    const out: { joined?: boolean; shot?: KaiShot<T> } = this.board({ ...v, taken: v.taken || (v.hero && !this.with) });
-    if (!v.on) {
-      this.cooldown = 0;
-      return {};
-    }
+  step<T extends Place>(dt: number, v: KaiView, foes: readonly T[], random: () => number): { joined?: boolean; stayed?: boolean; shot?: KaiShot<T> } {
+    const out: { joined?: boolean; stayed?: boolean; shot?: KaiShot<T> } = this.board({ ...v, taken: v.taken || (v.hero && !this.with) });
     if (!this.with) return out;
     const d = v.driving;
     this.cooldown = Math.max(0, this.cooldown - dt);

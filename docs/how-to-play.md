@@ -463,6 +463,8 @@ Monsters have been creeping out of the hills, and Mill Valley needs help. People
 | 8 | The Nest | Ranger Kai rides along as you fight up the Old Railroad Grade: zombies have piled a wreck across the road, runners wait above the hairpin, slimes ooze out of goo slicks, and a brute guards the top. Then the nest itself, in three stages: pop its glowing pods, dodge the goo it lobs, then the last push. It keeps sending out helpers while you're close. Rockets and rifles hurt it most. |
 | 9 | Home | Everyone who helped gathers on Lytton Square. Tell Mayor Rosa, and Mill Valley is safe (mostly). |
 
+**Skip a dull drive:** when the next mission is more than about 2 miles off and nothing's waiting on the way, press **Y** (on an iPad, **⋯**, then **Skip the drive**). The screen cuts to black and you're there, with your car beside you.
+
 **Tips:** bring a car with a rocket pod to the nest. The long drives aren't safe either: monsters ambush you on the road, and the story's people call you on the radio. Each fight you win on the climb stays won, and if you're knocked out you come to by your car or the last fight you won. Coach Sam Lee at the school and Pilot Frank Fontaine at the airfield have things to say too.
 
 ![Zombies climbing on the Maluch on the Old Railroad Grade, where a fallen redwood and burnt-out cars block the road](screenshots/the-wreck.jpg)

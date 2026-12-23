@@ -13,6 +13,10 @@ export const climbRules = {
   gone: 600,
   /** The Hairpin's runners spring when anyone comes within this of the bend, m. */
   spring: 45,
+  /** The Hairpin's second bunch: this many runners, once no more than `left` of the first are up. */
+  second: { left: 2, runners: 5 },
+  /** The Guardian: its brute's health, and the runners that answer its call at half of it, from this far up the road, m. */
+  guardian: { health: 800, runners: 4, from: 20 },
   /** The Goo: three slicks along this much road, m, each this far across (radius), and the grip on them. */
   slick: { spread: 60, radius: 7, grip: 0.25 },
   /** The Wreck's barricade, across the road: this wide and high, m. */
@@ -32,11 +36,11 @@ export interface ClimbFight extends Place {
 }
 
 /** What Ranger Kai says as you come up on each fight, and once it's won. */
-export const climbLines: { call: string; won: string }[] = [
+export const climbLines: { call: string; more?: string; won: string }[] = [
   { call: "Kai: Zombies piled junk across the road! Clear them out and I'll winch it aside.", won: 'Kai: Road’s clear! Hang on... There. The tree’s off the road.' },
-  { call: 'Kai: The hairpin’s coming up. It’s too quiet. Watch the trees above the bend!', won: 'Kai: Ha! Nobody sneaks up on a ranger.' },
+  { call: 'Kai: The hairpin’s coming up. It’s too quiet. Watch the trees above the bend!', more: 'Kai: More of them, coming down through the trees!', won: 'Kai: Ha! Nobody sneaks up on a ranger.' },
   { call: 'Kai: Goo all over the road! Easy on the gas, it’s slippery.', won: 'Kai: The goo’s drying up. Gross, but drying.' },
-  { call: 'Kai: A brute is guarding the road. The nest must be close!', won: 'Kai: That’s the last of them. The nest is just ahead!' },
+  { call: 'Kai: A brute is guarding the road. The nest must be close!', more: 'Kai: It’s calling for help! Runners!', won: 'Kai: That’s the last of them. The nest is just ahead!' },
 ];
 
 /** The fights won so far, while the climb is on. */

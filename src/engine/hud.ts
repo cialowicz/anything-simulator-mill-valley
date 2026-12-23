@@ -334,6 +334,8 @@ export function createHud(
     deliveries: (): { rings: { x: number; z: number; radius: number }[]; houses: readonly { x: number; z: number }[]; reached: readonly boolean[] } | null => null,
     /** Playing with touch controls: prompts name buttons, not keys. */
     touch: () => false,
+    /** The story's next stop can be skipped to (specs/22-story.md#skipping-a-dull-drive). */
+    dullDrive: () => false,
     /** A time trial or challenge, running or just over, that Delete starts again (specs/24-activities.md#time-trials). */
     retry: () => false,
     /** The big map closed: back into the game. */
@@ -621,7 +623,9 @@ export function createHud(
     if (note !== null) set('record', note);
     else if (target) {
       const d = Math.hypot(target.x - p.x, target.z - p.z);
-      set('record', d < 8 ? '' : `${target.label} · ${distanceText(d)} ${compass(target.x - p.x, target.z - p.z)}`);
+      // The story's next stop far off with nothing on the way (specs/22-story.md#skipping-a-dull-drive).
+      const skip = self.dullDrive() ? (self.touch() ? ' · ⋯ Skip the drive' : ' · Y · Skip the drive') : '';
+      set('record', d < 8 ? '' : `${target.label} · ${distanceText(d)} ${compass(target.x - p.x, target.z - p.z)}${skip}`);
     } else set('record', '');
     load.hidden = !plane?.flightEffects;
     if (plane?.flightEffects) {
@@ -1776,6 +1780,9 @@ export function createHud(
     /** Set to say when touch controls are in use. */
     set touch(fn: () => boolean) {
       self.touch = fn;
+    },
+    set dullDrive(fn: () => boolean) {
+      self.dullDrive = fn;
     },
     /** Set to say when R races a time trial again. */
     set dropReady(fn: () => boolean) {

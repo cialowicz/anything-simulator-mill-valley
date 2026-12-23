@@ -48,6 +48,34 @@ describe("the nest fight, on a player's device", () => {
     expect(far.step(3.1, view({ slams: 1 }), foot(nestRules.slam.reach + 1, 0), nest).slam).toBeUndefined();
   });
 
+  it('leaves you be while you are down and for 3 s after you are up, on foot only', () => {
+    const lobAt = (id: number) => view({ lobs: [{ id, x: 40, z: 0 }] });
+    const down = { ...foot(40, 0), helpless: true };
+    const flight = nestRules.lob.flight + 0.01;
+    // Goo landing while you're down, and just after, does nothing, but still lands.
+    const fx = new NestFx();
+    fx.step(10, lobAt(1), down, nest);
+    const first = fx.step(10 + flight, lobAt(1), down, nest);
+    expect(first.hit).toBeUndefined();
+    expect(first.landed).toHaveLength(1);
+    fx.step(12, lobAt(2), foot(40, 0), nest);
+    expect(fx.step(12 + flight, lobAt(2), foot(40, 0), nest).hit).toBeUndefined();
+    // Past the grace since you were last down, it counts again.
+    const later = 10 + flight + nestRules.grace + 0.1;
+    fx.step(later, lobAt(3), foot(40, 0), nest);
+    expect(fx.step(later + flight, lobAt(3), foot(40, 0), nest).hit).toEqual({ x: 40, z: 0 });
+    // Nor does a slam.
+    const slam = new NestFx();
+    slam.step(1, view(), { ...foot(5, 0), helpless: true }, nest);
+    slam.step(2, view({ slams: 1 }), foot(5, 0), nest);
+    expect(slam.step(3.1, view({ slams: 1 }), foot(5, 0), nest).slam).toBeUndefined();
+    // Your vehicle has no such luck.
+    const car = new NestFx();
+    car.step(9.9, view(), { ...foot(40, 0), helpless: true }, nest);
+    car.step(10, lobAt(1), { x: 40, z: 0, foot: false }, nest);
+    expect(car.step(10 + flight, lobAt(1), { x: 40, z: 0, foot: false }, nest).hit).toBeDefined();
+  });
+
   it('starts from what it is sent, not from slams it missed before joining', () => {
     const fx = new NestFx();
     fx.step(1, view({ slams: 7 }), foot(5, 0), nest);

@@ -28,6 +28,10 @@ export const driveRules = {
   gone: 600,
   /** Those in the trees charge when anyone comes within this of the spot on the road, m. */
   spring: 50,
+  /** The Pack springs from farther off, m, and runs out onto the road first, strung along it this far apart, m. */
+  pack: { spring: 110, gap: 4 },
+  /** The Big One turns up from farther off, m, and is called again this close to it, m: room to stop. */
+  bigOne: { appear: 350, brake: 130 },
   /** An ambush stays this far outside every safe area, m, and this far from the drive's other ambushes. */
   margin: 60,
   apart: 300,
@@ -81,7 +85,7 @@ export const drivePlans: Record<DriveStep, { ambushes: { at: number; kind: Ambus
 };
 
 /** What someone on the radio says as you come up on each kind of ambush, and once it's won. */
-export const ambushLines: Record<AmbushKind, { name: string; call: string; won: string }> = {
+export const ambushLines: Record<AmbushKind, { name: string; call: string; near?: string; won: string }> = {
   crossing: {
     name: 'The Crossing',
     call: '📻 Coach Sam: Zombies on the road ahead! Try out that new weapon!',
@@ -94,7 +98,8 @@ export const ambushLines: Record<AmbushKind, { name: string; call: string; won: 
   },
   bigOne: {
     name: 'The Big One',
-    call: '📻 Dr. Patel: My scanner shows something big on the road ahead of you!',
+    call: '📻 Dr. Patel: Slow down! There’s a brute standing in the road ahead! Stop and shoot it!',
+    near: '📻 Dr. Patel: Brute in the road! BRAKE!',
     won: '📻 Dr. Patel: You got it! And I got a reading. Fascinating!',
   },
 };

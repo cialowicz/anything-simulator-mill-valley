@@ -4,7 +4,7 @@ import { freshProgress, type Progress, type StoryMap } from '../../src/gameplay/
 import { Monsters } from '../../src/gameplay/monsters';
 import { testGame } from './helpers';
 import { obstacleContact } from '../../src/physics/world';
-import { barricade, climbRules, slickGrip, slicks } from '../../src/gameplay/climb';
+import { barricade, climbLines, climbRules, slickGrip, slicks } from '../../src/gameplay/climb';
 import { ambushLines, driveRules } from '../../src/gameplay/drives';
 import { poolRules } from '../../src/gameplay/tide-pools';
 import { bayRules } from '../../src/gameplay/run-the-bay';
@@ -239,10 +239,45 @@ describe('ambushes on the drives (specs/22-story.md#on-the-road)', () => {
     const pack = of(monsters, 'source', 0);
     expect(pack.map((m) => m.kind)).toEqual(Array(6).fill('runner'));
     for (const m of pack) {
-      expect(m.hold).toEqual({ x: 1000, z: -4000, radius: driveRules.spring });
+      expect(m.hold).toMatchObject({ x: 1000, z: -4000, radius: driveRules.pack.spring });
+      // Onto the road first.
+      expect(m.hold!.rush!.z).toBe(-4000);
+      expect(Math.abs(m.hold!.rush!.x - 1000)).toBeLessThanOrEqual(10);
       expect(Math.hypot(m.x - 1000, m.z + 4025)).toBeLessThan(8);
     }
     expect(of(monsters, 'source', 1).map((m) => m.kind).sort()).toEqual(['brute', 'slime', 'slime']);
+  });
+});
+
+describe('the ambushes on The Source, met by car (specs/22-story.md#on-the-road)', () => {
+  it('has the Pack out on the road in front of a car going by at 20 m/s, clawing at it as it passes', () => {
+    const { world, monsters } = setup();
+    const town = (x: number) => ({ time: 0, world: testGame({}, []).world, players: [{ x, y: 0, z: -4000, foot: false, yaw: 0, speed: 20, hurt: () => clawed++, tumble: () => {}, offense: () => {} }], vehicles: [] });
+    let clawed = 0;
+    const scene = town(800);
+    let ahead = 0;
+    for (let x = 800; x < 1000; x += 1) {
+      scene.players[0].x = x;
+      scene.time += 0.05;
+      world.step(0.05, scene.time, [{ x, z: -4000 }], at('source'));
+      monsters.step(0.05, scene as never);
+      const pack = monsters.monsters.filter((m) => m.tag === 'ambush:source:0');
+      if (x < 880) for (const m of pack) expect(m.hold).toBeDefined();
+      ahead = Math.max(ahead, pack.filter((m) => Math.abs(m.z + 4000) < 4 && m.x > x + 5).length);
+    }
+    expect(ahead).toBeGreaterThanOrEqual(3);
+    expect(clawed).toBeGreaterThan(0);
+  });
+
+  it('calls the Big One from far off, and again with room to brake, once each', () => {
+    const { world } = setup();
+    const news: { x: number; news: string }[] = [];
+    for (let x = 1300; x < 1990; x += 2) for (const e of world.step(0.1, x / 20, [{ x, z: -4000 }], at('source'))) if (e.news !== ambushLines.pack.call) news.push({ x, news: e.news });
+    expect(news.map((n) => n.news)).toEqual([ambushLines.bigOne.call, ambushLines.bigOne.near]);
+    expect(2000 - news[0].x).toBeGreaterThan(340);
+    expect(2000 - news[1].x).toBeGreaterThan(120);
+    expect(news[0].news).toMatch(/Slow down/);
+    expect(news[1].news).toMatch(/BRAKE/);
   });
 });
 
@@ -307,6 +342,41 @@ describe('the climb up the grade (specs/22-story.md#the-climb)', () => {
     const { world, monsters } = setup();
     world.step(0.1, 1, [near(3)], won([0, 1, 2]));
     expect(of(monsters, 3).map((m) => m.kind).sort()).toEqual(['brute', 'zombie', 'zombie', 'zombie']);
+  });
+
+  it("sends the Hairpin's second bunch down once two are left, and it's won once they're beaten too", () => {
+    const { world, monsters } = setup();
+    world.step(0.1, 1, [near(1)], won([0]));
+    const first = of(monsters, 1);
+    for (const m of first.slice(0, 5)) monsters.hit(m, 9999, { x: 0, z: 0 }, false);
+    expect(world.step(0.1, 2, [near(1)], won([0]))).toEqual([]);
+    for (const m of first.slice(5)) monsters.hit(m, 9999, { x: 0, z: 0 }, false);
+    expect(world.step(0.1, 3, [near(1)], won([0]))).toEqual([{ news: climbLines[1].more }]);
+    const second = of(monsters, 1);
+    expect(second.map((m) => m.kind)).toEqual(Array(climbRules.second.runners).fill('runner'));
+    for (const m of second) expect(m.hold).toBeUndefined();
+    expect(world.step(0.1, 4, [near(1)], won([0]))).toEqual([]);
+    for (const m of second) monsters.hit(m, 9999, { x: 0, z: 0 }, false);
+    expect(world.step(0.1, 5, [near(1)], won([0]))).toEqual([{ news: climbLines[1].won, won: 1 }]);
+  });
+
+  it('has the Guardian, twice as tough, call for help at half its health, once', () => {
+    const { world, monsters } = setup();
+    world.step(0.1, 1, [near(3)], won([0, 1, 2]));
+    const brute = of(monsters, 3).find((m) => m.kind === 'brute')!;
+    expect(brute.health).toBe(climbRules.guardian.health);
+    monsters.hit(brute, climbRules.guardian.health * 0.4, { x: 0, z: 0 }, false);
+    expect(world.step(0.1, 2, [near(3)], won([0, 1, 2]))).toEqual([]);
+    monsters.hit(brute, climbRules.guardian.health * 0.2, { x: 0, z: 0 }, false);
+    expect(world.step(0.1, 3, [near(3)], won([0, 1, 2]))).toEqual([{ news: climbLines[3].more }]);
+    expect(of(monsters, 3).filter((m) => m.kind === 'runner')).toHaveLength(climbRules.guardian.runners);
+    expect(world.step(0.1, 4, [near(3)], won([0, 1, 2]))).toEqual([]);
+    // Left behind and come back to, it all starts afresh; beaten at a stroke, help still comes.
+    world.step(0.1, 5, [far], won([0, 1, 2]));
+    world.step(0.1, 6, [near(3)], won([0, 1, 2]));
+    expect(of(monsters, 3)).toHaveLength(4);
+    for (const m of of(monsters, 3)) monsters.hit(m, 9999, { x: 0, z: 0 }, false);
+    expect(world.step(0.1, 7, [near(3)], won([0, 1, 2]))).toEqual([{ news: climbLines[3].more }]);
   });
 
   it('blocks the road at the Wreck until it is won', () => {

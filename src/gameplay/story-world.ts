@@ -63,11 +63,13 @@ export class StoryWorld {
   private nestMonster: Monster | null = null;
   private helperTimer = 0;
   private groups: { day: number; night: number } | null = null;
-  /** The climb's fights out now, by index. */
-  private fights = new Set<number>();
+  /** The climb's fights out now, by index, and whether each one's second bunch has come. */
+  private fights = new Map<number, { more: boolean }>();
   /** The drives' ambushes out now, and won this mission, by tag (specs/22-story.md#on-the-road). */
   private ambushes = new Set<string>();
   private ambushesWon = new Set<string>();
+  /** Those out whose second call (**BRAKE!**) has been made. */
+  private ambushesNear = new Set<string>();
   private ambushStep: StepId | null = null;
   /** The nest fight (specs/22-story.md#the-nest-fight). */
   private fight: {
@@ -315,14 +317,18 @@ export class StoryWorld {
         if (!near(a, driveRules.gone)) {
           this.monsters.removeTagged(tag);
           this.ambushes.delete(tag);
+          this.ambushesNear.delete(tag);
         } else if (!this.monsters.monsters.some((m) => m.tag === tag && m.state !== 'defeated')) {
           this.ambushes.delete(tag);
           this.ambushesWon.add(tag);
           out.push({ news: ambushLines[a.kind].won });
+        } else if (a.kind === 'bigOne' && !this.ambushesNear.has(tag) && near(a, driveRules.bigOne.brake)) {
+          this.ambushesNear.add(tag);
+          if (this.monsters.monsters.some((m) => m.tag === tag && m.kind === 'brute' && m.state !== 'defeated')) out.push({ news: ambushLines.bigOne.near! });
         }
         return;
       }
-      if (!near(a, driveRules.appear)) return;
+      if (!near(a, a.kind === 'bigOne' ? driveRules.bigOne.appear : driveRules.appear)) return;
       this.ambushes.add(tag);
       const add = (kind: 'zombie' | 'runner' | 'brute' | 'slime', x: number, z: number, size: number, lurking = false) => {
         for (const m of this.monsters.addGroup(kind, x, z, size)) {
@@ -334,8 +340,15 @@ export class StoryWorld {
         // Shambling across the road, and two waiting in the trees.
         add('zombie', a.x, a.z, 5);
         add('runner', a.lurk.x, a.lurk.z, 2, true);
-      } else if (a.kind === 'pack') add('runner', a.lurk.x, a.lurk.z, 6, true);
-      else {
+      } else if (a.kind === 'pack') {
+        // Out onto the road in front of you, strung along it.
+        const { spring, gap } = driveRules.pack;
+        this.monsters.addGroup('runner', a.lurk.x, a.lurk.z, 6).forEach((m, k, all) => {
+          const s = (k - (all.length - 1) / 2) * gap;
+          m.tag = tag;
+          m.hold = { x: a.x, z: a.z, radius: spring, rush: { x: a.x + a.dx * s, z: a.z + a.dz * s } };
+        });
+      } else {
         add('brute', a.x, a.z, 1);
         add('slime', a.x + a.dx * 10, a.z + a.dz * 10, 2);
       }
@@ -346,6 +359,7 @@ export class StoryWorld {
   private endAmbushes() {
     for (const tag of this.ambushes) this.monsters.removeTagged(tag);
     this.ambushes.clear();
+    this.ambushesNear.clear();
   }
 
   /** The climb's fights: out for whoever comes near, gone with nobody near, and each won once. */
@@ -357,10 +371,14 @@ export class StoryWorld {
         if (this.fights.delete(i)) this.monsters.removeTagged(tag);
         return;
       }
-      if (this.fights.has(i)) {
+      const fight = this.fights.get(i);
+      if (fight) {
         if (!near(f, climbRules.gone)) {
           this.monsters.removeTagged(tag);
           this.fights.delete(i);
+        } else if (!fight.more && this.secondBunch(i)) {
+          fight.more = true;
+          out.push({ news: climbLines[i].more! });
         } else if (!this.monsters.monsters.some((m) => m.tag === tag && m.state !== 'defeated')) {
           // Won: the fallen fade away as usual.
           this.fights.delete(i);
@@ -369,7 +387,7 @@ export class StoryWorld {
         return;
       }
       if (!near(f, climbRules.appear)) return;
-      this.fights.add(i);
+      this.fights.set(i, { more: false });
       this.putOut(i);
       out.push({ news: climbLines[i].call });
     });
@@ -391,13 +409,29 @@ export class StoryWorld {
       add('zombie', f.x, f.z, 2);
     } else if (i === 2) for (const s of slicks(this.map)) add('slime', s.x, s.z, 1);
     else {
-      add('brute', f.x, f.z, 1);
+      for (const m of add('brute', f.x, f.z, 1)) m.health = climbRules.guardian.health;
       add('zombie', f.x - f.dx * 6, f.z - f.dz * 6, 3);
     }
   }
 
+  /** The Hairpin's second bunch, down out of the trees, or the runners the Guardian calls, once it's time: whether they came. */
+  private secondBunch(i: number) {
+    if (i !== 1 && i !== 3) return false;
+    const f = this.map.climb[i];
+    const tag = `climb:${i}`;
+    const up = this.monsters.monsters.filter((m) => m.tag === tag && m.state !== 'defeated');
+    const { second, guardian } = climbRules;
+    if (i === 1 ? up.length > second.left : up.some((m) => m.kind === 'brute' && m.health > guardian.health / 2)) return false;
+    const at = i === 1 ? f.lurk : { x: f.x + f.dx * guardian.from, z: f.z + f.dz * guardian.from };
+    for (const m of this.monsters.addGroup('runner', at.x, at.z, i === 1 ? second.runners : guardian.runners)) {
+      m.tag = tag;
+      m.state = 'chase';
+    }
+    return true;
+  }
+
   private endClimb() {
-    for (const i of this.fights) this.monsters.removeTagged(`climb:${i}`);
+    for (const i of this.fights.keys()) this.monsters.removeTagged(`climb:${i}`);
     this.fights.clear();
   }
 

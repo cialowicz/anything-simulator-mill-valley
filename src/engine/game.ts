@@ -943,8 +943,12 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   extraKeys.KeyR = () => {
     if (!game.paused && !game.rightBoat()) game.rightCar();
   };
+  // The story's next stop is far off with nothing on the way, and it's what the HUD shows (specs/22-story.md#skipping-a-dull-drive).
+  const dullDrive = () => !game.paused && !game.dino && !game.handsOff && !activities.running && !activities.nextLeg && story.trip(game) !== null && goal()?.text === story.objective(game).text;
+  hud.dullDrive = dullDrive;
   extraKeys.KeyY = () => {
     const next = activities.nextLeg;
+    if (!next && dullDrive()) return void story.skip(game);
     if (game.paused || !next || game.mode !== next.vehicle) return;
     pauseFor(() => dialogue.showLines(giverNames.dot, [{
       text: activities.tripBriefing(next),
@@ -1042,6 +1046,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     lobby: () => lobby.client?.status === 'open',
     usable: () => document.getElementById('prompt')!.textContent!.startsWith('Use ·'),
     nextLeg: () => !!activities.nextLeg,
+    dullDrive,
     retry: () => !!formula.running() || dipsea.day.canRetry() || activities.canRetry(game),
     drop: () => activities.canDrop(game) || autumn.canDropC130Pumpkin(),
     // At the chunkin' cannon, Fire rather than Punch (specs/52-autumn.md).

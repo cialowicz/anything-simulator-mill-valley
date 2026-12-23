@@ -1419,7 +1419,7 @@ body.sky-by-host #menu .by-host {
 @media (min-width: 760px) and (max-width: 1200px) {
   body:not(.touch-play) #hud:has(#direction:not([hidden])) .mission:has(.boating) {
     box-sizing: border-box;
-    max-width: calc(50vw - 8rem);
+    max-width: calc(50vw - 8.7rem);
     font-size: 0.86rem;
   }
   body:not(.touch-play) .mission:has(.boating) strong {
@@ -1783,20 +1783,35 @@ body.touch-play #direction[hidden] ~ #compass {
 }
 /* Keep the mission to the right of the compass on wide screens. */
 @media (min-width: 1000px) and (min-height: 500px) {
-  #hud:has(#compass:not([hidden])) .mission {
+  #hud:has(#compass:not([hidden])) .mission,
+  #hud:has(#direction:not([hidden])) .mission {
     box-sizing: border-box;
     max-width: calc(50vw - 12rem);
   }
+  /* And of the directions' sign, no wider than the compass (specs/22-story.md: the Tide Mother's long objective ran under it on an iPad). */
+  #direction {
+    max-width: 20rem;
+  }
 }
-/* On an upright tablet the compass goes below the mission. */
+/* The same in a smaller window, the sign narrower to clear the status panel too. */
+@media (min-width: 760px) and (max-width: 999px) and (min-height: 500px) {
+  body:not(.touch-play) #hud:has(#direction:not([hidden])) .mission {
+    box-sizing: border-box;
+    max-width: calc(50vw - 9rem);
+  }
+  body:not(.touch-play) #direction {
+    max-width: min(16rem, calc(100vw - 36rem));
+  }
+}
+/* On an upright tablet the directions' sign, compass and monster warning go below the mission. */
 @media (min-width: 600px) and (max-width: 999px) and (min-height: 700px) {
   #hud #compass {
     top: 11.5rem;
   }
   /* The mission starts below the touch buttons and can wrap to several lines.
      Let its height place the sign and compass, even when the sign is hidden. */
-  body.touch-play #hud:has(#compass:not([hidden])) {
-    .mission, #direction, #compass {
+  body.touch-play #hud:has(#compass:not([hidden]), #direction:not([hidden])) {
+    .mission, #direction, #compass, #threat {
       position: relative;
       top: auto;
     }
@@ -1811,8 +1826,9 @@ body.touch-play #direction[hidden] ~ #compass {
       margin-top: 0.4rem;
       max-width: 38vw; /* Clear the minimap on narrower tablets. */
     }
-    #direction { width: fit-content; }
-    #compass { display: block; }
+    #direction, #threat { width: fit-content; }
+    #threat { margin-top: 0.4rem; }
+    #compass:not([hidden]) { display: block; }
   }
 }
 #threat {

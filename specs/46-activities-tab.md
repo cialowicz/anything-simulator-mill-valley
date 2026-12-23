@@ -19,7 +19,7 @@ In **Racing & time trials**, the **Garage** button on [Formula racing](64-formul
 | Section | Rows | Status | Button | Takes you to |
 | --- | --- | --- | --- | --- |
 | Stories (their own tab) | The Night Things | "Mission 1 of 9 · Strange Things", "Mission 3 of 9 · Report", or "Finished" | **Start** before it's begun, then **Continue** (none once finished) | Whoever the story wants you to talk to; on a field mission, the fast-travel place nearest its goal |
-| | [The Tide Things](49-the-tide-things.md), the second act | "After The Night Things" until the first act is over, then "Mission 2 of 8 · Glow Watch", and "Finished" once it's over | **Continue** (none before the act, once it's finished, or with nowhere to go yet) | As for The Night Things |
+| | [The Tide Things](49-the-tide-things.md), the second act | "After The Night Things" until the first act is over, then "Mission 2 of 8 · Glow Watch", and "Finished" once it's over | **Continue** (none before the act, once it's finished, or with nowhere to go yet) | As for The Night Things; for the *Sea Pickle* (Dee's Boat and The Tide Mother, once briefed), the dock she's moored at |
 | | [Fire Season](63-fire-season.md#the-story) | "Not started", "Mission 3 of 8 · Smokejumpers", "Finished · Crew helmet earned" | **Start**, **Continue** or **Play again**. In winter switch to summer | Nowhere first: it cuts straight to the mission |
 | | [Blackout](45-mesozoic-mountain.md#the-story-blackout), the island story | Its current objective, "Not started", or "Finished · Apache earned" | **Go** | In front of the ranger post at the landing |
 | | [The Last Clutch](55-muir-woods.md#the-last-clutch) | "After Tide Pools", "A glow up Redwood Creek, at night" or "Smashed" | — (finding it is the point) | — |

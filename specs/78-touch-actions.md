@@ -14,7 +14,7 @@
 | Piloting a plane | Tap Flaps or Gear directly beside the flight controls | Advance flaps one notch (full wraps to up) or toggle retractable gear, using the existing F and G actions. Each button stays visible only on aircraft with that equipment. No pilot controls for passengers. |
 | Driving a car | Hold Handbrake | Apply the existing Space handbrake until released. Keep aircraft Brake, Hover, Motor and bike-specific actions distinct. |
 
-On foot in multiplayer, the usual ⋯ menu has five items — Photo, Binoculars, Weapons, Reset and End activity. Put Reset and End activity last to separate them from common actions. Keep applicable extras such as Night vision, Ramp and Lights & siren. Remove the moved items from ⋯ and hide it when empty.
+On foot in multiplayer, the usual ⋯ menu has five items — Photo, Binoculars, Weapons, Reset and End activity. Put Reset and End activity last to separate them from common actions. Keep applicable extras such as **Skip the drive** ([the story](22-story.md#skipping-a-dull-drive), first in the list while there's one to skip), Night vision, Ramp and Lights & siren. Remove the moved items from ⋯ and hide it when empty.
 
 ## Interaction and checks
 

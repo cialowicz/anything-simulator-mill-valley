@@ -229,6 +229,9 @@ export function installMenus(setting: MenusSetting) {
     });
   };
   const sections = activityList({ boatAvailable, world, layout, activities, story, objective: () => story.objective(game).target, plants: forest, pieces: parks.pieces, park: parkProgress, santa, ski: winter.birchAt ? { birch: winter.birchAt, bests: winter.skiBests } : undefined, mtb: autumn.birchAt ? { birch: autumn.birchAt, bests: autumn.mtbBests } : undefined, halloween: { best: autumn.halloweenBest, startRound: autumn.startTrickOrTreat, visitHaunted: autumn.visitHaunted }, bolinas: { haulBest: autumn.haulBest, mazeBest: autumn.mazeBest, startHaul: autumn.startPumpkinHaul, startMaze: autumn.startCornMaze, chunkinBest: autumn.chunkinBest, startChunkin: autumn.startChunkin }, plow: { hal: santa.places.hal, bests: winter.plowBests }, horses: horses ? { tamed: () => horses.tamed.length, total: horses.horses.filter((h) => h.presses !== undefined).length } : undefined, dipsea: setting.dipsea, rescues: { best: (id) => rescues.progress.best[id]?.medal ?? null, built: rescues.built, arrive: toMissionRoom }, laps: setting.laps, points: setting.points });
+  // A skipped drive sets you down where Continue would (specs/22-story.md#skipping-a-dull-drive).
+  const storyRows = sections.find((s) => s.id === 'story')?.rows ?? [];
+  story.landing = () => storyRows.map((r) => r.go(game.active)).find((at) => at) ?? null;
   const role = (): SeasonRole => !lobby.client?.view ? 'solo' : lobby.client.host ? 'host' : 'guest';
   const action = (row: ActivityRow) => activityAction(row, clock.season, role());
 

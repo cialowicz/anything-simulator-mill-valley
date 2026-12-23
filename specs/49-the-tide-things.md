@@ -23,6 +23,8 @@ The act carries on in the same story save, after the first act's ending. **New s
 
 **Night.** Glow Watch, Run the Bay and the finale hold the night: the clock wheels round to 10:30 pm over 10 s (unless it's already deep night) and holds there, as on [Mesozoic Mountain](45-mesozoic-mountain.md#night-and-dawn), and when the danger's over the sun comes up slowly. The other missions follow the clock.
 
+**Getting about.** The act goes all over the map, so any trip between missions of more than about 2 miles can be [skipped](22-story.md#skipping-a-dull-drive) with **Y**.
+
 ## The act begins
 
 - Once the first act is over (Mayor Rosa's ending heard, the Golden Pickle in the square), the second act begins when the gathering breaks up: once you're 350 m from the square, or straight away on loading a finished story. The message reads `Dr. Patel has found something in the last of the goo. Visit her at the library!`, and Dr. Patel has a yellow **!**.
@@ -43,7 +45,7 @@ Dr. Patel has tested the last of the goo: sea water, kelp and sand. The nest did
 
 **The objective** reads `Talk to Pilot Frank at the airfield` until the briefing, then `Fly the coast and spot the green glows · 1 / 3`, its beacon on the nearest glow not yet spotted. Once you're off the ground, it shows in place of the flying hints (as a flying job's does); on the runway the takeoff hints still show.
 
-**Frank rides along.** After the briefing, he gets into an aircraft (any airplane, helicopter or gyrocopter) with a free seat that comes within 30 m of where he stands, with a message (`Frank: Mind if I ride along? I'll keep an eye out for those glows!`). He stays with you as Ranger Kai does on the climb ([Kai rides along](22-story.md#ranger-kai-rides-along)): the HUD lists him aboard, he isn't standing at the airfield, he waits in the aircraft you got out of while you're near it, and he moves into the next aircraft you take within 30 m of his. He doesn't shoot. In co-op he rides with one player at a time. When Glow Watch is over (or the story is reset, or co-op ends), he's back at his place.
+**Frank rides along.** After the briefing, he gets into an aircraft (any airplane, helicopter or gyrocopter) with a free seat that comes within 30 m of where he stands, with a message (`Frank: Mind if I ride along? I'll keep an eye out for those glows!`). He stays with you as Ranger Kai does on the climb ([Kai rides along](22-story.md#ranger-kai-rides-along)): the HUD lists him aboard, he isn't standing at the airfield, he waits in the aircraft you got out of while you're near it, and he moves into the next aircraft you take within 30 m of his. He doesn't shoot. In co-op he rides with one player at a time. With the last glow spotted he stays in his seat (`Frank: That's all three! Nice flying. I'll sit right here till you set her down.`) until you get out, then he's back at his place ([seeing you home](22-story.md#ranger-kai-rides-along)); the same goes if you skip the trip, and the airplane goes home by herself. He's back at once if the story is reset or co-op ends.
 
 **Calls.** While you're in the air after the briefing, someone calls out the nearest glow not yet spotted: 3 s after you're up, then every 15 s, never over another message. The call gives the glow's clock position from your heading and how far it is: `Frank: Green glow at two o'clock, 3.4 km. That's Muir Beach!`. With Frank aboard it's him beside you; otherwise it's him on the radio from the airfield, `📻 Pilot Frank: …`. Within 600 m it says to look down: `Frank: Right below us! Muir Beach!`.
 
@@ -69,7 +71,7 @@ Scuttlers walk in the water as on land (the only monsters that do), so the sea i
 
 **The objective** reads `Talk to Coach Sam at Tam Valley Elementary` until the briefing, then `Smash the eggs at Muir Beach · 1 / 3`, its beacon on the nearest cluster still standing.
 
-**Done.** With all three smashed, any scuttlers left scuttle back into the sea, and the story moves on to Dee's Boat: `The eggs are smashed! The scuttlers fled into the sea, toward the bay. You'll need a boat…`. Kai goes back to his place.
+**Done.** With all three smashed, any scuttlers left scuttle back into the sea, and the story moves on to Dee's Boat: `The eggs are smashed! The scuttlers fled into the sea, toward the bay. You'll need a boat…`. Kai stays with the car to ride back with you ([seeing you home](22-story.md#ranger-kai-rides-along)).
 
 **Co-op.** The clusters and scuttlers are the server's, out for everyone; each cluster smashed is smashed for the party, and the briefing heard is the party's.
 
@@ -121,7 +123,7 @@ Scuttlers walk in the water as on land (the only monsters that do), so the sea i
 
 **The objective** reads `Talk to Dee on the dock at Schoonmaker Point` until the briefing, then `Dive for the pods off Fort Baker · 1 / 3`, its beacon on the nearest pod not yet popped.
 
-**Done.** With all three popped, the story moves on to The Tide Mother: `All three pods popped! Far out past the Golden Gate, something huge is stirring…`. Dee goes back to the garage.
+**Done.** With all three popped, the story moves on to The Tide Mother: `All three pods popped! Far out past the Golden Gate, something huge is stirring…`. Dee stays with the boat (`Dee: You got them all! Climb in, I've got the boat.`) and rides back with you, until you get out of it.
 
 **Co-op.** The pods are popped for the party, by whoever swims into them (the server checks everyone's position), and the briefing heard is the party's.
 

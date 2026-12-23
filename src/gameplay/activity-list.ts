@@ -310,6 +310,9 @@ export function activityList({ world, layout, activities, story, objective, plan
   const continueTo = () => {
     const goal = objective();
     if (!goal) return null;
+    // For the Sea Pickle, the dock she's moored at, not the place nearest where she's needed.
+    const { step, rallied, tide } = story.progress;
+    if (rallied && (step === 'boat' || (step === 'mother' && (tide ?? 0) < 2))) return besidePerson(story.map.bay.kai);
     // Where they stand now (Dee waits on a dock on The Dive).
     const who = characterIds.find((id) => dist(story.placeOf(id), goal) < 0.5);
     return who ? besidePerson(story.placeOf(who)) : nearestPlace(goal);

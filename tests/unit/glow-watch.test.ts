@@ -101,7 +101,7 @@ describe('Pilot Frank', () => {
     expect(frank.aboard).toBe('plane');
   });
 
-  it('waits in the aircraft you got out of, moves to the next you take near it, and goes home when it is over', () => {
+  it('waits in the aircraft you got out of, moves to the next you take near it, and when it is over stays until you get out', () => {
     const frank = new FrankRide();
     frank.step(view({ driving: craft('plane', 5, 0) }));
     // Out on foot: he stays in it.
@@ -111,7 +111,10 @@ describe('Pilot Frank', () => {
     // Into the helicopter beside it.
     frank.step(view({ driving: craft('heli', 20, 0), vehicle: parked }));
     expect(frank.aboard).toBe('heli');
-    frank.step(view({ on: false }));
+    // The last glow spotted, high over the coast: he's still in his seat.
+    expect(frank.step(view({ on: false, driving: craft('heli', 9000, 0) })).stayed).toBe(true);
+    expect(frank.aboard).toBe('heli');
+    frank.step(view({ on: false, you: { x: 9002, z: 0 }, vehicle: () => ({ x: 9000, z: 0, fit: true }) }));
     expect(frank.with).toBe(false);
     expect(frank.aboard).toBeNull();
   });

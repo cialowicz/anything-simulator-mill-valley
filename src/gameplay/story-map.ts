@@ -81,6 +81,46 @@ function spread<T extends Place>(candidates: T[], count: number) {
   return out;
 }
 
+/** The sightings: this far from each other, m, picked from spots `thin` m apart, the best by road of the `tried` shortest as the crow flies. */
+const loopRules = { apart: 500, thin: 120, tried: 80 };
+const dist = (a: Place, b: Place) => Math.hypot(a.x - b.x, a.z - b.z);
+
+/**
+ * Three of the `spots`, in order, for the shortest loop by road from `from` round them and on to
+ * `to`, no leg of it much longer than the others (specs/22-story.md#the-missions).
+ */
+function shortLoop<T extends Place>(world: MillValley, spots: T[], from: Place, to: Place): T[] {
+  const { apart, thin, tried } = loopRules;
+  const some: T[] = [];
+  for (const q of spots) if (some.every((o) => dist(o, q) > thin)) some.push(q);
+  const loops: { stops: T[]; line: number }[] = [];
+  // Only those near the shortest seen so far: there are over a million in all.
+  let shortest = Infinity;
+  for (const a of some)
+    for (const b of some) {
+      if (dist(a, b) < apart) continue;
+      const so = dist(from, a) + dist(a, b);
+      if (so > shortest * 1.25) continue;
+      for (const c of some) {
+        const line = so + dist(b, c) + dist(c, to);
+        if (line > shortest * 1.25 || dist(a, c) < apart || dist(b, c) < apart) continue;
+        shortest = Math.min(shortest, line);
+        loops.push({ stops: [a, b, c], line });
+      }
+    }
+  if (!loops.length) return spread(spots, 3);
+  loops.sort((a, b) => a.line - b.line);
+  let best = loops[0].stops,
+    least = Infinity;
+  for (const { stops } of loops.slice(0, tried)) {
+    const way = [from, ...stops, to];
+    const legs = way.slice(1).map((q, i) => findRoute(world, way[i], q, 'drive')?.length ?? Infinity);
+    const cost = legs.reduce((s, l) => s + l, 0) + Math.max(...legs);
+    if (cost < least) [least, best] = [cost, stops];
+  }
+  return best;
+}
+
 const slug = (s: string) =>
   s
     .toLowerCase()
@@ -417,7 +457,6 @@ export function storyMap(world: MillValley, layout: Layout, garages: Garage[], s
     // People stand back from where you arrive, so E there still means "get in".
     ...layout.places.map((pl) => ({ x: pl.place.x, z: pl.place.z, r: 5 })),
   ];
-  const dist = (a: Place, b: Place) => Math.hypot(a.x - b.x, a.z - b.z);
   const library = world.pois.filter((poi) => poi.kind === 'library').sort((a, b) => dist(a, start) - dist(b, start))[0] ?? start;
   const garage = [...garages].sort((a, b) => dist(a, start) - dist(b, start))[0];
   const homes: Record<CharacterId, Place> = {
@@ -459,7 +498,7 @@ export function storyMap(world: MillValley, layout: Layout, garages: Garage[], s
   const outside = (q: Place, margin: number) => safe.every((s) => dist(q, s) > s.radius + margin);
   const downtown = safe[0];
 
-  // Sightings: on streets just outside downtown's safe area, spread apart.
+  // Sightings: on streets just outside downtown's safe area, one short loop from Rosa to the library.
   const roadside: (Place & { dx: number; dz: number })[] = [];
   for (const e of world.edges) {
     if (e.kind > Kind.Residential || e.deck) continue;
@@ -474,9 +513,8 @@ export function storyMap(world: MillValley, layout: Layout, garages: Garage[], s
       roadside.push({ x: q.x, z: q.z, dx: (b.x - a.x) / l, dz: (b.z - a.z) / l });
     }
   }
-  roadside.sort((a, b) => Math.abs(dist(a, start) - 850) - Math.abs(dist(b, start) - 850) || a.x - b.x);
   const names = ['Claw marks', 'A slime trail', 'A smashed fence'];
-  const sightings = spread(roadside, 3).map((q, i) => ({ ...q, name: names[i] }));
+  const sightings = shortLoop(world, roadside, characters.mayor, characters.scientist).map((q, i) => ({ ...q, name: names[i] }));
 
   // The slime creek: the creek point outside every safe area nearest the library.
   let creek: Place | null = null;

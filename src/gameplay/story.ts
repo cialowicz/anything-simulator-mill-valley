@@ -22,6 +22,8 @@ import { KaiRide, kaiRules } from './kai';
 import { FrankRide, GlowCalls, spotGlow, type Glow } from './glow-watch';
 import { actOneOver, stepIds, type StepId } from './story-steps';
 import { Radio, type Drive } from './drives';
+import { sendoffs } from './rides';
+import { tripFrom, type Trip } from './trips';
 import { NestFx, nestRules, type NestView } from './nest-fight';
 import { poolRules, type PoolsMap } from './tide-pools';
 import { afterTidePools, clutchLines, clutchState, type ClutchState } from './last-clutch';
@@ -282,6 +284,13 @@ export class Story {
   readonly dee = new DeeRide();
   /** Co-op: whether another player has Dee with them, and telling the party whether you have her. */
   deeLink: { taken(): boolean; hold(mine: boolean): void } | null = null;
+  /** Where a skipped drive sets you down: beside whoever's next, or the nearest place to the mission (the menu's Continue). */
+  landing: (() => (Place & { yaw: number }) | null) | null = null;
+  /** The last car you drove, to come along when you skip a drive, and whether you're skipping one now. */
+  private lastCar: string | null = null;
+  private skipping = false;
+  /** What whoever's riding with you has yet to say about winning. */
+  private sendoff: CharacterId | null = null;
   /** The Dive's spot called out, this time out. */
   private diveTold = false;
   /** The calls pointing to the next glow. */
@@ -459,14 +468,14 @@ export class Story {
   /** Someone is away from their place, riding along with you or (in co-op) someone else. */
   away(id: CharacterId) {
     if (id === 'ranger') return this.kaiAway;
-    if (id === 'pilot') return this.frank.with || (this.progress.step === 'glow' && (this.frankLink?.taken() ?? false));
-    if (id === 'mechanic') return this.dee.with || (this.progress.step === 'dive' && (this.deeLink?.taken() ?? false));
+    if (id === 'pilot') return this.frank.with || (this.frankLink?.taken() ?? false);
+    if (id === 'mechanic') return this.dee.with || (this.deeLink?.taken() ?? false);
     return false;
   }
 
   /** Kai isn't at his place: he's with you, or (in co-op) with someone else. */
   get kaiAway() {
-    return this.kai.with || (this.kaiOn && (this.kaiLink?.taken() ?? false));
+    return this.kai.with || (this.kaiLink?.taken() ?? false);
   }
 
   /** Kai rides along: on The Nest, and on Tide Pools once Coach Sam has briefed you (specs/49-the-tide-things.md#tide-pools). */
@@ -570,6 +579,10 @@ export class Story {
    * behind (specs/22-story.md#the-missions).
    */
   ride(sim: Simulation) {
+    if (this.skipping) {
+      const car = this.lastCar ? sim.entry(this.lastCar) : undefined;
+      return car && car.condition > 0 && !car.burnt && car.burning === undefined ? car : undefined;
+    }
     const step = this.progress.step;
     if (step !== 'defend' && step !== 'nest' && step !== 'pools') return undefined;
     const e = sim.lastDriven();
@@ -607,6 +620,30 @@ export class Story {
     const yaw = who.yaw ?? 0;
     // A few steps in front of them, facing them.
     return { x: who.x - Math.sin(yaw) * 3, z: who.z - Math.cos(yaw) * 3, yaw: yaw + Math.PI, text: `You come to with ${characterNames[step === 'defend' ? 'coach' : 'ranger'].short}. Back into the fight!` };
+  }
+
+  /** The dull drive you could skip now, if any (specs/22-story.md#skipping-a-dull-drive). */
+  trip(sim: Simulation): Trip | null {
+    if (sim.knockedOut > 0 || sim.mode === 'passenger' || this.motherView() || sim.travelBlocked() !== null) return null;
+    return tripFrom(sim.active, this.progress, this.map, (id) => this.placeOf(id), storyRules.samples);
+  }
+
+  /** Skips it: cuts to black, and you're there with your car. False with none to skip, or nowhere to land. */
+  skip(sim: Simulation) {
+    const trip = this.trip(sim);
+    const at = trip && this.landing?.();
+    if (!trip || !at) return false;
+    const left = sim.current;
+    this.skipping = true;
+    const went = sim.travel(at);
+    this.skipping = false;
+    if (!went) return false;
+    // An airplane or boat goes home, and the Sea Pickle is at her berth for whoever comes for her.
+    if (left && left.spec.kind !== 'car') sim.bringHome(left.id);
+    const step = this.progress.step;
+    if (step === 'boat' || step === 'mother') sim.bringHome(this.map.bay.pickle);
+    sim.cut(trip.title);
+    return true;
   }
 
   /** Paint the garages offer for discoveries: gold at ten. */
@@ -777,8 +814,12 @@ export class Story {
     this.stepGlows(dt, sim);
     this.stepDive(sim);
     this.stepNest(sim);
+    const drove = sim.mode === 'passenger' ? undefined : sim.current;
+    if (drove?.spec.kind === 'car') this.lastCar = drove.id;
+    this.saySendoff(sim);
     const call = this.radio.update(dt, this.progress.step, sim.active, this.map.drives.find((d) => d.step === this.progress.step), sim.notice !== '');
-    if (call) sim.message(call, 5);
+    // Beside you, he needs no radio.
+    if (call) sim.message(this.kai.with ? call.replace('📻 Ranger Kai:', 'Kai:') : call, 5);
     this.stepEnding(sim);
     const p = this.progress;
     if (p.step === 'scout') {
@@ -800,6 +841,17 @@ export class Story {
       const c = sim.mode === 'passenger' ? null : sim.current;
       if (c && armed(c.spec, c.loadout)) this.advance('defend', sim, 'Coach Sam is calling from Tam Valley Elementary!');
     }
+  }
+
+  /** Whoever's riding with you has a word about winning, once the news of it has gone (specs/22-story.md#ranger-kai-rides-along). */
+  private saySendoff(sim: Simulation) {
+    const id = this.sendoff;
+    if (!id) return;
+    const ride = id === 'ranger' ? this.kai : id === 'pilot' ? this.frank : this.dee;
+    const line = sendoffs[id]?.[this.progress.step];
+    if (ride.with && line && sim.notice !== '') return;
+    this.sendoff = null;
+    if (ride.with && line) sim.message(line, 5);
   }
 
   /** After the ending: everyone stays for the party, and the Golden Pickle's plaque (specs/22-story.md#the-ending). */
@@ -832,7 +884,7 @@ export class Story {
     this.clock = sim.time;
     const a = sim.active;
     const foot = sim.mode === 'foot';
-    const { hit, slam, landed } = this.nestFx.step(sim.time, this.boss(), { x: a.x, z: a.z, foot }, this.map.nest);
+    const { hit, slam, landed } = this.nestFx.step(sim.time, this.boss(), { x: a.x, z: a.z, foot, helpless: foot && sim.helpless }, this.map.nest);
     // Heard as a slime's squelch where each comes down, and the nest's roar as it slams.
     for (const l of landed) this.monsters?.events.push({ kind: 'slime', x: l.x, z: l.z, id: -1 });
     if (slam) this.monsters?.events.push({ kind: 'brute', x: this.map.nest.x, z: this.map.nest.z, id: -1 });
@@ -868,7 +920,7 @@ export class Story {
     const fit = (e: { condition: number; burnt?: boolean; burning?: unknown }) => e.condition > 0 && !e.burnt && e.burning === undefined;
     const at = (e: NonNullable<typeof c>) => e.physics.body.position;
     const had = this.dee.with;
-    const { joined } = this.dee.step({
+    const { joined, stayed } = this.dee.step({
       on,
       taken: this.deeLink?.taken() ?? false,
       post: this.map.dive.dee,
@@ -884,6 +936,7 @@ export class Story {
     if (this.dee.with && this.deeLink?.taken()) this.dee.reset();
     if (had !== this.dee.with) this.deeLink?.hold(this.dee.with);
     if (joined) sim.message(diveLines.joined, 4);
+    if (stayed) this.sendoff = 'mechanic';
     if (!on) {
       this.diveTold = false;
       return;
@@ -907,7 +960,7 @@ export class Story {
     const fit = (e: { condition: number; burnt?: boolean; burning?: unknown }) => e.condition > 0 && !e.burnt && e.burning === undefined;
     const at = (e: NonNullable<typeof c>) => e.physics.body.position;
     const had = this.frank.with;
-    const { joined } = this.frank.step({
+    const { joined, stayed } = this.frank.step({
       on,
       taken: this.frankLink?.taken() ?? false,
       post: this.map.characters.pilot,
@@ -923,6 +976,7 @@ export class Story {
     if (this.frank.with && this.frankLink?.taken()) this.frank.reset();
     if (had !== this.frank.with) this.frankLink?.hold(this.frank.with);
     if (joined) sim.message("Frank: Mind if I ride along? I'll keep an eye out for those glows!", 4);
+    if (stayed) this.sendoff = 'pilot';
     if (!on) {
       this.glowCalls.stop();
       return;
@@ -967,7 +1021,7 @@ export class Story {
     const c = sim.mode === 'passenger' ? undefined : sim.current;
     const had = this.kai.with;
     const at = (e: NonNullable<typeof c>) => e.physics.body.position;
-    const { joined, shot } = this.kai.step(
+    const { joined, stayed, shot } = this.kai.step(
       dt,
       {
         on: this.kaiOn,
@@ -988,6 +1042,7 @@ export class Story {
     // In co-op, two took him at once: the server kept him with the other.
     if (this.kai.with && this.kaiLink?.taken()) this.kai.reset();
     if (had !== this.kai.with) this.kaiLink?.hold(this.kai.with);
+    if (stayed) this.sendoff = 'ranger';
     const step = this.progress.step;
     if (joined)
       sim.message(

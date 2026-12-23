@@ -13,6 +13,8 @@ export const nestRules = {
   puddle: { radius: 2, life: 10, grip: 0.25 },
   /** The slam: every so often (s) while anyone is within `reach` (m), after swelling for `warn` (s). */
   slam: { every: 3, reach: 9, warn: 1, foot: 10, shove: 7 },
+  /** Knocked down, nothing here hurts you or knocks you down again till this long after you're up, s. */
+  grace: 3,
   /** The last push: from this share of its health, a runner this often (s), up to this many helpers. */
   last: { at: 0.5, every: 5, helpers: 8 },
 };
@@ -45,16 +47,21 @@ export class NestFx {
   private pools = new Map<number, { x: number; z: number; until: number }>();
   private slams: number | null = null;
   private slamAt: number | null = null;
+  /** When you were last on the ground, or hit on foot. */
+  private downAt = -Infinity;
 
   /** Takes in the fight as it is at `time`, for the player at `me`. */
-  step(time: number, view: NestView | null, me: Place & { foot: boolean }, nest: Place): NestHits {
+  step(time: number, view: NestView | null, me: Place & { foot: boolean; helpless?: boolean }, nest: Place): NestHits {
     const out: NestHits = { landed: [] };
     if (!view) {
       this.lobs.clear();
       this.pools.clear();
       this.slams = this.slamAt = null;
+      this.downAt = -Infinity;
       return out;
     }
+    if (me.helpless) this.downAt = time;
+    const spared = me.foot && time - this.downAt < nestRules.grace;
     for (const l of view.lobs) if (!this.lobs.has(l.id)) this.lobs.set(l.id, { x: l.x, z: l.z, launched: time, down: false });
     for (const [id, l] of this.lobs) {
       if (l.down) {
@@ -65,7 +72,7 @@ export class NestFx {
       if (time - l.launched < nestRules.lob.flight) continue;
       l.down = true;
       out.landed.push({ x: l.x, z: l.z });
-      if (Math.hypot(me.x - l.x, me.z - l.z) <= nestRules.lob.radius) out.hit = { x: l.x, z: l.z };
+      if (!spared && Math.hypot(me.x - l.x, me.z - l.z) <= nestRules.lob.radius) out.hit = { x: l.x, z: l.z };
     }
     for (const p of view.puddles) if (!this.pools.has(p.id)) this.pools.set(p.id, { x: p.x, z: p.z, until: time + nestRules.puddle.life });
     for (const [id, p] of this.pools) if (time > p.until && !view.puddles.some((v) => v.id === id)) this.pools.delete(id);
@@ -75,8 +82,9 @@ export class NestFx {
     if (this.slamAt !== null && time - this.slamAt >= nestRules.slam.warn) {
       this.slamAt = null;
       const d = Math.hypot(me.x - nest.x, me.z - nest.z);
-      if (d <= nestRules.slam.reach) out.slam = d > 0.01 ? { x: (me.x - nest.x) / d, z: (me.z - nest.z) / d } : { x: 1, z: 0 };
+      if (!spared && d <= nestRules.slam.reach) out.slam = d > 0.01 ? { x: (me.x - nest.x) / d, z: (me.z - nest.z) / d } : { x: 1, z: 0 };
     }
+    if (me.foot && (out.hit || out.slam)) this.downAt = time;
     return out;
   }
 

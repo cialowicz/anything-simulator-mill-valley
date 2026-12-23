@@ -71,6 +71,8 @@ export const monsterRules = {
   balk: 4,
   wary: 10,
   reach: 0.9,
+  /** Running out of the trees to a spot (`rush`), it goes for you instead once you're this close, m. */
+  rushed: 10,
   /** How far above its own height it can reach, m. */
   overhead: 0.5,
   /** Vehicle condition lost per claw, and per brute smash. */
@@ -116,7 +118,9 @@ export interface Monster {
    * notices nobody until someone comes within `radius` of (x, z), or one of its group is hit.
    * Then the whole group charges.
    */
-  hold?: { x: number; z: number; radius: number };
+  hold?: { x: number; z: number; radius: number; rush?: { x: number; z: number } };
+  /** Sprung, it runs here first (out onto the road), until it's there or somebody's close. */
+  rush?: { x: number; z: number };
   /** When a ram plate last hit it. */
   rammed?: number;
   kind: MonsterKind;
@@ -300,6 +304,7 @@ export class Monsters {
   private spring(g: MonsterGroup) {
     for (const o of g.members) {
       if (!o.hold) continue;
+      if (o.hold.rush) o.rush = o.hold.rush;
       delete o.hold;
       if (o.state === 'wander') o.state = 'chase';
       o.lost = 0;
@@ -601,6 +606,13 @@ export class Monsters {
         m.state = 'wander';
         m.group.home = { x: m.x, z: m.z };
       }
+    }
+    if (m.rush && m.state === 'chase') {
+      const rx = m.rush.x - m.x,
+        rz = m.rush.z - m.z;
+      const far = Math.hypot(rx, rz);
+      if (far > 1.5 && d > monsterRules.rushed && this.move(m, { x: rx / far, z: rz / far }, r.run, dt) === 'straight') return;
+      delete m.rush;
     }
     if (m.state === 'chase') {
       if (!r.swims && player.companion?.defend(m, () => this.hit(m, 20, { x: 0, z: 0 }, false))) return;

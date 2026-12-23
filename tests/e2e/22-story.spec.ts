@@ -274,6 +274,51 @@ test('on the road to Kai: the Pack waits in the trees, then charges', async ({ p
   expect((await pack()).held).toBe(0);
 });
 
+// Skipping a dull drive (specs/22-story.md#skipping-a-dull-drive): the nest beaten, Y cuts to
+// black and you're in Lytton Square with your car. No skip near by, nor on a drive with an ambush.
+test('Y skips the dull drive home from the nest, cutting to Lytton Square with your car beside you', async ({ page, browserName }) => {
+  test.setTimeout(120_000);
+  await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await skipDrawing(page);
+  await advanceTime(page, 200);
+  await page.evaluate(() => {
+    const { game, story } = (window as unknown as { simulator: Sim }).simulator;
+    story.progress.step = 'source';
+    const id = game.layout.yours;
+    Object.assign(game.walker, game.entryPoint(id, -1));
+    game.interact();
+    const n = story.map.nest;
+    game.entry(id)!.physics.place(game.world, n.x + 30, n.z, 0);
+  });
+  await advanceTime(page, 300);
+  // Far from Kai, but that drive has its ambushes: none offered, and Y does nothing.
+  await expect(page.locator('#objective')).toHaveText(/Talk to Ranger Kai/);
+  await expect(page.locator('#record')).not.toContainText('Skip the drive');
+  await page.keyboard.press('y');
+  await advanceTime(page, 200);
+  await expect(page.locator('#cut')).toBeHidden();
+  await page.evaluate(() => {
+    (window as unknown as { simulator: Sim }).simulator.story.progress.step = 'home';
+  });
+  await advanceTime(page, 200);
+  await expect(page.locator('#record')).toContainText('Y · Skip the drive');
+  await page.keyboard.press('y');
+  await expect(page.locator('#cut')).toContainText('A little later · Lytton Square');
+  await advanceTime(page, 300);
+  const there = await page.evaluate(() => {
+    const { game, story } = (window as unknown as { simulator: Sim }).simulator;
+    const rosa = story.placeOf('mayor');
+    const car = game.entry(game.layout.yours)!.physics.body.position;
+    return { mode: game.mode, rosa: Math.hypot(rosa.x - game.walker.x, rosa.z - game.walker.z), car: Math.hypot(car.x - game.walker.x, car.z - game.walker.z) };
+  });
+  expect(there.mode).toBe('foot');
+  expect(there.rosa).toBeLessThan(25);
+  expect(there.car).toBeLessThan(12);
+  await expect(page.locator('#record')).not.toContainText('Skip the drive');
+  // The black lifts.
+  await expect(page.locator('#cut')).toBeHidden({ timeout: 20_000 });
+});
+
 // The ending (specs/22-story.md#the-ending): everyone gathered round Mayor Rosa, each with a
 // line, and the Golden Pickle in the square once it's over.
 test('the ending: all six have a line, and the Golden Pickle stands in the square', async ({ page, browserName }) => {

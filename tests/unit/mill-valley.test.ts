@@ -24,7 +24,7 @@ import { garageSpots } from '../../src/gameplay/garage';
 import { storyMap, townSafeAreas } from '../../src/gameplay/story-map';
 import { slicks } from '../../src/gameplay/climb';
 import { findRoute } from '../../src/gameplay/navigation';
-import { characterIds } from '../../src/gameplay/story';
+import { characterIds, Story, type StepId } from '../../src/gameplay/story';
 import { airfieldOffLimits } from '../../src/gameplay/town-setup';
 import { readTerrain } from './map-files';
 // @ts-expect-error: a plain JavaScript build script
@@ -252,9 +252,14 @@ describe('the real Mill Valley map', () => {
     expect(m.sightings).toHaveLength(3);
     for (const s of m.sightings) {
       expect(Math.hypot(s.x - safe[0].x, s.z - safe[0].z)).toBeGreaterThan(safe[0].radius);
-      expect(Math.hypot(s.x - layout.start.x, s.z - layout.start.z)).toBeLessThan(1200);
-      for (const o of m.sightings) if (o !== s) expect(Math.hypot(o.x - s.x, o.z - s.z)).toBeGreaterThan(300);
+      expect(Math.hypot(s.x - layout.start.x, s.z - layout.start.z)).toBeLessThan(1300);
+      for (const o of m.sightings) if (o !== s) expect(Math.hypot(o.x - s.x, o.z - s.z)).toBeGreaterThanOrEqual(500);
     }
+    // One short loop, in order: Rosa, round the three, and on to Dr. Patel.
+    const stops = [m.characters.mayor, ...m.sightings, m.characters.scientist];
+    const legs = stops.slice(1).map((b, i) => findRoute(world, stops[i], b, 'drive')!.length);
+    expect(Math.max(...legs)).toBeLessThan(2000);
+    expect(legs.reduce((a, b) => a + b, 0)).toBeLessThan(5000);
     expect(outsideAll(m.nest)).toBe(true);
     expect(outsideAll(m.slimeCreek)).toBe(true);
     expect(m.waveStarts).toHaveLength(3);
@@ -315,6 +320,35 @@ describe('the real Mill Valley map', () => {
     expect(world.ground(h.lurk.x, h.lurk.z, 1e4).y).toBeGreaterThan(world.ground(h.x, h.z, 1e4).y);
     // The Guardian stands short of the nest's clearing.
     expect(Math.hypot(m.climb[3].x - m.nest.x, m.climb[3].z - m.nest.z)).toBeGreaterThan(100);
+  });
+
+  it('offers a skip on every trip between missions over 2 miles by road, but not where there is something on the way (specs/22-story.md#skipping-a-dull-drive)', () => {
+    const m = storyMap(world, millValleyLayout(world), garageSpots(world), townSafeAreas(world));
+    const c = m.characters;
+    const story = new Story(m);
+    const beach = m.pools.eggs[0];
+    const trips: [StepId, boolean, { x: number; z: number }, { x: number; z: number }][] = [
+      ['home', false, m.nest, c.mayor],
+      ['glow', false, c.scientist, c.pilot],
+      ['pools', false, c.pilot, c.coach],
+      ['pools', true, c.coach, beach],
+      ['boat', false, beach, c.mechanic],
+      ['boat', true, c.mechanic, m.bay.kai],
+      ['mother', false, m.dive.wake, c.scientist],
+      ['mother', true, c.scientist, m.bay.kai],
+      ['homecoming', false, m.mother.shore, c.mayor],
+    ];
+    for (const [step, rallied, from, to] of trips) {
+      story.progress = { ...story.progress, step, rallied };
+      const road = findRoute(world, from, to, 'drive')!.length;
+      const trip = story.trip({ active: { ...from, y: 0, yaw: 0 }, knockedOut: 0, mode: 'foot', travelBlocked: () => null } as unknown as Simulation);
+      if (road > 3200) expect(trip, `${step} ${rallied}: ${Math.round(road)} m`).not.toBeNull();
+      if (trip) expect(Math.hypot(trip.to.x - to.x, trip.to.z - to.z), step).toBeLessThan(60);
+    }
+    for (const step of ['defend', 'source', 'nest'] as const) {
+      story.progress = { ...story.progress, step, rallied: false };
+      expect(story.trip({ active: { x: 9000, y: 0, z: 9000, yaw: 0 }, knockedOut: 0, mode: 'foot', travelBlocked: () => null } as unknown as Simulation), step).toBeNull();
+    }
   });
 
   it('puts the green glows on the beaches: dry, at the water, outside every safe area, far apart (specs/49-the-tide-things.md#glow-watch)', () => {
