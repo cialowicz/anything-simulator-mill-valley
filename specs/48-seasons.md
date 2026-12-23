@@ -245,7 +245,7 @@ Grip today is a table by surface (pavement, dirt, grass, sand, mud, water: `src/
 
 - **Tires** is a new choice in the [garage](21-garage.md): **Standard**, **Snow tires** and **Chains**. It applies to cars, trucks and SUVs. Bikes, military vehicles and repairs-only vehicles keep standard tires.
 - It's saved with your car (`CarChoice` in `src/gameplay/your-car.ts`). In summer the choice is kept but has no effect, except that chains still cap the speed.
-- In the garage it's a Tires row (Standard, Snow tires, "Chains (50 km/h top)"), shown only for cars that take them (`takesTires` in `src/gameplay/your-car.ts`).
+- In the garage it's a Tires row (Standard, Snow tires, "Chains (30 mph top)"), shown only for cars that take them (`takesTires` in `src/gameplay/your-car.ts`).
 - Above 50 km/h on chains the engine stops pushing, so the car settles at the cap.
 - Snow tires have a chunkier tread: dark blocks round it. Chains show as steel cross links over the tread, joined by a chain down each side (`tireDressModel` in `src/world/models/winter.ts`), on any car, yours or not, fitted with them.
 

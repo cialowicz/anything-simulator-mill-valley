@@ -2,12 +2,11 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { buildStage, resample } from '../../src/gameplay/activity-map';
-import { driveAs } from '../../src/gameplay/driving-model';
 import { calls, paceNotes, stageCars, stagePlan, StageProgress, type PaceNote } from '../../src/gameplay/rally';
 import { specs, type CarSpec } from '../../src/gameplay/vehicles';
-import { Car } from '../../src/physics/car';
 import { parseMap, type Point } from '../../src/world/map';
 import { readTerrain } from './map-files';
+import { driveRoute } from './route-bot';
 
 const terrain = readTerrain();
 const world = parseMap(JSON.parse(readFileSync('public/data/mill-valley.json', 'utf8')), terrain.slice().buffer as ArrayBuffer);
@@ -63,7 +62,7 @@ describe('the stages', () => {
 
   it.each(stageCars)('are driven in the %s waiting there within the silver time, by a careful driver', (id) => {
     for (const s of stages) {
-      const time = drive(s.points, specs[id] as CarSpec, s.silver);
+      const time = driveRoute(world, s.points, specs[id] as CarSpec, s.silver);
       expect(time, s.name).toBeLessThan(s.silver);
       expect(time, s.name).toBeGreaterThan(s.reference);
       expect(s.gold).toBeLessThan(s.silver);
@@ -71,33 +70,6 @@ describe('the stages', () => {
     }
   }, 60_000);
 });
-
-/** Seconds to drive `route` with room to spare in the bends, or Infinity if it isn't done by `limit`. */
-function drive(route: Point[], spec: CarSpec, limit: number) {
-  const p = resample(route, 5), car = new Car(spec);
-  driveAs(car, 'default');
-  car.driven = car.controls.player = true;
-  car.place(world, p[0].x, p[0].z, Math.atan2(p[0].x - p[2].x, p[0].z - p[2].z));
-  car.body.wake();
-  const speeds = p.map((q, i) => {
-    const a = p[Math.max(0, i - 3)], c = p[Math.min(p.length - 1, i + 3)];
-    const cross = Math.abs((q.x - a.x) * (c.z - a.z) - (q.z - a.z) * (c.x - a.x));
-    return cross < 1e-6 ? 45 : Math.min(45, Math.sqrt((6 * dist(a, q) * dist(q, c) * dist(c, a)) / (2 * cross)));
-  });
-  for (let i = p.length - 2; i >= 0; i--) speeds[i] = Math.min(speeds[i], Math.sqrt(speeds[i + 1] ** 2 + 50));
-  let i = 0;
-  for (let t = 0; t < limit; t += 1 / 120) {
-    const { position: at, forward: f, right: r } = car.body;
-    while (i < p.length - 2 && dist(p[i + 1], at) < dist(p[i], at)) i++;
-    if (i >= p.length - 2) return t;
-    expect(dist(p[i], at)).toBeLessThan(8);
-    const aim = p[Math.min(p.length - 1, i + 1 + Math.round(car.speed * 0.09))], dx = aim.x - at.x, dz = aim.z - at.z;
-    const steer = Math.max(-1, Math.min(1, 3 * Math.atan2(dx * r.x + dz * r.z, dx * f.x + dz * f.z))), want = speeds[i + 1];
-    car.controls = { ...car.controls, steer, throttle: car.speed < want ? 1 : 0, brake: car.speed > want + 1 ? 0.8 : 0, handbrake: false };
-    car.step(1 / 120, world);
-  }
-  return Infinity;
-}
 
 describe('pace notes', () => {
   /** Straights and bends end to end: [length] or [radius, degrees] (right is positive). */

@@ -6,7 +6,7 @@ import { Car, type CarControls } from '../physics/car';
 import type { Place, Point } from '../world/map';
 import type { Simulation, VehicleEntry } from './simulation';
 import { specs, type ModelId } from './vehicles';
-import { followRoute, pursue, type Driver, type Roads } from './wanted';
+import { aboutTurns, followRoute, pursue, unstick, type Driver, type Roads } from './wanted';
 
 export const missionOrder = ['getaway', 'escort', 'roadblock'] as const;
 export type MissionId = (typeof missionOrder)[number];
@@ -14,20 +14,36 @@ export type MissionId = (typeof missionOrder)[number];
 export const missionNames: Record<MissionId, string> = { getaway: 'Getaway', escort: 'Escort', roadblock: 'Roadblock' };
 
 export const missionRules = {
-  getaway: { near: 300, far: 600, hideout: [2000, 3000] as const, wreck: 30, boxed: 3, box: 15, lose: 1200, loseFor: 10, reach: 30, time: 180 },
-  escort: { near: 15, far: 80, bank: [1500, 3000] as const, top: 14, wait: 80, monsters: 25, ambushAt: 0.4, ambushAhead: 60, pack: 4, reach: 25, speed: 8, extra: 120 },
-  roadblock: { near: 150, far: 300, from: [900, 1200] as const, speed: 28, block: 12, sees: 60, past: 30 },
-  /** Seconds stuck before a mission's car backs up. */
-  stuck: 2,
+  /**
+   * The robber drives at up to `top` m/s with you close behind, and eases off to `ease` once you're
+   * `clear` m back, so any car can catch up. In each mission `road` is how far its car has to drive, m.
+   */
+  getaway: { near: 300, far: 600, hideout: [1300, 3000] as const, road: [1800, 2800] as const, top: 38, ease: 22, close: 120, clear: 350, wreck: 30, boxed: 3, box: 15, lose: 1200, loseFor: 10, reach: 30, time: 210 },
+  escort: { near: 15, far: 80, bank: [1000, 2600] as const, road: [1500, 3000] as const, top: 14, wait: 80, monsters: 25, ambushAt: 0.4, ambushAhead: 60, pack: 4, reach: 25, speed: 8, extra: 120 },
+  roadblock: { near: 150, far: 300, from: [600, 1200] as const, road: [900, 1500] as const, speed: 28, block: 12, sees: 60, past: 30, time: 180 },
+  /** Ways to drive are picked from `spots` places to set off from or guard, `ends` other ends for each; doubling back once counts as `about` m out. */
+  ways: { spots: 4, ends: 12, about: 2000 },
+  /** Seconds stuck in all before a mission's car is put back on the road, once you can't see it. */
+  lost: 6,
+  /** Seconds between plans of its route. */
+  replan: 3,
 };
 
 type Run =
   | { id: 'getaway'; car: VehicleEntry; driver: Driver; hideout: Point; time: number; boxed: number; behind: number; caught: boolean }
   | { id: 'escort'; car: VehicleEntry; driver: Driver; bank: Point; start: Point; time: number; limit: number; ambushed: boolean }
-  | { id: 'roadblock'; car: VehicleEntry; driver: Driver; spot: Place; from: Point; beyond: Point; stopping: boolean };
+  | { id: 'roadblock'; car: VehicleEntry; driver: Driver; spot: Place; beyond: Point | null; nearest: number; time: number; stopping: boolean };
 
-const freshDriver = (): Driver => ({ stuck: 0, reverse: 0, lost: 0, route: null, routeTo: null, along: 0, replan: 0 });
+/** A driver with nowhere to go yet, or setting off along `route`. */
+const freshDriver = (route: Point[] | null = null): Driver => ({ stuck: 0, reverse: 0, lost: 0, route, routeTo: route && route[route.length - 1], along: 0, replan: route ? missionRules.replan : 0 });
 const dist = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z);
+
+/** The way a car faces to set off along `route` (`yaw` if it goes nowhere): toward the first of it at least 6 m on. */
+function setOff(route: Point[], yaw: number) {
+  const from = route[0],
+    to = route.find((p) => dist(p, from) >= 6) ?? route[route.length - 1];
+  return dist(to, from) > 0.1 ? Math.atan2(from.x - to.x, from.z - to.z) : yaw;
+}
 
 export class SergeantMissions {
   run: Run | null = null;
@@ -43,39 +59,56 @@ export class SergeantMissions {
   start(id: MissionId, sim: Simulation) {
     this.stop(sim);
     const me = sim.active;
-    const pick = (at: Point, range: readonly [number, number]) => {
-      const spots = this.roads.around(at.x, at.z, range[0], range[1]);
-      return spots.length ? spots[(this.count * 7 + 3) % spots.length] : null;
-    };
     if (id === 'getaway') {
       const R = missionRules.getaway;
-      const start = pick(me, [R.near, R.far]);
-      const hideout = start && pick(start, R.hideout);
-      if (!start || !hideout) return false;
-      const car = this.spawn(sim, 'sport', start, 0x161616);
-      this.run = { id, car, driver: freshDriver(), hideout, time: 0, boxed: 0, behind: 0, caught: false };
+      const way = this.way(this.roads.around(me.x, me.z, R.near, R.far), R.hideout, R.road);
+      if (!way) return false;
+      const car = this.spawn(sim, 'sport', way.spot, way.route, 0x161616);
+      this.run = { id, car, driver: freshDriver(way.route), hideout: way.end, time: 0, boxed: 0, behind: 0, caught: false };
       return true;
     }
     if (id === 'escort') {
       const R = missionRules.escort;
-      const start = this.roads.around(me.x, me.z, R.near, R.far).sort((a, b) => dist(a, me) - dist(b, me))[0];
-      const bank = start && pick(start, R.bank);
-      if (!start || !bank) return false;
-      const car = this.spawn(sim, 'minivan', start, 0x6b7078);
-      const limit = Math.ceil((dist(start, bank) * 1.3) / R.speed + R.extra);
-      this.run = { id, car, driver: freshDriver(), bank, start, time: 0, limit, ambushed: false };
+      const near = this.roads.around(me.x, me.z, R.near, R.far).sort((a, b) => dist(a, me) - dist(b, me));
+      const way = this.way(near.slice(0, 1), R.bank, R.road);
+      if (!way) return false;
+      const car = this.spawn(sim, 'minivan', way.spot, way.route, 0x6b7078);
+      const limit = Math.ceil(way.length / R.speed + R.extra);
+      this.run = { id, car, driver: freshDriver(way.route), bank: way.end, start: way.spot, time: 0, limit, ambushed: false };
       return true;
     }
     const R = missionRules.roadblock;
-    const spot = pick(me, [R.near, R.far]);
-    const from = spot && pick(spot, R.from);
-    if (!spot || !from) return false;
-    // It races on past the spot the way it was going.
-    const d = dist(from, spot) || 1;
-    const beyond = { x: spot.x + ((spot.x - from.x) / d) * 300, z: spot.z + ((spot.z - from.z) / d) * 300 };
-    const car = this.spawn(sim, 'sport', { ...from, yaw: Math.atan2(-(spot.x - from.x), -(spot.z - from.z)) }, 0xc8261e);
-    this.run = { id, car, driver: freshDriver(), spot, from, beyond, stopping: false };
+    // It comes along the road to the spot, and races on past.
+    const way = this.way(this.roads.around(me.x, me.z, R.near, R.far), R.from, R.road, true);
+    if (!way) return false;
+    const car = this.spawn(sim, 'sport', way.end, way.route, 0xc8261e);
+    this.run = { id, car, driver: freshDriver(way.route), spot: way.spot, beyond: null, nearest: Infinity, time: 0, stopping: false };
     return true;
+  }
+
+  /**
+   * A way to drive from one of `spots` to somewhere `range` m from it (or the other way, `toSpot`):
+   * the first of a few picks that's `road` m long and never doubles back, or the nearest to it. A
+   * hairpin up a narrow street put the cars off the road.
+   */
+  private way(spots: Place[], range: readonly [number, number], road: readonly [number, number], toSpot = false) {
+    const W = missionRules.ways;
+    let best: { spot: Place; end: Place; route: Point[]; length: number; miss: number } | null = null;
+    for (let i = 0; i < Math.min(W.spots, spots.length); i++) {
+      const spot = spots[(this.count * 7 + 3 + i * 977) % spots.length];
+      const ends = this.roads.around(spot.x, spot.z, range[0], range[1]);
+      for (let j = 0; j < Math.min(W.ends, ends.length); j++) {
+        const end = ends[(this.count * 7 + 3 + j * 977) % ends.length];
+        const route = (toSpot ? this.roads.route?.(end, spot) : this.roads.route?.(spot, end)) ?? null;
+        if (!route || route.length < 2) continue;
+        const length = route.reduce((sum, p, k) => (k ? sum + dist(route[k - 1], p) : 0), 0);
+        const miss = Math.max(0, road[0] - length, length - road[1]) + aboutTurns(route) * W.about;
+        if (!best || miss < best.miss) best = { spot, end, route, length, miss };
+        if (!miss) return best;
+      }
+      if (best && best.miss < W.about) return best;
+    }
+    return best;
   }
 
   /** Ends the mission, taking its car away. */
@@ -84,38 +117,38 @@ export class SergeantMissions {
     this.run = null;
   }
 
-  /** A new car driven by the game, on the road at `at`. */
-  private spawn(sim: Simulation, model: ModelId, at: Place, paint: number): VehicleEntry {
+  /** A new car driven by the game, on the road at `at`, its nose to `route`: turning round in the street, one ended up among the houses. */
+  private spawn(sim: Simulation, model: ModelId, at: Place, route: Point[], paint: number): VehicleEntry {
     const spec = specs[model];
+    const yaw = setOff(route, at.yaw);
     if (spec.kind !== 'car') throw new Error('Missions drive cars');
     const physics = new Car(spec);
-    physics.place(sim.world, at.x, at.z, at.yaw);
+    physics.place(sim.world, at.x, at.z, yaw);
     physics.body.wake();
     physics.driven = true;
     const id = `mission-${model}-${++this.count}`;
-    const entry: VehicleEntry = { id, model, spec, spot: { id, model, x: at.x, z: at.z, yaw: at.yaw }, physics, complete: false, taken: false, condition: 100, dents: [], paint, mission: true };
+    const entry: VehicleEntry = { id, model, spec, spot: { id, model, x: at.x, z: at.z, yaw }, physics, complete: false, taken: false, condition: 100, dents: [], paint, mission: true };
     sim.addVehicle(entry);
     return entry;
   }
 
   /** Drives `car` toward `target` at up to `most` m/s, following the roads and backing out when stuck. */
-  private drive(car: Car, d: Driver, target: Point, most: number, dt: number) {
+  private drive(car: Car, d: Driver, target: Point, most: number, dt: number, sim: Simulation) {
+    const at = car.body.position;
+    if (d.lost > missionRules.lost && sim.outOfSight(at.x, at.z)) {
+      const spot = this.roads.around(at.x, at.z, 0, 80).sort((a, b) => dist(a, at) - dist(b, at))[0];
+      const route = spot && this.roads.route?.(spot, target);
+      if (route) {
+        car.place(sim.world, spot.x, spot.z, setOff(route, spot.yaw));
+        Object.assign(d, freshDriver(route));
+      } else d.lost = 0;
+    }
     car.driven = true;
     car.body.wake();
     let controls: CarControls =
-      followRoute(car, d, target, dt, { route: this.roads.route, direct: 40, replan: 3, mayPlan: () => true }) ?? pursue(car, target, most, 0, most);
-    if (controls.throttle > 0 && car.speed > most) controls = { ...controls, throttle: 0 };
-    if (d.reverse > 0) {
-      d.reverse -= dt;
-      controls = { throttle: -1, brake: 0, steer: -controls.steer, handbrake: false };
-    } else if (controls.throttle > 0.3 && Math.abs(car.speed) < 1) {
-      d.stuck += dt;
-      if (d.stuck > missionRules.stuck) {
-        d.stuck = 0;
-        d.reverse = 1.5;
-      }
-    } else d.stuck = 0;
-    car.controls = controls;
+      followRoute(car, d, target, dt, { route: this.roads.route, direct: 40, replan: missionRules.replan, mayPlan: () => true }) ?? pursue(car, target, most, 0, most);
+    if (car.speed > most) controls = { ...controls, throttle: 0, brake: Math.max(controls.brake, car.speed > most + 3 ? 0.3 : 0) };
+    car.controls = unstick(d, car, controls, dt);
   }
 
   private hold(car: Car) {
@@ -152,7 +185,8 @@ export class SergeantMissions {
       }
       r.behind = dist(at, me) > R.lose ? r.behind + dt : 0;
       if (dist(at, r.hideout) <= R.reach || r.behind >= R.loseFor || r.time >= R.time) return end(false, 'The robbers got away!');
-      this.drive(car, r.driver, r.hideout, car.spec.topSpeed, dt);
+      const left = Math.min(1, Math.max(0, (dist(at, me) - R.close) / (R.clear - R.close)));
+      this.drive(car, r.driver, r.hideout, R.top + (R.ease - R.top) * left, dt, sim);
       return null;
     }
     if (r.id === 'escort') {
@@ -171,10 +205,11 @@ export class SergeantMissions {
       }
       const monsters = this.monsters?.monsters.some((m) => m.state !== 'defeated' && dist(m, at) < R.monsters) ?? false;
       if (dist(at, me) > R.wait || monsters) this.hold(car);
-      else this.drive(car, r.driver, r.bank, R.top, dt);
+      else this.drive(car, r.driver, r.bank, R.top, dt, sim);
       return null;
     }
     const R = missionRules.roadblock;
+    r.time += dt;
     // Blocked: your vehicle stopped on the spot, the one you're in or the one you left there
     // (not a parked car of the town's that happens to stand there).
     const yours = [sim.current, sim.lastDriven()].filter((e): e is VehicleEntry => e !== undefined && e !== r.car);
@@ -185,12 +220,14 @@ export class SergeantMissions {
       car.controls = { throttle: 0, brake: 1, steer: 0, handbrake: false };
       return Math.abs(car.speed) < 0.5 ? end(true, 'Roadblock worked! The speeder is stopped.') : null;
     }
-    // Past the spot along its way: it got through.
-    const dx = r.spot.x - r.from.x,
-      dz = r.spot.z - r.from.z;
-    const len = Math.hypot(dx, dz) || 1;
-    if (((at.x - r.spot.x) * dx + (at.z - r.spot.z) * dz) / len > R.past) return end(false, 'The speeder got through!');
-    this.drive(car, r.driver, r.beyond, R.speed, dt);
+    // Through the spot and on past it: it got away.
+    const off = dist(at, r.spot);
+    r.nearest = Math.min(r.nearest, off);
+    if (r.nearest < R.sees && off > r.nearest + R.past) return end(false, 'The speeder got through!');
+    if (r.time > R.time) return end(false, 'The speeder turned off somewhere. Better luck next time!');
+    const f = car.body.forward;
+    if (!r.beyond && off < R.block) r.beyond = { x: at.x + f.x * 200, z: at.z + f.z * 200 };
+    this.drive(car, r.driver, r.beyond ?? r.spot, R.speed, dt, sim);
     return null;
   }
 

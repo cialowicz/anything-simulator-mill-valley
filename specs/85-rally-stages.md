@@ -17,7 +17,7 @@ A stage is a [time trial](24-activities.md#time-trials), and starts, saves, show
 - **Its route** follows one road after another, between chosen points, either way along each.
 - **Its road is level from side to side.** The map's build levels the stages' roads at least 8.5 m either side of the middle, where other roads get 2 m past their edge ([graded roads](03-mill-valley-map.md)). The ground is triangles on a 5 m grid, and on a steep hillside a corner past the narrower strip tipped the car up to 20° on the Alpine Dam Hairpins. The dips and crests along the road are left in.
 - **Checkpoints** stand every 400 m or so.
-- **Its times** allow for quicker driving than a trial's: 9 m/s² sideways, 4.5 pulling, 7 braking, up to 40 m/s on tarmac and 28 on dirt. Gold is within 120% of that, silver 140% and bronze 175%. A tidy run with no big mistakes takes gold.
+- **Its times** are worked out as a trial's are: 9 m/s² sideways, 4.5 pulling, 7 braking, up to 40 m/s on tarmac and 28 on dirt. Gold is within 120% of that, silver 140% and bronze 175%. A tidy run with no big mistakes takes gold.
 
 ## Pace notes
 

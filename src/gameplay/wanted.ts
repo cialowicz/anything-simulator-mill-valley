@@ -9,6 +9,7 @@ import { Kind, type Edge, type Place, type Point } from '../world/map';
 import { Car, type CarControls } from '../physics/car';
 import { V3, clamp } from '../physics/math';
 import { Plane } from '../physics/plane';
+import { gravity } from '../physics/rigid-body';
 import { specs, type ModelId } from './vehicles';
 import { edgeLimit, type RoadNetwork } from './traffic';
 import { findRoute, prepareRoutes } from './navigation';
@@ -110,6 +111,11 @@ export const wantedRules = {
   direct: 60,
   /** Seconds between plans of a cruiser's route. */
   replan: 3,
+  /**
+   * The way you've driven: a point every `every` m, `most` of them, starting over past a `jump` of
+   * that many m. A cruiser within `reach` m of it that's more than `from` m from you follows it.
+   */
+  trail: { every: 5, most: 120, jump: 40, reach: 15, from: 20 },
   /**
    * Trouble no cop sees adds up to a call (specs/32-wanted.md#someone-calls-the-police):
    * `points` for each kind, at most one of a kind every `gap` s, each counting for `lasts` s. At
@@ -378,16 +384,80 @@ export interface Driver {
   replan: number;
 }
 
-/** The sharpest bend on a route within `reach` m of `at`, on segment `seg` (ending at that point), radians. */
-function bendAhead(route: Point[], seg: number, at: Point, reach: number) {
-  let most = 0,
+/** How the cars the game drives by the roads take a bend and turn round (specs/32-wanted.md#the-chase). */
+export const roadDriving = {
+  /** The road's turn is judged over this much of it, m: a corner at one point, or a curve of many small bends. */
+  bend: 20,
+  /** Sideways pull they take a bend with, as a share of the car's cornering rating, and how hard they brake for it, m/s². */
+  nerve: 0.65,
+  brake: 5,
+  /** They're down to a bend's speed this far before it, m. */
+  before: 4,
+  /** The slowest they take any bend, m/s. */
+  slowest: 6,
+  /** Headed more than this off the way to go, rad, they turn round, at no more than `turnSpeed` m/s. */
+  turn: 1.1,
+  turnSpeed: 5.5,
+  /** A route that turns more than this over `bend` m doubles back on itself, rad. */
+  about: 2.2,
+  /** They steer for a point this far ahead, m, plus this many seconds' travel: any farther and they cut a hairpin's corner. */
+  aim: 4,
+  aimFor: 0.6,
+};
+
+/** How tight a route is at each of its points: the radius of its turn there, m (Infinity where it's straight). */
+const tightness = new WeakMap<Point[], Float64Array>();
+function radii(route: Point[]) {
+  const known = tightness.get(route);
+  if (known) return known;
+  const n = route.length;
+  const at = new Float64Array(n),
+    turns = new Float64Array(n),
+    out = new Float64Array(n).fill(Infinity);
+  for (let i = 1; i < n; i++) at[i] = at[i - 1] + Math.hypot(route[i].x - route[i - 1].x, route[i].z - route[i - 1].z);
+  // The heading comes from the last leg with any length, so doubled points don't count as bends.
+  let heading: number | null = null;
+  for (let i = 0; i < n - 1; i++) {
+    if (at[i + 1] - at[i] < 0.01) continue;
+    const yaw = yawOf(route[i + 1].x - route[i].x, route[i + 1].z - route[i].z);
+    if (heading !== null) turns[i] = wrap(yaw - heading);
+    heading = yaw;
+  }
+  const { bend } = roadDriving;
+  for (let i = 1, first = 0; i < n - 1; i++) {
+    while (at[i] - at[first] > bend / 2) first++;
+    let sum = 0;
+    for (let j = first; j < n - 1 && at[j] - at[i] <= bend / 2; j++) sum += turns[j];
+    // Two corners close together the other way each still count.
+    const turn = Math.max(Math.abs(sum), Math.abs(turns[i]));
+    if (turn > 1e-3) out[i] = bend / turn;
+  }
+  tightness.set(route, out);
+  return out;
+}
+
+/** How many of a route's points are in a bend that doubles back on itself, tighter than a car can turn in one go. */
+export function aboutTurns(route: Point[]) {
+  return radii(route).filter((r) => r < roadDriving.bend / roadDriving.about).length;
+}
+
+/** The fastest `car` can go now and still slow in time for each bend of the route ahead of `at`, on segment `seg`. */
+function bendSpeed(car: Car, route: Point[], seg: number, at: Point) {
+  const R = roadDriving,
+    radius = radii(route);
+  const down = car.wheels.filter((w) => w.contact);
+  const ground = down.length ? Math.min(1, down.reduce((a, w) => a + w.surfaceGrip, 0) / down.length) : 1;
+  const pull = R.nerve * car.spec.cornering * gravity * ground,
+    brake = R.brake * ground;
+  const reach = car.speed ** 2 / (2 * brake) + 30;
+  let most = car.spec.topSpeed,
     run = Math.hypot(route[seg].x - at.x, route[seg].z - at.z);
-  for (let i = seg; i < route.length - 1 && run < reach; i++) {
-    const a = route[i - 1],
-      b = route[i],
-      c = route[i + 1];
-    most = Math.max(most, Math.abs(wrap(yawOf(c.x - b.x, c.z - b.z) - yawOf(b.x - a.x, b.z - a.z))));
-    run += Math.hypot(c.x - b.x, c.z - b.z);
+  // The bend it's in, then those to come.
+  if (Number.isFinite(radius[seg - 1])) most = Math.min(most, Math.max(R.slowest, Math.sqrt(pull * radius[seg - 1])));
+  for (let i = seg; i < route.length && run < reach; i++) {
+    const through = Math.max(R.slowest, Math.sqrt(pull * radius[i]));
+    most = Math.min(most, Math.sqrt(through ** 2 + 2 * brake * Math.max(0, run - R.before)));
+    if (i + 1 < route.length) run += Math.hypot(route[i + 1].x - route[i].x, route[i + 1].z - route[i].z);
   }
   return most;
 }
@@ -408,6 +478,8 @@ export function pursue(car: Car, goal: { x: number; z: number }, goalSpeed: numb
   let want = d > gap ? goalSpeed + Math.sqrt(2 * 5 * (d - gap)) : Math.max(0, goalSpeed - (gap - d) * 2);
   // Slow for sharp turns, and never past the car's top speed.
   if (Math.abs(err) > 0.6) want = Math.min(want, 12);
+  // Facing the wrong way it turns round slowly enough to stay in the street.
+  if (Math.abs(err) > roadDriving.turn) want = Math.min(want, roadDriving.turnSpeed);
   want = Math.min(want, most, car.spec.topSpeed);
   const e = want - speed;
   return e >= 0 ? { throttle: clamp(e * 0.4, 0, 1), brake: 0, steer, handbrake: false } : { throttle: 0, brake: clamp(-e * 0.4, 0, 1), steer, handbrake: false };
@@ -490,8 +562,13 @@ export function followRoute(
     }
   }
   d.along = seg;
+  return along(car, route, seg, from);
+}
+
+/** Drives `car` on along `route` from `from`, on its segment `seg`, slowing in time for the bends, at up to `pace` m/s. */
+function along(car: Car, route: Point[], seg: number, from: Point, pace = Infinity): CarControls {
   // Aim a little way on along the route from there, farther at speed.
-  let left = 8 + Math.abs(car.speed) * 0.6;
+  let left = roadDriving.aim + Math.abs(car.speed) * roadDriving.aimFor;
   let aim = from;
   for (let i = seg; i < route.length && left > 0; i++) {
     const a = i === seg ? from : route[i - 1],
@@ -506,10 +583,63 @@ export function followRoute(
       aim = b;
     }
   }
-  // Slow for the bends coming up.
-  const bend = bendAhead(route, seg, from, 25 + Math.abs(car.speed) * 1.5);
-  const most = bend > 1.2 ? 9 : bend > 0.6 ? 14 : bend > 0.3 ? 22 : car.spec.topSpeed;
+  const most = Math.min(pace, bendSpeed(car, route, seg, from));
   return pursue(car, aim, most, 0, most);
+}
+
+/** The nearest point to `at` between `a` and `b`, and how far off it is. */
+function nearestOn(a: Point, b: Point, at: Point) {
+  const dx = b.x - a.x,
+    dz = b.z - a.z;
+  const t = clamp(((at.x - a.x) * dx + (at.z - a.z) * dz) / (dx * dx + dz * dz || 1), 0, 1);
+  const x = a.x + dx * t,
+    z = a.z + dz * t;
+  return { x, z, d: Math.hypot(at.x - x, at.z - z) };
+}
+
+/**
+ * The way you've driven in a chase. A cruiser that sees you follows it, round every bend: by the
+ * roads' route it kept to the one-way streets, and went round the block after you.
+ */
+export class Trail {
+  points: Point[] = [];
+
+  add(p: Point) {
+    const last = this.points[this.points.length - 1];
+    const d = last ? Math.hypot(p.x - last.x, p.z - last.z) : Infinity;
+    const R = wantedRules.trail;
+    // Put down somewhere else (a tow, fast travel): it starts over.
+    if (d > R.jump) this.points = [{ x: p.x, z: p.z }];
+    else if (d >= R.every) this.points = [...this.points.slice(1 - R.most), { x: p.x, z: p.z }];
+  }
+
+  clear() {
+    if (this.points.length) this.points = [];
+  }
+
+  /** Controls to follow it from where `car` is to `goal` (you), closing to `gap` m; null when it's not on it. */
+  follow(car: Car, goal: Point, goalSpeed: number, gap: number): CarControls | null {
+    const p = this.points,
+      at = car.body.position;
+    // The last time you came by here, so it doesn't follow you round in circles.
+    let best: { x: number; z: number; d: number } | null = null,
+      seg = 0;
+    for (let i = p.length - 1; i > 0; i--) {
+      const near = nearestOn(p[i - 1], p[i], at);
+      if (best ? near.d >= best.d : near.d > wantedRules.trail.reach) {
+        if (best) break;
+        continue;
+      }
+      best = near;
+      seg = i;
+    }
+    if (!best) return null;
+    const last = p[p.length - 1];
+    let left = Math.hypot(p[seg].x - best.x, p[seg].z - best.z) + Math.hypot(goal.x - last.x, goal.z - last.z);
+    for (let i = seg + 1; i < p.length; i++) left += Math.hypot(p[i].x - p[i - 1].x, p[i].z - p[i - 1].z);
+    const pace = left > gap ? goalSpeed + Math.sqrt(2 * 5 * (left - gap)) : Math.max(0, goalSpeed - (gap - left) * 2);
+    return along(car, p, seg, best, pace);
+  }
 }
 
 export class Wanted {
@@ -551,6 +681,7 @@ export class Wanted {
     return [...this.pursuers, ...this.responders];
   }
   private drivers = new Map<VehicleEntry, Driver>();
+  private trail = new Trail();
   /** Seconds into the chase that a cop has seen you, and the heat of what you did meanwhile. */
   chaseTime = 0;
   /** Officers knocked out and police cars wrecked in this chase: each a star past ★★. */
@@ -1038,6 +1169,7 @@ export class Wanted {
     this.pursuers = [];
     this.roadblock = [];
     this.drivers.clear();
+    this.trail.clear();
     this.struckCars.clear();
     this.takedowns = 0;
     this.searching = null;
@@ -1115,6 +1247,8 @@ export class Wanted {
   private stepChase(dt: number, sim: Simulation, looking: boolean) {
     this.heatWait = Math.max(0, this.heatWait - dt);
     const me = sim.active;
+    if (sim.current?.physics instanceof Car) this.trail.add(me);
+    else this.trail.clear();
     // Five stars: the military comes in, and holding out is the only way out of it.
     if (this.stars === 5 && !this.strike) this.callInMilitary(sim);
     if (this.strike) {
@@ -1272,7 +1406,8 @@ export class Wanted {
     car.driven = true;
     car.body.wake();
     let controls: CarControls;
-    const routed = this.followRoute(car, d, target, dt, sim);
+    const gap = this.ramming ? 0 : (e.model === 'humvee' ? strikeRules.humveeGap : wantedRules.follow) + wantedRules.headway * Math.abs(car.speed);
+    const routed = (live && far > wantedRules.trail.from && this.trail.follow(car, me, Math.abs(me.speed), gap)) || this.followRoute(car, d, target, dt, sim);
     if (routed) controls = routed;
     else if (e.model === 'humvee' && live) controls = pursue(car, me, Math.abs(me.speed), strikeRules.humveeGap + wantedRules.headway * Math.abs(car.speed));
     else if (this.ramming && live) {

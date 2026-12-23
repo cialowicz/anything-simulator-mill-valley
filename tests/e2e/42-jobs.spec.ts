@@ -155,6 +155,14 @@ test("Sergeant Ogden's getaway: the robbers' black car speeds off on the roads, 
   await advanceTime(page, 3000);
   const later = (await robber())!;
   expect(Math.hypot(later.x - start.x, later.z - start.z)).toBeGreaterThan(15);
+  // It used to end up wedged between houses: it's still going well, on the road, a good way on.
+  await advanceTime(page, 12_000);
+  const onward = (await robber())!;
+  expect(Math.hypot(onward.x - later.x, onward.z - later.z)).toBeGreaterThan(80);
+  expect(onward.speed).toBeGreaterThan(4);
+  expect(
+    await page.evaluate(({ x, z }) => (window as unknown as { simulator: Sim }).simulator.game.world.ground(x, z, 1000).surface, onward),
+  ).toBe('pavement');
   // Wrecked: it pulls over and the robbers are caught.
   await page.evaluate(() => {
     const { game } = (window as unknown as { simulator: Sim }).simulator;

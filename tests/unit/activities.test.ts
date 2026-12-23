@@ -5,7 +5,7 @@ import { postFor, type FirstSmoke } from '../../src/gameplay/first-smoke';
 import type { Lookout } from '../../src/world/lookout';
 import { jumpPoint, type Smokejumpers } from '../../src/gameplay/smokejumpers';
 import { readFileSync } from 'node:fs';
-import { specs } from '../../src/gameplay/vehicles';
+import { specs, type CarSpec } from '../../src/gameplay/vehicles';
 import { describe, expect, it } from 'vitest';
 import { parseMap, type MapJson } from '../../src/world/map';
 import { activityMap, medalRules, referenceTime, trialPlan } from '../../src/gameplay/activity-map';
@@ -20,6 +20,7 @@ import { wildGround } from '../../src/gameplay/wildfire-map';
 import { throckmortonStation } from '../../src/gameplay/fire-stations';
 import { V3 } from '../../src/physics/math';
 import { readTerrain } from './map-files';
+import { driveRoute } from './route-bot';
 
 const json = JSON.parse(readFileSync('public/data/mill-valley.json', 'utf8')) as MapJson;
 const bin = readTerrain();
@@ -153,9 +154,27 @@ describe('medal times', () => {
     for (const t of map.trials) {
       expect(t.gold).toBeLessThan(t.silver);
       expect(t.silver).toBeLessThan(t.bronze);
-      expect(t.length / t.bronze, t.name).toBeLessThan(20);
+      expect(t.length / t.bronze, t.name).toBeLessThan(26);
       expect(t.length / t.gold, t.name).toBeGreaterThan(5);
     }
+  });
+
+  // The medals predated the cars' real speeds and flick handling: 31 mph on average took gold.
+  it('gives gold for driving briskly in the car waiting there, not for a careful run in a Maluch, which still takes a medal', () => {
+    for (const t of map.trials.slice(0, 4)) {
+      const waiting = layout.vehicles.find((c) => c.id === `trial-${t.id}-car`)!;
+      const brisk = driveRoute(world, t.points, specs[waiting.model] as CarSpec, t.bronze, { lateral: 8, most: 45 });
+      expect(brisk, t.name).toBeLessThan(t.gold);
+      const maluch = driveRoute(world, t.points, specs.maluch as CarSpec, t.bronze);
+      expect(maluch, t.name).toBeGreaterThan(t.gold);
+      expect(maluch, t.name).toBeLessThan(t.bronze);
+    }
+  }, 60_000);
+
+  it('keeps a medal won before the times got harder', () => {
+    const storage = new Memory();
+    storage.setItem(activityRules.storageKey, JSON.stringify({ trials: { miller: { best: 101.5, medal: 'gold' } } }));
+    expect(loadActivityProgress(storage, map).trials.miller).toEqual({ best: 101.5, medal: 'gold' });
   });
 });
 

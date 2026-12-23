@@ -75,7 +75,7 @@ export class GaragePanel {
     group('tires', 'Tires', [
       { label: 'Standard', value: 'standard' },
       { label: 'Snow tires', value: 'snow' },
-      { label: 'Chains (50 km/h top)', value: 'chains' },
+      { label: 'Chains (30 mph top)', value: 'chains' },
     ]);
     group('paint', 'Paint', [...paints.map((p, i) => ({ label: paintNames[i], value: String(p), swatch: p })), { label: 'Gold', value: String(gold), swatch: gold }]);
     document.getElementById('garage-done')!.addEventListener('click', () => this.close());

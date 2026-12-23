@@ -149,7 +149,11 @@ export const trialPlan = [
   { id: 'ridge', name: 'Blithedale Ridge Run', road: 'Blithedale Ridge Fire Road', start: 'low', max: 2600 },
 ] as const;
 
-export const medalRules = { lateral: 6, accel: 3.5, brake: 6, paved: 28, dirt: 16, gold: 1.15, silver: 1.4, bronze: 1.75, gateSpacing: 250, gateMargin: 6 };
+/**
+ * What a time trial's reference time allows (m/s² and m/s), and its medals as multiples of it: the
+ * rally stages' driving (src/gameplay/rally.ts), with checkpoints closer together.
+ */
+export const medalRules = { lateral: 9, accel: 4.5, brake: 7, paved: 40, dirt: 28, gold: 1.2, silver: 1.4, bronze: 1.75, gateSpacing: 250, gateMargin: 6 };
 
 const drivable = (e: Edge) => e.kind <= Kind.Track || e.kind === Kind.Link;
 const dist = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.z - b.z);
