@@ -3,14 +3,17 @@
 // the island storm's lightning as it rolls in, and the T. rex. It drives the game's own
 // SoundSystem, so what plays here is what plays in the game.
 import { thunderMix } from './audio/events';
-import { cabinOf, openAir, silentState, type Cabin } from './audio/mix';
+import { hornOf, sirenOn, styleOf } from './audio/horns';
+import { boatRpm, cabinOf, engineOf, engineUp, Gearbox, openAir, silentState, treadOf, type Cabin, type SoundState } from './audio/mix';
+import { EngineRevs, planeHeard, rideSound } from './audio/remote-sound';
+import { spoolUp, starterOf } from './audio/starters';
 import { rainWind } from './audio/rain-dsp';
 import { stormSamples } from './audio/samples';
 import { SoundSystem } from './audio/sound';
 import { rainInWind } from './gameplay/graphics';
 import { gustAt } from './gameplay/sailing-wind';
 import { stormRules } from './gameplay/storm';
-import type { VehicleSpec } from './gameplay/vehicles';
+import { specs, type ModelId, type VehicleSpec } from './gameplay/vehicles';
 import type { DinoCall } from './gameplay/dinosaurs';
 
 const audio = new SoundSystem();
@@ -142,6 +145,99 @@ for (const b of document.querySelectorAll<HTMLButtonElement>('[data-preset]'))
     }
   });
 
+// Vehicles (specs/10-sound.md#your-vehicle): your own, at the sliders' gas, speed and slide, or passing by.
+const picker = $<HTMLSelectElement>('vehicle');
+for (const [id, spec] of Object.entries(specs)) picker.add(new Option(spec.name, id));
+const set = (id: string, v: number) => {
+  const input = $<HTMLInputElement>(id);
+  input.value = String(v);
+  input.dispatchEvent(new Event('input'));
+};
+const picked = () => specs[picker.value as ModelId] as VehicleSpec;
+const topOf = (spec: VehicleSpec) => (spec.kind === 'plane' ? 80 : spec.topSpeed);
+let riding: { spec: VehicleSpec; since: number; box: Gearbox | null; siren: boolean } | null = null;
+/** Seconds into pulling away, and into a pass. */
+let pulling: number | null = null;
+let passing: { since: number; key: string; revs: EngineRevs | null } | null = null;
+const seatOf = (spec: VehicleSpec) => ({ door: spec.kind === 'car' && !spec.bike, engine: starterOf(spec) !== null, start: starterOf(spec) });
+const leave = () => {
+  if (riding) audio.getOut(seatOf(riding.spec));
+  riding = pulling = null;
+  $('ride').textContent = 'Get in';
+};
+picker.addEventListener('change', leave);
+$('ride').addEventListener('click', () => {
+  if (!started) return log('Press "Start audio" first.');
+  if (riding) return leave();
+  const spec = picked();
+  riding = { spec, since: performance.now() / 1000, box: spec.kind === 'car' ? new Gearbox(spec.topSpeed, engineOf(spec)) : null, siren: false };
+  audio.getIn(seatOf(spec));
+  $('ride').textContent = 'Get out';
+  log(`${spec.name}: ${engineOf(spec).name} engine`);
+});
+$('run0').addEventListener('click', () => (pulling = riding ? 0 : null));
+$('horn').addEventListener('click', () => {
+  const spec = picked();
+  audio.honk(spec.kind === 'car' && spec.bike === 'bicycle', hornOf(styleOf(picker.value)));
+});
+$('wailing').addEventListener('click', () => riding && (riding.siren = !riding.siren));
+$('pass').addEventListener('click', () => {
+  const heard = rideSound(picker.value, topOf(picked()) * 0.5, 0.7);
+  passing = { since: performance.now() / 1000, key: picker.value, revs: heard?.mode === 'car' ? new EngineRevs(heard) : null };
+});
+
+/** What you hear of the vehicle you're in, and of the one passing. */
+const vehicleState = (now: number, dt: number): Partial<SoundState> => {
+  const state: Partial<SoundState> = {};
+  if (riding) {
+    const { spec, box } = riding;
+    if (pulling !== null) {
+      pulling += dt;
+      set('gas', pulling < 9 ? 1 : 0);
+      set('pace', 100 * (pulling < 9 ? 1 - Math.exp(-pulling / 3.5) : Math.max(0, 0.92 - (pulling - 9) / 6)));
+      if (pulling > 15) pulling = null;
+    }
+    const gas = num('gas'),
+      speed = (num('pace') / 100) * topOf(spec),
+      since = now - riding.since;
+    const start = starterOf(spec);
+    if (start?.spool) state.starting = spoolUp(since, start.spool);
+    else if (start?.how === 'prop') state.starting = engineUp(since);
+    if (spec.kind === 'plane') Object.assign(state, { mode: 'plane', plane: spec.style, speed, throttle: gas });
+    else {
+      const axle = (id: string) => ({ amount: num(id), slip: num(id) });
+      Object.assign(state, {
+        mode: 'car',
+        speed,
+        throttle: gas,
+        engine: engineOf(spec),
+        rpm: box ? box.update(speed, gas, dt) : boatRpm(engineOf(spec), gas),
+        shift: (box?.shifting ?? 0) > 0,
+        ...(spec.kind === 'car'
+          ? { surface: 'pavement', bike: spec.bike, tread: treadOf(spec), tires: { front: axle('slideFront'), rear: axle('slideRear'), rolling: 1, wet: num('wet') }, skid: Math.min(1, num('slideFront') + num('slideRear')), siren: sirenOn(riding.siren, spec.style) }
+          : { surface: 'water', boat: { slap: 0, luff: 0 } }),
+      });
+    }
+    $('vehicleOut').textContent = `${engineOf(spec).name}   ${Math.round(state.rpm ?? 0)} RPM   ${speed.toFixed(0)} m/s   gear ${box?.gear ?? '-'}`;
+  }
+  if (passing) {
+    const t = now - passing.since - 4,
+      speed = topOf(specs[passing.key as ModelId]) * 0.5;
+    if (t > 4) passing = null;
+    else {
+      const voice = planeHeard({ model: passing.key, speed, th: 0.7 });
+      const at = { x: speed * t, y: voice ? 80 : 0.6, z: voice ? -40 : -6 };
+      const distance = Math.hypot(at.x, at.y - eye.y, at.z);
+      const doppler = 343 / (343 + (speed * at.x) / distance);
+      const heard = rideSound(passing.key, speed, 0.7);
+      if (voice) state.aircraft = { distance, doppler, at, voice };
+      else if (heard && passing.revs) state.traffic = { distance, speed, rpm: passing.revs.update(speed, 0.7, dt), engine: heard.engine, doppler, at };
+    }
+  }
+  return state;
+};
+
+let last = performance.now() / 1000;
 const frame = () => {
   requestAnimationFrame(frame);
   const now = performance.now() / 1000;
@@ -157,7 +253,8 @@ const frame = () => {
   audio.listen(eye, { x: 0, y: 0, z: -1 });
   audio.echo({ street: 0, canyon: num('echo') });
   audio.surroundings(rain, false, rainWind(wind), roof);
-  audio.update({ ...silentState, mode: cabin === openAir ? 'foot' : 'car', surroundings: { daylight: 0.15, rain, town: 0, coast: 0, cabin, height: 1.7, underwater: false } });
+  audio.update({ ...silentState, mode: cabin === openAir ? 'foot' : 'car', ...vehicleState(now, Math.min(0.1, now - last)), surroundings: { daylight: 0.15, rain, town: 0, coast: 0, cabin, height: 1.7, underwater: false } });
+  last = now;
   if (storming) {
     const top = Number(tierSelect.value);
     for (let i = 0; i <= top; i++) {

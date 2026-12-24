@@ -1,8 +1,8 @@
 // Other players' vehicles, heard: the one you ride in plays its engine as yours would, and
 // the nearest one driven by someone else joins the town's traffic for the nearby engine voice.
 // See specs/31-multiplayer.md#how-others-are-drawn.
-import { specs, type CarStyle, type ModelId } from '../gameplay/vehicles';
-import { attenuate, boatRpm, engineOf, Gearbox, trafficRange, treadOf, type EngineProfile, type Tread } from './mix';
+import { specs, type CarStyle, type ModelId, type PlaneSpec } from '../gameplay/vehicles';
+import { aircraftVoice, type AircraftVoice, attenuate, boatRpm, engineOf, Gearbox, trafficRange, treadOf, type EngineProfile, type Tread } from './mix';
 import type { SampleName } from './samples';
 import type { FxWeapon } from '../net/outbox';
 
@@ -17,7 +17,7 @@ export interface RideSound {
   boat?: boolean;
   bike?: 'bicycle' | 'motorcycle';
   tread?: Tread;
-  plane?: string;
+  plane?: PlaneSpec['style'];
 }
 
 const topSpeeds = new Map<CarStyle, number>();
@@ -59,6 +59,28 @@ export function rideSound(model: string, speed: number, throttle: number | undef
   }
   if (spec.kind === 'boat') return { mode: 'car', speed: s, throttle: th, engine: engineOf(spec), top: spec.topSpeed, boat: true };
   return { mode: 'plane', speed: s, throttle: throttle === undefined ? (s > 1 ? 0.7 : 0.25) : th, engine: engineOf(spec), top: 0, plane: spec.style };
+}
+
+/** How another player's aircraft sounds from outside, from what they send: null if it isn't one, or nothing's turning. */
+export function planeHeard(pose: { model: string; speed: number; th?: number; ro?: number; ab?: number }): AircraftVoice | null {
+  const ride = rideSound(pose.model, pose.speed, pose.th);
+  if (!ride?.plane) return null;
+  // A helicopter's sound follows its rotor, which an older device doesn't send.
+  const heli = ride.plane === 'md500' || ride.plane === 'apache';
+  const voice = aircraftVoice(ride.plane, heli ? (pose.ro ?? 1) : ride.throttle, pose.ab);
+  return voice && voice.gain > 0 ? voice : null;
+}
+
+/** The loudest here of the aircraft around `eye`, for the one voice they share. The one heard now (`heard`) stays until another is a third louder. */
+export function loudestAircraft<T extends { key: string; x: number; y: number; z: number; voice: AircraftVoice }>(eye: { x: number; y: number; z: number }, planes: readonly T[], heard?: string): (T & { distance: number }) | null {
+  let best: (T & { distance: number }) | null = null,
+    top = 0;
+  for (const plane of planes) {
+    const distance = Math.hypot(plane.x - eye.x, plane.y - eye.y, plane.z - eye.z);
+    const loud = plane.voice.gain * attenuate(distance, plane.voice.range) * (plane.key === heard ? 4 / 3 : 1);
+    if (loud > top) [best, top] = [{ ...plane, distance }, loud];
+  }
+  return best;
 }
 
 export interface EngineSource {

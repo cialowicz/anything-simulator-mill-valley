@@ -88,6 +88,11 @@ export interface EngineProfile {
 }
 
 const fourFiring = [0, 180, 360, 540];
+const fiveFiring = [0, 144, 288, 432, 576];
+const sixFiring = [0, 120, 240, 360, 480, 600];
+// A cross-plane V8's order, 1-8-4-3-6-5-7-2; odd cylinders feed the left bank.
+const vEightFiring = [0, 90, 180, 270, 360, 450, 540, 630];
+const vEightBanks = [0, 1, 1, 0, 1, 0, 0, 1];
 const engine = (p: Partial<EngineProfile> & Pick<EngineProfile, 'name' | 'firing'>): EngineProfile => ({
   cylinders: p.firing.length,
   bank: p.firing.map(() => 0),
@@ -146,6 +151,33 @@ export const engines = {
     intake: 0.6,
     level: 1.1,
   }),
+  // A coupe that lives at the top of its revs: a hard-edged four with a bright intake.
+  fourHigh: engine({ name: 'fourHigh', firing: fourFiring, idle: 950, redline: 8000, pipe: [1.45, 1.45], muffler: 2300, rough: 0.09, crackle: 0.04, intake: 0.75, level: 1.15, clatter: 0.08, response: 0.026, rasp: 0.25 }),
+  // A warm hatchback's: a deeper four with a short, raspy pipe.
+  fourWarm: engine({ name: 'fourWarm', firing: fourFiring, idle: 850, redline: 7000, pipe: [2.2, 2.2], muffler: 1650, rough: 0.14, crackle: 0.03, intake: 0.55, level: 0.95, clatter: 0.08, response: 0.03, runners: [0, 0.09, 0.09, 0] }),
+  // A straight six fires every 120° down one pipe: smooth and creamy.
+  six: engine({ name: 'six', firing: sixFiring, idle: 750, redline: 6500, pipe: [2, 2], muffler: 1250, rough: 0.05, intake: 0.45, level: 0.95, clatter: 0.04 }),
+  // The family movers' V6: three cylinders a side into uneven pipes, which gives it a gruff edge.
+  v6: engine({ name: 'v6', firing: sixFiring, bank: [0, 1, 0, 1, 0, 1], idle: 700, redline: 6000, pipe: [1.7, 2.05], muffler: 1000, rough: 0.1, intake: 0.4, level: 1, clatter: 0.05, response: 0.042 }),
+  // The old wagon's five-cylinder diesel: slow, clattering, off the beat.
+  dieselFive: engine({ name: 'dieselFive', firing: fiveFiring, idle: 720, redline: 4600, pipe: [2, 2], muffler: 850, rough: 0.2, intake: 0.25, level: 1.05, clatter: 0.42, response: 0.055 }),
+  // The trail pickup's big V8 through a leaky truck exhaust, and the off-roader's soft old one.
+  truckV8: engine({ name: 'truckV8', firing: vEightFiring, bank: vEightBanks, idle: 650, redline: 5200, pipe: [2.2, 2.5], muffler: 950, rough: 0.18, lope: 0.25, crackle: 0.06, intake: 0.6, level: 1.12, clatter: 0.06, response: 0.045 }),
+  trailV8: engine({ name: 'trailV8', firing: vEightFiring, bank: vEightBanks, idle: 720, redline: 5000, pipe: [1.9, 1.95], muffler: 800, rough: 0.14, crackle: 0.03, intake: 0.35, level: 1.15, clatter: 0.12, response: 0.05 }),
+  // The mid-engined sports car's flat six: a hollow howl right behind the seats.
+  flatSix: engine({ name: 'flatSix', firing: sixFiring, bank: [0, 1, 0, 1, 0, 1], idle: 850, redline: 8000, pipe: [1.05, 1.25], muffler: 2700, rough: 0.1, crackle: 0.07, intake: 0.95, level: 0.95, clatter: 0.14, response: 0.024, rasp: 0.3, runners: [0, 0.04, 0.08, 0.02, 0.06, 0.1] }),
+  // The RS Wagon's twin-turbo V8: deep and tight, a hush of boost over it, banging off the gas.
+  turboV8: engine({
+    name: 'turboV8', firing: vEightFiring, bank: vEightBanks, idle: 700, redline: 6800, pipe: [1.35, 1.5], muffler: 1250, rough: 0.1, crackle: 0.12, intake: 0.45, level: 1.4, clatter: 0.04, response: 0.03,
+    turbo: { up: 5, down: 2.5, lag: 1, pitch: [2400, 6200], whistle: 0.035, hiss: 0.14, rush: 0.35, flutter: 0 },
+  }),
+  // The Nightcar's supercharged big-block: a lumpy cam under a blower's whine.
+  blownV8: engine({
+    name: 'blownV8', firing: vEightFiring, bank: vEightBanks, idle: 750, redline: 6400, pipe: [1.1, 1.25], muffler: 1500, rough: 0.16, lope: 0.45, crackle: 0.09, intake: 0.7, level: 1.35, clatter: 0.08, response: 0.03, rasp: 0.6,
+    turbo: { up: 12, down: 9, lag: 0.6, pitch: [420, 1900], whistle: 0.1, hiss: 0, rush: 0.2, flutter: 0 },
+  }),
+  // The Webcar's: a dune buggy's air-cooled flat four, chuffing through a stub of an exhaust.
+  buggyFour: engine({ name: 'buggyFour', firing: fourFiring, bank: [0, 0, 1, 1], idle: 850, redline: 5600, pipe: [0.6, 0.85], muffler: 2300, rough: 0.26, crackle: 0.05, intake: 0.5, level: 0.98, clatter: 0.34, response: 0.028 }),
   // The rally cars' (specs/86-rally-cars.md). The GRP-B's turbocharged five: its firings fall 144°
   // apart, never in step with the crank's turns, for the off-beat warble that rises to a howl.
   // Unequal runners growl under it, and the big turbo spools late, whistles and flutters.
@@ -291,15 +323,32 @@ export function engineForStyle(style: CarStyle): EngineProfile {
       return engines.diesel;
     case 'tank':
       return engines.turbine;
+    case 'coupe':
+      return engines.fourHigh;
+    case 'hatchback':
+      return engines.fourWarm;
+    case 'sedan':
+      return engines.six;
+    case 'minivan':
+    case 'suv':
+      return engines.v6;
+    case 'wagon':
+      return engines.dieselFive;
     case 'pickup':
+      return engines.truckV8;
     case 'offroad':
+      return engines.trailV8;
     case 'sport':
-    case 'police':
+      return engines.flatSix;
     case 'rs6':
+      return engines.turboV8;
+    case 'nightcar':
+      return engines.blownV8;
+    case 'webcar':
+      return engines.buggyFour;
+    case 'police':
     // Electric, really, but it sounds the part with the V8 (specs/51-rs-tron.md).
     case 'rstron':
-    case 'nightcar':
-    case 'webcar':
       return engines.v8;
     case 'grpb':
       return engines.five;
@@ -517,8 +566,8 @@ export interface SoundState {
   /** The nearest NPC car: distance (m), speed (m/s), its engine, Doppler factor and world position. */
   traffic: { distance: number; speed: number; rpm: number; engine: EngineProfile; doppler: number; at: Vec } | null;
   /** The nearest NPC airplane: distance (m), Doppler factor and world position. */
-  aircraft: { distance: number; doppler: number; at: Vec } | null;
-  /** A piston airplane you just sat down in: how far its engine has come up (`engineUp`); none, running. */
+  aircraft: { distance: number; doppler: number; at: Vec; voice?: AircraftVoice } | null;
+  /** An airplane, helicopter or tank you just started: how far its engine has come up (`engineUp`, `spoolUp`); none, running. */
   starting?: number;
   /** Your siren, if it's on: a police cruiser's or a fire engine's. */
   siren?: SirenKind | null;
@@ -808,7 +857,7 @@ export interface Mix {
   bikeSkid: number;
   traffic: EngineVoice & { at: Vec; recording: { loop: EngineLoop; rate: number; gain: number } | null };
   /** `rate` plays the recorded piston engine; `freq` is the synthesized stand-in's. */
-  aircraft: { freq: number; rate: number; gain: number; at: Vec };
+  aircraft: { freq: number; rate: number; gain: number; at: Vec; loop: AircraftLoop; loopGain: number; cutoff: number };
   /** Your siren, and whose it is. */
   siren: number;
   sirenKind: SirenKind;
@@ -852,6 +901,49 @@ export const airFloor = 18000;
 
 /** Airplanes carry farther than the town's sounds. */
 export const aircraftRange = 600;
+
+/** The recordings another's aircraft may play. */
+export const aircraftLoopNames = ['piston', 'radial', 'turboprop', 'jet', 'heli', 'rotor'] as const;
+export type AircraftLoop = (typeof aircraftLoopNames)[number];
+
+/** Someone else's aircraft: which recording, how fast and loud up close, how far it carries (m), and where its highs end (Hz). */
+export interface AircraftVoice {
+  loop: AircraftLoop;
+  rate: number;
+  gain: number;
+  range: number;
+  cutoff: number;
+}
+/** The airplanes in the pattern. */
+export const patternPlane: AircraftVoice = { loop: 'piston', rate: 1, gain: 0.3, range: aircraftRange, cutoff: 20000 };
+
+/**
+ * How another player's aircraft sounds where it flies (specs/10-sound.md#other-aircraft): the
+ * recording you'd hear flying it yourself, at `throttle` (a helicopter's rotor speed) and
+ * `burner` (0–1). Null for one with no engine.
+ */
+export function aircraftVoice(style: PlaneSpec['style'], throttle: number, burner = 0): AircraftVoice | null {
+  const t = Math.max(0, Math.min(1, throttle));
+  switch (style) {
+    case 'glider':
+    case 'sleigh':
+      return null;
+    case 'f16':
+      return { loop: 'jet', rate: 0.6 + 0.3 * t, gain: 0.3 + 0.4 * t + 0.3 * burner, range: 1200, cutoff: 1500 + 4500 * t ** 1.5 };
+    case 'iskra':
+      return { loop: 'jet', rate: 0.7 + 0.3 * t, gain: 0.25 + 0.35 * t, range: 1000, cutoff: 1800 + 4200 * t ** 2 };
+    case 'cargo':
+      return { loop: 'turboprop', rate: 0.66 + 0.04 * t, gain: 0.4 + 0.3 * t, range: 1000, cutoff: 20000 };
+    case 'apache':
+      return { loop: 'rotor', rate: Math.max(0.5, t), gain: 0.65 * Math.min(1, t * 1.5), range: 1000, cutoff: 20000 };
+    case 'md500':
+      return { loop: 'heli', rate: Math.max(0.5, 1.15 * t), gain: 0.45 * Math.min(1, t * 1.5), range: 800, cutoff: 20000 };
+    case 'beaver':
+      return { ...patternPlane, loop: 'radial', rate: 0.75 + 0.5 * t, gain: 0.2 + 0.15 * t };
+    default:
+      return { ...patternPlane, rate: (style === 'gyro' ? 1.15 : style === 'cub' ? 1.06 : 1) * (0.65 + 0.4 * t), gain: 0.18 + 0.14 * t };
+  }
+}
 /** An NPC airplane's propeller: two blades at 2400 RPM. */
 const aircraftProp = (2400 / 60) * 2;
 /** The RPM the recorded piston engine was turning: a Cessna 172S cruising. */
@@ -978,7 +1070,7 @@ export function mixFor(s: SoundState): Mix {
     chain: 0,
     bikeSkid: 0,
     traffic: { profile: engines.none, freq: 30, rpm: 0, load: 0, gain: 0, brightness: 260, at: { x: 0, y: 0, z: 0 }, recording: null },
-    aircraft: { freq: aircraftProp, rate: 1, gain: 0, at: { x: 0, y: 0, z: 0 } },
+    aircraft: { freq: aircraftProp, rate: 1, gain: 0, at: { x: 0, y: 0, z: 0 }, loop: 'piston', loopGain: 0, cutoff: 20000 },
     siren: 0,
     sirenKind: s.siren ?? 'police',
     turret: { freq: 100, gain: 0 },
@@ -1059,6 +1151,11 @@ export function mixFor(s: SoundState): Mix {
       const t = tiresMix(s.tires, s.tread ?? roadTread, s.speed);
       mix.tires = { ...t, front: v * t.front, rear: v * t.rear, road: v * t.road, hiss: v * t.hiss, lug: v * t.lug };
     }
+    // The tank's turbine comes up behind its starter's whine.
+    if (s.starting !== undefined) {
+      mix.engine.gain *= s.starting;
+      mix.loops.turbine.gain *= s.starting;
+    }
     // Out in the open on two wheels, the wind roars more.
     mix.wind = v * (s.bike ? Math.min(0.75, wind * 1.5) : wind);
     if (s.bike === 'bicycle') {
@@ -1084,6 +1181,8 @@ export function mixFor(s: SoundState): Mix {
     mix.wind = v * Math.min(0.6, 1.2 * (s.speed / 30) ** 2);
     mix.vario = { freq: 2500, rate: 2.5 + 7 * s.throttle, gain: v * 0.05 };
   } else if (s.mode === 'plane') {
+    // Turbines come up behind their starters' whine; a piston engine's own mix does it as it catches.
+    const up = s.starting ?? 1;
     if (s.plane === 'cessna' || s.plane === 'cub' || s.plane === 'gyro' || s.plane === 'beaver') pistonMix(mix, s, v);
     else if (s.plane === 'md500' || s.plane === 'apache') {
       // A turbine helicopter: five blades at 8.2 turns a second, a fast slapping buzz that
@@ -1091,33 +1190,33 @@ export function mixFor(s: SoundState): Mix {
       // The Apache's four big blades turn at 4.8 a second: a slower, deeper beat.
       const rotor = s.throttle;
       const apache = s.plane === 'apache';
-      mix.prop = { freq: (apache ? 19 : 41) * Math.max(0.15, rotor), gain: v * (apache ? 0.3 : 0.22) * rotor };
-      mix.jet = { freq: (apache ? 1500 : 1800) + 3200 * rotor, gain: v * 0.06 * rotor };
+      mix.prop = { freq: (apache ? 19 : 41) * Math.max(0.15, rotor), gain: v * up * (apache ? 0.3 : 0.22) * rotor };
+      mix.jet = { freq: (apache ? 1500 : 1800) + 3200 * rotor, gain: v * up * 0.06 * rotor };
       // The recording, winding up and down with the rotor: for the MD 500 a Bell 206's turbine
       // and rotor, a touch quicker for its smaller, faster rotor; for the Apache a Huey's big
       // blades booming. The synthesized blade buzz stays on top.
       const spun = Math.min(1, rotor * 1.5);
-      if (apache) mix.loops.rotor = { rate: Math.max(0.5, rotor), gain: v * 0.6 * spun };
-      else mix.loops.heli = { rate: Math.max(0.5, 1.15 * rotor), gain: v * 0.4 * spun };
+      if (apache) mix.loops.rotor = { rate: Math.max(0.5, rotor), gain: v * up * 0.6 * spun };
+      else mix.loops.heli = { rate: Math.max(0.5, 1.15 * rotor), gain: v * up * 0.4 * spun };
     } else if (s.plane === 'cargo') {
       // Four turboprops: a deep, steady drone of four-bladed propellers, and a turbine whine.
       const rpm = 1000 + 20 * s.throttle;
-      mix.prop = { freq: (rpm / 60) * 4 * (0.9 + 0.2 * s.throttle), gain: v * (0.2 + 0.24 * s.throttle) };
+      mix.prop = { freq: (rpm / 60) * 4 * (0.9 + 0.2 * s.throttle) * (0.4 + 0.6 * up), gain: v * up * (0.2 + 0.24 * s.throttle) };
       // Constant-speed propellers barely change pitch; the turbines spool up a little. The
       // recording's six blades beat at 103 Hz, the C-130's four at 68 Hz: two-thirds as fast.
-      mix.loops.turboprop = { rate: 0.66 + 0.04 * s.throttle, gain: v * (0.3 + 0.25 * s.throttle) };
+      mix.loops.turboprop = { rate: (0.66 + 0.04 * s.throttle) * (0.5 + 0.5 * up), gain: v * up * (0.3 + 0.25 * s.throttle) };
       // The T56's whine over them: the recorded jet, slowed, between 800 Hz and 3.5 kHz.
-      mix.loops.jet = { rate: 0.75 + 0.15 * s.throttle, gain: v * 0.15 * (0.4 + 0.6 * s.throttle), cutoff: 3500, highpass: 800 };
+      mix.loops.jet = { rate: (0.75 + 0.15 * s.throttle) * (0.5 + 0.5 * up), gain: v * up * 0.15 * (0.4 + 0.6 * s.throttle), cutoff: 3500, highpass: 800 };
     } else {
       // The Iskra's and the F-16's jet (the F-16 deeper and heavier), slowed, its whine and hiss
       // low-passed out until the throttle opens it up; a rumble under it, and the F-16's
       // separately selected afterburner.
       const f16 = s.plane === 'f16';
       const t = s.throttle;
-      mix.loops.jet = f16 ? { rate: 0.6 + 0.3 * t, gain: v * (0.18 + 0.32 * t), cutoff: 1200 + 3800 * t ** 1.5 } : { rate: 0.7 + 0.3 * t, gain: v * (0.15 + 0.3 * t), cutoff: 1500 + 4000 * t ** 2 };
+      mix.loops.jet = f16 ? { rate: (0.6 + 0.3 * t) * (0.5 + 0.5 * up), gain: v * up * (0.18 + 0.32 * t), cutoff: 1200 + 3800 * t ** 1.5 } : { rate: (0.7 + 0.3 * t) * (0.5 + 0.5 * up), gain: v * up * (0.15 + 0.3 * t), cutoff: 1500 + 4000 * t ** 2 };
       const afterburner = f16 ? (s.burner ?? 0) : 0;
       const burner = thrusterVoice(afterburner);
-      mix.thruster = { ...burner, roar: { ...burner.roar, gain: v * burner.roar.gain }, rush: { ...burner.rush, gain: v * burner.rush.gain }, rumble: v * Math.max(burner.rumble, (f16 ? 0.12 : 0.08) + 0.15 * t) };
+      mix.thruster = { ...burner, roar: { ...burner.roar, gain: v * burner.roar.gain }, rush: { ...burner.rush, gain: v * burner.rush.gain }, rumble: v * Math.max(burner.rumble, up * ((f16 ? 0.12 : 0.08) + 0.15 * t)) };
     }
     mix.wind = v * wind;
     if (s.buffet) mix.loops.mtbRoll = { rate: 0.65, gain: v * 0.22 * s.buffet };
@@ -1169,7 +1268,10 @@ export function mixFor(s: SoundState): Mix {
   sirens.slice(0, 2).forEach((n, i) => (mix.sirens[i] = { gain: v * 0.16 * sirenKinds[n.kind ?? 'police'].level * attenuate(n.distance, sirenRange), rate: n.doppler, at: n.at, kind: n.kind ?? 'police' }));
   if (s.aircraft) {
     const a = s.aircraft;
-    mix.aircraft = { freq: aircraftProp * a.doppler, rate: a.doppler, gain: v * 0.2 * attenuate(a.distance, aircraftRange), at: a.at };
+    const voice = a.voice ?? patternPlane;
+    const near = v * attenuate(a.distance, voice.range);
+    // `gain` is the made-up drone's, for until the recording loads.
+    mix.aircraft = { freq: aircraftProp * voice.rate * a.doppler, rate: voice.rate * a.doppler, gain: near * (2 / 3) * voice.gain, at: a.at, loop: voice.loop, loopGain: near * voice.gain, cutoff: voice.cutoff };
   }
   return mix;
 }

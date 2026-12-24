@@ -33,8 +33,9 @@ import type { RemotePlayers } from './remote-players';
 import { type AcousticWorld, doppler, echoFor, type Heard, survey, Motion } from '../audio/spatial';
 import { Boat } from '../physics/boat';
 import { Car } from '../physics/car';
-import { EngineRevs, type EngineSource, nearestEngine, rideSound, topSpeedOf } from '../audio/remote-sound';
-import { aircraftRange, blipRules, boatRpm, cabinHeard, engineForStyle, engineOf, engines, engineUp, Gearbox, hushOf, propStartPitch, silentState, sirenRange, snowHush, treadOf, type SoundState } from '../audio/mix';
+import { EngineRevs, type EngineSource, loudestAircraft, nearestEngine, planeHeard, rideSound, topSpeedOf } from '../audio/remote-sound';
+import { patternPlane, blipRules, boatRpm, cabinHeard, engineForStyle, engineOf, engines, engineUp, Gearbox, hushOf, silentState, sirenRange, snowHush, treadOf, type SoundState } from '../audio/mix';
+import { type Starter, spoolUp, starterOf } from '../audio/starters';
 import { hornOf, type SirenKind, sirenOf, sirenOn, styleOf } from '../audio/horns';
 import { ambientRules, ambientSounds, hoofBeats, ridingCalls } from '../gameplay/ambient';
 import { dinoAmbient } from '../gameplay/dino-voice';
@@ -150,32 +151,34 @@ export function installListening(setting: ListeningSetting) {
     wasStopping = false;
   /** Arrivals against a zip line's brake block heard so far. */
   let zipArrivals = game.zipArrivals.count;
+  /** The aircraft heard last frame. */
+  let heardAircraft: string | undefined;
   let lastSeatLaunch: Simulation['ejection'];
   /** The message showing last frame: a new radio call plays its chatter (specs/10-sound.md#the-radio). */
   let lastNotice = '';
   /** The seat you were in last frame: getting in or out sounds its doors and engine. */
-  let lastSeat: { mode: string; door: boolean; engine: boolean; kick: boolean; prop?: number } | null = null;
-  /** When you sat down in a piston airplane on the ground and it started cranking; none, it's running. */
+  let lastSeat: { mode: string; door: boolean; engine: boolean; start: Starter | null } | null = null;
+  /** When you sat down in an airplane, helicopter or tank and its engine started coming up; none, it's running. */
   let crankedAt: number | null = null;
   const listen = (eye: Vec3, dt: number) => {
     const c = game.current;
     // Getting in or out (specs/10-sound.md#your-vehicle): a car's doors (not a bike's), and the
     // engine starting or stopping if you're the one driving it (not a bicycle's).
     const seatSpec = game.mode === 'passenger' ? (game.passenger ? specs[game.passenger.model] : undefined) : game.mode !== 'foot' ? c?.spec : undefined;
-    // A piston airplane's pilot starts it up and shuts it down, but only on the ground: one
-    // taken over in the air is already running, and bailing out leaves it running.
-    const prop = seatSpec?.kind === 'plane' && game.mode !== 'passenger' ? propStartPitch[seatSpec.style] : undefined;
+    // An aircraft's pilot starts it up and shuts it down, but only on the ground: one taken over
+    // in the air is already running, and bailing out leaves it running.
+    const start = seatSpec && game.mode !== 'passenger' ? starterOf(seatSpec) : null;
     const parked = !!game.plane && !game.plane.airborne && !game.plane.crashed && game.plane.airspeed < 5;
     const seat =
       seatSpec?.kind === 'car'
-        ? { mode: game.mode, door: !seatSpec.bike && seatSpec.style !== 'snowmobile', engine: game.mode !== 'passenger' && seatSpec.bike !== 'bicycle', kick: seatSpec.style === 'dirtBike' || seatSpec.style === 'snowmobile' }
-        : prop
-          ? { mode: game.mode, door: false, engine: parked, kick: false, prop }
+        ? { mode: game.mode, door: !seatSpec.bike && seatSpec.style !== 'snowmobile', engine: start !== null, start }
+        : start
+          ? { mode: game.mode, door: false, engine: seatSpec!.kind === 'boat' || parked, start }
           : null;
     if ((seat?.mode ?? null) !== (lastSeat?.mode ?? null)) {
       if (lastSeat) audio.getOut(lastSeat);
       if (seat) audio.getIn(seat);
-      crankedAt = seat?.prop && seat.engine ? game.time : null;
+      crankedAt = seat?.engine && (seat.start?.spool || seat.start?.how === 'prop') ? game.time : null;
     }
     // Kept up to date, so getting out knows whether the airplane is still on the ground.
     lastSeat = seat;
@@ -322,22 +325,21 @@ export function installListening(setting: ListeningSetting) {
       const shift = doppler(eye, hearing, at, motion.velocity(near.key, at, game.time));
       nearest = { distance: near.distance, speed: near.speed, rpm, engine: near.engine, doppler: shift, at };
     }
-    // The nearest airplane in the pattern drones overhead.
+    // The loudest aircraft around: the pattern's airplanes drone overhead.
     let aircraft: SoundState['aircraft'] = null;
     // (One shot down and blown up is silent until it's back.)
-    const planes = (traffic.air?.planes ?? []).flatMap((plane, i) => (plane.state === 'gone' ? [] : [{ key: `plane ${i}`, x: plane.x, y: plane.y, z: plane.z }]));
-    // Other players' airplanes too.
+    const planes = (traffic.air?.planes ?? []).flatMap((plane, i) => (plane.state === 'gone' ? [] : [{ key: `plane ${i}`, x: plane.x, y: plane.y, z: plane.z, voice: patternPlane }]));
+    // Other players' too, each with its own engine (specs/10-sound.md#other-aircraft).
     for (const m of remotes.markers()) {
       const pose = remotes.poseOf(m.id);
-      // A hang glider has no engine to hear.
-      if (m.id !== riding && pose?.k === 'ride' && rideSound(pose.model, pose.speed, pose.th)?.mode === 'plane' && pose.model !== 'glider')
-        planes.push({ key: `player plane ${m.id}`, x: pose.x, y: pose.y, z: pose.z });
+      const voice = m.id !== riding && pose?.k === 'ride' ? planeHeard(pose) : null;
+      if (voice && pose) planes.push({ key: `player plane ${m.id}`, x: pose.x, y: pose.y, z: pose.z, voice });
     }
-    for (const plane of planes) {
-      const d = Math.hypot(plane.x - eye.x, plane.y - eye.y, plane.z - eye.z);
-      if (d >= aircraftRange || (aircraft && d >= aircraft.distance)) continue;
+    const plane = loudestAircraft(eye, planes, heardAircraft);
+    heardAircraft = plane?.key;
+    if (plane) {
       const at = { x: plane.x, y: plane.y, z: plane.z };
-      aircraft = { distance: d, doppler: doppler(eye, hearing, at, motion.velocity(plane.key, at, game.time)), at };
+      aircraft = { distance: plane.distance, doppler: doppler(eye, hearing, at, motion.velocity(plane.key, at, game.time)), at, voice: plane.voice };
     }
     // Sirens wailing in town: NPC cruisers, and any cruiser of yours left with its siren on.
     const sirens: NonNullable<SoundState['sirens']> = [];
@@ -454,6 +456,12 @@ export function installListening(setting: ListeningSetting) {
     // The F-16's guns and seeker (specs/39-military-vehicles.md#sounds).
     state.vulcan = ticks.elapsed - setting.lastVulcan() < 0.08 && !game.paused;
     state.seeker = game.seeker.state;
+    // Just sat down: silent while the starter turns, coming in as the engine catches or spools up.
+    if (crankedAt !== null) {
+      const since = game.time - crankedAt,
+        spool = lastSeat?.start?.spool;
+      state.starting = spool ? spoolUp(since, spool) : engineUp(since);
+    }
     // Riding with someone: their vehicle's engine, as they hear it.
     const back = game.holdPlane;
     const ride = ridePose?.k === 'ride' ? rideSound(ridePose.model, ridePose.speed, ridePose.th) : null;
@@ -498,8 +506,6 @@ export function installListening(setting: ListeningSetting) {
       const plane = game.plane;
       // The hang glider's variometer hears how fast it climbs (specs/43-flight-challenges.md).
       Object.assign(state, { mode: 'plane', speed: plane.airspeed, throttle: plane.engine, burner: plane.burner, buffet: plane.buffet, plane: c.spec.style, vario: plane.airborne ? plane.body.velocity.y : 0 });
-      // Just sat down: silent while the starter cranks, coming in as the engine catches.
-      if (crankedAt !== null) state.starting = engineUp(game.time - crankedAt);
     } else if (back) {
       // In the back of her: her engines, and the wind once the ramp's down (specs/63-fire-season.md#smokejumpers).
       Object.assign(state, { mode: 'plane', speed: back.plane.airspeed * (0.5 + 0.5 * back.ramp), throttle: back.plane.engine, plane: 'cargo' });

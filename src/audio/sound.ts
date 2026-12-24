@@ -5,8 +5,9 @@
 import type { Callout } from '../gameplay/cockpit-warnings';
 import { radioVoices } from './radio';
 import { hash01, seeded } from '../net/objects';
+import type { Spool, Starter } from './starters';
 import { type Horn, hornGain, horns, type SirenKind, sirens } from './horns';
-import { type EngineLoop, engineLoopNames, mixFor, thrusterVoice, winterMix, unmuffled, airCutoff, airFloor, attenuate, recordedTwins, turboprops, type EngineProfile, type EngineVoice, type Mix, type SoundState } from './mix';
+import { type AircraftLoop, aircraftLoopNames, type EngineLoop, engineLoopNames, mixFor, thrusterVoice, winterMix, unmuffled, airCutoff, airFloor, attenuate, recordedTwins, turboprops, type EngineProfile, type EngineVoice, type Mix, type SoundState } from './mix';
 import {
   Picker,
   ambience,
@@ -330,7 +331,7 @@ export class SoundSystem {
   /** The ambience's low-pass: a vehicle's body, and the air between you and the ground. */
   private ambienceTone?: BiquadFilterNode;
   /** The pattern airplanes' recorded engine, placed where the nearest one is. */
-  private aircraftLoop: { src: AudioBufferSourceNode; gain: GainNode } | null = null;
+  private aircraftLoops: Partial<Record<AircraftLoop, { src: AudioBufferSourceNode; low: BiquadFilterNode; gain: GainNode }>> = {};
   private freewheel!: { src: AudioBufferSourceNode; gain: GainNode };
   private siren!: ReturnType<typeof sirenVoice>;
   private sirens!: { tone: OscillatorNode; gain: GainNode; tune(kind: SirenKind): void; panner: PannerNode; air: BiquadFilterNode }[];
@@ -1672,15 +1673,18 @@ export class SoundSystem {
             src.start(0, buffer.duration / 2);
             this.trafficLoops[passing] = { src, gain: loud };
           }
-          if (name === 'piston') {
+          // And from others' aircraft, where they fly (specs/10-sound.md#other-aircraft).
+          const flying = aircraftLoopNames.find((n) => n === name);
+          if (flying) {
             const src = ctx.createBufferSource();
             src.buffer = buffer;
             src.loop = true;
+            const tone = airFilter(ctx, 20000);
             const loud = ctx.createGain();
             loud.gain.value = 0;
-            src.connect(loud).connect(this.aircraft.panner);
+            src.connect(tone).connect(loud).connect(this.aircraft.panner);
             src.start(0, buffer.duration / 2);
-            this.aircraftLoop = { src, gain: loud };
+            this.aircraftLoops[flying] = { src, low: tone, gain: loud };
           }
         } catch (e) {
           console.warn(`Recorded ${name} engine unavailable; using a synthesized one.`, e);
@@ -1859,11 +1863,16 @@ export class SoundSystem {
     }
     this.place(this.traffic.panner, this.traffic.air, m.traffic.at, t);
     set(this.aircraft.osc.frequency, m.aircraft.freq);
-    if (this.aircraftLoop) {
-      set(this.aircraft.gain.gain, 0);
-      set(this.aircraftLoop.gain.gain, m.aircraft.gain * 1.5);
-      set(this.aircraftLoop.src.playbackRate, m.aircraft.rate);
-    } else set(this.aircraft.gain.gain, m.aircraft.gain);
+    set(this.aircraft.gain.gain, this.aircraftLoops[m.aircraft.loop] ? 0 : m.aircraft.gain);
+    for (const name of aircraftLoopNames) {
+      const voice = this.aircraftLoops[name];
+      if (!voice) continue;
+      const on = name === m.aircraft.loop;
+      set(voice.gain.gain, on ? m.aircraft.loopGain : 0);
+      if (!on) continue;
+      set(voice.src.playbackRate, m.aircraft.rate);
+      set(voice.low.frequency, m.aircraft.cutoff);
+    }
     this.place(this.aircraft.panner, this.aircraft.air, m.aircraft.at, t);
     // A siren that's off keeps its tuning, so it fades out as itself.
     if (m.siren > 0) this.siren.tune(m.sirenKind);
@@ -2660,26 +2669,71 @@ export class SoundSystem {
    * and catching (not a bicycle's). A piston airplane (`prop`, the pitch it plays at) cranks
    * over on its starter and catches (specs/10-sound.md#your-vehicle).
    */
-  getIn(v: { door: boolean; engine: boolean; kick?: boolean; prop?: number }) {
+  getIn(v: { door: boolean; engine: boolean; start?: Starter | null }) {
     if (!this.ctx) return;
     if (v.door) {
       this.play('doorOpen', 0.3, 'own');
       this.play('doorClose', 0.4, 'own', 1, 0.55);
     }
-    // A single (the dirt bike, the snowmobile) is kicked into life; a car's engine turns over.
-    if (v.engine && v.prop) this.play('propStart', 0.3, 'own', v.prop, 0, 0, true);
-    else if (v.engine) this.play(v.kick ? 'bikeStart' : 'engineStart', 0.4, 'own', 1, v.door ? 0.95 : 0.1);
+    // A single (the dirt bike, the snowmobile) is kicked into life, a turbine spools up, and a car's
+    // engine turns over, a big diesel's slowly (specs/10-sound.md#starting-up).
+    if (!v.engine) return;
+    const { how, pitch, spool } = v.start ?? { how: 'crank', pitch: 1 };
+    if (how === 'prop') this.play('propStart', 0.3, 'own', pitch, 0, 0, true);
+    else if (spool) this.spool(spool, true, v.door ? 0.95 : 0.1);
+    else this.play(how === 'kick' ? 'bikeStart' : 'engineStart', 0.4, 'own', pitch, v.door ? 0.95 : 0.1);
   }
 
   /** Getting out: the engine switched off, then the door opened and shut behind you. */
-  getOut(v: { door: boolean; engine: boolean; kick?: boolean; prop?: number }) {
+  getOut(v: { door: boolean; engine: boolean; start?: Starter | null }) {
     if (!this.ctx) return;
-    if (v.engine && v.prop) this.play('propStop', 0.3, 'own', v.prop, 0, 0, true);
-    else if (v.engine) this.play(v.kick ? 'bikeStop' : 'engineOff', 0.35, 'own');
+    const { how, pitch, spool } = v.start ?? { how: 'crank', pitch: 1 };
+    if (v.engine && how === 'prop') this.play('propStop', 0.3, 'own', pitch, 0, 0, true);
+    else if (v.engine && spool) this.spool(spool, false);
+    else if (v.engine) this.play(how === 'kick' ? 'bikeStop' : 'engineOff', 0.35, 'own', pitch);
     if (v.door) {
       this.play('doorOpen', 0.3, 'own', 1, v.engine ? 0.25 : 0);
       this.play('doorClose', 0.4, 'own', 1, v.engine ? 0.95 : 0.7);
     }
+  }
+
+  /** A turbine winding up as its starter turns it, or down as its fuel is cut: a whine, and the air rushing through with it. */
+  private spool(s: Spool, up: boolean, delay = 0) {
+    const ctx = this.ctx!;
+    const t = ctx.currentTime + delay,
+      // Winding down takes longer than winding up.
+      end = t + s.seconds * (up ? 1.25 : 1.5),
+      there = t + s.seconds;
+    const [from, to] = up ? [s.hz * 0.12, s.hz] : [s.hz, s.hz * 0.1];
+    const whine = ctx.createOscillator();
+    whine.type = 'triangle';
+    const air = ctx.createBufferSource();
+    air.buffer = this.noise;
+    air.loop = true;
+    const band = ctx.createBiquadFilter();
+    band.type = 'bandpass';
+    band.Q.value = 0.9;
+    for (const [param, k] of [[whine.frequency, 1], [band.frequency, 0.7]] as const) {
+      param.setValueAtTime(from * k, t);
+      param.exponentialRampToValueAtTime(to * k, up ? there : end);
+    }
+    const tone = ctx.createGain(),
+      rush = ctx.createGain(),
+      level = ctx.createGain();
+    tone.gain.value = 0.035 * s.level;
+    rush.gain.value = 0.22 * s.level;
+    // Up, it swells and then hands over to the engine's own running sound; down, it dies away.
+    level.gain.setValueAtTime(up ? 0.0001 : 1, t);
+    if (up) level.gain.exponentialRampToValueAtTime(1, t + 0.6 * s.seconds);
+    level.gain.setValueAtTime(1, up ? there : t + 0.05);
+    level.gain.exponentialRampToValueAtTime(0.0001, end);
+    whine.connect(tone).connect(level);
+    air.connect(band).connect(rush).connect(level).connect(this.own);
+    for (const src of [whine, air]) {
+      src.start(t);
+      src.stop(end + 0.05);
+    }
+    whine.onended = () => this.release(whine, air, band, tone, rush, level);
   }
 
   /** The last few recordings played, newest last (for tests and the curious). */

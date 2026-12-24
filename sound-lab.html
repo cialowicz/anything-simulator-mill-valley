@@ -98,6 +98,24 @@
           <button data-rex="bite">Bite</button>
         </div>
       </section>
+      <section style="grid-column: 1 / -1">
+        <h2>Vehicles</h2>
+        <label>Vehicle <select id="vehicle"></select><span></span></label>
+        <label>Gas <input id="gas" type="range" min="0" max="1" step="0.01" value="0" /><output for="gas"></output></label>
+        <label>Speed (% of top) <input id="pace" type="range" min="0" max="100" step="1" value="0" /><output for="pace"></output></label>
+        <label>Front slide <input id="slideFront" type="range" min="0" max="1" step="0.01" value="0" /><output for="slideFront"></output></label>
+        <label>Rear slide <input id="slideRear" type="range" min="0" max="1" step="0.01" value="0" /><output for="slideRear"></output></label>
+        <label>Wet road <input id="wet" type="range" min="0" max="1" step="0.01" value="0" /><output for="wet"></output></label>
+        <div class="row">
+          <button id="ride" class="primary">Get in</button>
+          <button id="run0">Pull away, flat out, and lift</button>
+          <button id="horn">Horn</button>
+          <button id="wailing">Siren</button>
+          <button id="pass">Have it pass by</button>
+        </div>
+        <span class="note">"Pull away" works the gas and speed sliders for you. An aircraft passes 80 m up, as another player's would.</span>
+        <div class="readout" id="vehicleOut"></div>
+      </section>
       <section id="log"><h2>Heard</h2><div class="readout" id="logOut"></div></section>
     </main>
     <script type="module" src="/src/sound-lab.ts"></script>

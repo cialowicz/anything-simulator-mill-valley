@@ -117,7 +117,9 @@ describe('gearbox', () => {
 describe('voices', () => {
   it('fires a two-cylinder, a four and a V8 at 1 : 2 : 4', () => {
     expect(cylindersOf(specs.maluch)).toBe(2);
-    expect(cylindersOf(specs.sedan)).toBe(4);
+    expect(cylindersOf(specs.compact)).toBe(4);
+    expect(cylindersOf(specs.sedan)).toBe(6);
+    expect(cylindersOf(specs.wagon)).toBe(5);
     expect(cylindersOf(specs.pickup)).toBe(8);
     expect(firingRate(3000, 4) / firingRate(3000, 2)).toBeCloseTo(2, 6);
     expect(firingRate(3000, 8) / firingRate(3000, 2)).toBeCloseTo(4, 6);
@@ -135,8 +137,8 @@ describe('voices', () => {
 
   it('gives each vehicle its own engine', () => {
     expect(engineOf(specs.maluch).name).toBe('twin');
-    for (const s of [specs.compact, specs.coupe, specs.hatchback, specs.minivan, specs.sedan, specs.suv, specs.wagon]) expect(engineOf(s).name).toBe('four');
-    for (const s of [specs.pickup, specs.offroad, specs.sport, specs.rs6]) expect(engineOf(s).name).toBe('v8');
+    const cars = { compact: 'four', coupe: 'fourHigh', hatchback: 'fourWarm', sedan: 'six', minivan: 'v6', suv: 'v6', wagon: 'dieselFive', pickup: 'truckV8', offroad: 'trailV8', sport: 'flatSix', rs6: 'turboV8', nightcar: 'blownV8', webcar: 'buggyFour', police: 'v8', rstron: 'v8' } as const;
+    for (const [model, name] of Object.entries(cars)) expect(engineOf(specs[model as keyof typeof cars]).name, model).toBe(name);
     expect(engineOf(specs.scooter).name).toBe('scooter');
     expect(engineOf(specs.dirtBike).name).toBe('single');
     expect(engineOf(specs.sportBike).name).toBe('bikeFour');

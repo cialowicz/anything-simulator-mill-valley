@@ -128,6 +128,24 @@ test('the BMX ticks its freewheel coasting and rings its bell, and the Cessna st
   await page.keyboard.up('w');
 });
 
+test('the Iskra spools up in silence before its jet comes in, and winds down when you get out', async ({ page, browserName }) => {
+  test.setTimeout(120_000);
+  await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await skipDrawing(page);
+  await expect.poll(async () => (await sound(page)).loops).toBe(Object.keys(loops).length);
+  await board(page, 'jet');
+  expect(await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.game.mode)).toBe('jet');
+  // Only the starter's whine: no car's starter, and not the jet at full idle from the first moment.
+  const spooling = await sound(page);
+  expect(spooling.planeLoop).toBeNull();
+  expect(spooling.recent).not.toContain('engineStart');
+  await advanceTime(page, 4000);
+  await expect.poll(async () => (await sound(page)).planeLoop).toBe('jet');
+  await page.keyboard.press('e');
+  await advanceTime(page, 300);
+  expect((await sound(page)).planeLoop).toBeNull();
+});
+
 test("L wails a police cruiser's siren, and its V8 burbles", async ({ page, browserName }) => {
   test.setTimeout(120_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off');

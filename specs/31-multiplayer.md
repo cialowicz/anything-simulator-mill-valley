@@ -117,7 +117,7 @@ The server checks every update: numbers must be finite and inside the map, and n
 Each player has a color, from a palette of 12 in seating order. In capture the flag, players take their team's color instead.
 
 - **Solid vehicles.** Other players' vehicles are solid, where your screen draws them: your vehicle bounces off theirs as off a car in traffic (their device does the same with yours), and on foot they shove you aside, or knock you down if they're moving fast. Other players on foot aren't solid. Shots hit other players only in a match (see [Matches](#matches)).
-- **Heard.** Other players' vehicles sound like yours. The nearest one within 30 m, or the nearest car in traffic if that's nearer, plays its engine at its driver's throttle (each update carries it); their airplanes drone overhead like the town's, and their sirens wail.
+- **Heard.** Other players' vehicles sound like yours. The nearest one within 30 m, or the nearest car in traffic if that's nearer, plays its engine at its driver's throttle (each update carries it); their aircraft are heard overhead, [each with its own engine](10-sound.md#other-aircraft), and their horns and sirens are their vehicle's own.
 - One of the town's vehicles someone else drives leaves your town while they drive it (see [Vehicles everyone shares](#vehicles-everyone-shares)).
 
 ### Emotes

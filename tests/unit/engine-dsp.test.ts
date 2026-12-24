@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Biquad, EngineSynth, type EngineInput } from '../../src/audio/engine-dsp';
-import { engines, mixFor, silentState, type EngineProfile } from '../../src/audio/mix';
+import { engineForStyle, engines, mixFor, silentState, type EngineProfile } from '../../src/audio/mix';
 
 const rate = 48000;
 
@@ -185,6 +185,17 @@ describe('engine model', () => {
     const pulling = make(engines.v8);
     run(pulling, 2, { rpm: 5000, load: 1, gain: 0.5 });
     expect(pulling.pops).toBe(0);
+  });
+
+  // Eight cars shared one V8 and seven one four; told apart, none may be much louder than the rest.
+  it('keeps the road cars as loud as each other flat out, within 6 dB, and under full scale', () => {
+    const cars = (['compact', 'coupe', 'hatchback', 'sedan', 'minivan', 'wagon', 'pickup', 'offroad', 'sport', 'rs6', 'nightcar', 'webcar', 'police'] as const).map((s) => engineForStyle(s));
+    const loud = cars.map((e) => {
+      const x = run(make(e), 1, { rpm: e.idle + 0.85 * (e.redline - e.idle), load: 1, gain: 0.5 }).subarray(rate / 2);
+      expect(x.every((v) => Math.abs(v) < 1), e.name).toBe(true);
+      return 20 * Math.log10(rms(x));
+    });
+    expect(Math.max(...loud) - Math.min(...loud)).toBeLessThan(6);
   });
 
   it('adds bright mechanical clatter with each firing when the engine has some', () => {

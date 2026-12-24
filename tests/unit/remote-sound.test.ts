@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { EngineRevs, nearestEngine, rideSound, shotHeard, topSpeedOf } from '../../src/audio/remote-sound';
-import { boatRpm, engineForStyle, engines } from '../../src/audio/mix';
+import { EngineRevs, loudestAircraft, nearestEngine, planeHeard, rideSound, shotHeard, topSpeedOf } from '../../src/audio/remote-sound';
+import { boatRpm, engineForStyle, engines, mixFor, patternPlane, silentState } from '../../src/audio/mix';
 import { specs } from '../../src/gameplay/vehicles';
 
 describe("other players' vehicles, heard", () => {
@@ -75,5 +75,47 @@ describe("others' gunshots", () => {
     expect(shotHeard('rockets', 10)!.sample).toBe('launch');
     // The Vulcan buzz is a quick chain gun.
     expect(shotHeard('vulcan', 10)!.pitch).toBeGreaterThan(1);
+  });
+});
+
+// An F-16 or an Apache another player flew past sounded like a Cessna.
+describe("other players' aircraft (specs/10-sound.md#other-aircraft)", () => {
+  const pose = (model: string, more: object = {}) => ({ model, speed: 60, th: 0.8, ...more });
+
+  it('plays each its own recording', () => {
+    const loops = { plane: 'piston', cub: 'piston', gyro: 'piston', beaver: 'radial', spooky: 'turboprop', tanker: 'turboprop', jet: 'jet', f16: 'jet', md500: 'heli', apache: 'rotor' };
+    for (const [model, loop] of Object.entries(loops)) expect(planeHeard(pose(model))?.loop, model).toBe(loop);
+    // Nothing from a glider, a car or a model we don't know.
+    for (const model of ['glider', 'sedan', 'zeppelin']) expect(planeHeard(pose(model)), model).toBeNull();
+  });
+
+  it('rises with the throttle and the afterburner, and a helicopter’s with its rotor, stopped with it', () => {
+    expect(planeHeard(pose('f16', { th: 1 }))!.gain).toBeGreaterThan(planeHeard(pose('f16', { th: 0.2 }))!.gain);
+    expect(planeHeard(pose('f16', { ab: 1 }))!.gain).toBeGreaterThan(planeHeard(pose('f16'))!.gain);
+    expect(planeHeard(pose('apache', { ro: 1 }))!.rate).toBeGreaterThan(planeHeard(pose('apache', { ro: 0.6 }))!.rate);
+    expect(planeHeard(pose('apache', { ro: 0 }))).toBeNull();
+    // An older device sends no rotor speed: turning.
+    expect(planeHeard(pose('apache'))!.gain).toBeGreaterThan(0);
+  });
+
+  it('is heard where it flies, a jet from farther than a Cessna, with its Doppler shift', () => {
+    const at = { x: 0, y: 100, z: 0 };
+    const hear = (model: string, distance: number, doppler = 1) => mixFor({ ...silentState, aircraft: { distance, doppler, at, voice: planeHeard(pose(model))! } }).aircraft;
+    expect(hear('f16', 100)).toMatchObject({ loop: 'jet', at });
+    expect(hear('f16', 800).loopGain).toBeGreaterThan(0);
+    expect(hear('plane', 800).loopGain).toBe(0);
+    expect(hear('f16', 100, 1.1).rate).toBeCloseTo(1.1 * hear('f16', 100).rate, 6);
+  });
+
+  it('picks the loudest where you are, and keeps to it until another is clearly louder', () => {
+    const eye = { x: 0, y: 0, z: 0 };
+    const f16 = { key: 'f16', x: 500, y: 0, z: 0, voice: planeHeard(pose('f16'))! };
+    const cessna = (x: number) => ({ key: 'cessna', x, y: 0, z: 0, voice: patternPlane });
+    // The Cessna is nearer, but nearly out of earshot.
+    expect(loudestAircraft(eye, [f16, cessna(450)])).toMatchObject({ key: 'f16', distance: 500 });
+    expect(loudestAircraft(eye, [f16, cessna(20)])?.key).toBe('cessna');
+    expect(loudestAircraft(eye, [{ ...f16, x: 5000 }])).toBeNull();
+    const twin = (key: string, x: number) => ({ ...cessna(x), key });
+    expect(loudestAircraft(eye, [twin('a', 210), twin('b', 200)], 'a')?.key).toBe('a');
   });
 });

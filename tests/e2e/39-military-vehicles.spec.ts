@@ -24,7 +24,8 @@ test('board a tank at the base, swing its turret with the mouse and fire', async
   await advanceTime(page, 300);
   await expect(page.locator('#mode')).toHaveText('M1 Abrams tank');
   await expect(page.locator('#ammo')).toHaveText('120 mm cannon');
-  // Its gas turbine whines.
+  // Its gas turbine whines, once it has spooled up.
+  await advanceTime(page, 1500);
   await expect.poll(() => page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.audio.state.planeLoop)).toBe('turbine');
   // The crosshair's line of sight starts behind and above the turret, clear of the tank.
   const sight = await page.evaluate(() => {
@@ -72,8 +73,8 @@ test('board an Apache on a helipad: the panel shows its chain gun and rockets, a
   await advanceTime(page, 300);
   await expect(page.locator('#mode')).toHaveText('AH-64 Apache');
   await expect(page.locator('#ammo')).toHaveText('M230 chain gun · Q rockets');
-  // Its rotor spools up booming like a Huey, not the MD 500's JetRanger.
-  await advanceTime(page, 1000);
+  // Its rotor booms like a Huey, not the MD 500's JetRanger, once its turbines have spooled up.
+  await advanceTime(page, 3500);
   await expect.poll(() => page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.audio.state.planeLoop)).toBe('rotor');
   await drawNow(page);
   await page.screenshot({ path: test.info().outputPath('apache.png') });
@@ -115,6 +116,8 @@ test('board an F-16 in its shelter: its weapons show, and the Vulcan buzzes whil
   // Its jet plays alone over a rumble; a fresh press of W at full throttle lights the afterburner
   // (specs/10-sound.md#your-vehicle).
   const heard = () => page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.audio.state);
+  // (Once it has spooled up.)
+  await advanceTime(page, 3500);
   const idle = await heard();
   expect(idle.planeLoops).toEqual(['jet']);
   expect(idle.burners.roar).toBe(0);

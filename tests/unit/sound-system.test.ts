@@ -4,7 +4,9 @@ import { describe, expect, it } from 'vitest';
 import { SoundSystem } from '../../src/audio/sound';
 import { propStartPitch } from '../../src/audio/mix';
 import { autumnAmbience, autumnSamples, halloweenAmbience, halloweenSamples, halloweenSongs, samples, winterAmbience, winterLoops, winterSamples, winterSongs, type SampleName } from '../../src/audio/samples';
-import { silentState, engines, type SoundState } from '../../src/audio/mix';
+import { specs } from '../../src/gameplay/vehicles';
+import { spoolUp, starterOf } from '../../src/audio/starters';
+import { mixFor, silentState, engines, type SoundState } from '../../src/audio/mix';
 
 /** An audio parameter that remembers what was scheduled on it. */
 class Param {
@@ -404,6 +406,8 @@ describe('lasting and placed sounds (specs/10-sound.md#distance)', () => {
       ['door creak', (s) => s.halloweenCue('doorCreak', at)],
       ['knock', (s) => s.halloweenCue('knock', at)],
       ['gear', (s) => s.gearMotor(2)],
+      ['spool-up', (s) => s.getIn({ door: false, engine: true, start: starterOf(specs.f16) })],
+      ['spool-down', (s) => s.getOut({ door: false, engine: true, start: starterOf(specs.f16) })],
     ];
     const sources = ['oscillator', 'buffer', 'constant'];
     for (const [name, make] of sounds) {
@@ -514,8 +518,10 @@ describe('sounds where they happen (specs/10-sound.md#distance)', () => {
 describe('kicking a single into life', () => {
   it('starts and stops the dirt bike and the snowmobile with their own recording, not a car’s', () => {
     const { sound, played } = withRecordings();
-    sound.getIn({ door: false, engine: true, kick: true });
-    sound.getOut({ door: false, engine: true, kick: true });
+    const start = starterOf(specs.dirtBike);
+    expect(starterOf(specs.snowmobile)).toEqual(start);
+    sound.getIn({ door: false, engine: true, start });
+    sound.getOut({ door: false, engine: true, start });
     expect(played.map((p) => p.name)).toEqual(['bikeStart', 'bikeStop']);
   });
 });
@@ -523,25 +529,69 @@ describe('kicking a single into life', () => {
 describe('starting and shutting down a piston airplane (specs/10-sound.md#your-vehicle)', () => {
   it('cranks it into life and shuts it down with its own recording, the Beaver deeper, and nothing in the air', () => {
     const { sound, played } = withRecordings();
-    sound.getIn({ door: false, engine: true, prop: 1 });
-    sound.getOut({ door: false, engine: true, prop: 1 });
+    sound.getIn({ door: false, engine: true, start: starterOf(specs.plane) });
+    sound.getOut({ door: false, engine: true, start: starterOf(specs.plane) });
     expect(played.map((p) => p.name)).toEqual(['propStart', 'propStop']);
     // The same recording every time, at the airplane's own pitch, not a random variant's.
     expect(played[0].rate).toBe(1);
     played.length = 0;
-    sound.getIn({ door: false, engine: true, prop: propStartPitch.beaver! });
+    sound.getIn({ door: false, engine: true, start: starterOf(specs.beaver) });
     expect(played[0].name).toBe('propStart');
     expect(played[0].rate).toBeLessThan(0.9);
     played.length = 0;
     // Taken over in the air, or bailed out of: the engine is already running, and keeps on.
-    sound.getIn({ door: false, engine: false, prop: 1 });
-    sound.getOut({ door: false, engine: false, prop: 1 });
+    sound.getIn({ door: false, engine: false, start: starterOf(specs.plane) });
+    sound.getOut({ door: false, engine: false, start: starterOf(specs.plane) });
     expect(played).toEqual([]);
   });
 
   it('starts only the piston airplanes, the gyrocopter higher', () => {
     expect(Object.keys(propStartPitch).sort()).toEqual(['beaver', 'cessna', 'cub', 'gyro']);
     expect(propStartPitch.gyro!).toBeGreaterThan(1);
+  });
+});
+
+// Diesels, a race car and the tank all turned over like a family car; boats, jets and helicopters came on in silence.
+describe('starting everything else (specs/10-sound.md#starting-up)', () => {
+  it('cranks a diesel slowly and deep, a race engine and a jet ski quickly', () => {
+    const { sound, played } = withRecordings();
+    const rate = (model: 'bus' | 'sedan' | 'speedboat' | 'jetski' | 'formula') => {
+      played.length = 0;
+      sound.getIn({ door: false, engine: true, start: starterOf(specs[model]) });
+      expect(played.map((p) => p.name), model).toEqual(['engineStart']);
+      return played[0].rate;
+    };
+    // (Each start is a touch off the last in pitch.)
+    expect(rate('bus')).toBeLessThan(0.85 * rate('sedan'));
+    expect(rate('speedboat')).toBeLessThan(rate('sedan'));
+    expect(rate('jetski')).toBeGreaterThan(rate('sedan'));
+    expect(rate('formula')).toBeGreaterThan(1.2 * rate('sedan'));
+  });
+
+  it('spools up a turbine in place of a car’s starter, and lets go of it once it’s wound down', () => {
+    for (const model of ['tank', 'f16', 'jet', 'md500', 'apache', 'spooky'] as const) {
+      const { sound, played, ctx } = withRecordings();
+      const start = starterOf(specs[model]);
+      expect(start?.spool, model).toBeDefined();
+      const before = ctx.made.length;
+      sound.getIn({ door: false, engine: true, start });
+      expect(played, model).toEqual([]);
+      expect(ctx.made.slice(before).filter((n) => n.kind === 'oscillator'), model).toHaveLength(1);
+    }
+  });
+
+  it('starts nothing with no engine, and brings a turbine in over the last of its whine', () => {
+    for (const model of ['bmx', 'roadBike', 'glider'] as const) expect(starterOf(specs[model]), model).toBeNull();
+    for (const s of Object.values(specs)) if (s.kind === 'boat') expect(starterOf(s) === null).toBe(s.drive === 'sail');
+    const { spool } = starterOf(specs.f16)!;
+    expect(spoolUp(0, spool!)).toBe(0);
+    expect(spoolUp(1, spool!)).toBe(0);
+    expect(spoolUp(spool!.seconds, spool!)).toBeCloseTo(1, 6);
+    const jet = (starting?: number) => mixFor({ ...silentState, mode: 'plane', plane: 'f16', throttle: 0.2, starting }).loops.jet;
+    expect(jet(0).gain).toBe(0);
+    expect(jet(0.5).gain).toBeLessThan(jet().gain);
+    expect(jet(0.5).rate).toBeLessThan(jet().rate);
+    expect(jet(1)).toEqual(jet());
   });
 });
 
