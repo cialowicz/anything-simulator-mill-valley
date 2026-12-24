@@ -27,6 +27,8 @@ import { hash01 } from '../../src/net/objects';
 import { calibrationFile, encoded, gainOf } from '../../src/audio/encoded';
 // @ts-expect-error: a plain script, without types
 import { loudness, median, mostGain } from '../../scripts/loudness.mjs';
+// @ts-expect-error a plain script
+import { bestLength, splice, wrap } from '../../scripts/loops.mjs';
 import { shotPads } from '../../src/audio/shot-pads';
 
 /** What ships: MP3s (specs/10-sound.md#recorded-sounds). */
@@ -122,6 +124,30 @@ describe('recorded sounds', () => {
       expect(Math.abs(x[0] - x[x.length - 1]), file).toBeLessThanOrEqual(steps[Math.floor(steps.length * 0.99)] + 1e-4);
       expect(peak, file).toBeGreaterThan(0.5);
     }
+  });
+
+  // Crossfaded out of step with itself, the C-130's drone sank 7 dB every time round, and the
+  // Cessna's 3 dB.
+  it('wraps each engine loop at an even level, with no dip or swell', () => {
+    for (const { file, rate } of loopFiles) {
+      const { dip, swell } = wrap(Float32Array.from(wavSamples(readFileSync(master(file)))), rate);
+      expect(dip, `${file} dips`).toBeLessThan(1.5);
+      expect(swell, `${file} swells`).toBeLessThan(1.5);
+    }
+  });
+
+  it('splices a drone at a whole number of its waves, at an even level, wherever it was cut', () => {
+    const rate = 22050;
+    // Three partials of 68.3 Hz, cut half a wave out.
+    const x = Float32Array.from({ length: 3 * rate }, (_, i) => [1, 2, 3].reduce((t, k) => t + Math.sin((2 * Math.PI * 68.3 * k * i) / rate) / k, 0));
+    const wave = rate / 68.3;
+    const cut = Math.round(120.5 * wave),
+      fade = Math.round(0.1 * rate);
+    const found = bestLength(x, 100, cut, Math.round(0.2 * rate), fade);
+    expect(found.like).toBeGreaterThan(0.99);
+    expect(Math.abs(found.length / wave - Math.round(found.length / wave))).toBeLessThan(0.01);
+    const { dip, swell } = wrap(splice(x, 100, found.length, fade), rate);
+    expect(Math.max(dip, swell)).toBeLessThan(0.3);
   });
 
   it('keeps each ambience loop (and the fire) as a mono 16-bit WAV of 5–15 s that wraps around without a click', () => {

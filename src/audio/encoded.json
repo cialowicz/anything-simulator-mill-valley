@@ -631,9 +631,9 @@
       "loudness": -17.7
     },
     "loop-cabin.mp3": {
-      "length": 85664,
+      "length": 75528,
       "pad": 2048,
-      "loudness": -9.1
+      "loudness": -8.1
     },
     "loop-diesel.mp3": {
       "length": 41366,
@@ -671,12 +671,12 @@
       "loudness": -20.1
     },
     "loop-piston-taxi.mp3": {
-      "length": 67605,
+      "length": 55892,
       "pad": 2048,
-      "loudness": -12.9
+      "loudness": -13
     },
     "loop-piston.mp3": {
-      "length": 80483,
+      "length": 64737,
       "pad": 2048,
       "loudness": -12
     },
@@ -716,14 +716,14 @@
       "loudness": -11.7
     },
     "loop-turboprop.mp3": {
-      "length": 70560,
+      "length": 56847,
       "pad": 2048,
       "loudness": -8.7
     },
     "loop-v8-idle.mp3": {
-      "length": 44100,
+      "length": 36698,
       "pad": 2048,
-      "loudness": -13
+      "loudness": -13.7
     },
     "loop-vulcan.mp3": {
       "length": 51200,

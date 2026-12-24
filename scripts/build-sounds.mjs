@@ -54,6 +54,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { readWav, trimTail, writeWav } from './wav.mjs';
+import { bestLength, levelPeak, splice } from './loops.mjs';
 
 const guns = 'Prepared SFX Library';
 const gun = 32000;
@@ -513,19 +514,16 @@ export function radioCall(voice, hiss, rate, at, length, hissAt) {
 }
 
 /**
- * Cuts a seamless loop of `length` s from `at`: the stretch just after the end is crossfaded
- * into the start, so the last sample leads straight back into the first. Leveled to -1 dBFS.
+ * Cuts a seamless loop of `length` s from `at`, or up to `slack` s shorter, where its end lines
+ * up best with its start (scripts/loops.mjs): the stretch just after the end is crossfaded into
+ * the start, so the last sample leads straight back into the first. Leveled to -1 dBFS.
  */
-export function loop(x, rate, at, length, fade = 0.3) {
+export function loop(x, rate, at, length, fade = 0.12, slack = 0.05) {
   const from = Math.round(at * rate),
-    n = Math.round(length * rate),
     f = Math.round(fade * rate);
-  if (from + n + f > x.length) throw new Error('source too short for this loop');
-  const out = x.slice(from, from + n);
-  for (let i = 0; i < f; i++) {
-    const w = (i / f) * (Math.PI / 2);
-    out[i] = x[from + i] * Math.sin(w) + x[from + n + i] * Math.cos(w);
-  }
+  if (from + Math.round(length * rate) + f > x.length) throw new Error('source too short for this loop');
+  const n = bestLength(x, from, Math.round(length * rate), Math.round(slack * rate), f).length;
+  const out = splice(x, from, n, f);
   // Block DC and rumble below about 30 Hz.
   const k = Math.exp((-2 * Math.PI * 30) / rate);
   let lastIn = 0,
@@ -538,9 +536,7 @@ export function loop(x, rate, at, length, fade = 0.3) {
       // The first pass only settles the filter, so the loop's start matches its end.
       if (pass === 1) out[i] = y;
     }
-  const level = 10 ** (-1 / 20) / out.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
-  for (let i = 0; i < n; i++) out[i] *= level;
-  return out;
+  return levelPeak(out);
 }
 
 const [sources, ...only] = process.argv.slice(2);
@@ -569,7 +565,7 @@ try {
       if (s.layer) {
         const other_ = join(work, `${s.out}-layer.wav`);
         execFileSync('afconvert', ['-f', 'WAVE', '-d', `LEF32@${s.rate}`, '-c', '1', join(sources, s.layer.src), other_]);
-        const layer = loop(readWav(readFileSync(other_)).samples, rate, s.layer.at, s.length);
+        const layer = loop(readWav(readFileSync(other_)).samples, rate, s.layer.at, sound.length / rate, 0.12, 0);
         const k = rms(sound) / rms(layer);
         for (let i = 0; i < sound.length; i++) sound[i] += layer[i] * k;
         const level = 10 ** (-1 / 20) / sound.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
