@@ -34,7 +34,7 @@ import { type AcousticWorld, doppler, echoFor, type Heard, survey, Motion } from
 import { Boat } from '../physics/boat';
 import { Car } from '../physics/car';
 import { type EngineSource, nearestEngine, rideSound } from '../audio/remote-sound';
-import { aircraftRange, blipRules, boatRpm, cabinHeard, engineForStyle, engineOf, engines, engineUp, Gearbox, hushOf, propStartPitch, silentState, sirenRange, snowHush, type SoundState } from '../audio/mix';
+import { aircraftRange, blipRules, boatRpm, cabinHeard, engineForStyle, engineOf, engines, engineUp, Gearbox, hushOf, propStartPitch, silentState, sirenOf, sirenRange, snowHush, type SoundState } from '../audio/mix';
 import { ambientRules, ambientSounds, hoofBeats, ridingCalls } from '../gameplay/ambient';
 import { dinoAmbient } from '../gameplay/dino-voice';
 import { animalCall, dogCry, personCry, voiceOf } from '../audio/events';
@@ -340,7 +340,8 @@ export function installListening(setting: ListeningSetting) {
       const d = Math.hypot(at.x - eye.x, at.y - eye.y, at.z - eye.z);
       if (d < sirenRange) sirens.push({ distance: d, doppler: doppler(eye, hearing, at, motion.velocity(key, at, game.time)), at });
     };
-    for (const car of traffic.cars) if (car.siren) wailing(`car ${car.id}`, { x: car.x, y: car.y + 1, z: car.z });
+    // (A school bus at its stop has its lights flashing, and no siren.)
+    for (const car of traffic.cars) if (car.siren && sirenOf(car.style)) wailing(`car ${car.id}`, { x: car.x, y: car.y + 1, z: car.z });
     for (const e of game.vehicles)
       if (e.siren && e !== game.current) {
         const p = e.physics.body.position;

@@ -803,6 +803,8 @@ export const recordedTwins = [
   { detune: 1.006, offset: 0.43, pan: 0.3 },
 ] as const;
 
+/** The siren a vehicle sounds with its lights flashing: none for a school bus, whose red lights are only lights. */
+export const sirenOf = (style: CarStyle): 'police' | null => (style === 'schoolBus' ? null : 'police');
 /** A siren carries this far, m. */
 export const sirenRange = 400;
 /** How far the nearest car's engine is heard, m: fading in smoothly from here (specs/10-sound.md#the-town). */

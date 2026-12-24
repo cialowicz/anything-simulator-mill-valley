@@ -44,7 +44,7 @@ About one NPC vehicle in ten is a motorcycle, and one pedestrian in eight rides 
 ### Buses
 
 - **City buses.** Three white city buses with a red stripe and a lit route sign (one when traffic is light) run in town traffic on the big roads, choosing big roads at junctions far more often than other drivers do. Along the big roads, each way, there's a bus stop every 400 m on a long stretch, or in the middle of a shorter one (at least 60 m), but never within 300 m of another stop the same way: a pole with a blue sign by the curb. A bus pulls in 1.2 m toward the curb, stops with its front at the stop, waits 6 s, and drives on.
-- **The school bus.** One yellow school bus runs anywhere in traffic, stopping at the schools: each school's stop is on the nearest road within 60 m, both ways, with a yellow sign. There it waits 10 s with its red lights flashing in turn and its stop arm lit, and traffic both ways stops for it as for a siren (see Pulling over).
+- **The school bus.** One yellow school bus runs anywhere in traffic, stopping at the schools: each school's stop is on the nearest road within 60 m, both ways, with a yellow sign. There it waits 10 s with its red lights flashing in turn and its stop arm lit (and no siren), and traffic both ways stops for it as for a siren (see Pulling over).
 - Both are drivable vehicles too (12 seats), and keep their own colors. Their drivers are always cautious: they never swerve round people or charge at you.
 
 ### Parking and pulling out

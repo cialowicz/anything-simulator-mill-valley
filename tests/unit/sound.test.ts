@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Gearbox, winterMix, type Mix, ambienceFor, attenuate, blend, cabinLoopRpm, cabinHeard, cabinOf, engineUp, openAir, boatRpm, pistonTaxiRpm, cylindersOf, engineForStyle, engineOf, engines, firingRate, freewheelLoopTicks, mixFor, pawls, pistonLoopRpm, silentState, sirenRange, turboprops, v8IdleRpm, wail, wheelCircumference, type SoundState } from '../../src/audio/mix';
+import { Gearbox, winterMix, type Mix, ambienceFor, attenuate, blend, cabinLoopRpm, cabinHeard, cabinOf, engineUp, openAir, boatRpm, pistonTaxiRpm, cylindersOf, engineForStyle, engineOf, engines, firingRate, freewheelLoopTicks, mixFor, pawls, pistonLoopRpm, silentState, sirenOf, sirenRange, turboprops, v8IdleRpm, wail, wheelCircumference, type SoundState } from '../../src/audio/mix';
 import { specs, type CarSpec, type PlaneSpec } from '../../src/gameplay/vehicles';
 
 const car: SoundState = { ...silentState, mode: 'car', speed: 10, throttle: 1, rpm: 3000, engine: engines.four };
@@ -495,6 +495,12 @@ describe('police', () => {
     expect(mixFor({ ...car, siren: true }).siren).toBeGreaterThan(0);
     // On foot, it isn't yours to hear up close.
     expect(mixFor({ ...silentState, siren: true }).siren).toBe(0);
+  });
+
+  // Its flashing red lights are the same flag as a cruiser's, and it wailed at every school stop.
+  it('gives a cruiser a siren and the school bus, lit up at its stop, none', () => {
+    expect(sirenOf('police')).toBe('police');
+    expect(sirenOf('schoolBus')).toBeNull();
   });
 
   it('plays the two nearest NPC sirens within 400 m, louder up close, with their Doppler shift', () => {
