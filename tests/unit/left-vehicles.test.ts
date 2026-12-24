@@ -36,6 +36,18 @@ describe("a player's own vehicles on the server", () => {
     expect(lobby.view().vehicles).toEqual([{ id: `${sam}-taken-3`, by: null, own: sam, m: 'sedan', pt: 0x336699, at: [30, 1, 2, 0, 0, 0, 1], dm: { cd: 40 } }]);
   });
 
+  it('keep up with a new coat of paint and looks put on while driving', () => {
+    const lobby = new Lobby();
+    const sam = seat(lobby, 'token-sam', 'Sam');
+    lobby.claim(sam, ride('mine', 10, { ow: 1 }));
+    expect(lobby.claim(sam, ride('mine', 10, { ow: 1, paint: 0xff0000, lk: '40010-ZOOM' }))).toBe(true);
+    expect(lobby.claim(sam, ride('mine', 11, { ow: 1, paint: 0xff0000, lk: '40010-ZOOM' }))).toBe(false);
+    lobby.claim(sam, walk);
+    const left = lobby.view().vehicles[0];
+    expect(left).toMatchObject({ m: 'sedan', pt: 0xff0000, lk: '40010-ZOOM' });
+    expect(leftPose(left)).toMatchObject({ paint: 0xff0000, lk: '40010-ZOOM' });
+  });
+
   it("are nobody else's to take, never go home by themselves, and go when their owner leaves", () => {
     const lobby = new Lobby();
     const sam = seat(lobby, 'token-sam', 'Sam');

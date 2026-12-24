@@ -650,7 +650,7 @@ function golf(spec: CarSpec, paint: Color, plain: VehicleModel): VehicleModel {
       }
     }
 
-  return { ...plain, body, panes, lamps, brakes, reversing, wheel: golfWheel(spec) };
+  return { ...plain, body, panes, plate: { y: 0.77, z: plateZ, w: 0.44, h: 0.094 }, lamps, brakes, reversing, wheel: golfWheel(spec) };
 }
 
 /** Its six-spoke alloy: a rounded tire, a rim lip, spokes with depth, a brake disc behind and a center cap. */

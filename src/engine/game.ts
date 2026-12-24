@@ -108,6 +108,7 @@ import { DialoguePanel, JournalPanel } from './story-ui';
 import { Activities, activityRules, giverIds, giverNames, type GiverId } from '../gameplay/activities';
 import { SergeantMissions, TailedCar } from '../gameplay/missions';
 import { badges } from '../gameplay/garage';
+import { lookCode } from '../gameplay/car-look';
 import { pizzaScooter } from './pizza-scooter';
 import { Fires } from '../gameplay/fires';
 import { fireStoryRules } from '../gameplay/fire-story';
@@ -536,7 +537,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
       if (e.id === formulaRaceId) continue;
       // A new coat of paint rebuilds the car's model.
       const actor = vehicles.get(e.id);
-      if (actor && (actor.paint !== e.paint || actor.entry !== e)) {
+      if (actor && (actor.paint !== e.paint || actor.look !== lookCode(e.look) || actor.entry !== e)) {
         actor.destroy();
         vehicles.delete(e.id);
       }
@@ -796,7 +797,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   // Your character: the creator, the shops, the hero picker and the garage.
   /** What you're wearing over your own look: your runner's kit in the Dipsea (specs/60-dipsea.md). */
   let costume: PersonLook | null = null;
-  const { creator, dress, setGear } = installCharacter({
+  const { creator, dress, setGear, garage } = installCharacter({
     game,
     world,
     layout,
@@ -1354,7 +1355,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
       }
       if (v.entry.id === game.mode && !v.entry.burnt && game.car && throwsFlames(v.entry.model)) driven = { id: v.entry.id, model: v.entry.model, root: v.root, car: game.car };
       // From your own seat, in first person, its glass isn't drawn (specs/58-seat-view.md#glass).
-      v.seatView(!creator.open && game.firstPerson && v.entry.id === game.mode);
+      v.seatView(!creator.open && !garage.open && game.firstPerson && v.entry.id === game.mode);
     }
     audio.backfire(Math.max(raceBang, roadEffects.draw(game.paused ? 0 : dt, driven)), !!game.car?.spec.formula);
     // The herd first, so riders (you and others) sit on it as drawn.
@@ -1423,6 +1424,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     wasAirborne = game.walker.airborne;
     lastVy = game.walker.vy;
     if (creator.open) rig.showcase(dt, game);
+    else if (garage.open && game.current) rig.showroom(dt, game.current);
     else rig.update(dt, game, !played);
     // Keep camera low inside the tall corn-stalk rows during a Bolinas corn maze run.
     if (!creator.open && autumn.inCornMaze()) {

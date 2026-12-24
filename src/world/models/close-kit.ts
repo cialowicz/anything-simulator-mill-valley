@@ -1073,11 +1073,15 @@ export class CloseKit {
     this.sweep(a, b, [[0.001, y - high * 0.5], [out, y - high * 0.36], [out + 0.002, y + high * 0.3], [0.001, y + high * 0.62]], color);
   }
 
+  /** Where the tail's plate went. */
+  plateAt?: VehicleModel['plate'];
+
   /** A plate with dark characters, on the nose (-1) or tail (1), its face `off` out from the wall there. */
   plate(dir: -1 | 1, y: number, off: number, { w = 0.31, h = 0.15, color = 0xf3f1ea as Color, ink = 0x3c434c as Color, chars = 7 } = {}) {
     const z = this.at(dir < 0 ? 0 : this.round, y)[2] + dir * off,
       m = this.one,
       out: Vec3 = [0, 0, dir];
+    if (dir > 0) this.plateAt = { y, z: z + dir * 0.002, w, h };
     const quad = (x0: number, x1: number, y0: number, y1: number, zz: number, c: Color, layer = 0) => face(m, [[x0, y0, zz], [x1, y0, zz], [x1, y1, zz], [x0, y1, zz]], c, out, layer);
     m.box(0, y, z - dir * 0.006, w + 0.02, h + 0.02, 0.012, 0x1a1c1e);
     quad(-w / 2, w / 2, y - h / 2, y + h / 2, z + dir * 0.002, color, 1);
@@ -1407,7 +1411,7 @@ export class CloseKit {
     const x = Math.min(this.ledge[a0][0], this.ledge[a1][0]) - 0.04;
     face(body, [[-x, y, wall[a0].z + 0.03], [x, y, wall[a0].z + 0.03], [x, y, wall[a1].z - 0.03], [-x, y, wall[a1].z - 0.03]], 0x3e3b38, [0, 1, 0]);
     const panes = glass(body);
-    return { ...plain, body, panes, lamps: this.lamps, brakes: this.brakes, ...(this.reversing.vertexCount && { reversing: this.reversing }), wheel };
+    return { ...plain, body, panes, plate: this.plateAt, lamps: this.lamps, brakes: this.brakes, ...(this.reversing.vertexCount && { reversing: this.reversing }), wheel };
   }
 
   private wellHalf() {

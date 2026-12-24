@@ -34,7 +34,7 @@ import {
   type Paint,
   type Vec3,
 } from '../lowpoly';
-import type { VehicleModel, WheelMount } from './types';
+import type { PlateBlank, VehicleModel, WheelMount } from './types';
 import { keepSnowOff } from './glass';
 import { carDash, charcoal as seatColors, drab as drabSeat, newCockpit, planePanel, stick, yoke, type Cockpit } from './interior';
 import { navLights, type NavColor, type NavLight } from '../../gameplay/nav-lights';
@@ -2166,10 +2166,10 @@ function caymanLamp(body: MeshData, lamps: MeshData | undefined, side: number) {
 }
 
 /** Lights, bumpers, grille and plate. */
-function trim(m: MeshData, f: Frame, s: CarShape, style: CarStyle, lamps?: MeshData, halos?: MeshData, brakes?: MeshData, paint?: Color) {
+function trim(m: MeshData, f: Frame, s: CarShape, style: CarStyle, lamps?: MeshData, halos?: MeshData, brakes?: MeshData, paint?: Color): PlateBlank | undefined {
   const hw = f.W / 2;
   const rally = () => ({ m, f, s, paint: paint ?? 0, half: endRounding(f, s).half, glassX: greenhouseFit(f, s).sideX, lamps, halos, brakes });
-  if (style === 'grpb') return grpbParts(rally());
+  if (style === 'grpb') return void grpbParts(rally());
   const noseTop = interp(s.top, s.front),
     tailTop = interp(s.top, s.back);
   const zf = s.lampsAt?.front?.[0] ?? s.front - 0.012;
@@ -2183,7 +2183,7 @@ function trim(m: MeshData, f: Frame, s: CarShape, style: CarStyle, lamps?: MeshD
   const bumperColor = s.bumperPaint && paint !== undefined ? paint : s.bumper;
   bumper(m, f, s, 'front', fy, fh, bumperColor);
   if (style !== 'offroad') bumper(m, f, s, 'back', ry, rh, bumperColor);
-  if (style === 'wrc') return wrcParts(rally());
+  if (style === 'wrc') return void wrcParts(rally());
   if (s.lips) {
     // Panels on the nose's and tail's faces, a couple of centimeters proud: the front one a
     // lower intake set into the valance, the rear one the full width of the face.
@@ -2247,7 +2247,7 @@ function trim(m: MeshData, f: Frame, s: CarShape, style: CarStyle, lamps?: MeshD
   }
   if (style === 'coupe') {
     civicTrim(m, s, bumperColor, lamps, halos, brakes);
-    rearPlate(m, s, 0.743);
+    rearPlate(m, s, plateSpot(f, s, style).y);
     return;
   }
   // Headlights: the Maluch's out at the corners of its nose, with the indicators under them.
@@ -2482,14 +2482,32 @@ function trim(m: MeshData, f: Frame, s: CarShape, style: CarStyle, lamps?: MeshD
   // offset from ground clearance buried the sedan's and left the pickup's
   // below the bed. Keep the markings in the same body draw.
   if (maluch || style === 'sedan' || style === 'pickup' || style === 'sport') {
-    const y = maluch ? 0.54 : style === 'pickup' ? 1.02 : style === 'sport' ? 0.51 : 0.735;
-    rearPlate(m, s, y);
+    rearPlate(m, s, plateSpot(f, s, style).y);
     if (style === 'pickup') {
       m.box(0, 1.245, s.back + 0.006, 0.22, 0.049, 0.035, charcoal);
       // Center step under the high rear bumper, tucked under the bed.
       m.box(0, 0.69, s.back - 0.035, 0.42, 0.16, 0.21, charcoal);
     }
-  } else m.box(0, f.clr + 0.34, s.back + 0.01, 0.31, 0.15, 0.03, 0xf3f1ea);
+  } else {
+    const start = m.vertexCount;
+    m.box(0, f.clr + 0.34, s.back + 0.01, 0.31, 0.15, 0.03, 0xf3f1ea);
+    const { y, z } = plateSpot(f, s, style);
+    return { start, end: m.vertexCount, dy: y - f.clr - 0.34, dz: z - s.back - 0.025 };
+  }
+  return undefined;
+}
+
+const plateHeights: Partial<Record<CarStyle, number>> = { maluch: 0.54, pickup: 1.02, sport: 0.51, sedan: 0.735, coupe: 0.743 };
+/** Where one of your own goes on cars whose everyday plate the bumper covers, as their detailed bodies have it. */
+const boxPlateHeights: Partial<Record<CarStyle, number>> = { compact: 0.452, hatchback: 0.77, suv: 0.947, wagon: 0.665 };
+/** The face of a car's rear plate. */
+function plateSpot(f: Frame, s: CarShape, style: CarStyle) {
+  if (style === 'grpb') return { y: 1.0125, z: s.back - 0.02, w: 0.38, h: 0.095 };
+  if (style === 'wrc') return { y: 0.46, z: f.zR + 0.004, w: 0.4, h: 0.1 };
+  // On the bumper, clear of the spare.
+  if (style === 'offroad') return { y: (s.bumpers?.back ?? [0.6])[0], z: s.back + 0.09, w: 0.28, h: 0.12 };
+  const y = plateHeights[style];
+  return y !== undefined ? { y, z: s.back + 0.021, w: 0.31, h: 0.15 } : { y: boxPlateHeights[style] ?? f.clr + 0.34, z: s.back + (style === 'compact' ? 0.087 : 0.025), w: 0.31, h: 0.15 };
 }
 
 function rearPlate(m: MeshData, s: CarShape, y: number) {
@@ -2876,7 +2894,7 @@ export function carModel(spec: CarSpec, paint: Color = spec.paint): VehicleModel
   const lamps = new MeshData(),
     halos = new MeshData(),
     brakes = new MeshData();
-  trim(body, f, s, spec.style, lamps, halos, brakes, paint);
+  const blank = trim(body, f, s, spec.style, lamps, halos, brakes, paint);
   const wheel = wheelMesh(spec.wheelRadius, spec.wheelWidth, s.rim, rubber, ['offroad', 'pickup', 'wrc'].includes(spec.style) ? 6 : 5);
   details(body, f, s, spec.style, paint, wheel, gh);
   if (['coupe', 'sport', 'rs6', 'compact', 'suv', 'minivan', 'wrc'].includes(spec.style) && s.mirrors) {
@@ -2935,7 +2953,7 @@ export function carModel(spec: CarSpec, paint: Color = spec.paint): VehicleModel
     mount(-spec.track / 2, f.ra, false),
     mount(spec.track / 2, f.ra, false),
   ];
-  return { body: painted, paint: isLivery(paint) ? undefined : paint, wheel, wheels, lamps, halos, brakes, panes, beacons, beam: headlightPool(frontOf(body), (f.W / 2) * s.ends * 0.66), cockpit: inside };
+  return { body: painted, paint: isLivery(paint) ? undefined : paint, wheel, wheels, plate: { ...plateSpot(f, s, spec.style), ...(blank && { blank }) }, lamps, halos, brakes, panes, beacons, beam: headlightPool(frontOf(body), (f.W / 2) * s.ends * 0.66), cockpit: inside };
 }
 
 /** A cruiser's white front doors, push bar and roof light bar; returns the bar's two lenses. */

@@ -62,6 +62,7 @@ test('fit a sign earned at the taxi job, and find the pizza scooter by Gio', asy
   });
   await advanceTime(page, 2000);
   await expect(page.locator('#garage')).toBeVisible();
+  await page.getByRole('button', { name: 'Looks' }).click();
   await page.getByLabel('Yellow checker cab').check();
   await expect(page.getByLabel('Yellow', { exact: true })).toBeChecked();
   await page.locator('#garage-done').click();
@@ -70,4 +71,47 @@ test('fit a sign earned at the taxi job, and find the pizza scooter by Gio', asy
     return { badge: e.loadout?.badge, paint: e.paint };
   });
   expect(fitted).toEqual({ badge: 'checker', paint: 0xf2c230 });
+});
+
+test('dress a car: flames, wheels, a finish and a plate, still on after a reload', async ({ page, browserName }) => {
+  test.setTimeout(150_000);
+  await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await skipDrawing(page);
+  const toGarage = () =>
+    page.evaluate(() => {
+      const { game, world } = (window as unknown as { simulator: Sim }).simulator;
+      const g = game.garages[0];
+      game.travel({ x: g.x + 8, z: g.z, yaw: 0 });
+      const e = game.entry('pickup')!;
+      e.physics.place(world, g.x, g.z, g.yaw);
+      e.physics.body.wake();
+      Object.assign(game.walker, game.entryPoint('pickup', -1));
+      game.interact();
+    });
+  await toGarage();
+  await advanceTime(page, 2000);
+  await expect(page.locator('#garage')).toBeVisible();
+  await expect(page.getByLabel('Flames')).toBeHidden();
+  await page.getByRole('button', { name: 'Looks' }).click();
+  await expect(page.getByLabel('Twin machine guns')).toBeHidden();
+  await expect(page.getByLabel('Orange stripes')).toBeHidden();
+  await page.getByLabel('Flames').check();
+  await expect(page.getByLabel('Orange stripes')).toBeChecked();
+  await page.getByLabel('Deep dish').check();
+  await page.getByLabel('Gold wheels').check();
+  await page.getByLabel('Chrome').check();
+  // Typing drives nothing: W is a letter here.
+  await page.getByLabel('License plate', { exact: true }).fill('wow 88!');
+  await page.locator('#garage-mine').click();
+  await page.locator('#garage-done').click();
+  await advanceTime(page, 200);
+  const worn = () =>
+    page.evaluate(() => {
+      const { game } = (window as unknown as { simulator: Sim }).simulator;
+      return game.yourCar();
+    });
+  expect(await worn()).toMatchObject({ model: 'pickup', look: '44464-WOW 88' });
+  await page.reload();
+  await page.waitForFunction(() => (window as unknown as { simulator?: Sim }).simulator?.game.yourCar()?.model === 'pickup', null, { timeout: 60_000 });
+  expect(await worn()).toMatchObject({ model: 'pickup', look: '44464-WOW 88' });
 });

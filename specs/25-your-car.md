@@ -23,7 +23,7 @@ Every vehicle has a home: its parking spot. A vehicle that's away from home goes
 ## Your car
 
 - Your car waits at the start, on Lytton Square's curb. That's its home, so it goes back there like any other vehicle.
-- The browser remembers your car: its model, paint, weapon, ram plate and armor. Reloading the game puts it at the start with full ammunition.
+- The browser remembers your car: its model, paint, weapon, ram plate, armor, sign, tires and [looks](21-garage.md#wheels-stripes-plates-and-finishes). Reloading the game puts it at the start with full ammunition.
 
 ### Make this my car (garage)
 

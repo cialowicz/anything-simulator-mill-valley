@@ -63,6 +63,7 @@ A car near the camera is drawn better than the ones in traffic: shiny paint and 
 - **Paint looks deep.** Its color is a little richer face-on and darker as it turns away, with a tight highlight from the sun. Bumpers, trim, tires, lamps and plates stay as they were.
 - **Marked by vertex.** A painted vertex has 64 added to its depth layer, as glass has 128 ([snow on vehicles](48-seasons.md#snow-on-vehicles)). The shader takes the flags off before it uses the layer. Black plastic is never marked, so a black car's paint shines and its bumpers don't.
 - **Snow covers it.** Where snow lies there's no reflection.
+- **Finishes.** A garage can change a car's [finish](21-garage.md#wheels-stripes-plates-and-finishes) to metallic, pearl, matte or chrome: one number per car, read by the same shader.
 
 ### Detailed bodies
 

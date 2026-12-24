@@ -19,6 +19,7 @@ import { HeroPicker } from './hero-picker';
 import { shopTitle } from '../gameplay/shops';
 import { takesTires } from '../gameplay/your-car';
 import { badges, takesBadge, type Badge } from '../gameplay/garage';
+import { takesLook, takesStripes } from '../gameplay/car-look';
 
 /** What your character needs of the game around it. */
 export interface CharacterSetting {
@@ -166,6 +167,7 @@ export function installCharacter(setting: CharacterSetting) {
       e.id === layout.yours,
       takesTires(spec) ? e.physics.tires : null,
       badges.filter((b) => takesBadge(spec, b) && setting.signs().includes(b)),
+      { look: e.look, takes: takesLook(spec), stripes: takesStripes(spec) },
     );
     game.pause();
     setting.controls().release();
@@ -197,5 +199,5 @@ export function installCharacter(setting: CharacterSetting) {
     const hero = setting.hero();
     heroChanged({ ...hero, look: { ...hero.look, ...choice, racePaint } });
   }
-  return { creator, dress, setGear };
+  return { creator, dress, setGear, garage };
 }

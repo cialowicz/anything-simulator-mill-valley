@@ -1,6 +1,6 @@
 import { dinoRules } from '../gameplay/dinosaurs';
 import { type Entity, Quat, Vec3 } from 'playcanvas';
-import type { Simulation } from '../gameplay/simulation';
+import type { Simulation, VehicleEntry } from '../gameplay/simulation';
 import type { MillValley } from '../world/map';
 import { Quat as BodyQuat, V3 } from '../physics/math';
 import { mirrorOffset } from '../physics/trailer';
@@ -82,6 +82,31 @@ export class CameraRig {
     } else this.camera.lookAt(center.clone().sub(right.mulScalar(0.6)));
     this.smoothed = null;
   }
+
+  /** A slow turn round the car in a garage, so every side of it shows (specs/21-garage.md#the-garage-panel). Starts from behind it. */
+  showroom(dt: number, car: VehicleEntry) {
+    const lens = this.camera.camera!;
+    lens.nearClip = nearClip.thirdPerson;
+    if (this.shown !== car) (this.shown = car), (this.turn = 0);
+    // Held at a rear three-quarter view for anyone who'd rather nothing moved.
+    this.turn = this.shake.reduced ? 0.6 : this.turn + dt * 0.35;
+    const { position: p, orientation } = car.physics.body;
+    const f = orientation.rotate(new V3(0, 0, -1));
+    const yaw = Math.atan2(-f.x, -f.z) + this.turn;
+    const spec = car.spec;
+    const size = spec.kind === 'car' ? spec.length : 4;
+    const stacked = this.stacked && this.stacked.matches;
+    const range = (size * 0.8 + 2.3) * (stacked ? 1.7 : 1);
+    const center = new Vec3(p.x, p.y + 0.15, p.z);
+    const desired = new Vec3(center.x + Math.sin(yaw) * range, center.y + size * 0.26, center.z + Math.cos(yaw) * range);
+    this.camera.setPosition(this.clear(center, desired));
+    this.camera.lookAt(center);
+    // The panel covers the right of the screen, or the lower half of a phone's.
+    if (stacked) this.camera.rotateLocal(-lens.fov * 0.2, 0, 0);
+    else this.camera.rotateLocal(0, -lens.fov * 0.22, 0);
+    this.smoothed = null;
+  }
+  private shown?: VehicleEntry;
 
   /** Jolts from blasts, hard landings and crashes (specs/35-graphics.md#camera-shake). */
   readonly shake = new Shake();

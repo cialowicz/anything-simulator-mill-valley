@@ -47,6 +47,8 @@ export interface SharedVehicle {
   own?: string;
   m?: string;
   pt?: number | null;
+  /** How it's dressed (`RidePose.lk`). */
+  lk?: string;
 }
 
 /** A vehicle left standing where a player got out (Lobby.standing). */
@@ -78,7 +80,7 @@ export const lobbyRules = {
 };
 
 /** Whose a vehicle is, and how it looks, when it's a player's own. */
-const ownership = (v: SharedVehicle) => (v.own !== undefined ? { own: v.own, m: v.m, pt: v.pt } : {});
+const ownership = (v: SharedVehicle) => (v.own !== undefined ? { own: v.own, m: v.m, pt: v.pt, ...(v.lk ? { lk: v.lk } : {}) } : {});
 
 export type GameMode = 'coop' | 'deathmatch' | 'ctf';
 export type ArenaId = 'downtown' | 'airfield' | 'school';
@@ -382,12 +384,21 @@ export class Lobby {
       const v = this.vehicles.get(vid);
       if (v?.own !== undefined && v.own !== id) return changed;
       if (!v || v.by === null) {
-        this.vehicles.set(vid, { id: vid, by: id, ...(own ? { own: id, m: pose.model, pt: pose.paint } : {}) });
+        this.vehicles.set(vid, { id: vid, by: id, ...(own ? { own: id, m: pose.model, pt: pose.paint, ...(pose.lk ? { lk: pose.lk } : {}) } : {}) });
         this.touched.delete(vid);
         if (own) this.keepOwn(id);
         changed = true;
       }
-      if (this.vehicles.get(vid)!.by === id) {
+      const mine = this.vehicles.get(vid)!;
+      if (mine.by === id) {
+        // Repainted or dressed at a garage while they drive it.
+        if (own && (mine.m !== pose.model || mine.pt !== pose.paint || mine.lk !== pose.lk)) {
+          mine.m = pose.model;
+          mine.pt = pose.paint;
+          if (pose.lk) mine.lk = pose.lk;
+          else delete mine.lk;
+          changed = true;
+        }
         if (pose.trailer) this.trailers.set(vid, pose.trailer);
         else this.trailers.delete(vid);
         this.lastAt.set(vid, [pose.x, pose.y, pose.z, ...pose.q]);

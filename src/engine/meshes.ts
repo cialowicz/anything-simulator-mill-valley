@@ -793,6 +793,8 @@ export function vehicleMaterial() {
     vehicles.getShaderChunks('glsl').set('diffusePS', snowAlbedoPS('vehicle', vehicleAlbedo));
     vehicles.getShaderChunks('glsl').set('glossPS', paintGlossPS);
     vehicles.getShaderChunks('glsl').set('emissivePS', paintShinePS);
+    // Gloss, unless a car's body says otherwise.
+    vehicles.setParameter('uFinish', 0);
     vehicles.update();
   }
   return vehicles;

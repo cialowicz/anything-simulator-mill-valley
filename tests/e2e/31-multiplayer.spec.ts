@@ -758,6 +758,13 @@ test("a friend's own car stays where they get out of it, as they left it, on you
   });
   await jon.evaluate((p) => Object.assign((window as unknown as { simulator: Sim }).simulator.game.walker, p), spot);
   await expect.poll(() => sim(jon, () => (window as unknown as { simulator: Sim }).simulator.remotes.damage().length), { timeout: 30_000 }).toBe(1);
+  // She dresses it while driving, as at a garage.
+  await sim(ivy, () => {
+    const { game } = (window as unknown as { simulator: Sim }).simulator;
+    game.fit(game.current!, { look: { stripe: 'flames', plate: 'IVY 1' } });
+  });
+  // Long enough for a few updates of it to go out.
+  await ivy.waitForTimeout(2000);
   // She gets out: on Jon's screen it stays, smoking, where she left it.
   await ivy.keyboard.press('KeyE');
   await expect.poll(() => sim(ivy, () => (window as unknown as { simulator: Sim }).simulator.game.mode), { timeout: 30_000 }).toBe('foot');
@@ -765,6 +772,7 @@ test("a friend's own car stays where they get out of it, as they left it, on you
   const left = await sim(jon, () => (window as unknown as { simulator: Sim }).simulator.remotes.leftVehicles()[0]);
   expect(Math.hypot(left.x - (spot.x - 8), left.z - spot.z)).toBeLessThan(3);
   expect(left.smoke).toBe('smoke');
+  expect(left.look).toBe('00460-IVY 1');
   // Back in it, it's hers to drive again: drawn as she drives it, not left behind. Then out again.
   // Traffic may have nudged it as she got out: she can get in once it's still.
   await expect.poll(() => sim(ivy, () => (window as unknown as { simulator: Sim }).simulator.game.nearby()), { timeout: 30_000 }).toBe(mine);

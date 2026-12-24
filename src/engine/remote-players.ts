@@ -23,7 +23,8 @@ import { formulaRaceId, pedalRate, ridesInView, specs, type ModelId } from '../g
 import { Quat as BodyQuat, V3 } from '../physics/math';
 import type { PhysicsWorld } from '../physics/world';
 import { boatModel, carModel, planeModel, type VehicleModel } from '../world/models';
-import { type PersonActor, BodyDamage, Smoke, VehicleRig, WalkerActor, aimTurret, drawnRotorRate, foldGear, harnessIn, saddleIn, setFlaps, spinRotors, swingSails, type Hold } from './actors';
+import { lookCode, readLook } from '../gameplay/car-look';
+import { type PersonActor, BodyDamage, Smoke, VehicleRig, WalkerActor, aimTurret, dressed, dropModel, drawnRotorRate, foldGear, harnessIn, saddleIn, setFlaps, spinRotors, swingSails, type Hold } from './actors';
 import type { Horses } from '../gameplay/horses';
 import type { Saddle } from './horse-actors';
 import { jetpackRules } from '../gameplay/jetpack';
@@ -190,6 +191,7 @@ export function vehiclePose(game: Simulation, e: VehicleEntry, drawn: (id: strin
     model: racing ? formulaRaceId : e.model,
     ...(game.isTownVehicle(e) || (e.pursuer && e !== game.current) ? { vid: e.id } : game.isOwnVehicle(e) ? { vid: e.id, ow: 1 as const } : {}),
     paint: e.paint ?? null,
+    ...(e.look ? { lk: lookCode(e.look) } : {}),
     x: at.position.x,
     y: at.position.y,
     z: at.position.z,
@@ -229,6 +231,7 @@ export function leftPose(v: SharedVehicle): RidePose | null {
     k: 'ride',
     model: v.m,
     paint: v.pt ?? null,
+    ...(v.lk ? { lk: v.lk } : {}),
     x,
     y,
     z,
@@ -319,6 +322,9 @@ function walkerOf(p: FootPose, height = 1.75, ground?: (x: number, z: number, y:
 
 const models = new Map<string, VehicleModel>();
 
+/** Names the model a pose is drawn in. */
+const remoteKey = (p: Pick<RidePose, 'model' | 'paint' | 'lk'>) => `${p.model}-${(p.paint ?? -1).toString(16)}${p.lk ? '-' + p.lk : ''}`;
+
 /** A motorcycle's pillion seat in the world (where a passenger sits), and the bike's rotation. */
 function pillionSaddle(root: Entity, model: VehicleModel) {
   const seat = (model as Partial<{ seat: [number, number, number] }>).seat;
@@ -359,22 +365,27 @@ export class RemoteVehicle {
   private readonly smoke: Smoke;
   private readonly flames: Smoke;
   private readonly damage?: BodyDamage;
+  private readonly dressed: boolean;
 
   constructor(
     app: AppBase,
     readonly key: string,
     readonly model: ModelId,
     paint: number | null,
+    dressing?: string,
   ) {
     const spec = specs[model];
+    const look = readLook(dressing, spec);
+    this.dressed = !!look;
     let built = models.get(key);
     if (!built) {
-      built = spec.kind === 'car' ? carModel(spec, paint ?? undefined) : spec.kind === 'boat' ? boatModel(spec) : planeModel(spec);
+      built = spec.kind === 'car' ? dressed(carModel(spec, paint ?? undefined), spec, look) : spec.kind === 'boat' ? boatModel(spec) : planeModel(spec);
       models.set(key, built);
     }
     // A car gets its own copy of its body, to dent.
     const car = spec.kind === 'car';
     this.rig = new VehicleRig(app, 'remote:' + key, built, car);
+    this.rig.finish(look?.finish);
     if (spec.kind === 'plane' && spec.fighter && spec.exhausts) this.burner = new Burner(app, this.rig.root, spec.exhausts[0]);
     if (car && this.rig.body) this.damage = new BodyDamage(this.rig.body, built);
     this.smoke = new Smoke(app);
@@ -480,6 +491,8 @@ export class RemoteVehicle {
 
   destroy() {
     this.rig.root.destroy();
+    // A look is one car's own: plates and stripes don't pile up as they're tried on.
+    if (this.dressed && dropModel('remote:' + this.key)) models.delete(this.key);
     this.smoke.destroy();
     this.flames.destroy();
   }
@@ -792,10 +805,10 @@ export class RemotePlayers implements Rides {
       return;
     }
     const model = p.model as ModelId;
-    const key = `${model}-${(p.paint ?? -1).toString(16)}`;
+    const key = remoteKey(p);
     if (r.vehicle?.key !== key) {
       this.dropVehicle(r);
-      r.vehicle = new RemoteVehicle(this.app, key, model, p.paint);
+      r.vehicle = new RemoteVehicle(this.app, key, model, p.paint, p.lk);
     }
     if (r.early) for (const d of r.early.take(this.elapsed, (p.dn ?? 0) - r.vehicle.dented)) r.vehicle.dent(d);
     if (model === 'formula') dressDriver(this.app, r.vehicle.rig.root, racingGear(look, 0));
@@ -835,7 +848,7 @@ export class RemotePlayers implements Rides {
 
   /** Others' own vehicles drawn where they left them, for checking in the browser. */
   leftVehicles() {
-    return [...this.left].map(([id, l]) => ({ id, model: l.pose.model, x: l.pose.x, z: l.pose.z, smoke: l.vehicle.smoking }));
+    return [...this.left].map(([id, l]) => ({ id, model: l.pose.model, x: l.pose.x, z: l.pose.z, smoke: l.vehicle.smoking, look: l.pose.lk ?? '' }));
   }
 
   /** What a player wears over their own look: their runner's kit in the Dipsea (specs/60-dipsea.md#together). */
@@ -855,11 +868,11 @@ export class RemotePlayers implements Rides {
       const pose = v.own !== me ? leftPose(v) : null;
       if (!pose || this.putAside?.(pose)) continue;
       keep.add(v.id);
-      const key = `${pose.model}-${(pose.paint ?? -1).toString(16)}`;
+      const key = remoteKey(pose);
       let l = this.left.get(v.id);
       if (l?.vehicle.key !== key) {
         l?.vehicle.destroy();
-        l = { vehicle: new RemoteVehicle(this.app, key, pose.model as ModelId, pose.paint), pose, owner: v.own! };
+        l = { vehicle: new RemoteVehicle(this.app, key, pose.model as ModelId, pose.paint, pose.lk), pose, owner: v.own! };
         this.left.set(v.id, l);
       }
       // Named as its owner's device names it, for hits on it to go back to them.

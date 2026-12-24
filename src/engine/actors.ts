@@ -50,6 +50,8 @@ import { Instances } from './instances';
 import { castShadowsIf, charredMaterial, glowMaterial, haloMaterial, lowPolyMaterial, meshEntity, night, poolMaterial, seatMaterial, toMesh, toSkinnedMesh, vehicleMaterial } from './meshes';
 import { puffBlob, softPuffMaterial } from './soft';
 import { closeCar, hasCloseBody } from '../world/models/close-car';
+import { dressCar } from '../world/models/car-look';
+import { finishes, lookCode, type CarLook, type Finish } from '../gameplay/car-look';
 import { hasTruckBody } from '../world/models/close-trucks';
 import { isLivery } from '../world/models/liveries';
 import { keepSnowOffGlass, shinePaint } from '../world/models/glass';
@@ -113,7 +115,7 @@ export function vehicleModelFor(key: string, build: () => VehicleModel) {
 }
 
 /** Lets go of a vehicle's detailed model and every mesh made from it, unless one is still drawn. */
-function dropModel(key: string) {
+export function dropModel(key: string) {
   const parts = [...meshes].filter(([id]) => id.startsWith(key + ':'));
   // The cache's own reference is the one left.
   if (parts.some(([, mesh]) => mesh.refCount > 1 || !dropSkin(mesh))) return false;
@@ -129,16 +131,19 @@ function dropModel(key: string) {
 const keptModels = new KeptModels(8, dropModel);
 
 /** A car's detailed body for up close (specs/50-vehicle-silhouettes.md#detailed-bodies), built once per model and paint; null if it has none. */
-function closeCarFor(key: string, entry: Pick<VehicleEntry, 'spec' | 'paint'>, plain: VehicleModel) {
+function closeCarFor(key: string, entry: Pick<VehicleEntry, 'spec' | 'paint' | 'look'>, plain: VehicleModel) {
   const spec = entry.spec;
   if (spec.kind !== 'car' || !hasCloseBody(spec) || (hasTruckBody(spec) ? isLivery(entry.paint ?? spec.paint) : plain.paint === undefined)) return null;
   return vehicleModelFor(key + ':close', () => {
     const close = closeCar(spec, entry.paint ?? spec.paint, plain)!;
     keepSnowOffGlass(close);
     shinePaint(close);
-    return close;
+    return dressed(close, spec, entry.look, true);
   });
 }
+
+/** A car's model wearing its look, if it has one. */
+export const dressed = (model: VehicleModel, spec: CarSpec, look: CarLook | undefined, close = false) => (look ? dressCar(model, spec, look, close) : model);
 
 /** Lights one lens of a police light bar at a time while the siren's on; both dark when off. */
 function flashBeacons(rig: VehicleRig, on: boolean, time: number) {
@@ -571,7 +576,7 @@ export class VehicleRig {
   }
 
   /** Change only shared exterior draws. A car's deformable body belongs to its own damage rig. */
-  exterior(app: AppBase, entry: Pick<VehicleEntry, 'spec' | 'paint'>, rich: boolean) {
+  exterior(app: AppBase, entry: Pick<VehicleEntry, 'spec' | 'paint' | 'look'>, rich: boolean) {
     const key = this.root.name, spec = entry.spec;
     if (rich) this.keepDetail(true);
     if (spec.kind === 'car') {
@@ -667,6 +672,12 @@ export class VehicleRig {
     if (on === this.seated || this.charred) return;
     this.seated = on;
     this.swap(on ? vehicleMaterial() : seatMaterial(), on ? seatMaterial() : vehicleMaterial());
+  }
+
+  /** How the body's paint is finished (specs/21-garage.md#wheels-stripes-plates-and-finishes). */
+  finish(finish: Finish | undefined) {
+    const body = this.root.findByName('Body') as Entity | null;
+    if (finish) body?.render!.meshInstances[0].setParameter('uFinish', finishes.indexOf(finish) + 1);
   }
 
   private swap(from: Material, to: Material) {
@@ -808,6 +819,8 @@ export class PlayerVehicleActor {
   private rig: VehicleRig;
   /** The paint it was built with; a new coat rebuilds the actor. */
   readonly paint: number | undefined;
+  /** The code of the look it was built in, likewise. */
+  readonly look: string;
   private parts: Entity | null = null;
   private fitted = '';
   private device: AppBase['graphicsDevice'];
@@ -839,11 +852,13 @@ export class PlayerVehicleActor {
       spec.kind === 'boat' ? spec.length * 0.5 :
       spec.kind === 'car' && !spec.formula && (hasCloseBody(spec) || Object.hasOwn(shapeStyles, spec.style)) ? (hasCloseBody(spec) ? spec.length * 0.5 : spec.wheelRadius * 5) : 0;
     this.paint = entry.paint;
-    const key = entry.paint === undefined ? entry.model : `${entry.model}-${entry.paint.toString(16)}`;
-    const model = vehicleModelFor(key, () => (spec.kind === 'car' ? carModel(spec, entry.paint) : spec.kind === 'boat' ? boatModel(spec) : planeModel(spec)));
+    this.look = lookCode(entry.look);
+    const key = (entry.paint === undefined ? entry.model : `${entry.model}-${entry.paint.toString(16)}`) + (this.look && '-' + this.look);
+    const model = vehicleModelFor(key, () => (spec.kind === 'car' ? dressed(carModel(spec, entry.paint), spec, entry.look) : spec.kind === 'boat' ? boatModel(spec) : planeModel(spec)));
     // Cars get their own body mesh so their dents are theirs alone.
     const car = spec.kind === 'car';
     this.rig = new VehicleRig(app, key, model, car);
+    this.rig.finish(entry.look?.finish);
     if (car && this.rig.body) this.damage = new BodyDamage(this.rig.body, model);
     this.app = app;
     this.wheelSize = model.wheels.length ? { radius: model.wheels.map((w) => w.radius), width: model.wheel.bounds().max[0] - model.wheel.bounds().min[0] } : null;
@@ -1267,9 +1282,12 @@ export class PlayerVehicleActor {
 
   destroy() {
     this.surfaces?.release();
+    const key = this.rig.root.name;
     this.rig.root.destroy();
     // Up close, the plain body isn't on the rig, so it goes separately.
     if (this.closeBody) this.rig.body!.destroy();
+    // A look is one car's own: plates and stripes don't pile up as they're tried on.
+    if (this.look) dropModel(key);
     this.smoke.destroy();
     this.flames.destroy();
   }

@@ -44,6 +44,8 @@ import { detailFor } from './gameplay/surface-detail';
 import { closeCar } from './world/models/close-car';
 import { boatModel } from './world/models/boats';
 import { keepSnowOffGlass, shinePaint } from './world/models/glass';
+import { dressCar } from './world/models/car-look';
+import { finishes, readLook } from './gameplay/car-look';
 import { seatInterior } from './world/models/interior';
 import { cabYellow, emptyLoadout } from './gameplay/garage';
 import { modelIds, seatTilt, specs, type CarSpec, type VehicleSpec } from './gameplay/vehicles';
@@ -256,7 +258,10 @@ async function start() {
     const spec: VehicleSpec = specs[id];
     const plainModel = vehicleModel(spec);
     // &close=1: the detailed body, on a vehicle that has one.
-    const model = (params.get('close') === '1' && (spec.kind === 'car' ? closeCar(spec, spec.paint, plainModel) : spec.kind === 'boat' ? boatModel(spec, true) : planeModel(spec, undefined, true))) || plainModel;
+    const built = (params.get('close') === '1' && (spec.kind === 'car' ? closeCar(spec, spec.paint, plainModel) : spec.kind === 'boat' ? boatModel(spec, true) : planeModel(spec, undefined, true))) || plainModel;
+    // &dress=41204-ZOOM: dressed at a garage, by its look's code (src/gameplay/car-look.ts).
+    const look = readLook(params.get('dress'), spec);
+    const model = look && spec.kind === 'car' ? dressCar(built, spec, look, params.get('close') === '1') : built;
     // &seat=1: drawn as from its own seat, without its glass (specs/58-seat-view.md#glass).
     if (seatView) keepSnowOffGlass(model);
     // &shine=1: paint and glass as in the game.
@@ -265,7 +270,9 @@ async function start() {
       shinePaint(model);
     }
     const root = new Entity(id);
-    root.addChild(meshEntity(device, id + ' body', model.body));
+    const body = meshEntity(device, id + ' body', model.body);
+    if (look?.finish) body.render!.meshInstances[0].setParameter('uFinish', finishes.indexOf(look.finish) + 1);
+    root.addChild(body);
     const mounts = model.hiddenWheels ? [] : model.wheels;
     const wheelMesh = mounts.length ? toMesh(device, model.wheel) : null;
     const down = Math.min(1, Math.max(0, Number(params.get('gear') ?? 1)));

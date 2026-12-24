@@ -801,6 +801,8 @@ const offroad: CloseCar = {
     k.block(k.tail([[0.66, 0.685], [0.77, 0.685], [0.77, 0.745], [0.66, 0.745]]), 0.012, [shade(red, -0.25), red]);
     k.t.tube([0, 0.86].map((x): Vec3[] => [[x, 0.5, k.zR - 0.21], [x, 0.5, k.zR - 0.1], [x, 0.635, k.zR - 0.1], [x, 0.635, k.zR - 0.21]]), steel);
     k.plate(1, 0.78, 0.01, { w: 0.28, h: 0.1 });
+    // The spare hides that one, so a plate of your own goes on the bumper.
+    k.plateAt = { y: 0.5675, z: k.zR - 0.1, w: 0.28, h: 0.12 };
 
     // The cream hardtop's sides over the glass, with the alpine lights let into them.
     k.onSide([[-0.42, 1.79], [2.29, 1.8], [2.29, 1.975], [0.32, 1.97], [-0.18, 1.86], [-0.38, 1.83]], 0.013, cream, 1);
@@ -1105,6 +1107,7 @@ const grpb: CloseCar = {
     k.t.tube([0, 0.68].map((x): Vec3[] => [[x, 0.92, back - 0.055], [x, 0.92, back - 0.035], [x, 1.12, back - 0.1], [x, 1.12, back - 0.12]]), k.painted(1));
     const at = (y: number) => back - 0.035 - ((y - 0.92) / 0.2) * 0.065 + 0.003;
     const board = (x0: number, x1: number, y0: number, y1: number, color: Color, off: number, layer: number) => face(k.one, [[x0, y0, at(y0) + off], [x1, y0, at(y0) + off], [x1, y1, at(y1) + off], [x0, y1, at(y1) + off]], color, [0, 0.3, 1], layer);
+    k.plateAt = { y: 1.0125, z: at(0.965), w: 0.38, h: 0.095 };
     board(-0.19, 0.19, 0.965, 1.06, 0xe4e0d4, 0, 1);
     for (const x of [-0.12, -0.06, 0.02, 0.08, 0.14]) board(x - 0.016, x + 0.016, 0.985, 1.04, ink, 0.002, 3);
 

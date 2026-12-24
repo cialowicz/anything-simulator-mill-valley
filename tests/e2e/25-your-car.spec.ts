@@ -35,7 +35,8 @@ test('make a car yours at a garage, watch it go home, then pick another from the
   await advanceTime(page, 2000);
   await expect(page.locator('#garage')).toBeVisible();
   await expect(page.locator('#garage-mine')).toHaveText('Make this my car');
-  await page.getByLabel('Blue').check();
+  await page.getByRole('button', { name: 'Looks' }).click();
+  await page.getByLabel('Blue', { exact: true }).check();
   await page.locator('#garage-mine').click();
   await expect(page.locator('#garage-mine')).toHaveText('This is your car');
   await expect(page.locator('#garage-mine')).toBeDisabled();

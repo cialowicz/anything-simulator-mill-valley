@@ -23,11 +23,21 @@ export interface WheelMount {
   bump?: number;
 }
 
+/** The everyday plate, where the bumper half hides it: its vertices, and how far it moves up and back to carry lettering in plain sight. */
+export interface PlateBlank {
+  start: number;
+  end: number;
+  dy: number;
+  dz: number;
+}
+
 export interface VehicleModel {
   /** Everything that moves with the chassis, excluding wheels and propeller. */
   body: MeshData;
   /** A car's paint, which shines (specs/50-vehicle-silhouettes.md#paint-and-glass); unset, nothing on it does. */
   paint?: number;
+  /** The rear license plate's face, for lettering of your own (specs/21-garage.md#wheels-stripes-plates-and-finishes). */
+  plate?: { y: number; z: number; w: number; h: number; blank?: PlateBlank };
   /** A coupled body in the fifth wheel frame. */
   trailer?: VehicleModel;
   /** One wheel centered on the origin with its axle along x. Symmetric, so it fits either side. */

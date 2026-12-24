@@ -1714,7 +1714,8 @@ body.creating #hud {
   width: min(420px, max(320px, 52vw), calc(100vw - 32px));
 }
 @media (max-width: 700px) and (orientation: portrait) {
-  #creator {
+  #creator,
+  #garage {
     top: auto;
     bottom: max(10px, env(safe-area-inset-bottom));
     right: 50%;
@@ -1886,6 +1887,46 @@ body.nightvision #nightvision {
   display: block;
 }
 
+/* The rows scroll; the tabs and buttons stay put. */
+#garage {
+  display: flex;
+  flex-direction: column;
+}
+#garage > :not(#garage-rows) {
+  flex-shrink: 0;
+}
+#garage-rows {
+  display: grid;
+  gap: 0.55rem;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+#garage-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 8px;
+  background: #ffffff14;
+}
+#garage-tabs button {
+  min-width: 0;
+  text-align: center;
+  justify-content: center;
+  padding: 0.5em;
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  font-size: 0.92rem;
+}
+#garage-tabs button:hover {
+  background: #ffffff1f;
+}
+#garage-tabs button[aria-pressed='true'] {
+  background: #c5e98a;
+  color: #15221e;
+}
 #garage p {
   margin: 0;
   font-size: 0.9rem;
@@ -1915,12 +1956,25 @@ body.nightvision #nightvision {
 .garage-row input {
   accent-color: #aed86a;
 }
+.garage-row input[type='text'] {
+  width: 9.5rem;
+  padding: 0.3rem 0.5rem;
+  border: 1px solid #f9fde355;
+  border-radius: 6px;
+  background: #f6f4ee;
+  color: #1d2f6b;
+  font: inherit;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
 .garage-row .swatch {
   width: 1.4rem;
   height: 1.1rem;
   border-radius: 4px;
   border: 1px solid #ffffff55;
 }
+#garage .off-tab,
 #garage [hidden] {
   display: none !important;
 }

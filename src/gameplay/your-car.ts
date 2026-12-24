@@ -1,6 +1,7 @@
 // Your car: the one waiting at the start, remembered by the browser. Plus the rules for
 // sending left vehicles home once you can't see them.
 import { degrees } from '../physics/math';
+import { lookCode, readLook } from './car-look';
 import { badges, takesBadge, type Badge, type MountId } from './garage';
 import { modelIds, specs, type ModelId, type VehicleSpec } from './vehicles';
 import type { Tires } from '../physics/world';
@@ -29,6 +30,8 @@ export interface CarChoice {
   loadout?: { weapon: MountId | null; ram: boolean; armor: boolean };
   /** A job's sign (specs/21-garage.md#signs). */
   badge?: Badge;
+  /** Wheels, stripes, plate and finish, as their code (specs/21-garage.md#wheels-stripes-plates-and-finishes). */
+  look?: string;
   /** Snow tires or chains (specs/48-seasons.md#snow-tires-and-chains); standard when left out. */
   tires?: Tires;
 }
@@ -83,6 +86,8 @@ export function sanitizeCar(raw: unknown): CarChoice | null {
       armor: lo.armor === true,
     };
   if (badges.includes(r.badge as Badge) && takesBadge(spec, r.badge as Badge)) out.badge = r.badge as Badge;
+  const look = lookCode(readLook(r.look, spec));
+  if (look) out.look = look;
   if (takesTires(spec) && (r.tires === 'snow' || r.tires === 'chains')) out.tires = r.tires;
   return out;
 }

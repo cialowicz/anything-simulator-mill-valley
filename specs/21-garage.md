@@ -15,14 +15,22 @@ Mill Valley's real repair shops, tire shops and car dealers are garages. Drive i
 
 ## The garage panel
 
+Two tabs: **Parts** (weapon, front, armor, tires) and **Looks** (the rest). A bike gets only the looks it can take, without tabs. The rows scroll if they don't fit; the tabs and buttons stay put.
+
 | Row | Choices |
 | --- | --- |
 | Weapon | None, Twin machine guns, Rocket pod |
 | Front | Bumper, Ram plate |
 | Armor | None, Armor plates |
+| Tires | Standard, Snow tires, Chains ([spec 48](48-seasons.md#snow-tires-and-chains)) |
 | Sign | None, Taxi sign, Yellow checker cab, Pizza sign: each once it's [earned](#signs) |
 | Paint | Eight colors |
+| Finish | Gloss, Metallic, Pearl, Matte, Chrome |
+| Stripes | None, Racing stripes, Center stripe, Side stripes, Flames; then their color |
+| Wheels | Standard, Five-spoke, Split-spoke, Ten-spoke, Deep dish, Steel; then their color |
+| License plate | Up to seven letters and numbers |
 
+- The view turns slowly round the car while the panel is open, so every side shows. With reduced motion asked for, it holds still at a rear three-quarter view.
 - Changes show on the car right away. **Done** or **Escape** closes the panel and resumes.
 - **Make this my car** makes this car the one that waits for you at the start ([spec 25](25-your-car.md)).
 - What a car has fitted stays with it until you change it.
@@ -35,6 +43,19 @@ Mill Valley's real repair shops, tire shops and car dealers are garages. Drive i
 - A roof weapon takes the sign's place while it's fitted. The stripe stays.
 - A scooter can carry Gio's **delivery box**, the pizza sign's equal on two wheels.
 - Signs change nothing about how a car drives, and are remembered with [your car](25-your-car.md).
+
+## Wheels, stripes, plates and finishes
+
+Looks only: nothing here changes how a car drives.
+
+- **Which cars.** The town's cars, trucks and SUVs, the sports cars and the rally cars: the ones built from the [shaped bodies](50-vehicle-silhouettes.md#closer-fit). Not bikes, buses, fire engines, the police car, military, superhero, snow and farm vehicles, the RS Tron or a Formula car. Their rows aren't there for the rest. The two rally cars keep their liveries, so they take no stripes. Mesozoic Mountain's marked cars can be dressed once they're painted another color.
+- **Finish.** Gloss is the usual shine. Metallic brightens where it faces you and darkens as it turns away. Pearl shifts toward another hue at the edges. Matte reflects nothing. Chrome mirrors the sky and trees, tinted by the paint. The finish covers the stripes too.
+- **Stripes** are cut from the car's own painted panels, so they follow every curve, stop at the glass, lamps and trim, and dent with the body. Racing stripes are a pair from nose to tail over the hood, roof and trunk; the center stripe is one wide one. Side stripes run along the doors and fenders. Flames lick back from the front fenders along the sides, a lighter flame inside the first.
+- Colors for stripes: white, black, red, blue, yellow, orange, green. White to begin with, and orange for flames.
+- **Wheels** come in five patterns at the car's own size, in silver, black, white, gold or red. Trucks keep their tall tires and knobbly tread.
+- **License plate.** What you type shows on the rear plate in place of the usual marks: capitals, digits and spaces, seven at most. Empty puts the usual plate back.
+- A checker cab's stripe has the sides to itself: fitting one takes off side stripes or flames, and picking those turns a checker cab back into a plain taxi sign.
+- They're remembered with [your car](25-your-car.md), and other players in a shared town see them, driving or left standing.
 
 ## Car weapons
 
@@ -73,4 +94,9 @@ These checks are unit tests in `tests/unit/garage.test.ts`, except where marked.
 | Ram plate | A front crash costs a quarter of the condition without it. A zombie hit at 10 m/s takes twice the damage. |
 | Armor | A crash costs half the condition without it. |
 | Signs | Only what's earned is listed. A sign fits a sedan and not a bus, a tank or a bike; the delivery box fits only a scooter. The checker cab turns the car yellow. A saved car keeps its sign. |
+| Looks | Bad or unknown choices are dropped, and vehicles that can't be dressed take none. A look survives being saved, and being sent to other players. |
+| Stripes | On every car that takes them, each stripe lies on a painted panel, off the glass, inside the car's own bounds, in 6,500 triangles at most. |
+| Wheels | Every pattern keeps the car's tire size and width, within 1,500 triangles. |
+| Plate | The letters fit on the plate, readable from behind with nothing over it, on the plain and the detailed body alike. |
 | In the browser (e2e) | Drive a car onto a garage pad and stop: the garage opens. Choose Twin machine guns and press Done: the guns show on the car and the HUD shows 300 rounds. Fire: the count goes down. |
+| Dressing a car (e2e) | Pick flames, gold deep-dish wheels and a chrome finish and type a plate: the car wears them, and still does after a reload once it's your car. |

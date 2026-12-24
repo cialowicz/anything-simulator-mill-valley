@@ -486,7 +486,7 @@ Monsters have been creeping out of the hills, and Mill Valley needs help. People
 
 ## Garages
 
-Mill Valley's real repair shops, tire shops and car dealers are garages, marked with a wrench on the map. Stop on the pad in front and the garage panel opens. It's all free.
+Mill Valley's real repair shops, tire shops and car dealers are garages, marked with a wrench on the map. Stop on the pad in front and the garage panel opens. It's all free. The **Looks** tab dresses your car, and the view turns round it so you can see every side.
 
 - Every visit **repairs** the car and **refills** its ammo.
 - **Weapon:** twin machine guns (300 rounds) or a rocket pod (12 rockets). Click to fire straight ahead. Shots lean toward a target close to the line the car is pointing.
@@ -494,9 +494,13 @@ Mill Valley's real repair shops, tire shops and car dealers are garages, marked 
 - **Armor plates** halve all damage to the car.
 - **Sign:** a taxi sign, a checker cab or a pizza sign, once you've [earned it](#regulars-tips-and-signs). A roof weapon takes the sign's place.
 - **Paint:** eight colors, plus gold after ten discoveries.
+- **Finish:** gloss, metallic, pearl, matte or chrome.
+- **Stripes:** racing stripes, a center stripe, side stripes or flames, in seven colors.
+- **Wheels:** five patterns, in silver, black, white, gold or red.
+- **License plate:** type up to seven letters and numbers.
 - **Make this my car** sets the car that waits for you at the start.
 
-Bikes can get repairs and paint, but no weapons or armor.
+Bikes can get repairs and paint, but no weapons or armor. Finishes, stripes, wheels and plates fit the town's cars, trucks and SUVs. In multiplayer, everyone sees them.
 
 ![The garage panel with a rocket pod and ram plate fitted to the Trail pickup](screenshots/garage.jpg)
 

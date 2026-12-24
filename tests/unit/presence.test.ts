@@ -89,6 +89,8 @@ describe('checking an update', () => {
     expect(parsePose(foot(1, 2, 0.5, { w: 'rifle', pitch: 0.2 }))).toEqual(foot(1, 2, 0.5, { w: 'rifle', pitch: 0.2 }));
     expect(parsePose(foot(1, 2, 0.5, { w: 'rpg', pitch: 0.2 }))).toEqual(foot(1, 2, 0.5, { w: 'rpg', pitch: 0.2 }));
     expect(parsePose(ride(5, [0, 0, 0, 1], { paint: 0xff0000, siren: true }))).toEqual(ride(5, [0, 0, 0, 1], { paint: 0xff0000, siren: true }));
+    expect(parsePose(ride(5, [0, 0, 0, 1], { lk: '41404-MV 1' }))).toMatchObject({ lk: '41404-MV 1' });
+    for (const lk of ['41404-<b>', 'x', 7, '41404-TOOLONG1']) expect('lk' in parsePose({ ...ride(5, [0, 0, 0, 1]), lk })!, String(lk)).toBe(false);
   });
 
   it("carries an emote, leaving out one it doesn't know", () => {

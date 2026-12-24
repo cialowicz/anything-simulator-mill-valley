@@ -6,6 +6,9 @@ import type { GraphicsDevice } from 'playcanvas';
 
 /** GLSL telling a spot's finish apart, after `vSnowP` and `uDetail` are declared. */
 export const paintKindPS = `
+// How the car's paint is finished: 0 gloss, 1 metallic, 2 pearl, 3 matte, 4 chrome (src/gameplay/car-look.ts).
+uniform float uFinish;
+bool finished(float kind) { return abs(uFinish - kind) < 0.5; }
 bool glassSpot() { return vSnowP.w > 0.5; }
 bool paintSpot() { return vSnowP.w > 0.1 && vSnowP.w < 0.5; }
 `;
@@ -16,7 +19,7 @@ uniform float material_gloss;
 void getGlossiness() {
   dGlossiness = material_gloss + 0.0000001;
 #ifdef FORWARD_PASS
-  if (uDetail.y > 0.5) dGlossiness = glassSpot() ? 0.93 : paintSpot() ? 0.8 : dGlossiness;
+  if (uDetail.y > 0.5) dGlossiness = glassSpot() ? 0.93 : paintSpot() ? (finished(3.0) ? 0.3 : finished(4.0) ? 0.93 : 0.8) : dGlossiness;
 #endif
 }
 `;
@@ -49,13 +52,21 @@ void getEmission() {
     float facing = saturate(dot(n, dViewDirW));
     vec3 seen = skySeen(2.0 * dot(n, dViewDirW) * n - dViewDirW, vPositionW);
     float edge = pow(1.0 - facing, 5.0);
-    float share = (pane ? 0.24 + 0.66 * edge : 0.05 + 0.5 * edge) * (1.0 - snowLaid);
+    float share = pane ? 0.24 + 0.66 * edge : finished(4.0) ? 0.78 + 0.2 * edge : finished(3.0) ? 0.0 : finished(1.0) ? 0.1 + 0.5 * edge : 0.05 + 0.5 * edge;
+    share *= 1.0 - snowLaid;
     // Paint is richer face on and deeper as it turns away.
     if (coat) {
       float gray = dot(litArgs_albedo, vec3(0.3, 0.6, 0.1));
       vec3 deep = max(vec3(0.0), mix(vec3(gray), litArgs_albedo, 1.12)) * (0.74 + 0.38 * facing);
+      // Metallic: bright where it faces you, falling away fast.
+      if (finished(1.0)) deep = max(vec3(0.0), mix(vec3(gray), litArgs_albedo, 1.05)) * (0.42 + 0.95 * facing * facing) + 0.035 * facing * facing;
+      // Pearl: turning to its neighbors round the color wheel as it turns away.
+      if (finished(2.0)) deep = mix(litArgs_albedo * 1.08, mix(litArgs_albedo.brg, vec3(gray), 0.25) * 1.25 + 0.05, smoothstep(0.85, 0.25, facing));
+      if (finished(3.0)) deep = mix(vec3(gray), litArgs_albedo, 0.9) * 0.92;
       litArgs_albedo = mix(deep, litArgs_albedo, snowLaid);
     }
+    // Chrome takes the paint's tint.
+    if (coat && finished(4.0)) seen *= mix(vec3(1.0), litArgs_albedo / max(0.05, max(litArgs_albedo.r, max(litArgs_albedo.g, litArgs_albedo.b))), 0.75);
     litArgs_albedo *= 1.0 - share;
     dEmission = seen * share;
   }

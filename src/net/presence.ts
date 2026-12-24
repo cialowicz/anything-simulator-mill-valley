@@ -153,6 +153,8 @@ export interface RidePose {
   th?: number;
   ab?: number;
   paint: number | null;
+  /** Its wheels, stripes, plate and finish, as a code (src/gameplay/car-look.ts); left out for a car as it came. */
+  lk?: string;
   /** Where the vehicle's model is drawn, and its rotation, bike lean included. */
   x: number;
   y: number;
@@ -387,6 +389,7 @@ function parseKind(v: unknown): NetPose | null {
       ...(o.ow === 1 ? { ow: 1 as const } : {}),
       ...(o.th !== undefined ? { th: Math.max(0, Math.min(1, o.th as number)) } : {}),
       paint: o.paint as number | null,
+      ...(typeof o.lk === 'string' && /^\d{5}(-[A-Z0-9 ]{1,7})?$/.test(o.lk) ? { lk: o.lk } : {}),
       x: o.x,
       y: o.y,
       z: o.z,

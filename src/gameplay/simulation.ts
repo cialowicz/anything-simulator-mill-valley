@@ -1,3 +1,4 @@
+import { lookCode, readLook, takesLook, type CarLook } from './car-look';
 import { Companion, type Pet, type PetFrame } from './pets';
 import { CarWash } from './car-wash';
 import { dinosaurThreats, dinoStrike } from './dino-encounters';
@@ -362,6 +363,8 @@ export interface VehicleEntry {
   complete: boolean;
   /** Paint for cars taken from traffic; parked vehicles use their spec color. */
   paint?: number;
+  /** Wheels, stripes, plate and finish picked at a garage (specs/21-garage.md#wheels-stripes-plates-and-finishes). */
+  look?: CarLook;
   /** Taken from an NPC driver. */
   taken: boolean;
   /** Taken: the traffic car's id, for the shared town's answer to the take. */
@@ -3322,6 +3325,7 @@ export class Simulation {
       out.loadout = { weapon: lo?.weapon ?? null, ram: lo?.ram ?? false, armor: lo?.armor ?? false };
     }
     if (e.loadout?.badge) out.badge = e.loadout.badge;
+    if (e.look) out.look = lookCode(e.look);
     if (e.physics.tires !== 'standard') out.tires = e.physics.tires;
     return out;
   }
@@ -3370,6 +3374,8 @@ export class Simulation {
       e.loadout = { ...choice.loadout, ammo: w ? mountStats[w].ammo : 0 };
     }
     if (choice.badge && takesBadge(spec, choice.badge)) (e.loadout ??= emptyLoadout()).badge = choice.badge;
+    const look = readLook(choice.look, spec);
+    if (look) e.look = look;
     if (choice.tires && takesTires(spec)) e.physics.tires = choice.tires;
     const old = this.byId.get(yours);
     const index = old ? this.vehicles.indexOf(old) : -1;
@@ -4995,15 +5001,16 @@ export class Simulation {
   // Garages and car weapons
 
   /**
-   * Fits weapons, a ram plate, armor or paint to a vehicle. Bikes only take paint. Returns
+   * Fits weapons, a ram plate, armor, looks or paint to a vehicle. Bikes only take paint. Returns
    * false if the change isn't allowed. A new weapon comes fully loaded.
    */
-  fit(e: VehicleEntry, change: Partial<Omit<Loadout, 'ammo' | 'badge'>> & { badge?: Badge | null; paint?: number; tires?: Tires }): boolean {
+  fit(e: VehicleEntry, change: Partial<Omit<Loadout, 'ammo' | 'badge'>> & { badge?: Badge | null; paint?: number; tires?: Tires; look?: CarLook }): boolean {
     const spec = e.spec;
     if (spec.kind !== 'car') return false;
     if (spec.bike && (change.weapon || change.ram || change.armor)) return false;
     if (change.tires !== undefined && change.tires !== 'standard' && !takesTires(spec)) return false;
     if (change.badge && !takesBadge(spec, change.badge)) return false;
+    if (change.look && !takesLook(spec)) return false;
     if (change.tires !== undefined) e.physics.tires = change.tires;
     const lo = (e.loadout ??= emptyLoadout());
     if (change.weapon !== undefined && change.weapon !== lo.weapon) {
@@ -5012,6 +5019,15 @@ export class Simulation {
     }
     if (change.ram !== undefined) lo.ram = change.ram;
     if (change.armor !== undefined) lo.armor = change.armor;
+    // Its own things only, one at a time: undefined takes one off.
+    let look: CarLook | undefined = change.look ? { ...e.look, ...change.look } : e.look;
+    // A checker cab's stripe has the sides to itself.
+    const sides = look?.stripe === 'side' || look?.stripe === 'flames';
+    if (sides && change.badge === 'checker') look = { ...look, stripe: undefined, stripeColor: undefined };
+    else if (sides && change.look?.stripe && lo.badge === 'checker') lo.badge = 'taxi';
+    look = readLook(lookCode(look), spec);
+    if (look) e.look = look;
+    else delete e.look;
     if (change.badge) lo.badge = change.badge;
     else if (change.badge === null) delete lo.badge;
     // A checker cab is yellow, till you paint it.
