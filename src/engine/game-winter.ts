@@ -239,7 +239,7 @@ export function installWinter(setting: WinterSetting) {
     const run = runs.find((r) => (skiBests[r.id] ?? 0) < 90) ?? runs[0];
     if (!run) return;
     const l = world.launches[run.launch];
-    game.travel({ x: run.points[0].x, z: run.points[0].z, yaw: l.yaw });
+    if (!game.travel({ x: run.points[0].x, z: run.points[0].z, yaw: l.yaw })) return;
     const rack = game.gearRacks.findIndex((r) => r.kind === 'skis' && Math.hypot(r.x - l.x, r.z - l.z) < 15);
     if (rack >= 0) game.wearGear(rack);
     skiTry = new SkiTry(run);

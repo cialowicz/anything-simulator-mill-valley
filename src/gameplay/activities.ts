@@ -123,7 +123,7 @@ export interface ActivityHost {
   wind?: { x: number; z: number };
   /** The ground's height at (x, z). */
   groundAt?(x: number, z: number): number;
-  /** How wanted you are: the sergeant has no mission for you while it's more than 0. */
+  /** How wanted you are: while it's more than 0, the sergeant has no mission for you and no time trial starts. */
   wantedStars?: number;
   /** Sets the vehicle you're driving down at rest at (x, z) facing `yaw`; false if it can't be. */
   placeVehicle(x: number, z: number, yaw: number): boolean;
@@ -1278,6 +1278,8 @@ export class Activities {
 
   /** Puts you behind trial `i`'s start line and starts its countdown; false if you can't be. */
   private lineUp(i: number, host: ActivityHost, dim: boolean) {
+    // The police leave racers be, so a race is no way out of a chase (specs/32-wanted.md#racing).
+    if ((host.wantedStars ?? 0) > 0) return host.message('Not with the police after you'), false;
     const T = activityRules.trial, t = this.map.trials[i], s = t.start;
     this.clearRoad?.(t);
     const back = (host.carLength ?? 0) / 2 + T.behind;

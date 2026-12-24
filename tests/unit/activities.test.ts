@@ -240,6 +240,27 @@ describe('a time trial run', () => {
     expect(saved.trials[trial.id].best).toBeLessThan(trial.gold);
   });
 
+  it('won’t start, or start again, with the police after you', () => {
+    const host = new Host();
+    const a = new Activities(map, { storage: new Memory() });
+    let cleared = 0;
+    a.clearRoad = () => cleared++;
+    host.drive();
+    host.at(trial.start);
+    host.wantedStars = 1;
+    expect(a.race(host)).toBe(false);
+    expect(a.running).toBeNull();
+    expect(cleared).toBe(0);
+    expect(host.placed).toHaveLength(0);
+    expect(host.messages).toEqual(['Not with the police after you']);
+    host.wantedStars = 0;
+    expect(a.race(host)).toBe(true);
+    a.quit(host, 'Ended');
+    host.wantedStars = 1;
+    expect(a.retry(host)).toBe(false);
+    expect(a.running).toBeNull();
+  });
+
   it('dips to black, clears the road, waits behind the line and counts 3, 2, 1', () => {
     const host = new Host();
     const a = new Activities(map, { storage: new Memory() });

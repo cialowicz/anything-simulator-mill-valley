@@ -1154,6 +1154,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   // The pause menu and the Settings tab: directions, your car, fast travel, the Activities tab,
   // where you start, and settings that apply at once.
   game.timedRace = () => !!formula.running() || activities.running?.kind === 'trial' || activities.running?.kind === 'challenge' || winter.skiRacing() || !!autumn.mtbRunning();
+  game.timedLap = () => laps.laps?.running ?? false;
   const menus = installMenus({ formula:formula.open, laps, points, app, device, world, layout, game, storage, settings, gfx, flightPick, clock, weather, audio, camera, sun, post, nightSky, scenery, town, hud, activities, story, forest, parks, park, santa, winter, autumn, horses, rescues: rescues.rescues, dipsea: dipsea.day, toMissionRoom: rescues.toRoom, rememberCar, running, endRunning, client: () => lobby.client });
 
   // Arrows on the road to the island story's next step (specs/45-mesozoic-mountain.md#directions):

@@ -816,7 +816,7 @@ export class Wanted {
       this.heatWait = wantedRules.heatGap;
       return;
     }
-    if (this.state === 'jail' || this.official(sim)) return;
+    if (this.state === 'jail' || this.official(sim) || sim.racing) return;
     // Unseen (in the air, nobody can see you), it adds up toward someone calling the police.
     if (!police && (this.flying(sim) || !this.witness(sim))) return this.complain(offense, sim);
     if (this.flying(sim)) return;
@@ -968,12 +968,17 @@ export class Wanted {
   /** Calls off the police at once (a match starts): no pull-over, chase or cell. */
   callOff(sim: Simulation) {
     if (this.state === 'chase') this.endChase(sim, true);
-    this.endCall(sim, true);
+    this.standDown(sim, true);
+    this.jailLeft = 0;
+  }
+
+  /** Short of a chase, the police let it go: no pull-over, no call to look around (they drive off, or go at once), and nobody pulls you over for a while. */
+  private standDown(sim: Simulation, now: boolean) {
+    this.endCall(sim, now);
     this.troubles = [];
     if (this.caller !== undefined) sim.npcs?.siren?.(this.caller, false);
     this.caller = undefined;
     this.state = 'clear';
-    this.jailLeft = 0;
     this.grace = wantedRules.grace;
   }
 
@@ -1201,6 +1206,8 @@ export class Wanted {
     for (const k in this.troubleWait) this.troubleWait[k as Offense]! -= dt;
     if (this.state === 'jail') return this.stepJail(dt, sim);
     this.grace = Math.max(0, this.grace - dt);
+    // In a race they leave you be, and for a while after (specs/32-wanted.md#racing).
+    if (sim.racing && this.state !== 'chase') this.standDown(sim, false);
     // Look immediately, then keep the fractional frame left over at each check.
     // At 60 Hz a rounding remainder otherwise stretches 15 frames into 16.
     if (this.lookIn > 0) this.lookIn -= dt;

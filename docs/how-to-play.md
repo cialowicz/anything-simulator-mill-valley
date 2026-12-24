@@ -522,7 +522,7 @@ The menu's **Activities** tab lists everything else there is to do (the stories 
 
 You can do these any time, as often as you like. Only one runs at a time, and **X** quits it.
 
-**Time trials.** Drive into a green start arch in any car or on any bike and stop. After 3-2-1, race through every checkpoint in order. Beat the gold, silver or bronze time for a medal. Once you've set a time, each checkpoint shows how you compare with your best run ("1.2 s ahead of your best"). Press **Delete** (or **Retry** on a touch screen) to go straight back to the start and race it again, mid-run or for 30 s after the finish.
+**Time trials.** Drive into a green start arch in any car or on any bike and stop. After 3-2-1, race through every checkpoint in order. Beat the gold, silver or bronze time for a medal. Once you've set a time, each checkpoint shows how you compare with your best run ("1.2 s ahead of your best"). Press **Delete** (or **Retry** on a touch screen) to go straight back to the start and race it again, mid-run or for 30 s after the finish. The police leave you alone while you race, but you can't start with them chasing you.
 
 | Trial | Road |
 | --- | --- |
@@ -685,6 +685,8 @@ Police cruisers patrol in traffic, two officers guard the **Mill Valley Police D
 **Pull over!** Drive 75% faster than the speed limit where a cop can see you, and you get 5 seconds to stop. Stop, and you just get a warning. Keep going, and it's a chase. Carjacking, hitting people, or attacking the police where a cop sees it starts a chase right away.
 
 **In a police cruiser or a fire engine** nothing you do starts a chase, so an accident on one of Sergeant Ogden's missions won't end it. **Military vehicles** are only let off speeding: go on a rampage in a tank and the police come after you. If they're already chasing you, getting into any of these won't stop them.
+
+**In a race** (a time trial, a rally stage, Formula racing, a timed lap, the Dipsea and the like) the police leave you alone, and you get 30 s after the finish to slow down.
 
 **The chase gets worse the longer it lasts:**
 

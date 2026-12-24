@@ -538,6 +538,8 @@ export function installAutumn(setting: AutumnSetting) {
   /** Mounts a mountain bike at `run`'s trailhead start (clear of the hang glider) and starts a timed downhill run. */
   const startMtbRun = (picked?: MtbRun) => {
     if (!mtbRuns?.length) return;
+    const no = game.travelBlocked();
+    if (no !== null) return void (no && game.message(no));
     const run = picked ?? mtbRuns.find((r) => (mtbBests[r.id] ?? 0) < 90) ?? mtbRuns[0];
     const start = run.start;
     // Set active try before placing/mounting so extraAction never re-triggers.

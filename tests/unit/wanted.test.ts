@@ -1302,6 +1302,90 @@ describe('in a police, fire or military vehicle', () => {
   });
 });
 
+// A time trial past a patrol car ended in a chase.
+describe('racing', () => {
+  const offenses = ['person', 'wreck', 'police', 'takedown', 'carjacking'] as const;
+
+  it('covers a timed race, a lap of Lagunitas Ridge and a race on foot', () => {
+    const { game } = town();
+    expect(game.racing).toBe(false);
+    game.timedRace = () => true;
+    expect(game.racing).toBe(true);
+    game.timedRace = () => false;
+    game.timedLap = () => true;
+    expect(game.racing).toBe(true);
+    game.timedLap = undefined;
+    game.footRace = { over: false, walking: false } as Simulation['footRace'];
+    expect(game.racing).toBe(true);
+  });
+
+  it('gets you no pull-over, chase or call, whatever you do', () => {
+    for (const watched of [true, false]) {
+      const t = town();
+      if (watched) officers(t.game, { x: 14, z: -10 });
+      drive(t.game);
+      t.game.timedRace = () => true;
+      cruise(t.game, limit * 2.5, 1);
+      expect(t.wanted.state).toBe('clear');
+      for (let i = 0; i < 2; i++)
+        for (const what of offenses) {
+          t.game.offense(what);
+          expect(t.wanted.state, what).toBe('clear');
+        }
+      expect(t.wanted.trouble).toBe(0);
+      expect(t.wanted.call).toBeNull();
+    }
+  });
+
+  it('drops a pull-over as it starts, siren off', () => {
+    const t = town();
+    const car = patrol(t.traffic, t.edge, -40);
+    drive(t.game);
+    cruise(t.game, limit * 2.5, 0.6);
+    expect(t.wanted.state).toBe('pullover');
+    expect(car.siren).toBe(true);
+    t.game.timedRace = () => true;
+    cruise(t.game, limit * 2.5, wantedRules.pullOver + 1);
+    expect(t.wanted.state).toBe('clear');
+    expect(car.siren).toBe(false);
+  });
+
+  it('sends off cruisers called to look around', () => {
+    const t = town();
+    t.game.offense('wreck');
+    expect(t.wanted.responders).toHaveLength(2);
+    t.game.timedRace = () => true;
+    run(t.game, 0.1);
+    expect(t.wanted.call).toBeNull();
+    expect(t.wanted.responders).toHaveLength(0);
+  });
+
+  it('leaves you 30 s to slow down after, but an offense counts at once', () => {
+    const t = town();
+    officers(t.game, { x: 14, z: -10 });
+    drive(t.game);
+    t.game.timedRace = () => true;
+    run(t.game, 0.5);
+    t.game.timedRace = () => false;
+    cruise(t.game, limit * 2.5, 0.6);
+    expect(t.wanted.state).toBe('clear');
+    expect(t.wanted.grace).toBeGreaterThan(wantedRules.grace - 1);
+    t.game.offense('police');
+    expect(t.wanted.state).toBe('chase');
+  });
+
+  it('doesn’t shake off a chase already on', () => {
+    const t = town();
+    drive(t.game);
+    t.wanted.startChase(t.game);
+    t.game.timedRace = () => true;
+    run(t.game, 0.5);
+    expect(t.wanted.state).toBe('chase');
+    t.game.offense('takedown');
+    expect(t.wanted.stars).toBe(3);
+  });
+});
+
 describe('someone calls the police', () => {
   const R = wantedRules.calls;
   /** Two people hit, nobody from the police watching: a call. */

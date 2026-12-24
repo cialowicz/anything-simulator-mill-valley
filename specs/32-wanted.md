@@ -16,6 +16,7 @@ The police from [spec 29](29-police.md) keep the peace. Speed past a cop and you
 
 - Drive a car or bike at more than twice the road's speed limit (its posted `maxspeed` where the map has one, see [traffic](06-living-town.md#traffic)) where a cop sees you, and you're told **Pull over!** with a 5 s countdown. A patrol car that saw you switches on its lights and siren.
 - **Excused.** Out on a [job](42-jobs.md) (pizza, taxi, ambulance, tours, fires, the C-130's drops) or one of the sergeant's missions, or with your own lights and siren on, you're never pulled over for speeding: a job's three stars take about twice the route's speed. Anything else you do still counts.
+- **Racing**, the police [leave you alone altogether](#racing).
 
 | Road | Limit | Pulled over above |
 | --- | --- | --- |
@@ -50,6 +51,16 @@ Each starts a chase only when a cop sees you at that moment.
 - **A chase already on carries on**: getting into any of these doesn't shake off the police, and what you do to them then counts as usual.
 - Get out, and you're like anyone else again.
 - Anything else, the Cal Fire tanker included, gets no pass beyond the one for speeding above.
+
+## Racing
+
+The police never go after you in a race (`racing` in `src/gameplay/simulation.ts`).
+
+- **What counts:** a [time trial](24-activities.md#time-trials) or [rally stage](85-rally-stages.md), from its countdown to the finish; a [Formula session](64-formula-racing.md); a [timed lap](83-ridge-lap-times.md) of Lagunitas Ridge; a [flight](43-flight-challenges.md) or [speedboat](47-speedboat-challenges.md) challenge; a ski or mountain bike run; and the [Dipsea](60-dipsea.md).
+- **Nothing you do in one** gets you pulled over, starts a chase or has someone call the police: not speeding, not clipping a patrol car, not running someone over.
+- **As it starts**, a pull-over is dropped, and cruisers [called to look around](#someone-calls-the-police) drive off.
+- **After it ends**, nobody pulls you over for 30 s, so you can cross the line flat out and slow down. Offenses count again at once.
+- **No hiding in a race.** With the police already chasing you, you can't start one: **Not with the police after you**. A lap of Lagunitas Ridge starts by itself at the line, and there a chase already on carries on.
 
 ## Someone calls the police
 
@@ -208,6 +219,8 @@ These are unit tests in `tests/unit/wanted.test.ts`, on a flat test town with on
 | In the browser, the pass | `tests/e2e/32-wanted.spec.ts`: on a story mission in a car, chased at ★ with the goal line saying to honk, **H** ends the chase with **official mayoral business**. |
 | Takedowns (`wanted.test.ts`) | Knocking out an officer starts a chase at ★★★; hitting one with a web doesn't count as a takedown, nor does hitting one already down. Running an officer down counts. Wrecking a patrol car in traffic with a weapon counts. A cruiser in the chase that wrecks without your having hit it doesn't. |
 | Excused (`wanted.test.ts`, `activities.test.ts`) | At 2.5 times the limit past an officer, on a job or with your siren on, you aren't pulled over. A job or mission running counts as on duty; a time trial or the lost dog doesn't. |
+| Racing (`wanted.test.ts`, `activities.test.ts`) | In a race, 2.5 times the limit past an officer and every offense, seen or not: no pull-over, chase or call. A pull-over or a call under way as it starts is dropped, its siren off. For 30 s after, speeding is let off, but hitting someone in front of an officer is a chase. A chase already on carries on. A time trial won't start or restart while you're wanted. |
+| In the browser, racing | `tests/e2e/32-wanted.spec.ts`: E in a start gate while wanted starts nothing; once the police are gone it starts the trial, and running into the police during it leaves you unwanted. After the trial ends, the same is a chase. |
 | Police, fire and military vehicles (`wanted.test.ts`) | In a cruiser or either fire engine, siren off, beside an officer: 2.5 times the limit, a person hit, a car wrecked, an officer knocked out: no pull-over, no chase, no call; called cruisers that see you don't chase. In a Humvee or the tank, 2.5 times the limit is let off too, but in any military vehicle wrecking a car is a chase if seen and a call if not. In a pickup, or out of the cruiser, hitting a person is a chase. A chase already on isn't ended by getting in one. |
 | Every wrecked cruiser counts, once (`wanted.test.ts`) | A chasing cruiser wrecked by one shot, by a tank shell's blast, or driven over by the tank is one takedown each; by the military's own blast, none. Twelve blown up one after another: ★★★★★. One called to look around, blown up: ★★★. A patrol car in traffic driven over: one takedown; any other car: a car wrecked. |
 | In the browser, on the sergeant's mission | `tests/e2e/42-jobs.spec.ts`: on the getaway in the station's cruiser, running someone down beside the officers leaves you unwanted, with the mission's goal line still up. |

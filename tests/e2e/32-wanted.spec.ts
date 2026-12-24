@@ -237,3 +237,58 @@ test('trouble nobody from the police sees: someone calls them, and two quiet cru
     ],
   });
 });
+
+// A time trial past a patrol car ended in a chase.
+test('a time trial: not with the police after you, and once you’re racing they leave you alone', async ({ page, browserName }) => {
+  test.setTimeout(120_000);
+  await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await skipDrawing(page);
+  await advanceTime(page, 300);
+  type Racing = Sim & { activities: import('../../src/gameplay/activities').Activities };
+  const now = () =>
+    page.evaluate(() => {
+      const { game, activities } = (window as unknown as { simulator: Racing }).simulator;
+      return { police: game.wanted!.state, running: activities.running?.kind ?? null };
+    });
+  // In your car, in the Miller Avenue Sprint's start gate, wanted.
+  await page.evaluate(() => {
+    const { game, activities } = (window as unknown as { simulator: Racing }).simulator;
+    const { start } = activities.map.trials[0];
+    Object.assign(game.walker, game.entryPoint(game.layout.yours, -1));
+    game.interact();
+    game.current!.physics.place(game.world, start.x, start.z, Math.atan2(-start.dx, -start.dz));
+    game.wanted!.startChase(game);
+  });
+  await advanceTime(page, 300);
+  await page.keyboard.press('e');
+  await advanceTime(page, 200);
+  await expect(page.locator('#prompt')).toContainText('Not with the police after you');
+  expect(await now()).toEqual({ police: 'chase', running: null });
+
+  // The police gone, E starts it.
+  await page.evaluate(() => {
+    const { game } = (window as unknown as { simulator: Racing }).simulator;
+    game.wanted!.callOff(game);
+  });
+  await advanceTime(page, 300);
+  await page.keyboard.press('e');
+  await advanceTime(page, 5000);
+  await expect(page.locator('#objective')).toContainText('Miller Avenue Sprint · 0:0');
+  // Racing, going for the police themselves brings nobody.
+  const ram = () => page.evaluate(() => (window as unknown as { simulator: Racing }).simulator.game.offense('police'));
+  await ram();
+  await advanceTime(page, 300);
+  expect(await now()).toEqual({ police: 'clear', running: 'trial' });
+  await expect(page.locator('#objective')).not.toContainText('Wanted');
+
+  // The race over, it does.
+  await page.evaluate(() => {
+    const { game, activities } = (window as unknown as { simulator: Racing }).simulator;
+    activities.quit(game, 'Ended');
+  });
+  await advanceTime(page, 100);
+  await ram();
+  await advanceTime(page, 300);
+  expect(await now()).toEqual({ police: 'chase', running: null });
+  await expect(page.locator('#objective')).toContainText('Wanted ★');
+});

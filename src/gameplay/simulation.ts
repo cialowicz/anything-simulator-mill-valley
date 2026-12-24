@@ -1060,6 +1060,13 @@ export class Simulation {
   readonly companion = new Companion();
   sharedPets: (PetFrame & { id: string })[] = [];
   timedRace?: () => boolean;
+  /** Whether a lap of Lagunitas Ridge is being timed (specs/83-ridge-lap-times.md). */
+  timedLap?: () => boolean;
+
+  /** Racing, on wheels or on foot: the police leave you be (specs/32-wanted.md#racing). */
+  get racing() {
+    return !!this.footRace || !!this.timedRace?.() || !!this.timedLap?.();
+  }
 
   get pet() { return this.chosenPet; }
   set pet(kind: Pet | undefined) {
