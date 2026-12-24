@@ -33,7 +33,7 @@ import type { RemotePlayers } from './remote-players';
 import { type AcousticWorld, doppler, echoFor, type Heard, survey, Motion } from '../audio/spatial';
 import { Boat } from '../physics/boat';
 import { Car } from '../physics/car';
-import { type EngineSource, nearestEngine, rideSound } from '../audio/remote-sound';
+import { EngineRevs, type EngineSource, nearestEngine, rideSound, topSpeedOf } from '../audio/remote-sound';
 import { aircraftRange, blipRules, boatRpm, cabinHeard, engineForStyle, engineOf, engines, engineUp, Gearbox, hushOf, propStartPitch, silentState, sirenOf, sirenRange, snowHush, type SoundState } from '../audio/mix';
 import { ambientRules, ambientSounds, hoofBeats, ridingCalls } from '../gameplay/ambient';
 import { dinoAmbient } from '../gameplay/dino-voice';
@@ -106,8 +106,8 @@ export function installListening(setting: ListeningSetting) {
   const callouts = new Callouts();
   // Keyed by the vehicle itself: your car keeps its id when it changes model.
   let gearbox: { entry: object; box: Gearbox } | null = null,
-    trafficBox: { key: string; box: Gearbox } | null = null,
-    passengerBox: { key: string; box: Gearbox } | null = null;
+    trafficBox: { key: string; box: EngineRevs } | null = null,
+    passengerBox: { key: string; box: EngineRevs } | null = null;
   // Your turret's aim a frame ago, to hear how fast its motor turns it.
   let lastTurret: { entry: object; yaw: number; pitch: number } | null = null;
   // Into the water and swimming (specs/20-water.md): were you swimming last frame, how fast you
@@ -295,22 +295,22 @@ export function installListening(setting: ListeningSetting) {
     const riding = game.mode === 'passenger' ? game.passenger?.driver : undefined;
     const sources: EngineSource[] = [];
     for (const car of game.npcs ? traffic.cars : [])
-      sources.push({ key: `car ${car.id}`, x: car.x, y: car.y, z: car.z, speed: car.speed, throttle: car.speed > 0.5 ? 0.5 : 0, engine: engineForStyle(car.style) });
+      sources.push({ key: `car ${car.id}`, x: car.x, y: car.y, z: car.z, speed: car.speed, throttle: car.speed > 0.5 ? 0.5 : 0, engine: engineForStyle(car.style), top: topSpeedOf(car.style) });
     for (const m of remotes.markers()) {
       const pose = remotes.poseOf(m.id);
       if (m.id === riding || pose?.k !== 'ride') continue;
       const heard = rideSound(pose.model, pose.speed, pose.th);
-      if (heard?.mode === 'car') sources.push({ key: `player ${m.id}`, x: pose.x, y: pose.y, z: pose.z, speed: heard.speed, throttle: heard.throttle, engine: heard.engine });
+      if (heard?.mode === 'car') sources.push({ key: `player ${m.id}`, x: pose.x, y: pose.y, z: pose.z, speed: heard.speed, throttle: heard.throttle, engine: heard.engine, top: heard.top, boat: heard.boat });
     }
     // Other players' chasing cruisers.
     for (const { owner, pose } of othersFx.drawnEscorts()) {
       const heard = rideSound(pose.model, pose.speed, pose.th);
-      if (heard?.mode === 'car') sources.push({ key: `escort ${owner} ${pose.vid}`, x: pose.x, y: pose.y, z: pose.z, speed: heard.speed, throttle: heard.throttle, engine: heard.engine });
+      if (heard?.mode === 'car') sources.push({ key: `escort ${owner} ${pose.vid}`, x: pose.x, y: pose.y, z: pose.z, speed: heard.speed, throttle: heard.throttle, engine: heard.engine, top: heard.top });
     }
     const near = nearestEngine(eye, sources, trafficBox?.key);
     let nearest: SoundState['traffic'] = null;
     if (near) {
-      const box = trafficBox?.key === near.key ? trafficBox.box : new Gearbox(45, near.engine);
+      const box = trafficBox?.key === near.key ? trafficBox.box : new EngineRevs(near);
       trafficBox = { key: near.key, box };
       const rpm = box.update(near.speed, near.throttle, dt);
       const at = { x: near.x, y: near.y + 0.6, z: near.z };
@@ -498,15 +498,16 @@ export function installListening(setting: ListeningSetting) {
       Object.assign(state, { mode: 'plane', speed: back.plane.airspeed * (0.5 + 0.5 * back.ramp), throttle: back.plane.engine, plane: 'cargo' });
     } else if (ride && riding) {
       if (ride.mode === 'car') {
-        if (passengerBox?.key !== riding) passengerBox = { key: riding, box: new Gearbox(45, ride.engine) };
+        if (passengerBox?.key !== riding) passengerBox = { key: riding, box: new EngineRevs(ride) };
         Object.assign(state, {
           mode: 'car',
           speed: ride.speed,
           throttle: ride.throttle,
           rpm: passengerBox.box.update(ride.speed, ride.throttle, dt),
           engine: ride.engine,
-          shift: passengerBox.box.shifting > 0,
-          surface: game.surface,
+          shift: passengerBox.box.shifting,
+          surface: ride.boat ? 'water' : game.surface,
+          ...(ride.boat ? { boat: { slap: 0, luff: 0 } } : {}),
           bike: ride.bike,
         });
       } else Object.assign(state, { mode: 'plane', speed: ride.speed, throttle: ride.throttle, plane: ride.plane });

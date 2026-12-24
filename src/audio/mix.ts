@@ -389,6 +389,41 @@ export class Gearbox {
   }
 }
 
+/** The recordings that carry an engine, or some of it, wherever it's heard. */
+export type EngineLoop = 'diesel' | 'turbine' | 'dirtBike' | 'v8idle';
+export const engineLoopNames: readonly EngineLoop[] = ['diesel', 'turbine', 'dirtBike', 'v8idle'];
+
+/** An engine's recording: how fast and how loud it plays from the driver's seat, and how much of the model it stands in for. */
+export interface EngineRecording {
+  loop: EngineLoop;
+  rate: number;
+  gain: number;
+  share: number;
+}
+
+/** What an engine's recording plays at these revs and this much gas (0–1), if it has one that sounds there. */
+export function recordingOf(e: EngineProfile, rpm: number, load: number): EngineRecording | null {
+  const revs = Math.max(0, Math.min(1, (rpm - e.idle) / (e.redline - e.idle)));
+  // A big-cam V8's recorded idle stands in for the model at idle, fading out as the revs rise
+  // before it's sped up enough to turn muddy. A twin plays it once per engine.
+  if (e.recordedIdle) {
+    const rate = rpm / v8IdleRpm;
+    const [from, to] = recordedIdleFade;
+    const q = Math.max(0, Math.min(1, (rate - from) / (to - from)));
+    const share = 1 - q * q * (3 - 2 * q);
+    return { loop: 'v8idle', rate, gain: share > 0 ? recordedIdleGain * share : 0, share };
+  }
+  // The dirt bike's recorded single (the snowmobile's too) carries most of it, sped up from
+  // three quarters of as recorded at idle to half again at the redline, louder with the gas;
+  // the model stays under it at a quarter, keeping the pitch exact.
+  if (e.name === 'single') return { loop: 'dirtBike', rate: 0.75 + 0.75 * revs, gain: 0.3 + 0.35 * load + 0.1 * revs, share: recordedSingle };
+  // The Humvee's and the tank's recordings: from as recorded at idle, up to nearly twice as
+  // fast at the redline, and louder with the gas down. The turbine's whine climbs less.
+  if (e.name === 'diesel') return { loop: 'diesel', rate: 1 + 0.85 * revs, gain: 0.42 + 0.3 * load, share: 0 };
+  if (e.name === 'turbine') return { loop: 'turbine', rate: 1 + 0.45 * revs + 0.1 * load, gain: 0.36 + 0.28 * load + 0.1 * revs, share: 0 };
+  return null;
+}
+
 /** Four-stroke firing rate in Hz: each cylinder fires every other turn. */
 export const firingRate = (rpm: number, cylinders: number) => (rpm / 60) * (cylinders / 2);
 
@@ -707,7 +742,7 @@ export interface Mix {
   chain: number;
   /** How hard a bicycle's tires slide off pavement, 0–1: its recorded skids (specs/52-autumn.md#sound). */
   bikeSkid: number;
-  traffic: EngineVoice & { at: Vec };
+  traffic: EngineVoice & { at: Vec; recording: { loop: EngineLoop; rate: number; gain: number } | null };
   /** `rate` plays the recorded piston engine; `freq` is the synthesized stand-in's. */
   aircraft: { freq: number; rate: number; gain: number; at: Vec };
   /** Your cruiser's siren. */
@@ -809,6 +844,8 @@ export const sirenOf = (style: CarStyle): 'police' | null => (style === 'schoolB
 export const sirenRange = 400;
 /** How far the nearest car's engine is heard, m: fading in smoothly from here (specs/10-sound.md#the-town). */
 export const trafficRange = 60;
+/** A passing engine's recording against the same one from its driver's seat, as its model is quieter there too. */
+const trafficRecorded = 0.4;
 /** A siren's wail sweeps between these, Hz, up and back down every `wailPeriod` s. */
 export const wailLow = 700;
 export const wailHigh = 1600;
@@ -884,7 +921,7 @@ export function mixFor(s: SoundState): Mix {
     freewheel: { rate: 0, gain: 0 },
     chain: 0,
     bikeSkid: 0,
-    traffic: { profile: engines.none, freq: 30, rpm: 0, load: 0, gain: 0, brightness: 260, at: { x: 0, y: 0, z: 0 } },
+    traffic: { profile: engines.none, freq: 30, rpm: 0, load: 0, gain: 0, brightness: 260, at: { x: 0, y: 0, z: 0 }, recording: null },
     aircraft: { freq: aircraftProp, rate: 1, gain: 0, at: { x: 0, y: 0, z: 0 } },
     siren: 0,
     turret: { freq: 100, gain: 0 },
@@ -942,33 +979,10 @@ export function mixFor(s: SoundState): Mix {
         brightness: 500 + 2500 * load + (s.rpm / e.redline) * 1200,
         recorded: 0,
       };
-      // A big-cam V8's recorded idle stands in for the model at idle, fading out as the revs rise
-      // before it's sped up enough to turn muddy. A twin plays it once per engine.
-      if (e.recordedIdle) {
-        const rate = s.rpm / v8IdleRpm;
-        const [from, to] = recordedIdleFade;
-        const q = Math.max(0, Math.min(1, (rate - from) / (to - from)));
-        const share = 1 - q * q * (3 - 2 * q);
-        mix.engine.recorded = share;
-        mix.loops.v8idle = { rate, gain: share > 0 ? v * recordedIdleGain * share : 0 };
-      }
-      // The Humvee's and the tank's recordings: from as recorded at idle, up to nearly twice as
-      // fast at the redline, and louder with the gas down. The turbine's whine climbs less.
-      // The dirt bike's recorded single (the snowmobile's too) carries most of it, sped up from
-      // three quarters of as recorded at idle to half again at the redline, louder with the gas;
-      // the model stays under it at a quarter, keeping the pitch exact.
-      if (e.name === 'single') {
-        const revs = Math.max(0, Math.min(1, (s.rpm - e.idle) / (e.redline - e.idle)));
-        mix.engine.recorded = recordedSingle;
-        mix.loops.dirtBike = { rate: 0.75 + 0.75 * revs, gain: v * (0.3 + 0.35 * load + 0.1 * revs) };
-      }
-      const loop = e.name === 'diesel' || e.name === 'turbine' ? e.name : null;
-      if (loop) {
-        const revs = Math.max(0, Math.min(1, (s.rpm - e.idle) / (e.redline - e.idle)));
-        mix.loops[loop] = {
-          rate: loop === 'diesel' ? 1 + 0.85 * revs : 1 + 0.45 * revs + 0.1 * load,
-          gain: v * (loop === 'diesel' ? 0.42 + 0.3 * load : 0.36 + 0.28 * load + 0.1 * revs),
-        };
+      const r = recordingOf(e, s.rpm, load);
+      if (r) {
+        mix.engine.recorded = r.share;
+        mix.loops[r.loop] = { rate: r.rate, gain: v * r.gain };
       }
     }
     const slide = Math.min(1, s.skid);
@@ -1071,15 +1085,21 @@ export function mixFor(s: SoundState): Mix {
     const t = s.traffic;
     // Faded in from its range, never cut in (it jumped from nothing at 30 m).
     const near = attenuate(t.distance, trafficRange);
+    const load = Math.min(1, 0.2 + t.speed / 25),
+      loud = v * near * Math.min(1, 0.3 + t.speed / 12);
+    // A truck's, tank's or dirt bike's recording, as in your own (it was only its faint model).
+    const r = recordingOf(t.engine, t.rpm, load);
     if (t.engine.cylinders > 0)
       mix.traffic = {
         profile: t.engine,
         freq: firingRate(t.rpm, t.engine.cylinders) * t.doppler,
         rpm: t.rpm * t.doppler,
-        load: Math.min(1, 0.2 + t.speed / 25),
-        gain: v * 0.12 * t.engine.level * near * Math.min(1, 0.3 + t.speed / 12),
+        load,
+        gain: 0.12 * t.engine.level * loud,
         brightness: 260,
         at: t.at,
+        recorded: r?.share ?? 0,
+        recording: r && { loop: r.loop, rate: r.rate * t.doppler, gain: trafficRecorded * r.gain * loud },
       };
   }
   if (s.siren && s.mode === 'car') mix.siren = v * 0.11;

@@ -252,6 +252,22 @@ describe('sounds around town', () => {
     }
   });
 
+  // Passing buses played only the faint model meant to sit under your own diesel's recording:
+  // 9 dB quieter than a sedan.
+  it('plays a passing truck, tank or dirt bike its recording, where it is, with its Doppler shift', () => {
+    for (const [style, loop] of [['bus', 'diesel'], ['fireEngine', 'diesel'], ['tank', 'turbine'], ['dirtBike', 'dirtBike']] as const) {
+      const e = engineForStyle(style);
+      const hear = (more: Partial<typeof near> = {}) => mixFor({ ...silentState, traffic: { ...near, engine: e, rpm: e.redline * 0.6, ...more } }).traffic;
+      const passing = hear();
+      expect(passing.recording?.loop, style).toBe(loop);
+      expect(passing.recording!.gain, style).toBeGreaterThan(passing.gain);
+      expect(hear({ doppler: 1.1 }).recording!.rate, style).toBeCloseTo(passing.recording!.rate * 1.1, 6);
+      expect(hear({ distance: 25 }).recording!.gain, style).toBeLessThan(passing.recording!.gain);
+      expect(hear({ distance: 61 }).recording?.gain ?? 0, style).toBe(0);
+    }
+    expect(mixFor({ ...silentState, traffic: near }).traffic.recording).toBeNull();
+  });
+
   it('shifts passing traffic by its Doppler factor', () => {
     const coming = mixFor({ ...silentState, traffic: { ...near, doppler: 1.05 } });
     expect(coming.traffic.rpm).toBeCloseTo(2500 * 1.05, 6);

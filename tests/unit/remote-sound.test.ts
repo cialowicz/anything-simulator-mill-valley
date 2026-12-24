@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { nearestEngine, rideSound, shotHeard } from '../../src/audio/remote-sound';
-import { engineForStyle, engines } from '../../src/audio/mix';
+import { EngineRevs, nearestEngine, rideSound, shotHeard, topSpeedOf } from '../../src/audio/remote-sound';
+import { boatRpm, engineForStyle, engines } from '../../src/audio/mix';
+import { specs } from '../../src/gameplay/vehicles';
 
 describe("other players' vehicles, heard", () => {
   it('sounds a car you ride in with its own engine, at its driver’s throttle', () => {
@@ -18,7 +19,7 @@ describe("other players' vehicles, heard", () => {
   });
 
   it('picks the nearest engine within 60 m, from traffic or players alike', () => {
-    const at = (key: string, x: number) => ({ key, x, y: 0, z: 0, speed: 5, throttle: 0.5, engine: engines.four });
+    const at = (key: string, x: number) => ({ key, x, y: 0, z: 0, speed: 5, throttle: 0.5, engine: engines.four, top: 45 });
     expect(nearestEngine({ x: 0, z: 0 }, [at('car 1', 20), at('player p2', 8), at('car 2', 12)])).toMatchObject({ key: 'player p2', distance: 8 });
     expect(nearestEngine({ x: 0, z: 0 }, [at('car 1', 40)])).toMatchObject({ key: 'car 1' });
     expect(nearestEngine({ x: 0, z: 0 }, [at('car 1', 61)])).toBeNull();
@@ -26,11 +27,38 @@ describe("other players' vehicles, heard", () => {
 
   // Two cars about as near as each other swapped the one voice back and forth (finding 5.22).
   it('keeps the car it hears until another is clearly nearer', () => {
-    const at = (key: string, x: number) => ({ key, x, y: 0, z: 0, speed: 5, throttle: 0.5, engine: engines.four });
+    const at = (key: string, x: number) => ({ key, x, y: 0, z: 0, speed: 5, throttle: 0.5, engine: engines.four, top: 45 });
     expect(nearestEngine({ x: 0, z: 0 }, [at('car 1', 10), at('car 2', 9)], 'car 1')).toMatchObject({ key: 'car 1' });
     expect(nearestEngine({ x: 0, z: 0 }, [at('car 1', 10), at('car 2', 6.5)], 'car 1')).toMatchObject({ key: 'car 2' });
     // Gone from the list, or out of range: the nearest then.
     expect(nearestEngine({ x: 0, z: 0 }, [at('car 2', 9)], 'car 1')).toMatchObject({ key: 'car 2' });
+  });
+});
+
+describe('the revs of a vehicle someone else drives', () => {
+  // Every one had a gearbox geared for 45 m/s: a bus flat out lugged along in third.
+  it('gears a car for its own top speed', () => {
+    expect(topSpeedOf('bus')).toBe(specs.bus.kind === 'car' ? specs.bus.topSpeed : 0);
+    expect(rideSound('bus', 5, 0.5)!.top).toBe(topSpeedOf('bus'));
+    const top = topSpeedOf('bus');
+    const bus = new EngineRevs({ engine: engines.diesel, top });
+    for (let v = 0; v < top; v += 0.1) bus.update(v, 1, 0.05);
+    expect(bus.update(top, 1, 0.05)).toBeGreaterThan(0.85 * engines.diesel.redline);
+  });
+
+  it("runs a boat's engine by its throttle, with no gears", () => {
+    const heard = rideSound('speedboat', 10, 1)!;
+    expect(heard.boat).toBe(true);
+    const revs = new EngineRevs(heard);
+    expect(revs.update(0, 0, 0.05)).toBeCloseTo(heard.engine.idle, 6);
+    let last = 0;
+    for (let v = 0; v <= heard.top; v += 0.5) {
+      const rpm = revs.update(v, 1, 0.05);
+      expect(rpm).toBeGreaterThanOrEqual(last);
+      expect(revs.shifting).toBe(false);
+      last = rpm;
+    }
+    expect(last).toBeCloseTo(boatRpm(heard.engine, 1), -2);
   });
 });
 

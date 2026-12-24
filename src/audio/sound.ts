@@ -5,7 +5,7 @@
 import type { Callout } from '../gameplay/cockpit-warnings';
 import { radioVoices } from './radio';
 import { hash01, seeded } from '../net/objects';
-import { mixFor, thrusterVoice, winterMix, unmuffled, airCutoff, airFloor, attenuate, recordedTwins, turboprops, wailHigh, wailLow, wailPeriod, type EngineProfile, type EngineVoice, type Mix, type SoundState } from './mix';
+import { type EngineLoop, engineLoopNames, mixFor, thrusterVoice, winterMix, unmuffled, airCutoff, airFloor, attenuate, recordedTwins, turboprops, wailHigh, wailLow, wailPeriod, type EngineProfile, type EngineVoice, type Mix, type SoundState } from './mix';
 import {
   Picker,
   ambience,
@@ -302,6 +302,8 @@ export class SoundSystem {
   /** The hang glider's variometer: a sine tone, gated on and off by a square wave at the beep rate. */
   private varioTone!: { osc: OscillatorNode; gate: OscillatorNode; gain: GainNode };
   private traffic!: { engine: EngineSound; panner: PannerNode; air: BiquadFilterNode };
+  /** The recordings of passing engines, once loaded: a truck's diesel, a tank's turbine. */
+  private trafficLoops: Partial<Record<EngineLoop, { src: AudioBufferSourceNode; gain: GainNode }>> = {};
   private aircraft!: { osc: OscillatorNode; gain: GainNode; panner: PannerNode; air: BiquadFilterNode };
   /** Recorded airplane engines once they load: each loop's sources and loudness. */
   private engineLoops: Partial<Record<LoopName, { sources: { src: AudioBufferSourceNode; detune: number }[]; gain: GainNode; low: BiquadFilterNode; high: BiquadFilterNode }>> = {};
@@ -1643,6 +1645,18 @@ export class SoundSystem {
             if (this.thruster) attachLayer(ctx, this.thruster.rush, buffer, 0.6);
             if (this.otherThruster) attachLayer(ctx, this.otherThruster.rush, buffer, 1 / 3);
           }
+          // Heard from passing traffic too, where it is.
+          const passing = engineLoopNames.find((n) => n === name);
+          if (passing) {
+            const src = ctx.createBufferSource();
+            src.buffer = buffer;
+            src.loop = true;
+            const loud = ctx.createGain();
+            loud.gain.value = 0;
+            src.connect(loud).connect(this.traffic.panner);
+            src.start(0, buffer.duration / 2);
+            this.trafficLoops[passing] = { src, gain: loud };
+          }
           if (name === 'piston') {
             const src = ctx.createBufferSource();
             src.buffer = buffer;
@@ -1812,7 +1826,15 @@ export class SoundSystem {
     set(this.freewheel.src.playbackRate, Math.max(0.05, m.freewheel.rate / 60));
     set(this.freewheel.gain.gain, this.engineLoops.mtbFreewheel && m.loops.mtbFreewheel.gain > 0 ? 0 : m.freewheel.gain);
     set(this.chain.gain, m.chain);
-    this.traffic.engine.set(m.traffic, t);
+    const playing = m.traffic.recording;
+    const passing = playing && this.trafficLoops[playing.loop] ? (m.traffic.recorded ?? 0) : 0;
+    this.traffic.engine.set(passing ? { ...m.traffic, gain: m.traffic.gain * (1 - passing) } : m.traffic, t);
+    for (const name of engineLoopNames) {
+      const loop = this.trafficLoops[name];
+      if (!loop) continue;
+      set(loop.gain.gain, playing?.loop === name ? playing.gain : 0);
+      if (playing?.loop === name) set(loop.src.playbackRate, playing.rate);
+    }
     this.place(this.traffic.panner, this.traffic.air, m.traffic.at, t);
     set(this.aircraft.osc.frequency, m.aircraft.freq);
     if (this.aircraftLoop) {

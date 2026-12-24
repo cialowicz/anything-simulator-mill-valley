@@ -1,8 +1,8 @@
 // Other players' vehicles, heard: the one you ride in plays its engine as yours would, and
 // the nearest one driven by someone else joins the town's traffic for the nearby engine voice.
 // See specs/31-multiplayer.md#how-others-are-drawn.
-import { specs, type ModelId } from '../gameplay/vehicles';
-import { attenuate, engineOf, trafficRange, type EngineProfile } from './mix';
+import { specs, type CarStyle, type ModelId } from '../gameplay/vehicles';
+import { attenuate, boatRpm, engineOf, Gearbox, trafficRange, type EngineProfile } from './mix';
 import type { SampleName } from './samples';
 import type { FxWeapon } from '../net/outbox';
 
@@ -11,8 +11,37 @@ export interface RideSound {
   speed: number;
   throttle: number;
   engine: EngineProfile;
+  /** Its top speed, m/s, which its gears are cut for. */
+  top: number;
+  /** A boat: no gears, and its revs follow the throttle. */
+  boat?: boolean;
   bike?: 'bicycle' | 'motorcycle';
   plane?: string;
+}
+
+const topSpeeds = new Map<CarStyle, number>();
+for (const spec of Object.values(specs)) if (spec.kind === 'car' && !topSpeeds.has(spec.style)) topSpeeds.set(spec.style, spec.topSpeed);
+/** The top speed of a town car of this style, m/s. */
+export const topSpeedOf = (style: CarStyle) => topSpeeds.get(style) ?? 45;
+
+/** The revs of an engine someone else drives, from what's known of it: its speed and throttle. */
+export class EngineRevs {
+  private readonly box: Gearbox | null;
+  constructor(private readonly of: Pick<RideSound, 'engine' | 'top' | 'boat'>) {
+    this.box = of.boat ? null : new Gearbox(of.top, of.engine);
+  }
+
+  /** The RPM at this speed (m/s) and throttle (0–1), `dt` s on. */
+  update(speed: number, throttle: number, dt: number) {
+    if (this.box) return this.box.update(speed, throttle, dt);
+    // A propeller loads its engine less the faster the boat runs.
+    return boatRpm(this.of.engine, throttle * (0.65 + 0.35 * Math.min(1, Math.abs(speed) / this.of.top)));
+  }
+
+  /** Cut for a gear change now. */
+  get shifting() {
+    return (this.box?.shifting ?? 0) > 0;
+  }
 }
 
 /**
@@ -25,10 +54,10 @@ export function rideSound(model: string, speed: number, throttle: number | undef
   const s = Math.abs(speed);
   const th = Math.max(0, Math.min(1, throttle ?? (s > 1 ? 0.45 : 0)));
   if (spec.kind === 'car') {
-    return { mode: 'car', speed: s, throttle: th, engine: engineOf(spec), ...(spec.bike ? { bike: spec.bike } : {}) };
+    return { mode: 'car', speed: s, throttle: th, engine: engineOf(spec), top: spec.topSpeed, ...(spec.bike ? { bike: spec.bike } : {}) };
   }
-  if (spec.kind === 'boat') return { mode: 'car', speed: s, throttle: th, engine: engineOf(spec) };
-  return { mode: 'plane', speed: s, throttle: throttle === undefined ? (s > 1 ? 0.7 : 0.25) : th, engine: engineOf(spec), plane: spec.style };
+  if (spec.kind === 'boat') return { mode: 'car', speed: s, throttle: th, engine: engineOf(spec), top: spec.topSpeed, boat: true };
+  return { mode: 'plane', speed: s, throttle: throttle === undefined ? (s > 1 ? 0.7 : 0.25) : th, engine: engineOf(spec), top: 0, plane: spec.style };
 }
 
 export interface EngineSource {
@@ -39,6 +68,8 @@ export interface EngineSource {
   speed: number;
   throttle: number;
   engine: EngineProfile;
+  top: number;
+  boat?: boolean;
 }
 
 /**
