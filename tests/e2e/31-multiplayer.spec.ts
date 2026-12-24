@@ -1262,6 +1262,11 @@ test('two pilots can fly separate Richardson Bay Iskras and reset independently'
   for (const [page, other] of [[second, 'jet'], [first, 'jet-2']] as const) {
     await page.bringToFront();
     await expect.poll(() => page.evaluate(id => (window as unknown as { simulator: Sim }).simulator.game.isElsewhere(id), other)).toBe(true);
+    // The other's Iskra, parked close by, is heard as a jet, not a Cessna (specs/10-sound.md#other-aircraft).
+    if (page === second)
+      await expect
+        .poll(() => page.evaluate(() => { const a = (window as unknown as { simulator: { audio: { last: { aircraft: { loop: string; loopGain: number } } | null } } }).simulator.audio.last?.aircraft; return a && a.loopGain > 0 ? a.loop : null; }))
+        .toBe('jet');
     // Start at cruise to exercise shared flight without repeating the takeoff tests.
     await page.evaluate(() => {
       const { game } = (window as unknown as { simulator: Sim }).simulator;
