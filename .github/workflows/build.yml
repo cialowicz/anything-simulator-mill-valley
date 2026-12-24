@@ -41,7 +41,8 @@ jobs:
     needs: build
     runs-on: ubuntu-24.04
     # Multiplayer tests share one LAN server and run in order, retrying only a failed test.
-    # The file gets a job of its own. The rest split into shards by test, not
+    # The file gets two jobs of its own (whole, it took Chromium 31–47 minutes, and on 24 December
+    # ran past 50 on a slow runner with nothing failing). The rest split into shards by test, not
     # by file, so the long flight and town files don't load one shard. Chromium takes about 1.75
     # times as long per test on llvmpipe (six shards each: Chromium 23–37 minutes, Firefox 17–27 on
     # 8 December), so it gets eight shards and Firefox six (with five, one ran past 50 minutes
@@ -53,9 +54,9 @@ jobs:
       fail-fast: false
       matrix:
         browser: [chromium, firefox]
-        # Shard n of 8 for Chromium or 6 for Firefox (an artifact's name can't hold a slash), or the
-        # multiplayer file.
-        shard: [1, 2, 3, 4, 5, 6, 7, 8, multiplayer]
+        # Shard n of 8 for Chromium or 6 for Firefox (an artifact's name can't hold a slash), or
+        # half of the multiplayer file.
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, multiplayer-1, multiplayer-2]
         exclude:
           - { browser: firefox, shard: 7 }
           - { browser: firefox, shard: 8 }
@@ -91,6 +92,9 @@ jobs:
       # The .deb files are cached per runner image, so a job installs them without the mirror. On
       # 8 December a mirror answering at 20–50 kB/s, after a 30 s timeout per file, kept seven jobs
       # in apt for 15–42 minutes. On a miss, apt gives up on a silent mirror after 10 s.
+      #
+      # dpkg installs them, not apt-get: given a file whose version its index lists too, apt
+      # downloads that version from the mirror instead (and fails if the mirror has replaced it).
       - id: apt-cache
         uses: actions/cache/restore@v6
         with:
@@ -103,9 +107,11 @@ jobs:
           printf '%s\n' 'Acquire::http::Timeout "10";' 'Acquire::https::Timeout "10";' 'Acquire::Retries "5";' \
             'APT::Keep-Downloaded-Packages "true";' | sudo tee /etc/apt/apt.conf.d/99ci > /dev/null
           debs=(~/apt-debs/*.deb)
-          if [ -e "${debs[0]}" ] && sudo apt-get install -y --no-install-recommends "${debs[@]}"; then
+          if [ -e "${debs[0]}" ] && sudo DEBIAN_FRONTEND=noninteractive dpkg --install "${debs[@]}"; then
             echo "Installed ${#debs[@]} packages from the cache"
           else
+            # Finish or undo a cached install that stopped halfway, or apt refuses to go on.
+            if [ -e "${debs[0]}" ]; then sudo apt-get update && sudo apt-get install -y --fix-broken; fi
             npx playwright install-deps ${{ matrix.browser }}
             sudo apt-get install -y --no-install-recommends libegl1 libegl-mesa0 libgl1-mesa-dri xvfb pulseaudio
             rm -rf ~/apt-debs && mkdir -p ~/apt-debs
@@ -129,10 +135,12 @@ jobs:
       - name: Check that WebGL draws with llvmpipe
         timeout-minutes: 5
         run: xvfb-run -a npx playwright test --project=${{ matrix.browser }} --retries=1 tests/e2e/00-project-scaffold.spec.ts -g llvmpipe
-      - if: matrix.shard == 'multiplayer'
+      - if: startsWith(matrix.shard, 'multiplayer')
         timeout-minutes: 50
-        run: xvfb-run -a npx playwright test --project=${{ matrix.browser }} tests/e2e/31-multiplayer.spec.ts
-      - if: matrix.shard != 'multiplayer'
+        run: xvfb-run -a npx playwright test --project=${{ matrix.browser }} --shard="${SHARD#multiplayer-}/2" tests/e2e/31-multiplayer.spec.ts
+        env:
+          SHARD: ${{ matrix.shard }}
+      - if: ${{ !startsWith(matrix.shard, 'multiplayer') }}
         timeout-minutes: 50
         run: xvfb-run -a npx playwright test --project=${{ matrix.browser }} --shard=${{ matrix.shard }}/${{ matrix.browser == 'chromium' && 8 || 6 }}
         env:

@@ -9,9 +9,10 @@ import { expect as baseExpect, test, type Browser, type BrowserContext, type Pag
 // built game from LAN_OUT_DIR (dist by default), and seat players from separate browser
 // contexts, as separate iPads would be.
 // Chromium on macOS draws each page in software, so two players at once take minutes.
-// Keep a single worker and LAN server, but retry only the failed test on a fresh server.
-// Replaying the entire file on a late failure can exceed the CI step's 50 minutes.
-test.describe.configure({ mode: 'default', timeout: 360_000 });
+// Each test stands alone, so CI can split the file between jobs ('default' mode would keep it
+// whole) and retry only a failed test, on a fresh server. With the config's single worker, a
+// run still goes in order on one LAN server.
+test.describe.configure({ mode: 'parallel', timeout: 360_000 });
 // Under load (another session's browsers, or CI's few cores) a page drawn in software can go
 // several seconds without answering, so a check waits up to 30 s here, not the usual 5.
 const expect = baseExpect.configure({ timeout: 30_000 });
