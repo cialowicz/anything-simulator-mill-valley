@@ -4,6 +4,7 @@
 // rescue, running others over, riding along, and the pose you send. Installed by `startGame`
 // (src/engine/game.ts), which calls `sync`, `step` and `sendPose` each frame.
 import type { AppBase, Entity } from 'playcanvas';
+import { hornOf } from '../audio/horns';
 import type { SoundSystem } from '../audio/sound';
 import type { Activities } from '../gameplay/activities';
 import type { Emotes } from '../gameplay/emotes';
@@ -389,7 +390,7 @@ export function installMultiplayer(setting: MultiplayerSetting) {
     const spec = game.current?.spec;
     if (!game.car) return;
     const bell = spec?.kind === 'car' && spec.bike === 'bicycle';
-    audio.honk(bell);
+    audio.honk(bell, hornOf(spec?.kind === 'car' ? spec.style : undefined));
     if (lobby.client?.status === 'open') sentFx.honk(bell);
     // On the story's business, the police let you off (specs/32-wanted.md#official-mayoral-business).
     game.honked();

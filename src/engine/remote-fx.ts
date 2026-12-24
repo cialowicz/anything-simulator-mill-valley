@@ -13,6 +13,7 @@ import type { Shot } from '../gameplay/simulation';
 import type { LobbyClient } from '../net/client';
 import { outboxRules } from '../net/outbox';
 import type { RidePose } from '../net/presence';
+import { hornOf, styleOf } from '../audio/horns';
 import type { SoundSystem } from '../audio/sound';
 import type { Effects } from './effects';
 import { RemoteVehicle, type RemoteAction } from './remote-players';
@@ -40,8 +41,8 @@ export class RemoteFx {
     private readonly client: () => LobbyClient | null,
     private readonly effects: Effects,
     private readonly audio: SoundSystem,
-    /** Where a player is drawn now, for their horn. */
-    private readonly whereIs: (id: string) => { x: number; y: number; z: number } | null,
+    /** Where a player is drawn now, and in what, for their horn. */
+    private readonly whereIs: (id: string) => { x: number; y: number; z: number; model?: string } | null,
     /** A player fired or swung: for their body's recoil, swing, punch or slash. */
     private readonly acted: (id: string, a: RemoteAction) => void = () => {},
   ) {}
@@ -95,7 +96,7 @@ export class RemoteFx {
         this.audio.crashAt({ x: f.at[0], y: f.at[1], z: f.at[2] }, f.i, f.c);
       } else {
         const at = this.whereIs(id);
-        if (at) this.audio.honkAt(at, f.bell ? 0.3 : 0.5);
+        if (at) this.audio.honkAt(at, f.bell ? 0.3 : 0.5, hornOf(styleOf(at.model)));
         this.played.honks++;
       }
     }

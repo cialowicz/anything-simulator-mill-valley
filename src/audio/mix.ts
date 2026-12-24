@@ -2,7 +2,10 @@
 // pitch and loudness, and how town sounds fade and pan. The Web Audio graph in sound.ts
 // follows these targets; keeping them pure makes them testable.
 import type { Snow, Surface } from '../physics/world';
-import type { BoatStyle, CarStyle, PlaneSpec, VehicleSpec } from '../gameplay/vehicles';
+import type { TiresHeard } from '../gameplay/tire-effects';
+import { type SirenKind, sirens as sirenKinds } from './horns';
+import { quietTires, type TireInput } from './tire-dsp';
+import type { BoatStyle, CarSpec, CarStyle, PlaneSpec, VehicleSpec } from '../gameplay/vehicles';
 import type { Vec } from './spatial';
 import type { AmbienceName, LoopName } from './samples';
 
@@ -424,6 +427,62 @@ export function recordingOf(e: EngineProfile, rpm: number, load: number): Engine
   return null;
 }
 
+/** How a vehicle's tires sound (specs/10-sound.md#tires). */
+export interface Tread {
+  /** The pitch they squeal at, Hz. */
+  pitch: number;
+  /** How loud they drum on the road, a family car's being 1. */
+  road: number;
+  /** The tread's hum: how far apart its blocks (or a track's pads) are, m, and how loud, 0–1. */
+  block: number;
+  hum: number;
+  /** Steel, which clanks rather than hums. */
+  steel: boolean;
+}
+
+/** Road tires hardly hum; a trail tire's blocks do, and a knobby's most. */
+const treadsHeard: Partial<Record<NonNullable<CarSpec['tread']>, Pick<Tread, 'road' | 'block' | 'hum'>>> = {
+  slick: { road: 0.8, block: 0.1, hum: 0 },
+  performance: { road: 1.1, block: 0.05, hum: 0.05 },
+  touring: { road: 0.85, block: 0.04, hum: 0.05 },
+  crossover: { road: 1.1, block: 0.06, hum: 0.2 },
+  trail: { road: 1.2, block: 0.075, hum: 0.6 },
+  knobby: { road: 1.3, block: 0.09, hum: 1 },
+};
+
+/** The tires of a car, truck or bike: a heavier vehicle's squeal deeper (a family car's near 900 Hz), and two wheels drum less than four. */
+export function treadOf(spec: Pick<CarSpec, 'mass' | 'tread' | 'bike' | 'tracks'>): Tread {
+  const pitch = Math.max(480, Math.min(1150, 900 * (1400 / spec.mass) ** 0.28));
+  if (spec.tracks) return { pitch: 480, road: 1.2, block: 0.194, hum: 1, steel: true };
+  const t = { road: 1, block: 0.05, hum: 0, ...(spec.tread && treadsHeard[spec.tread]) };
+  return { ...t, pitch, road: t.road * (spec.bike ? 0.5 : 1), hum: t.hum * (spec.bike ? 0.5 : 1), steel: false };
+}
+/** A family car's, for a vehicle whose own aren't known. */
+export const roadTread: Tread = { pitch: 900, road: 1, block: 0.05, hum: 0, steel: false };
+
+/** How loud the tires sound at 30 m/s: the road's drumming, a wet road's spray, a knobby tread's hum; and how loud they squeal at most. */
+export const tireLevels = { road: 0.3, spray: 0.16, hum: 0.12, squeal: 0.35 };
+
+/** The tires' sound at `speed` (m/s). A bicycle's are its recordings (specs/52-autumn.md#sound). */
+export function tiresMix(t: TiresHeard, tread: Tread, speed: number): TireInput {
+  const pace = Math.min(1.6, speed / 30);
+  // Tire noise climbs faster than the speed, and brightens with it.
+  const road = tread.road * pace ** 1.25 * t.rolling;
+  return {
+    front: tireLevels.squeal * t.front.amount,
+    frontSlip: t.front.slip,
+    rear: tireLevels.squeal * t.rear.amount,
+    rearSlip: t.rear.slip,
+    pitch: tread.pitch,
+    road: tireLevels.road * road,
+    tone: 520 + 420 * pace,
+    hiss: tireLevels.spray * t.wet * pace ** 1.5,
+    lug: tireLevels.hum * tread.hum * Math.min(1, pace * 1.6) * t.rolling,
+    lugRate: speed / tread.block,
+    steel: tread.steel ? 1 : 0,
+  };
+}
+
 /** Four-stroke firing rate in Hz: each cylinder fires every other turn. */
 export const firingRate = (rpm: number, cylinders: number) => (rpm / 60) * (cylinders / 2);
 
@@ -444,6 +503,9 @@ export interface SoundState {
   skid: number;
   /** 0–1 crunch from loaded loose-surface tires, when skid is measured per wheel. */
   tireCrunch?: number;
+  /** Each axle's slip, and how much of the car rolls on pavement, when they're measured per wheel; and what its tires are. */
+  tires?: TiresHeard;
+  tread?: Tread;
   surface: Surface;
   plane: PlaneSpec['style'];
   /** On two wheels: a bicycle freewheels and whirs its chain, and riders feel more wind. */
@@ -458,8 +520,8 @@ export interface SoundState {
   aircraft: { distance: number; doppler: number; at: Vec } | null;
   /** A piston airplane you just sat down in: how far its engine has come up (`engineUp`); none, running. */
   starting?: number;
-  /** Your police cruiser's siren is on. */
-  siren?: boolean;
+  /** Your siren, if it's on: a police cruiser's or a fire engine's. */
+  siren?: SirenKind | null;
   /** Your turret's motor, and how fast it's slewing as a share of its full rate (specs/39-military-vehicles.md#sounds). */
   turret?: { motor: 'hydraulic' | 'electric'; speed: number };
   /** Flying the hang glider: how fast it climbs, m/s, for the variometer (specs/43-flight-challenges.md). */
@@ -473,8 +535,8 @@ export interface SoundState {
   /** Your F-16's Vulcan is firing, and what its Sidewinders' seeker is doing. */
   vulcan?: boolean;
   seeker?: 'off' | 'search' | 'locking' | 'locked';
-  /** NPC cruisers with their sirens on: distance (m), Doppler factor and world position. */
-  sirens?: { distance: number; doppler: number; at: Vec }[];
+  /** Others' sirens: distance (m), Doppler factor, world position, and a cruiser's unless it says. */
+  sirens?: { distance: number; doppler: number; at: Vec; kind?: SirenKind }[];
   /**
    * In a boat: how fast the hull slaps over the waves (m/s), and how hard its sails luff (0–1).
    * The water hisses past by `speed`.
@@ -717,8 +779,10 @@ export function armorBurn(a: { speed: number; climb: number; boost: boolean }) {
 
 export interface Mix {
   engine: EngineVoice;
+  /** The squeal and crunch as noise, which the modeled tires stand in for on pavement once they load. */
   squeal: number;
   crunch: number;
+  tires: TireInput;
   wind: number;
   /** Leaves brushing past in a bush. */
   rustle: number;
@@ -745,8 +809,9 @@ export interface Mix {
   traffic: EngineVoice & { at: Vec; recording: { loop: EngineLoop; rate: number; gain: number } | null };
   /** `rate` plays the recorded piston engine; `freq` is the synthesized stand-in's. */
   aircraft: { freq: number; rate: number; gain: number; at: Vec };
-  /** Your cruiser's siren. */
+  /** Your siren, and whose it is. */
   siren: number;
+  sirenKind: SirenKind;
   /** Your turret's motor whirring as it turns: its pitch and loudness. */
   turret: { freq: number; gain: number };
   /** The Vulcan's buzz, and the seeker's growl or tone. */
@@ -755,7 +820,7 @@ export interface Mix {
   /** The hang glider's variometer: its beep's pitch (Hz), beeps per second, and loudness. */
   vario: { freq: number; rate: number; gain: number };
   /** The two nearest NPC sirens, nearest first: loudness, Doppler factor and position. */
-  sirens: { gain: number; rate: number; at: Vec }[];
+  sirens: { gain: number; rate: number; at: Vec; kind: SirenKind }[];
   /** A boat: water hissing past the hull (its band's center, Hz), the hull slapping, and the sails flapping. */
   wash: { freq: number; gain: number };
   slap: number;
@@ -838,22 +903,12 @@ export const recordedTwins = [
   { detune: 1.006, offset: 0.43, pan: 0.3 },
 ] as const;
 
-/** The siren a vehicle sounds with its lights flashing: none for a school bus, whose red lights are only lights. */
-export const sirenOf = (style: CarStyle): 'police' | null => (style === 'schoolBus' ? null : 'police');
 /** A siren carries this far, m. */
 export const sirenRange = 400;
 /** How far the nearest car's engine is heard, m: fading in smoothly from here (specs/10-sound.md#the-town). */
 export const trafficRange = 60;
 /** A passing engine's recording against the same one from its driver's seat, as its model is quieter there too. */
 const trafficRecorded = 0.4;
-/** A siren's wail sweeps between these, Hz, up and back down every `wailPeriod` s. */
-export const wailLow = 700;
-export const wailHigh = 1600;
-export const wailPeriod = 4;
-
-/** A siren's pitch `t` s into its wail, Hz. */
-export const wail = (t: number) => wailLow + (wailHigh - wailLow) * (0.5 - 0.5 * Math.cos((2 * Math.PI * t) / wailPeriod));
-
 /** A freewheel's pawls click this many times per turn of the wheel. */
 export const pawls = 24;
 /** A bicycle wheel's circumference, m. */
@@ -913,6 +968,7 @@ export function mixFor(s: SoundState): Mix {
     engine: { profile: engines.none, freq: 30, rpm: 0, load: 0, gain: 0, brightness: 400, recorded: 0 },
     squeal: 0,
     crunch: 0,
+    tires: quietTires,
     wind: 0,
     rustle: 0,
     prop: { freq: 30, gain: 0 },
@@ -924,11 +980,12 @@ export function mixFor(s: SoundState): Mix {
     traffic: { profile: engines.none, freq: 30, rpm: 0, load: 0, gain: 0, brightness: 260, at: { x: 0, y: 0, z: 0 }, recording: null },
     aircraft: { freq: aircraftProp, rate: 1, gain: 0, at: { x: 0, y: 0, z: 0 } },
     siren: 0,
+    sirenKind: s.siren ?? 'police',
     turret: { freq: 100, gain: 0 },
     vulcan: { freq: 100, gain: 0 },
     seeker: { freq: 400, gain: 0 },
     vario: { freq: 700, rate: 2, gain: 0 },
-    sirens: [0, 1].map(() => ({ gain: 0, rate: 1, at: { x: 0, y: 0, z: 0 } })),
+    sirens: [0, 1].map(() => ({ gain: 0, rate: 1, at: { x: 0, y: 0, z: 0 }, kind: 'police' as const })),
     wash: { freq: 400, gain: 0 },
     slap: 0,
     luff: 0,
@@ -994,10 +1051,14 @@ export function mixFor(s: SoundState): Mix {
       mix.slap = v * 0.35 * Math.min(1, s.boat.slap / 1.2);
       mix.luff = v * 0.22 * Math.min(1, s.boat.luff);
     } else if (s.tireCrunch !== undefined) {
-      mix.squeal = v * 0.35 * slide;
+      mix.squeal = v * tireLevels.squeal * slide;
       mix.crunch = v * 0.4 * s.tireCrunch;
     } else if (paved(s.surface)) mix.squeal = v * 0.35 * slide;
     else mix.crunch = v * 0.4 * Math.min(1, slide + s.speed / 30);
+    if (s.tires && s.bike !== 'bicycle') {
+      const t = tiresMix(s.tires, s.tread ?? roadTread, s.speed);
+      mix.tires = { ...t, front: v * t.front, rear: v * t.rear, road: v * t.road, hiss: v * t.hiss, lug: v * t.lug };
+    }
     // Out in the open on two wheels, the wind roars more.
     mix.wind = v * (s.bike ? Math.min(0.75, wind * 1.5) : wind);
     if (s.bike === 'bicycle') {
@@ -1102,10 +1163,10 @@ export function mixFor(s: SoundState): Mix {
         recording: r && { loop: r.loop, rate: r.rate * t.doppler, gain: trafficRecorded * r.gain * loud },
       };
   }
-  if (s.siren && s.mode === 'car') mix.siren = v * 0.11;
+  if (s.siren && s.mode === 'car') mix.siren = v * 0.11 * sirenKinds[s.siren].level;
   // The two nearest NPC sirens, nearest first.
   const sirens = (s.sirens ?? []).filter((n) => n.distance < sirenRange).sort((a, b) => a.distance - b.distance);
-  sirens.slice(0, 2).forEach((n, i) => (mix.sirens[i] = { gain: v * 0.16 * attenuate(n.distance, sirenRange), rate: n.doppler, at: n.at }));
+  sirens.slice(0, 2).forEach((n, i) => (mix.sirens[i] = { gain: v * 0.16 * sirenKinds[n.kind ?? 'police'].level * attenuate(n.distance, sirenRange), rate: n.doppler, at: n.at, kind: n.kind ?? 'police' }));
   if (s.aircraft) {
     const a = s.aircraft;
     mix.aircraft = { freq: aircraftProp * a.doppler, rate: a.doppler, gain: v * 0.2 * attenuate(a.distance, aircraftRange), at: a.at };

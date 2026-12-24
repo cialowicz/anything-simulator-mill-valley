@@ -5,7 +5,7 @@ import { dinoModel } from '../gameplay/dino-motion';
 // strokes and landings, and crashes. Installed by `startGame` (src/engine/game.ts), which calls
 // `listen` once a frame.
 import { Callouts } from '../gameplay/cockpit-warnings';
-import { tireSound } from '../gameplay/tire-effects';
+import { rollingOn, tireSound } from '../gameplay/tire-effects';
 import { radioSpeaker } from '../audio/radio';
 import type { Entity, Vec3 } from 'playcanvas';
 import type { SoundSystem } from '../audio/sound';
@@ -34,7 +34,8 @@ import { type AcousticWorld, doppler, echoFor, type Heard, survey, Motion } from
 import { Boat } from '../physics/boat';
 import { Car } from '../physics/car';
 import { EngineRevs, type EngineSource, nearestEngine, rideSound, topSpeedOf } from '../audio/remote-sound';
-import { aircraftRange, blipRules, boatRpm, cabinHeard, engineForStyle, engineOf, engines, engineUp, Gearbox, hushOf, propStartPitch, silentState, sirenOf, sirenRange, snowHush, type SoundState } from '../audio/mix';
+import { aircraftRange, blipRules, boatRpm, cabinHeard, engineForStyle, engineOf, engines, engineUp, Gearbox, hushOf, propStartPitch, silentState, sirenRange, snowHush, treadOf, type SoundState } from '../audio/mix';
+import { hornOf, type SirenKind, sirenOf, sirenOn, styleOf } from '../audio/horns';
 import { ambientRules, ambientSounds, hoofBeats, ridingCalls } from '../gameplay/ambient';
 import { dinoAmbient } from '../gameplay/dino-voice';
 import { animalCall, dogCry, personCry, voiceOf } from '../audio/events';
@@ -182,7 +183,11 @@ export function installListening(setting: ListeningSetting) {
     // body's or vehicle's motion (a passenger's, their ride's), not the camera's swinging round you.
     const hearing = motion.velocity('listener', game.mode === 'passenger' && game.passenger ? game.passenger.eye : game.active, game.time);
     audio.listen(eye, camera.forward, hearing);
-    for (const h of traffic.honks) audio.honkAt(onGround(traffic.cars.find((c) => c.id === h.car) ?? h), h.duration);
+    for (const h of traffic.honks) {
+      const by = traffic.cars.find((c) => c.id === h.car);
+      // Each driver's horn is a touch off the next one's, and always its own.
+      audio.honkAt(onGround(by ?? h), h.duration, hornOf(by?.style), 0.95 + 0.1 * hash01('horn', h.car));
+    }
     traffic.honks.length = 0;
     if (game.notice !== lastNotice) {
       lastNotice = game.notice;
@@ -336,26 +341,27 @@ export function installListening(setting: ListeningSetting) {
     }
     // Sirens wailing in town: NPC cruisers, and any cruiser of yours left with its siren on.
     const sirens: NonNullable<SoundState['sirens']> = [];
-    const wailing = (key: string, at: { x: number; y: number; z: number }) => {
+    const wailing = (key: string, at: { x: number; y: number; z: number }, kind: SirenKind | null = 'police') => {
+      // (A school bus at its stop has its lights flashing, and no siren.)
+      if (!kind) return;
       const d = Math.hypot(at.x - eye.x, at.y - eye.y, at.z - eye.z);
-      if (d < sirenRange) sirens.push({ distance: d, doppler: doppler(eye, hearing, at, motion.velocity(key, at, game.time)), at });
+      if (d < sirenRange) sirens.push({ kind, distance: d, doppler: doppler(eye, hearing, at, motion.velocity(key, at, game.time)), at });
     };
-    // (A school bus at its stop has its lights flashing, and no siren.)
-    for (const car of traffic.cars) if (car.siren && sirenOf(car.style)) wailing(`car ${car.id}`, { x: car.x, y: car.y + 1, z: car.z });
+    for (const car of traffic.cars) if (car.siren) wailing(`car ${car.id}`, { x: car.x, y: car.y + 1, z: car.z }, sirenOf(car.style));
     for (const e of game.vehicles)
       if (e.siren && e !== game.current) {
         const p = e.physics.body.position;
-        wailing(`siren ${e.id}`, { x: p.x, y: p.y + 1, z: p.z });
+        wailing(`siren ${e.id}`, { x: p.x, y: p.y + 1, z: p.z }, sirenOn(true, e.spec.kind === 'car' ? e.spec.style : undefined));
       }
     // Other players' cruisers with their lights on (yours, if you ride in one, wails as your own).
     const ridePose = riding ? remotes.poseOf(riding) : null;
     for (const m of remotes.markers()) {
       const pose = remotes.poseOf(m.id);
-      if (m.id !== riding && pose?.k === 'ride' && pose.siren) wailing(`player siren ${m.id}`, { x: pose.x, y: pose.y + 1, z: pose.z });
+      if (m.id !== riding && pose?.k === 'ride' && pose.siren) wailing(`player siren ${m.id}`, { x: pose.x, y: pose.y + 1, z: pose.z }, sirenOn(true, styleOf(pose.model)));
     }
     // The police chasing other players.
     for (const s of othersFx.sirens()) wailing(s.key, s.at);
-    const state: SoundState = { ...silentState, paused: game.paused, traffic: nearest, aircraft, sirens, siren: !!c?.siren || (ridePose?.k === 'ride' && ridePose.siren) };
+    const state: SoundState = { ...silentState, paused: game.paused, traffic: nearest, aircraft, sirens, siren: sirenOn(c?.siren, c?.spec.kind === 'car' ? c.spec.style : undefined) ?? (ridePose?.k === 'ride' ? sirenOn(ridePose.siren, styleOf(ridePose.model)) : null) };
     // The nearest fire roars where it burns (specs/10-sound.md#the-town): a burning vehicle, in
     // traffic or not, or a patch of burning ground by its heat.
     let fire: SoundState['fire'];
@@ -465,7 +471,8 @@ export function installListening(setting: ListeningSetting) {
         rpm,
         engine,
         shift: gearbox.box.shifting > 0,
-        ...(p.wheels[0]?.rotation ? tireSound(p.wheels, Math.abs(p.speed)) : { skid: p.wheels.filter((w) => w.skidding).length / 2 }),
+        ...(p.wheels[0]?.rotation ? tireSound(p.wheels, Math.abs(p.speed)) : { skid: p.wheels.filter((w) => w.skidding).length / 2, tires: tireSound(p.wheels, Math.abs(p.speed)).tires }),
+        tread: c.spec.kind === 'car' ? treadOf(c.spec) : undefined,
         surface: game.surface,
         bike: c.spec.kind === 'car' ? c.spec.bike : undefined,
       });
@@ -507,7 +514,8 @@ export function installListening(setting: ListeningSetting) {
           engine: ride.engine,
           shift: passengerBox.box.shifting,
           surface: ride.boat ? 'water' : game.surface,
-          ...(ride.boat ? { boat: { slap: 0, luff: 0 } } : {}),
+          // What's under their tires isn't sent, but the road is: it drums as it would under yours.
+          ...(ride.boat ? { boat: { slap: 0, luff: 0 } } : { tires: rollingOn(game.surface === 'pavement' && !game.snow), tread: ride.tread }),
           bike: ride.bike,
         });
       } else Object.assign(state, { mode: 'plane', speed: ride.speed, throttle: ride.throttle, plane: ride.plane });

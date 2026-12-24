@@ -11,6 +11,8 @@
 - [Eight-phase visual refinement pass](specs/62-models-and-motion.md#eight-phase-refinement-pass) — Dinosaur movement and encounters, wildlife, characters, vehicles, landscape, architecture and lighting, followed by paired performance and visual checks. [Watch the second animation pass](docs/model-review-2026-12-13/index.html#close) and [see the open checks](specs/62-models-and-motion.md#second-pass--close-animation).
 
 ## Completed
+- [Horns and sirens of their own](specs/10-sound.md#horns-and-sirens) — Trucks and buses blow air horns, the Maluch squeaks out one reedy note and the scooter meeps, in traffic and from other players too. The fire engines have a slow, winding siren in place of the police wail, and the snowplow's amber lights no longer come with one.
+- [Tires you can hear](specs/10-sound.md#tires) — They drum on the road, louder with speed, and hiss in the wet. An off-roader's hum and a tank's tracks clank. The squeal rises as you slide faster, is deeper on a heavy vehicle, and differs front and rear, so you can hear which end is letting go.
 - [Steady airplane engines](specs/10-sound.md#recorded-sounds) — The C-130's and the Cessna's drone no longer dips every few seconds as its recording comes round again.
 - [Trucks and buses you can hear coming](specs/10-sound.md#the-town) — A passing bus, fire engine, tank or dirt bike plays its recorded engine. They used to be quieter than a sedan.
 - [A school bus without a siren](specs/10-sound.md#the-town) — Stopped for schoolchildren, it flashes its red lights and no longer wails like a police cruiser.

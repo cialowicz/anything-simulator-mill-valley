@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { advanceTime, captureMouse, driveFor, startPlaying, openSettings, skipDrawing } from './controls';
 import { loops, samples, winterLoops, winterSamples, winterSongs } from '../../src/audio/samples';
+import { horns } from '../../src/audio/horns';
 import { readFileSync } from 'node:fs';
 
 /** What the encoder wrote down for each recording (src/audio/encoded.json), read as is: the test runner won't import JSON. */
@@ -16,6 +17,8 @@ type SoundReport = {
   planeLoop: string | null;
   freewheel: number;
   siren: boolean;
+  sirenKind: string;
+  hornNotes: number[];
   lastSample: string | null;
   recent: string[];
   radios: string[];
@@ -26,6 +29,7 @@ type SoundReport = {
   rain: { model: string; rain: number; roof: boolean };
   ambience: { loaded: number; birds: number; crickets: number; town: number; surf: number; underwater: number; cutoff: number };
   fire: { loaded: boolean; gain: number };
+  tires: { modeled: boolean; road: number; squeal: number };
   body: { world: { gain: number; cutoff: number }; own: { gain: number; cutoff: number } };
 };
 type Sim = { game: import('../../src/gameplay/simulation').Simulation; audio: { state: SoundReport } };
@@ -84,6 +88,10 @@ test('sound starts with Play, recordings and the modeled engine load, downtown e
   const revving = await sound(page);
   await page.keyboard.up('w');
   expect(revving.engineFreq).toBeGreaterThan(idle.engineFreq * 1.5);
+  // Rolling, its modeled tires drum on the road.
+  expect(idle.tires.modeled).toBe(true);
+  expect(idle.tires.road).toBeLessThan(0.001);
+  expect(revving.tires.road).toBeGreaterThan(0.005);
   await page.keyboard.press('h');
   await expect.poll(async () => (await sound(page)).horn).toBe(true);
   await driveFor(page, ['Space'], 2000);
@@ -130,19 +138,27 @@ test("L wails a police cruiser's siren, and its V8 burbles", async ({ page, brow
   await expect.poll(async () => (await sound(page)).engineFreq).toBeCloseTo((800 / 60) * 4, 0);
   await page.keyboard.press('l');
   await advanceTime(page, 200);
-  expect((await sound(page)).siren).toBe(true);
+  expect(await sound(page)).toMatchObject({ siren: true, sirenKind: 'police' });
   await page.keyboard.press('l');
   await advanceTime(page, 200);
   expect((await sound(page)).siren).toBe(false);
 });
 
-test("the fire engine plays the Humvee's recorded diesel", async ({ page, browserName }) => {
+test("the fire engine plays the Humvee's recorded diesel, and has its own siren and an air horn", async ({ page, browserName }) => {
   test.setTimeout(120_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off');
   await expect.poll(async () => (await sound(page)).loops).toBe(Object.keys(loops).length);
   await board(page, 'fire-engine');
   await expect(page.locator('#mode')).toHaveText('Fire engine');
   await expect.poll(async () => (await sound(page)).planeLoop).toBe('diesel');
+  await page.keyboard.press('l');
+  await advanceTime(page, 200);
+  expect(await sound(page)).toMatchObject({ siren: true, sirenKind: 'fire' });
+  await page.keyboard.press('l');
+  await advanceTime(page, 200);
+  expect((await sound(page)).siren).toBe(false);
+  await page.keyboard.press('h');
+  await expect.poll(async () => (await sound(page)).hornNotes).toEqual([...horns.fire.notes]);
 });
 
 test('a storm rains through the rain model, and drums on the roof from the driver\'s seat but not behind the chase camera', async ({ page, browserName }) => {
@@ -220,8 +236,10 @@ test('every recording decodes as the game plays it: in step with its master, as 
       }
       // A ringing tone matches a cycle off almost as well as in step: in step, it's as good.
       const inStep = score(0) / top;
+      // Its loudness on top of the MP3's own. A loop's MP3 also holds a stretch of it wrapped round
+      // onto each end, so a loop's is by the second; a one-shot's ends are padded with silence.
       const steps = Array.from(game.subarray(1), (v, i) => Math.abs(v - game[i])).sort((a, b) => a - b);
-      out.push({ file, plays, rates: [decoded.sampleRate, rate], lag, inStep, lengths: [game.length, ref.length], seam: loop ? Math.abs(game[0] - game[game.length - 1]) : 0, step: steps[Math.floor(steps.length * 0.99)], loudness: Math.sqrt(game.reduce((s, v) => s + v * v, 0) / Math.max(1e-12, raw.reduce((s, v) => s + v * v, 0))) });
+      out.push({ file, plays, rates: [decoded.sampleRate, rate], lag, inStep, lengths: [game.length, ref.length], seam: loop ? Math.abs(game[0] - game[game.length - 1]) : 0, step: steps[Math.floor(steps.length * 0.99)], loudness: Math.sqrt((game.reduce((s, v) => s + v * v, 0) / Math.max(1e-12, raw.reduce((s, v) => s + v * v, 0))) * (loop ? raw.length / game.length : 1)) });
     }
     return out;
   }, list);

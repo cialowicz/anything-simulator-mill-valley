@@ -96,6 +96,7 @@ import { horseHerd, roadCreatures } from '../gameplay/town-setup';
 import { MonsterRenderer } from './monsters';
 import { KeptOff } from '../gameplay/kept-off';
 import { SignalRenderer } from './signals';
+import { hornOf } from '../audio/horns';
 import { SoundSystem } from '../audio/sound';
 import { loadHero } from '../gameplay/character';
 import { shopSpots } from '../gameplay/shops';
@@ -1094,7 +1095,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
       drop: () => activities.drop(game) || autumn.dropC130Pumpkin(),
       // Brooding Benevolent Billionaire calls the Nightcar, Webshot the Webcar (specs/37-superheroes.md).
       heroCar: () => {
-        if (game.callCar()) audio.honk();
+        if (game.callCar()) audio.honk(false, hornOf(game.heroCar));
         return true;
       },
     }),

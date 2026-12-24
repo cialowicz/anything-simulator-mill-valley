@@ -2,7 +2,7 @@
 // the nearest one driven by someone else joins the town's traffic for the nearby engine voice.
 // See specs/31-multiplayer.md#how-others-are-drawn.
 import { specs, type CarStyle, type ModelId } from '../gameplay/vehicles';
-import { attenuate, boatRpm, engineOf, Gearbox, trafficRange, type EngineProfile } from './mix';
+import { attenuate, boatRpm, engineOf, Gearbox, trafficRange, treadOf, type EngineProfile, type Tread } from './mix';
 import type { SampleName } from './samples';
 import type { FxWeapon } from '../net/outbox';
 
@@ -16,6 +16,7 @@ export interface RideSound {
   /** A boat: no gears, and its revs follow the throttle. */
   boat?: boolean;
   bike?: 'bicycle' | 'motorcycle';
+  tread?: Tread;
   plane?: string;
 }
 
@@ -54,7 +55,7 @@ export function rideSound(model: string, speed: number, throttle: number | undef
   const s = Math.abs(speed);
   const th = Math.max(0, Math.min(1, throttle ?? (s > 1 ? 0.45 : 0)));
   if (spec.kind === 'car') {
-    return { mode: 'car', speed: s, throttle: th, engine: engineOf(spec), top: spec.topSpeed, ...(spec.bike ? { bike: spec.bike } : {}) };
+    return { mode: 'car', speed: s, throttle: th, engine: engineOf(spec), top: spec.topSpeed, tread: treadOf(spec), ...(spec.bike ? { bike: spec.bike } : {}) };
   }
   if (spec.kind === 'boat') return { mode: 'car', speed: s, throttle: th, engine: engineOf(spec), top: spec.topSpeed, boat: true };
   return { mode: 'plane', speed: s, throttle: throttle === undefined ? (s > 1 ? 0.7 : 0.25) : th, engine: engineOf(spec), top: 0, plane: spec.style };

@@ -1,4 +1,5 @@
 import { radioVoices } from '../../src/audio/radio';
+import { horns } from '../../src/audio/horns';
 import { describe, expect, it } from 'vitest';
 import { SoundSystem } from '../../src/audio/sound';
 import { propStartPitch } from '../../src/audio/mix';
@@ -184,8 +185,8 @@ function stubVoices(sound: SoundSystem, ctx: FakeContext) {
     freewheel: { src: ctx.createBufferSource(), gain: gain() },
     chain: gain(),
     aircraft: { ...osc(), panner: ctx.createPanner(), air: ctx.createBiquadFilter() },
-    siren: { tone: ctx.createOscillator(), gain: gain() },
-    sirens: [0, 1].map(() => ({ tone: Object.assign(ctx.createOscillator(), { detune: new Param() }), gain: gain(), panner: ctx.createPanner(), air: ctx.createBiquadFilter() })),
+    siren: { tone: ctx.createOscillator(), gain: gain(), tune: () => undefined },
+    sirens: [0, 1].map(() => ({ tone: Object.assign(ctx.createOscillator(), { detune: new Param() }), gain: gain(), tune: () => undefined, panner: ctx.createPanner(), air: ctx.createBiquadFilter() })),
     worldBody: { tone: ctx.createBiquadFilter(), level: gain() },
     ownBody: { tone: ctx.createBiquadFilter(), level: gain() },
   });
@@ -392,6 +393,8 @@ describe('lasting and placed sounds (specs/10-sound.md#distance)', () => {
     const at = { x: 20, y: 0, z: 0 };
     const sounds: [string, (sound: SoundSystem) => void][] = [
       ['horn', (s) => s.honk(false)],
+      ['air horn', (s) => s.honk(false, horns.air)],
+      ["another's horn", (s) => s.honkAt(at, 0.5, horns.tiny)],
       ['bell', (s) => s.honk(true)],
       ['roar', (s) => s.dino('roar', at)],
       ['honk', (s) => s.dino('honk', at)],

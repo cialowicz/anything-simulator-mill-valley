@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { Gearbox, winterMix, type Mix, ambienceFor, attenuate, blend, cabinLoopRpm, cabinHeard, cabinOf, engineUp, openAir, boatRpm, pistonTaxiRpm, cylindersOf, engineForStyle, engineOf, engines, firingRate, freewheelLoopTicks, mixFor, pawls, pistonLoopRpm, silentState, sirenOf, sirenRange, turboprops, v8IdleRpm, wail, wheelCircumference, type SoundState } from '../../src/audio/mix';
+import { sirenOf, wail } from '../../src/audio/horns';
+import { Gearbox, winterMix, type Mix, ambienceFor, attenuate, blend, cabinLoopRpm, cabinHeard, cabinOf, engineUp, openAir, boatRpm, pistonTaxiRpm, cylindersOf, engineForStyle, engineOf, engines, firingRate, freewheelLoopTicks, mixFor, pawls, pistonLoopRpm, silentState, sirenRange, treadOf, turboprops, v8IdleRpm, wheelCircumference, type SoundState } from '../../src/audio/mix';
 import { specs, type CarSpec, type PlaneSpec } from '../../src/gameplay/vehicles';
 
 const car: SoundState = { ...silentState, mode: 'car', speed: 10, throttle: 1, rpm: 3000, engine: engines.four };
@@ -163,6 +164,31 @@ describe('voices', () => {
     expect(mixFor({ ...car, speed: 20 }).wind / mixFor({ ...car, speed: 10 }).wind).toBeCloseTo(4, 1);
   });
 
+  // Straight ahead on a road there was only the engine: no sound of the tires at all.
+  it('drums the tires on the road, louder and brighter with speed, and hisses in the wet', () => {
+    const none = { amount: 0, slip: 0 };
+    const on = (speed: number, more: Partial<SoundState['tires'] & object> = {}, vehicle = specs.sedan) =>
+      mixFor({ ...car, speed, tireCrunch: 0, tires: { front: none, rear: none, rolling: 1, wet: 0, ...more }, tread: treadOf(vehicle as CarSpec) }).tires;
+    expect(on(0).road).toBe(0);
+    expect(on(13).road).toBeGreaterThan(0);
+    expect(on(30).road / on(15).road).toBeGreaterThan(2);
+    expect(on(30).tone).toBeGreaterThan(on(10).tone);
+    expect(on(20, { rolling: 0 }).road).toBe(0);
+    expect(on(20).hiss).toBe(0);
+    expect(on(20, { wet: 1 }).hiss).toBeGreaterThan(0);
+    // An off-roader's blocks hum at the rate they strike, and a tank's pads clank; a sedan's hardly do.
+    expect(on(20, {}, specs.offroad).lug).toBeGreaterThan(5 * on(20).lug);
+    expect(on(20, {}, specs.offroad).lugRate).toBeCloseTo(2 * on(10, {}, specs.offroad).lugRate, 6);
+    expect(on(10, {}, specs.tank).steel).toBe(1);
+    // Heavier squeals deeper.
+    const pitch = (m: keyof typeof specs) => treadOf(specs[m] as CarSpec).pitch;
+    expect(pitch('bus')).toBeLessThan(pitch('sedan'));
+    expect(pitch('sedan')).toBeLessThan(pitch('maluch'));
+    // Paused, or on a bicycle (its tires are recorded), nothing.
+    expect(mixFor({ ...car, speed: 20, tires: { front: none, rear: none, rolling: 1, wet: 0 }, paused: true }).tires.road).toBe(0);
+    expect(mixFor({ ...car, speed: 8, tireCrunch: 0, engine: engines.none, bike: 'bicycle', tires: { front: none, rear: none, rolling: 1, wet: 0 } }).tires.road).toBe(0);
+  });
+
   it('raises the propeller and jet pitch with the throttle', () => {
     const plane: SoundState = { ...silentState, mode: 'plane', plane: 'cessna', throttle: 0.2, speed: 30 };
     expect(mixFor({ ...plane, throttle: 1 }).prop.freq).toBeGreaterThan(mixFor(plane).prop.freq);
@@ -211,7 +237,7 @@ describe('voices', () => {
   });
 
   it('goes silent when paused, muted, or standing still on foot', () => {
-    for (const state of [{ ...car, paused: true, siren: true, sirens: [{ distance: 10, doppler: 1, at: { x: 0, y: 0, z: 0 } }] }, { ...car, volume: 0, siren: true }]) {
+    for (const state of [{ ...car, paused: true, siren: 'police' as const, sirens: [{ distance: 10, doppler: 1, at: { x: 0, y: 0, z: 0 } }] }, { ...car, volume: 0, siren: 'police' as const }]) {
       const m = mixFor(state);
       expect(m.engine.gain + m.squeal + m.crunch + m.wind + m.prop.gain + m.jet.gain + m.traffic.gain + m.aircraft.gain).toBe(0);
       expect(m.loops.piston.gain + m.loops.taxi.gain + m.loops.radial.gain + m.loops.cabin.gain + m.loops.turboprop.gain + m.loops.jet.gain + m.loops.heli.gain + m.freewheel.gain + m.chain).toBe(0);
@@ -508,9 +534,13 @@ describe('police', () => {
 
   it("sounds your cruiser's siren only while it's on", () => {
     expect(mixFor(car).siren).toBe(0);
-    expect(mixFor({ ...car, siren: true }).siren).toBeGreaterThan(0);
+    expect(mixFor({ ...car, siren: 'police' }).siren).toBeGreaterThan(0);
+    // A fire engine's is louder, and its own kind.
+    const fire = mixFor({ ...car, siren: 'fire' });
+    expect(fire.sirenKind).toBe('fire');
+    expect(fire.siren).toBeGreaterThan(mixFor({ ...car, siren: 'police' }).siren);
     // On foot, it isn't yours to hear up close.
-    expect(mixFor({ ...silentState, siren: true }).siren).toBe(0);
+    expect(mixFor({ ...silentState, siren: 'police' }).siren).toBe(0);
   });
 
   // Its flashing red lights are the same flag as a cruiser's, and it wailed at every school stop.

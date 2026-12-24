@@ -69,6 +69,7 @@ import { holdFloor, holdRules, holdStep, rampEnd, type Hold } from './hold';
 import { arrivalGrade, newRide, rideStep, riderVelocity, ziplineRules, type Ride as ZipRide, type ZipEvent } from './zipline';
 import { canopyRules as canopyLineRules } from '../world/canopy-line';
 import { onBaldHill } from './bald-hill';
+import { sirenOf } from '../audio/horns';
 import {
   cabYellow,
   takesBadge,
@@ -2951,7 +2952,8 @@ export class Simulation {
     const c = this.current;
     if (this.paused || !c || c.spec.kind !== 'car' || (c.spec.style !== 'police' && !c.spec.lightBar)) return;
     c.siren = !c.siren;
-    this.message(c.siren ? 'Lights and siren on' : 'Lights and siren off', 1.5);
+    // The snowplow's and the school bus's are only lights (specs/10-sound.md#horns-and-sirens).
+    this.message(`${sirenOf(c.spec.style) ? 'Lights and siren' : 'Lights'} ${c.siren ? 'on' : 'off'}`, 1.5);
   }
 
   /** At the AC-130's gun, the airplane circling on its own (specs/39-military-vehicles.md#the-ac-130). */
@@ -4596,13 +4598,18 @@ export class Simulation {
     }
   }
 
+  /** The car your costume comes with (specs/37-superheroes.md). */
+  get heroCar() {
+    return this.heroId ? heroCars[this.heroId] : undefined;
+  }
+
   /**
    * F as a hero with a car: Brooding Benevolent Billionaire's Nightcar or Webshot's Webcar rolls up beside him,
    * on the first clear spot (specs/37-superheroes.md).
    */
   callCar(): boolean {
     const w = this.walker;
-    const model = this.heroId ? heroCars[this.heroId] : undefined;
+    const model = this.heroCar;
     if (!model || this.mode !== 'foot' || this.paused || w.tumble || this.helpless || this.wanted?.jailed) return false;
     const spot = this.besideYou(specs[model]);
     if (spot) {

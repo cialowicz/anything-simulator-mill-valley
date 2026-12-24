@@ -54,9 +54,9 @@ With flick handling, in the view from behind:
 - **The camera follows where the car is going**, not where it points, so a slide shows as the car turning in the view.
 - **It looks into the bend** by up to 10°, and the road ahead opens up.
 - **Speed shows.** The view widens by up to 15° toward 110 mph, sinks a little and closes in. The car pulls away from it under power and comes back under braking.
-- **The tires sing** as they near their grip, then squeal once they slide.
+- **The tires sing** as they near their grip, then [squeal](10-sound.md#tires) once they slide.
 
-Realistic keeps the camera and tire sounds it had.
+Realistic keeps the camera it had, and its tires squeal only once they slide.
 
 ## The circuit's edges
 

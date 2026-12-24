@@ -5,7 +5,8 @@
 import type { Callout } from '../gameplay/cockpit-warnings';
 import { radioVoices } from './radio';
 import { hash01, seeded } from '../net/objects';
-import { type EngineLoop, engineLoopNames, mixFor, thrusterVoice, winterMix, unmuffled, airCutoff, airFloor, attenuate, recordedTwins, turboprops, wailHigh, wailLow, wailPeriod, type EngineProfile, type EngineVoice, type Mix, type SoundState } from './mix';
+import { type Horn, hornGain, horns, type SirenKind, sirens } from './horns';
+import { type EngineLoop, engineLoopNames, mixFor, thrusterVoice, winterMix, unmuffled, airCutoff, airFloor, attenuate, recordedTwins, turboprops, type EngineProfile, type EngineVoice, type Mix, type SoundState } from './mix';
 import {
   Picker,
   ambience,
@@ -171,30 +172,37 @@ function placePanner(panner: PannerNode, p: Vec, t: number, glide = smooth) {
   } else panner.setPosition(p.x, p.y, p.z);
 }
 
-/** A siren: a square wave whose pitch an LFO sweeps up and down, through a horn-like filter. */
+/** A siren: a bright tone whose pitch an LFO sweeps up and down, through a horn-like filter. `tune` makes it another kind's. */
 function sirenVoice(ctx: AudioContext, out: AudioNode, lead: number) {
   const tone = ctx.createOscillator();
-  tone.type = 'square';
-  tone.frequency.value = (wailLow + wailHigh) / 2;
   const lfo = ctx.createOscillator();
-  lfo.frequency.value = 1 / wailPeriod;
   const depth = ctx.createGain();
-  depth.gain.value = (wailHigh - wailLow) / 2;
   lfo.connect(depth).connect(tone.frequency);
   const horn = ctx.createBiquadFilter();
   horn.type = 'bandpass';
-  horn.frequency.value = 1400;
   horn.Q.value = 0.7;
   const top = ctx.createBiquadFilter();
   top.type = 'lowpass';
-  top.frequency.value = 3500;
+  let kind: SirenKind | null = null;
+  const tune = (to: SirenKind) => {
+    if (to === kind) return;
+    kind = to;
+    const s = sirens[to];
+    tone.type = s.wave;
+    tone.frequency.value = (s.low + s.high) / 2;
+    lfo.frequency.value = 1 / s.period;
+    depth.gain.value = (s.high - s.low) / 2;
+    horn.frequency.value = s.band;
+    top.frequency.value = s.top;
+  };
+  tune('police');
   const gain = ctx.createGain();
   gain.gain.value = 0;
   tone.connect(horn).connect(top).connect(gain).connect(out);
   tone.start();
   // Sirens a little out of step with each other, so two don't wail in unison.
   lfo.start(ctx.currentTime + lead);
-  return { tone, gain };
+  return { tone, gain, tune };
 }
 
 /** An engine sound that follows an EngineVoice. */
@@ -283,6 +291,8 @@ export class SoundSystem {
   /** 'modeled' once the AudioWorklet engine is running, 'simple' for the oscillator fallback. */
   private engineModel: 'none' | 'simple' | 'modeled' = 'none';
   private squeal!: GainNode;
+  /** The modeled tires, once their worklet loads (specs/10-sound.md#tires). */
+  private tires: AudioWorkletNode | null = null;
   private crunch!: GainNode;
   private wind!: GainNode;
   private rustle!: GainNode;
@@ -322,8 +332,8 @@ export class SoundSystem {
   /** The pattern airplanes' recorded engine, placed where the nearest one is. */
   private aircraftLoop: { src: AudioBufferSourceNode; gain: GainNode } | null = null;
   private freewheel!: { src: AudioBufferSourceNode; gain: GainNode };
-  private siren!: { tone: OscillatorNode; gain: GainNode };
-  private sirens!: { tone: OscillatorNode; gain: GainNode; panner: PannerNode; air: BiquadFilterNode }[];
+  private siren!: ReturnType<typeof sirenVoice>;
+  private sirens!: { tone: OscillatorNode; gain: GainNode; tune(kind: SirenKind): void; panner: PannerNode; air: BiquadFilterNode }[];
   private chain!: GainNode;
   private echoes!: { street: GainNode; canyon: GainNode };
   /** The echoes themselves, for a sound that sends its own share to one (a T. rex's stomp). */
@@ -335,6 +345,8 @@ export class SoundSystem {
   private hearing: Vec = still;
   private forward: Vec = { x: 0, y: 0, z: -1 };
   private hornUntil = 0;
+  /** The notes your horn last sounded, Hz (none from a bell). */
+  private hornNotes: readonly number[] = [];
   private muffle!: BiquadFilterNode;
   /** The fallback rain: a filtered hiss, until (or unless) the rain model loads. */
   private rainVoice!: GainNode;
@@ -434,11 +446,14 @@ export class SoundSystem {
       engineFreq: this.last?.engine.freq ?? 0,
       engineGain: this.last?.engine.gain ?? 0,
       rustle: this.last?.rustle ?? 0,
+      tires: { modeled: this.tires !== null, road: this.last?.tires.road ?? 0, squeal: this.last?.squeal ?? 0 },
       engine: this.engineModel,
       samples: this.recordings.size,
       loops: Object.keys(this.engineLoops).length,
       freewheel: this.last?.freewheel.gain ?? 0,
       siren: (this.last?.siren ?? 0) > 0,
+      sirenKind: this.last?.sirenKind ?? 'police',
+      hornNotes: this.hornNotes,
       turret: this.last?.turret.gain ?? 0,
       vulcan: this.last?.vulcan.gain ?? 0,
       planeLoop: this.last ? (Object.keys(this.last.loops) as LoopName[]).find((k) => this.last!.loops[k].gain > 0) ?? null : null,
@@ -1721,6 +1736,11 @@ export class SoundSystem {
       this.engine = player;
       this.traffic.engine = traffic;
       this.engineModel = 'modeled';
+      // Your tires: their squeal out in the world, their drumming on the road up through the floor.
+      const tires = new AudioWorkletNode(ctx, 'tires', { numberOfInputs: 0, numberOfOutputs: 2, outputChannelCount: [1, 1] });
+      tires.connect(this.master, 0);
+      tires.connect(this.own, 1);
+      this.tires = tires;
     } catch (e) {
       console.warn('Engine model unavailable; using simple engine sounds.', e);
     }
@@ -1753,7 +1773,9 @@ export class SoundSystem {
     const standIn = m.engine.profile.name === 'single' ? this.engineLoops.dirtBike : this.engineLoops.v8idle;
     const stood = (m.engine.recorded ?? 0) > 0 && standIn ? m.engine.recorded! : 0;
     this.engine.set(stood ? { ...m.engine, gain: m.engine.gain * (1 - stood) } : m.engine, t);
-    set(this.squeal.gain, m.squeal);
+    // The modeled tires stand in for the noise, once they load.
+    set(this.squeal.gain, this.tires ? 0 : m.squeal);
+    if (this.tires) for (const name of Object.keys(m.tires) as (keyof typeof m.tires)[]) set(this.tires.parameters.get(name)!, m.tires[name]);
     set(this.turretMotor.osc.frequency, m.turret.freq);
     set(this.turretMotor.gain.gain, m.turret.gain);
     // Once the recorded M61 loads, the synthesized buzz only fills in under it.
@@ -1843,9 +1865,12 @@ export class SoundSystem {
       set(this.aircraftLoop.src.playbackRate, m.aircraft.rate);
     } else set(this.aircraft.gain.gain, m.aircraft.gain);
     this.place(this.aircraft.panner, this.aircraft.air, m.aircraft.at, t);
+    // A siren that's off keeps its tuning, so it fades out as itself.
+    if (m.siren > 0) this.siren.tune(m.sirenKind);
     set(this.siren.gain.gain, m.siren);
     m.sirens.forEach((target, i) => {
       const voice = this.sirens[i];
+      if (target.gain > 0) voice.tune(target.kind);
       set(voice.gain.gain, target.gain);
       // Doppler: shift the whole wail, in cents.
       set(voice.tone.detune, 1200 * Math.log2(target.rate));
@@ -1876,30 +1901,43 @@ export class SoundSystem {
     this.muffle.frequency.setTargetAtTime(underwater ? 500 : 20000, t, 0.05);
   }
 
-  /** A two-tone car horn at `position`, or the player's own when null. */
-  private beep(duration: number, level: number, position: Heard | Bus | null, pitch = 1) {
+  /** A vehicle's horn (specs/10-sound.md#horns-and-sirens) at `position`, or the player's own when null. */
+  private beep(duration: number, level: number, position: Heard | Bus | null, pitch = 1, horn: Horn = horns.car) {
     const ctx = this.ctx!;
     const t = ctx.currentTime;
     const gain = ctx.createGain();
     gain.gain.setValueAtTime(0, t);
-    gain.gain.linearRampToValueAtTime(0.16 * level, t + 0.02);
-    gain.gain.setValueAtTime(0.16 * level, t + duration);
-    gain.gain.linearRampToValueAtTime(0, t + duration + 0.05);
+    const peak = 0.16 * level * hornGain(horn);
+    // Air takes a moment to fill a trumpet, and to leave it.
+    const [attack, fall] = horn.air ? [0.06, 0.14] : [0.02, 0.05];
+    gain.gain.linearRampToValueAtTime(peak, t + attack);
+    gain.gain.setValueAtTime(peak, t + duration);
+    gain.gain.linearRampToValueAtTime(0, t + duration + fall);
     const tone = ctx.createBiquadFilter();
     tone.type = 'lowpass';
-    tone.frequency.value = 2200;
+    tone.frequency.value = horn.cutoff;
+    const thin = ctx.createBiquadFilter();
+    thin.type = 'highpass';
+    thin.frequency.value = horn.low;
     const out = this.at(position);
-    tone.connect(gain).connect(out);
+    tone.connect(thin).connect(gain).connect(out);
     pitch *= this.shift(position);
-    for (const f of [415 * pitch, 523 * pitch]) {
+    horn.notes.forEach((note, i) => {
       const o = ctx.createOscillator();
-      o.type = 'square';
-      o.frequency.value = f;
+      o.type = horn.wave;
+      const f = note * pitch;
+      if (horn.air) {
+        o.frequency.setValueAtTime(f * 0.93, t);
+        o.frequency.linearRampToValueAtTime(f, t + 0.09);
+        o.frequency.setValueAtTime(f, t + duration);
+        o.frequency.linearRampToValueAtTime(f * 0.95, t + duration + fall);
+      } else o.frequency.value = f;
       o.connect(tone);
       o.start(t);
-      o.stop(t + duration + 0.1);
-      if (f === 523 * pitch) o.onended = () => this.release(tone, gain, out);
-    }
+      o.stop(t + duration + fall + 0.05);
+      if (i === horn.notes.length - 1) o.onended = () => this.release(tone, thin, gain, out);
+    });
+    if (horn.air) this.burst(peak * 0.25, 2600, 0.18, 'highpass', position);
     return gain;
   }
 
@@ -1918,13 +1956,14 @@ export class SoundSystem {
   }
 
   /** The player's horn, or a bicycle's bell. */
-  honk(bell = false) {
+  honk(bell = false, horn: Horn = horns.car) {
     if (!this.ctx) return;
     if (bell) {
       if (!this.play('bell', 0.35)) this.ring();
     }
-    else this.beep(0.5, 1, 'own');
+    else this.beep(0.5, 1, 'own', 1, horn);
     this.hornUntil = this.ctx.currentTime + 0.5;
+    this.hornNotes = bell ? [] : horn.notes;
   }
 
   /**
@@ -2136,12 +2175,12 @@ export class SoundSystem {
       }
   }
 
-  /** An NPC driver's horn at a point in town. */
-  honkAt(at: Heard, duration: number) {
+  /** Another driver's horn at a point in town. */
+  honkAt(at: Heard, duration: number, horn: Horn = horns.car, pitch = 1) {
     if (!this.ctx) return;
     const level = attenuate(this.distanceTo(at));
     if (level <= 0) return;
-    this.beep(duration, level, at, 0.92 + ((at.x * 7) % 1) * 0.1);
+    this.beep(duration, level, at, pitch, horn);
   }
 
   /** A crash: crunching metal over a low thud, with glass and debris as hits get harder. */

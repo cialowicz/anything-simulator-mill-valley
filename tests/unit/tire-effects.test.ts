@@ -56,3 +56,34 @@ describe('independently turning tires at the ground', () => {
     expect(tireTrace({ ...spinning, slide: 500 }, 0)!.smoke).toBeLessThanOrEqual(10);
   });
 });
+
+describe("what's heard of the tires (specs/10-sound.md#tires)", () => {
+  const rolling: TireContact = { ...spinning, skidding: false, slide: 0 };
+  const four = (each: TireContact) => [0, 1, 2, 3].map((i) => ({ ...each, front: i < 2 }));
+
+  it('drums on pavement by how much of the car rolls on it: none in the air, on dirt or in snow', () => {
+    expect(tireSound(four(rolling), 20).tires.rolling).toBeCloseTo(1, 6);
+    expect(tireSound([...four(rolling).slice(0, 2), ...four(dirt).slice(2)], 20).tires.rolling).toBeCloseTo(0.5, 6);
+    for (const off of [{ ...rolling, contact: false }, dirt, { ...rolling, snow: { condition: 'packed' as const, depth: 0.1 } }]) expect(tireSound(four(off), 20).tires.rolling).toBe(0);
+  });
+
+  it('tells which end slides, and how fast', () => {
+    const wheels = four(rolling).map((w) => (w.front ? w : { ...w, skidding: true, slide: 6 }));
+    const { tires, skid } = tireSound(wheels, 20);
+    expect(tires.front.amount).toBe(0);
+    expect(tires.rear.amount).toBeCloseTo(skid, 6);
+    expect(tires.rear.slip).toBeCloseTo(0.5, 6);
+    // All four flat out are no louder than an axle's.
+    const all = tireSound(four(spinning), 20);
+    expect(all.tires.front.amount + all.tires.rear.amount).toBeCloseTo(1, 6);
+  });
+
+  it('sings near its grip without sliding, and is hushed by a wet road', () => {
+    const near = tireSound(four({ ...rolling, effort: 1 }), 20);
+    expect(near.tires.front.amount).toBeGreaterThan(0);
+    expect(near.tires.front.slip).toBe(0);
+    const wet = tireSound(four({ ...spinning, wetness: 1 }), 20);
+    expect(wet.skid).toBeLessThan(0.5 * tireSound(four(spinning), 20).skid);
+    expect(wet.tires.wet).toBeCloseTo(1, 6);
+  });
+});
