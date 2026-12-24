@@ -95,6 +95,7 @@ jobs:
       #
       # dpkg installs them, not apt-get: given a file whose version its index lists too, apt
       # downloads that version from the mirror instead (and fails if the mirror has replaced it).
+      # --auto-deconfigure lets it upgrade packages that only work in matching versions (libasound2).
       - id: apt-cache
         uses: actions/cache/restore@v6
         with:
@@ -107,11 +108,14 @@ jobs:
           printf '%s\n' 'Acquire::http::Timeout "10";' 'Acquire::https::Timeout "10";' 'Acquire::Retries "5";' \
             'APT::Keep-Downloaded-Packages "true";' | sudo tee /etc/apt/apt.conf.d/99ci > /dev/null
           debs=(~/apt-debs/*.deb)
-          if [ -e "${debs[0]}" ] && sudo DEBIAN_FRONTEND=noninteractive dpkg --install "${debs[@]}"; then
+          if [ -e "${debs[0]}" ] && sudo DEBIAN_FRONTEND=noninteractive dpkg --install --auto-deconfigure "${debs[@]}"; then
             echo "Installed ${#debs[@]} packages from the cache"
           else
             # Finish or undo a cached install that stopped halfway, or apt refuses to go on.
-            if [ -e "${debs[0]}" ]; then sudo apt-get update && sudo apt-get install -y --fix-broken; fi
+            if [ -e "${debs[0]}" ]; then
+              echo "::warning::The cached system packages didn't install, so this job is downloading them"
+              sudo apt-get update && sudo apt-get install -y --fix-broken
+            fi
             npx playwright install-deps ${{ matrix.browser }}
             sudo apt-get install -y --no-install-recommends libegl1 libegl-mesa0 libgl1-mesa-dri xvfb pulseaudio
             rm -rf ~/apt-debs && mkdir -p ~/apt-debs
@@ -124,7 +128,8 @@ jobs:
           pactl load-module module-null-sink sink_name=ci
           pactl set-default-sink ci
       # Saved straight away, so a failing test later on doesn't lose it.
-      - if: steps.apt-install.outputs.fresh == '1'
+      # Only after a miss: following a half-done cached install, apt fetched just the missing few.
+      - if: steps.apt-install.outputs.fresh == '1' && steps.apt-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v6
         continue-on-error: true
         with:
