@@ -764,7 +764,7 @@ Look for a snowflake on winter activities. You can pick **Stories → Santa's re
 
 | | |
 | --- | --- |
-| ![A skier carving down Cascade Run past the gates, with the snowy valley and the bay far below](screenshots/skiing.jpg) | ![The snowplow clearing a street at night in a snowstorm beside the Depot plaza's lit fir](screenshots/snowplow.jpg) |
+| ![A skier carving down Cascade Run past the gates, with the snowy valley and the bay far below](screenshots/skiing.jpg) | ![An orange snowplow clearing Miller Avenue on a snowy evening, with the Depot plaza's lit fir behind it](screenshots/snowplow.jpg) |
 | Skiing the Cascade Run. | Hal's Morning Run, past the Depot plaza's fir. |
 
 ## Getting around

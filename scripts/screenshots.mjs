@@ -1819,40 +1819,38 @@ f[0].save(sys.argv[2], save_all=True, append_images=f[1:], duration=56, loop=0, 
     await wait(page, 300);
     await page.keyboard.press('e');
     await wait(page, 600);
-    // Along the street beside the Depot plaza's lit fir, seen from across the road with the fir behind.
+    await setSky(page, 17.3); // The job brings its own snowstorm.
+    await stage(page);
+    // Up Miller Avenue in the right-hand lane, from beside the Depot plaza's lit fir.
     await sim(page, () => {
-      const { game, world } = window.simulator;
+      const { game, traffic, world } = window.simulator;
       const fir = { x: 13, z: 64 };
-      let p = null;
-      for (let r = 8; r < 80 && !p; r += 2)
-        for (let a = 0; a < 360 && !p; a += 8) {
-          const x = fir.x + Math.cos((a * Math.PI) / 180) * r,
-            z = fir.z + Math.sin((a * Math.PI) / 180) * r;
-          if (world.roadAt(x, z)) p = { x, z };
+      let near = { d: Infinity };
+      for (const { points } of traffic.carEdges)
+        for (let k = 1; k < points.length; k++) {
+          const a = points[k - 1],
+            b = points[k];
+          const l = Math.hypot(b.x - a.x, b.z - a.z) || 1e-6;
+          const dx = (b.x - a.x) / l,
+            dz = (b.z - a.z) / l;
+          const u = Math.max(0, Math.min(l, (fir.x - a.x) * dx + (fir.z - a.z) * dz));
+          const x = a.x + dx * u,
+            z = a.z + dz * u;
+          const d = Math.hypot(fir.x - x, fir.z - z);
+          // Uphill, north-west, whichever way the street was mapped.
+          const way = dz > 0 ? -1 : 1;
+          if (d < near.d) near = { d, x, z, dx: dx * way, dz: dz * way };
         }
-      // The way the road runs: the heading that stays on it longest.
-      let best = 0,
-        dir = 0;
-      for (let a = 0; a < 180; a += 3) {
-        const t = (a * Math.PI) / 180;
-        let n = 0;
-        for (let k = -30; k <= 30; k += 3) if (world.roadAt(p.x + Math.cos(t) * k, p.z + Math.sin(t) * k)) n++;
-        if (n > best) [best, dir] = [n, t];
-      }
-      const dx = Math.cos(dir),
-        dz = Math.sin(dir);
-      // Away from the fir, across the road.
-      let nx = -dz,
-        nz = dx;
-      if (nx * (fir.x - p.x) + nz * (fir.z - p.z) > 0) [nx, nz] = [-nx, -nz];
-      game.entry('plow').physics.place(world, p.x - dx * 34, p.z - dz * 34, Math.atan2(-dx, -dz));
-      const g = world.ground(p.x, p.z, 1e4).y;
-      window.shotAt = { eye: [p.x + dx * 6 + nx * 12, g + 6, p.z + dz * 6 + nz * 12], at: [p.x - dx * 10 - nx * 2, g + 2.5, p.z - dz * 10 - nz * 2] };
+      const { x, z, dx, dz } = near;
+      game.entry('plow').physics.place(world, x - dx * 6 - dz * 2, z - dz * 6 + dx * 2, Math.atan2(-dx, -dz));
     });
-    await hideHud(page);
-    await freeCam(page, ...(await sim(page, () => [window.shotAt.eye, window.shotAt.at])));
     await page.keyboard.down('w');
-    await wait(page, 4200);
+    // Once she's cleared a stretch: the blade up close, with the fir and the bare road behind.
+    await page.waitForFunction(() => {
+      const { x, z } = window.simulator.game.entry('plow').physics.body.position;
+      return Math.hypot(x - 13, z - 64) > 21.5;
+    }, null, { timeout: 20_000, polling: 30 });
+    await freeze(page, 'plow', { from: 26, up: 7, range: 10.5, ahead: 0.5, side: 0.6, lift: 1.1, fov: 50 });
     await snap(page, 'snowplow');
     await page.keyboard.up('w');
   },
