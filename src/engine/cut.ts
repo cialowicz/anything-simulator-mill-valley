@@ -13,6 +13,11 @@ export class Cut {
     });
   }
 
+  /** Its screen is up. */
+  get up() {
+    return !this.panel.hidden;
+  }
+
   /** `quick`: only a dip to black (specs/24-activities.md#time-trials). */
   show(title: string, quick = false) {
     this.panel.classList.toggle('quick', quick);

@@ -1834,6 +1834,8 @@ export function createHud(
     set padKeys(fn: typeof self.padKeys) {
       self.padKeys = fn;
     },
+    /** What the location panel calls (x, z). */
+    place,
     /** Set to list who rides with you. */
     set aboard(fn: typeof self.aboard) {
       self.aboard = fn;

@@ -339,6 +339,50 @@ button.travelling::after {
     opacity: 1;
   }
 }
+/* What's just started and where, over the game (specs/88-starting-titles.md); as long as startTitleRules.shown. */
+#start-title {
+  position: absolute;
+  top: 27%;
+  left: 50%;
+  width: min(46rem, 88vw);
+  transform: translateX(-50%);
+  display: grid;
+  justify-items: center;
+  gap: 0.35rem;
+  pointer-events: none;
+  color: #f4efe4;
+  text-align: center;
+  text-shadow: 0 2px 14px #000c, 0 0 3px #000a;
+  animation: start-title 3.5s ease-in-out forwards;
+}
+#start-title[hidden] {
+  display: none;
+}
+#start-title strong {
+  font-size: clamp(1.4rem, 3.6vw, 2.6rem);
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  line-height: 1.15;
+}
+#start-title span {
+  font-size: clamp(0.85rem, 1.5vw, 1.1rem);
+  letter-spacing: 0.08em;
+}
+@keyframes start-title {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  12%,
+  82% {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #start-title {
+    animation-timing-function: step-end;
+  }
+}
 /* A gamepad (specs/87-gamepad.md): no pointer over the game, no touch controls, a ring on the focus. */
 body.pad-free #game {
   cursor: none;

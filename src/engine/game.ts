@@ -52,6 +52,8 @@ import { installLiftPanel, liftKey } from './lift-panel';
 import { GamepadControls } from '../controls/gamepad';
 import { padName } from '../controls/pad-layout';
 import { TouchControls } from '../controls/touch';
+import { StartTitles } from '../gameplay/start-title';
+import { showStartTitle } from './start-title';
 import { showFrameStats } from './frame-stats';
 import type { NetCast } from '../net/outbox';
 import { townNetRules } from '../net/town-net';
@@ -1088,6 +1090,8 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   // Browsers let sound start only from a click, a tap or a key: begun by the gamepad, it waits for one.
   const soundAllowed = () => (navigator as { userActivation?: { hasBeenActive: boolean } }).userActivation?.hasBeenActive ?? true;
   for (const type of ['pointerdown', 'keydown'] as const) document.addEventListener(type, () => played && audio.start(), { once: true });
+  // What's just started, and where (specs/88-starting-titles.md).
+  const startTitles = new StartTitles();
   // Actions done by a press, on the keys the bindings give them (specs/59-flight-controls.md#bindings).
   Object.assign(
     extraKeys,
@@ -1203,6 +1207,8 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     if (!game.paused) {
       if (!played && gamepad.active && !soundAllowed()) game.message('Press a key or click once for sound', 6);
       played = true;
+      const title = startTitles.step({ now: ticks.elapsed, running: running()?.name ?? null, mission: story.progress.step, cutting: cut.up, place: hud.place(game.active.x, game.active.z) });
+      if (title) showStartTitle(title);
       // Shots go where the camera (and its crosshair) points.
       const eyePos = camera.getPosition(),
         look = camera.forward;
