@@ -480,9 +480,9 @@ export function recordingOf(e: EngineProfile, rpm: number, load: number): Engine
 export interface Tread {
   /** The pitch they squeal at, Hz. */
   pitch: number;
-  /** How loud they drum on the road, a family car's being 1. */
+  /** How loud they rumble on the road, a family car's being 1. */
   road: number;
-  /** The tread's hum: how far apart its blocks (or a track's pads) are, m, and how loud, 0–1. */
+  /** The tread's growl: how far apart its blocks (or a track's pads) are, m, and how loud, 0–1. */
   block: number;
   hum: number;
   /** Steel, which clanks rather than hums. */
@@ -499,7 +499,7 @@ const treadsHeard: Partial<Record<NonNullable<CarSpec['tread']>, Pick<Tread, 'ro
   knobby: { road: 1.3, block: 0.09, hum: 1 },
 };
 
-/** The tires of a car, truck or bike: a heavier vehicle's squeal deeper (a family car's near 900 Hz), and two wheels drum less than four. */
+/** The tires of a car, truck or bike: a heavier vehicle's squeal deeper (a family car's near 900 Hz), and two wheels rumble less than four. */
 export function treadOf(spec: Pick<CarSpec, 'mass' | 'tread' | 'bike' | 'tracks'>): Tread {
   const pitch = Math.max(480, Math.min(1150, 900 * (1400 / spec.mass) ** 0.28));
   if (spec.tracks) return { pitch: 480, road: 1.2, block: 0.194, hum: 1, steel: true };
@@ -509,13 +509,13 @@ export function treadOf(spec: Pick<CarSpec, 'mass' | 'tread' | 'bike' | 'tracks'
 /** A family car's, for a vehicle whose own aren't known. */
 export const roadTread: Tread = { pitch: 900, road: 1, block: 0.05, hum: 0, steel: false };
 
-/** How loud the tires sound at 30 m/s: the road's drumming, a wet road's spray, a knobby tread's hum; and how loud they squeal at most. */
-export const tireLevels = { road: 0.3, spray: 0.16, hum: 0.12, squeal: 0.35 };
+/** How loud the tires sound at 30 m/s: the road's rumble, a wet road's spray, a knobby tread's growl; and how loud they squeal at most. */
+export const tireLevels = { road: 0.3, spray: 0.16, hum: 0.05, squeal: 0.35 };
 
 /** The tires' sound at `speed` (m/s). A bicycle's are its recordings (specs/52-autumn.md#sound). */
 export function tiresMix(t: TiresHeard, tread: Tread, speed: number): TireInput {
   const pace = Math.min(1.6, speed / 30);
-  // Tire noise climbs faster than the speed, and brightens with it.
+  // Tire noise climbs faster than the speed, and brightens a little with it, but stays a rumble.
   const road = tread.road * pace ** 1.25 * t.rolling;
   return {
     front: tireLevels.squeal * t.front.amount,
@@ -524,7 +524,7 @@ export function tiresMix(t: TiresHeard, tread: Tread, speed: number): TireInput 
     rearSlip: t.rear.slip,
     pitch: tread.pitch,
     road: tireLevels.road * road,
-    tone: 520 + 420 * pace,
+    tone: 270 + 120 * pace,
     hiss: tireLevels.spray * t.wet * pace ** 1.5,
     lug: tireLevels.hum * tread.hum * Math.min(1, pace * 1.6) * t.rolling,
     lugRate: speed / tread.block,
@@ -800,6 +800,8 @@ export interface Thruster {
   rush: LoopVoice;
   cutoff: number;
   rumble: number;
+  /** Where the rumble's highs end, Hz: 140 unless it says. */
+  rumbleTop?: number;
 }
 
 /** A thruster burning at `burn` (0–1), at full level; `boost` (0–1) brightens it as it opens up. */
@@ -1216,7 +1218,7 @@ export function mixFor(s: SoundState): Mix {
       mix.loops.jet = f16 ? { rate: (0.6 + 0.3 * t) * (0.5 + 0.5 * up), gain: v * up * (0.18 + 0.32 * t), cutoff: 1200 + 3800 * t ** 1.5 } : { rate: (0.7 + 0.3 * t) * (0.5 + 0.5 * up), gain: v * up * (0.15 + 0.3 * t), cutoff: 1500 + 4000 * t ** 2 };
       const afterburner = f16 ? (s.burner ?? 0) : 0;
       const burner = thrusterVoice(afterburner);
-      mix.thruster = { ...burner, roar: { ...burner.roar, gain: v * burner.roar.gain }, rush: { ...burner.rush, gain: v * burner.rush.gain }, rumble: v * Math.max(burner.rumble, up * ((f16 ? 0.12 : 0.08) + 0.15 * t)) };
+      mix.thruster = { ...burner, roar: { ...burner.roar, gain: v * burner.roar.gain }, rush: { ...burner.rush, gain: v * burner.rush.gain }, rumble: v * (up * ((f16 ? 0.45 : 0.32) + (f16 ? 0.5 : 0.4) * t) + 0.5 * burner.rumble), rumbleTop: 200 };
     }
     mix.wind = v * wind;
     if (s.buffet) mix.loops.mtbRoll = { rate: 0.65, gain: v * 0.22 * s.buffet };

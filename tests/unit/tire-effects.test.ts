@@ -82,6 +82,8 @@ describe("what's heard of the tires (specs/10-sound.md#tires)", () => {
     const near = tireSound(four({ ...rolling, effort: 1 }), 20);
     expect(near.tires.front.amount).toBeGreaterThan(0);
     expect(near.tires.front.slip).toBe(0);
+    // Only a song: it was louder than the engine on light gas.
+    expect(near.skid).toBeLessThan(0.3 * tireSound(four(spinning), 20).skid);
     const wet = tireSound(four({ ...spinning, wetness: 1 }), 20);
     expect(wet.skid).toBeLessThan(0.5 * tireSound(four(spinning), 20).skid);
     expect(wet.tires.wet).toBeCloseTo(1, 6);

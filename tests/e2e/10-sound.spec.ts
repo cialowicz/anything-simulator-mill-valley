@@ -18,6 +18,7 @@ type SoundReport = {
   freewheel: number;
   siren: boolean;
   sirenKind: string;
+  turbine: 'up' | 'down' | null;
   hornNotes: number[];
   lastSample: string | null;
   recent: string[];
@@ -143,7 +144,15 @@ test('the Iskra spools up in silence before its jet comes in, and winds down whe
   await expect.poll(async () => (await sound(page)).planeLoop).toBe('jet');
   await page.keyboard.press('e');
   await advanceTime(page, 300);
-  expect((await sound(page)).planeLoop).toBeNull();
+  const down = await sound(page);
+  expect(down.planeLoop).toBeNull();
+  expect(down.turbine).toBe('down');
+  // In and straight out again: the start doesn't run on without you.
+  await board(page, 'jet');
+  await page.keyboard.press('e');
+  await advanceTime(page, 300);
+  expect(await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.game.mode)).toBe('foot');
+  expect((await sound(page)).turbine).not.toBe('up');
 });
 
 test("L wails a police cruiser's siren, and its V8 burbles", async ({ page, browserName }) => {

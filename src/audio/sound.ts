@@ -5,7 +5,7 @@
 import type { Callout } from '../gameplay/cockpit-warnings';
 import { radioVoices } from './radio';
 import { hash01, seeded } from '../net/objects';
-import type { Spool, Starter } from './starters';
+import { spoolReached, spoolVoice, type Spool, type Starter } from './starters';
 import { type Horn, hornGain, horns, type SirenKind, sirens } from './horns';
 import { type AircraftLoop, aircraftLoopNames, type EngineLoop, engineLoopNames, mixFor, thrusterVoice, winterMix, unmuffled, airCutoff, airFloor, attenuate, recordedTwins, turboprops, type EngineProfile, type EngineVoice, type Mix, type SoundState } from './mix';
 import {
@@ -115,6 +115,8 @@ interface ThrusterVoice {
   roar: { gain: GainNode; src: AudioBufferSourceNode | null };
   rush: { gain: GainNode; src: AudioBufferSourceNode | null };
   rumble: GainNode;
+  /** The rumble's low-passes. */
+  low: BiquadFilterNode[];
 }
 
 /** The rumble's noise is quiet once low-passed: this brings it up to the level the mix asks for. */
@@ -152,7 +154,7 @@ function thrusterGraph(ctx: AudioContext, out: AudioNode, noise: AudioBuffer): T
   rumble.gain.value = 0;
   src.connect(low).connect(lower).connect(flutter).connect(rumble).connect(out);
   src.start();
-  return { tone, roar: layer(), rush: layer(), rumble };
+  return { tone, roar: layer(), rush: layer(), rumble, low: [low, lower] };
 }
 
 /** Starts `buffer` looping into a thruster's layer, from `offset` of the way in. */
@@ -454,6 +456,7 @@ export class SoundSystem {
       freewheel: this.last?.freewheel.gain ?? 0,
       siren: (this.last?.siren ?? 0) > 0,
       sirenKind: this.last?.sirenKind ?? 'police',
+      turbine: this.spooling ? (this.spooling.upSince === null ? 'down' : 'up') : null,
       hornNotes: this.hornNotes,
       turret: this.last?.turret.gain ?? 0,
       vulcan: this.last?.vulcan.gain ?? 0,
@@ -736,6 +739,7 @@ export class SoundSystem {
     set(voice.roar.gain.gain, m.roar.gain * level);
     set(voice.rush.gain.gain, m.rush.gain * level);
     set(voice.rumble.gain, m.rumble * level * rumbleLevel);
+    for (const f of voice.low) set(f.frequency, m.rumbleTop ?? 140);
     if (voice.roar.src) set(voice.roar.src.playbackRate, m.roar.rate * shift);
     if (voice.rush.src) set(voice.rush.src.playbackRate, m.rush.rate * shift);
   }
@@ -1724,11 +1728,13 @@ export class SoundSystem {
     this.recent.push(name);
     if (this.recent.length > 8) this.recent.shift();
     this.lastSource = src;
+    this.lastGain = gain;
     return true;
   }
 
-  /** The recording `play` started last, to cut short. */
+  /** The recording `play` started last, to cut short, and its loudness, to fade it first. */
   private lastSource: AudioBufferSourceNode | null = null;
+  private lastGain: GainNode | null = null;
 
   private async loadEngines(ctx: AudioContext) {
     try {
@@ -2679,17 +2685,21 @@ export class SoundSystem {
     // engine turns over, a big diesel's slowly (specs/10-sound.md#starting-up).
     if (!v.engine) return;
     const { how, pitch, spool } = v.start ?? { how: 'crank', pitch: 1 };
-    if (how === 'prop') this.play('propStart', 0.3, 'own', pitch, 0, 0, true);
-    else if (spool) this.spool(spool, true, v.door ? 0.95 : 0.1);
-    else this.play(how === 'kick' ? 'bikeStart' : 'engineStart', 0.4, 'own', pitch, v.door ? 0.95 : 0.1);
+    if (spool) {
+      this.cutStart(true);
+      return this.spool(spool, true, v.door ? 0.95 : 0.1);
+    }
+    const played = how === 'prop' ? this.play('propStart', 0.3, 'own', pitch, 0, 0, true) : this.play(how === 'kick' ? 'bikeStart' : 'engineStart', 0.4, 'own', pitch, v.door ? 0.95 : 0.1);
+    if (played) this.cranking = { src: this.lastSource!, gain: this.lastGain! };
   }
 
   /** Getting out: the engine switched off, then the door opened and shut behind you. */
   getOut(v: { door: boolean; engine: boolean; start?: Starter | null }) {
     if (!this.ctx) return;
+    const reached = this.cutStart();
     const { how, pitch, spool } = v.start ?? { how: 'crank', pitch: 1 };
     if (v.engine && how === 'prop') this.play('propStop', 0.3, 'own', pitch, 0, 0, true);
-    else if (v.engine && spool) this.spool(spool, false);
+    else if (v.engine && spool) this.spool(spool, false, 0, reached);
     else if (v.engine) this.play(how === 'kick' ? 'bikeStop' : 'engineOff', 0.35, 'own', pitch);
     if (v.door) {
       this.play('doorOpen', 0.3, 'own', 1, v.engine ? 0.25 : 0);
@@ -2697,14 +2707,43 @@ export class SoundSystem {
     }
   }
 
-  /** A turbine winding up as its starter turns it, or down as its fuel is cut: a whine, and the air rushing through with it. */
-  private spool(s: Spool, up: boolean, delay = 0) {
+  /** The starter's recording and the turbine's whine playing now, to cut short, and when the whine began to climb if it's a start. */
+  private cranking: { src: AudioBufferSourceNode; gain: GainNode } | null = null;
+  private spooling: { of: Spool; sources: AudioScheduledSourceNode[]; cut: GainNode; upSince: number | null } | null = null;
+
+  /**
+   * Cuts short whatever is starting, and with `all` a turbine still winding down (you're back in; left for
+   * another vehicle, it winds down behind you). How far a turbine's start had got, and how loud: all the way if none was under way.
+   */
+  private cutStart(all = false) {
+    const t = this.ctx!.currentTime;
+    // Faded, so it doesn't click; one still waiting for the door never plays.
+    this.cranking?.gain.gain.setTargetAtTime(0, t, 0.02);
+    this.cranking?.src.stop(t + 0.1);
+    this.cranking = null;
+    const was = this.spooling;
+    if (!was || (was.upSince === null && !all)) return { far: 1, loud: 1 };
+    this.spooling = null;
+    was.cut.gain.setValueAtTime(1, t);
+    was.cut.gain.linearRampToValueAtTime(0, t + 0.1);
+    for (const src of was.sources) src.stop(t + 0.12);
+    return was.upSince === null ? { far: 1, loud: 1 } : spoolReached(t - was.upSince, was.of);
+  }
+
+  /**
+   * A turbine winding up as its starter turns it, or down as its fuel is cut, from as far as it
+   * got: a whine, and the air rushing through with it.
+   */
+  private spool(s: Spool, up: boolean, delay = 0, reached = { far: 1, loud: 1 }) {
+    // It never began to turn.
+    if (reached.far <= 0) return;
     const ctx = this.ctx!;
+    const v = spoolVoice(s);
     const t = ctx.currentTime + delay,
       // Winding down takes longer than winding up.
-      end = t + s.seconds * (up ? 1.25 : 1.5),
+      end = t + s.seconds * (up ? 1.25 : 0.3 + 1.2 * reached.far),
       there = t + s.seconds;
-    const [from, to] = up ? [s.hz * 0.12, s.hz] : [s.hz, s.hz * 0.1];
+    const [from, to] = up ? [0.12, 1] : [0.12 ** (1 - reached.far), 0.1];
     const whine = ctx.createOscillator();
     whine.type = 'triangle';
     const air = ctx.createBufferSource();
@@ -2712,28 +2751,36 @@ export class SoundSystem {
     air.loop = true;
     const band = ctx.createBiquadFilter();
     band.type = 'bandpass';
-    band.Q.value = 0.9;
-    for (const [param, k] of [[whine.frequency, 1], [band.frequency, 0.7]] as const) {
-      param.setValueAtTime(from * k, t);
-      param.exponentialRampToValueAtTime(to * k, up ? there : end);
+    band.Q.value = v.q;
+    const top = airFilter(ctx, v.top);
+    for (const [param, hz] of [[whine.frequency, v.hz], [band.frequency, v.band], [top.frequency, v.top]] as const) {
+      param.setValueAtTime(from * hz, t);
+      param.exponentialRampToValueAtTime(to * hz, up ? there : end);
     }
     const tone = ctx.createGain(),
       rush = ctx.createGain(),
-      level = ctx.createGain();
-    tone.gain.value = 0.035 * s.level;
-    rush.gain.value = 0.22 * s.level;
+      level = ctx.createGain(),
+      cut = ctx.createGain();
+    tone.gain.value = v.whine;
+    rush.gain.value = v.rush;
     // Up, it swells and then hands over to the engine's own running sound; down, it dies away.
-    level.gain.setValueAtTime(up ? 0.0001 : 1, t);
+    level.gain.setValueAtTime(up ? 0.0001 : reached.loud, t);
     if (up) level.gain.exponentialRampToValueAtTime(1, t + 0.6 * s.seconds);
-    level.gain.setValueAtTime(1, up ? there : t + 0.05);
+    level.gain.setValueAtTime(up ? 1 : reached.loud, up ? there : t + 0.05);
     level.gain.exponentialRampToValueAtTime(0.0001, end);
     whine.connect(tone).connect(level);
-    air.connect(band).connect(rush).connect(level).connect(this.own);
+    air.connect(band).connect(top).connect(rush).connect(level).connect(cut).connect(this.own);
     for (const src of [whine, air]) {
       src.start(t);
       src.stop(end + 0.05);
     }
-    whine.onended = () => this.release(whine, air, band, tone, rush, level);
+    const playing = { of: s, sources: [whine, air], cut, upSince: up ? t : null };
+    this.spooling = playing;
+    whine.onended = () => {
+      this.release(whine, air, band, top, tone, rush, level, cut);
+      // A start that's done leaves it running flat out; one cut short has been let go already.
+      if (this.spooling === playing) this.spooling = null;
+    };
   }
 
   /** The last few recordings played, newest last (for tests and the curious). */

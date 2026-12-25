@@ -1013,6 +1013,8 @@ describe('jets and the C-130 (specs/10-sound.md#your-vehicle)', () => {
       expect(full.jet.gain, plane).toBe(0);
       expect(full.thruster.rumble, plane).toBeGreaterThan(low.thruster.rumble);
       expect(low.thruster.rumble, plane).toBeGreaterThan(0);
+      // Felt even at idle, where it was all but silent.
+      expect(flying(plane, 0).thruster.rumble, plane).toBeGreaterThan(0.25);
     }
     expect(flying('f16', 1).loops.jet.rate).toBeLessThan(flying('iskra', 1).loops.jet.rate);
   });
@@ -1022,6 +1024,9 @@ describe('jets and the C-130 (specs/10-sound.md#your-vehicle)', () => {
     expect(flying('f16', 1).thruster.roar.gain).toBe(0);
     expect(mixFor({ ...silentState, mode: 'plane', plane: 'f16', throttle: 1, burner: 1 }).thruster.roar.gain).toBeGreaterThan(0.5);
     expect(flying('iskra', 1).thruster.roar.gain).toBe(0);
+    // It rumbles deeper than the Iskra, and more with the burner lit.
+    expect(flying('f16', 0.5).thruster.rumble).toBeGreaterThan(flying('iskra', 0.5).thruster.rumble);
+    expect(mixFor({ ...silentState, mode: 'plane', plane: 'f16', throttle: 1, burner: 1 }).thruster.rumble).toBeGreaterThan(flying('f16', 1).thruster.rumble);
   });
 
   it("beats the C-130's propellers at its four blades' rate, with the T56's whine over them", () => {

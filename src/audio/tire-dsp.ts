@@ -1,7 +1,7 @@
 // The tires' sound (specs/10-sound.md#tires), sample by sample, so the AudioWorklet and the unit
 // tests run the same thing. A sliding tire's rubber sticks and lets go hundreds of times a second:
-// a rough tone that wavers, rises and turns to noise the faster it slides. A rolling one drums over
-// the road's grain, hisses when it's wet, and hums at the rate its tread's blocks strike.
+// a rough tone that wavers, rises and turns to noise the faster it slides. A rolling one rumbles over
+// the road's grain, washes when it's wet, and growls at the rate its tread's blocks strike.
 import { Biquad } from './engine-dsp';
 
 export interface TireInput {
@@ -12,19 +12,19 @@ export interface TireInput {
   rearSlip: number;
   /** The pitch these tires squeal at, Hz. */
   pitch: number;
-  /** The road's drumming under the tires, and the top of its band, Hz. */
+  /** The road's rumble under the tires, and where it falls away above, Hz. */
   road: number;
   tone: number;
-  /** Spray hissing off a wet road. */
+  /** Spray washing off a wet road. */
   hiss: number;
-  /** The tread's hum: how loud, and how many blocks (or a track's pads) strike a second. */
+  /** The tread's growl: how loud, and how many blocks (or a track's pads) strike a second. */
   lug: number;
   lugRate: number;
   /** A track's steel pads clank rather than hum, 0–1. */
   steel: number;
 }
 
-export const quietTires: TireInput = { front: 0, frontSlip: 0, rear: 0, rearSlip: 0, pitch: 900, road: 0, tone: 700, hiss: 0, lug: 0, lugRate: 0, steel: 0 };
+export const quietTires: TireInput = { front: 0, frontSlip: 0, rear: 0, rearSlip: 0, pitch: 900, road: 0, tone: 300, hiss: 0, lug: 0, lugRate: 0, steel: 0 };
 
 /** How far a squeal's pitch climbs from singing to sliding hard, and how much deeper the rear tires' is than the front's. */
 const climb = 0.32,
@@ -79,17 +79,22 @@ export class TireSynth {
   private readonly front: Squeal;
   private readonly rear: Squeal;
   private readonly low = new Biquad();
-  private readonly mid = new Biquad();
+  private readonly top = [new Biquad(), new Biquad()];
+  private readonly hollow = new Biquad();
   private readonly spray = new Biquad();
+  private readonly sprayTop = new Biquad();
   private readonly block = new Biquad();
   private readonly clank = new Biquad();
   private road = 0;
   private hiss = 0;
   private lug = 0;
-  /** The road's grain: patches louder and quieter as they pass. */
+  /** The road's grain: patches louder and quieter as they pass, quick ones and longer stretches. */
   private grain = 0;
+  private stretch = 0;
   private turn = 0;
   private strike = 0;
+  /** How long this block is against the rest: treads mix them so they don't sing one note. */
+  private pace = 1;
 
   constructor(
     readonly rate: number,
@@ -115,10 +120,14 @@ export class TireSynth {
     const rate = this.rate;
     this.front.tune(v.pitch, v.frontSlip);
     this.rear.tune(v.pitch, v.rearSlip);
-    this.low.set('lowpass', 190, 0.8, rate);
-    this.mid.set('bandpass', v.tone, 0.65, rate);
-    this.spray.set('bandpass', 4200, 0.6, rate);
-    this.block.set('lowpass', 900, 0.7, rate);
+    // The floor lets through only the low end. Two low-passes in a row, as one left enough of the
+    // noise above 1 kHz to hiss; and the air in the tires rings near 210 Hz.
+    this.low.set('lowpass', 95, 0.8, rate);
+    for (const t of this.top) t.set('lowpass', v.tone, 0.65, rate);
+    this.hollow.set('bandpass', 210, 3, rate);
+    this.spray.set('bandpass', 1300, 0.7, rate);
+    this.sprayTop.set('lowpass', 2600, 0.7, rate);
+    this.block.set('lowpass', 900 - 500 * (1 - v.steel), 0.7, rate);
     this.clank.set('bandpass', 1500, 1.6, rate);
     const ease = 14 / rate;
     const quiet = v.road + v.hiss + v.lug + this.road + this.hiss + this.lug < 1e-5;
@@ -134,15 +143,21 @@ export class TireSynth {
       this.hiss += (v.hiss - this.hiss) * ease;
       this.lug += (v.lug - this.lug) * ease;
       this.grain += (a * 8 - this.grain) * (40 / rate);
-      let s = this.road * (1 + 0.35 * this.grain) * (2.6 * this.low.run(b) + 1.15 * this.mid.run(b));
-      s += this.hiss * this.spray.run(a);
+      this.stretch += (b * 22 - this.stretch) * (5 / rate);
+      const uneven = Math.max(0.3, 1 + 1.3 * this.grain + 1.7 * this.stretch);
+      const rumble = this.top[1].run(this.top[0].run(b));
+      let s = this.road * uneven * (0.6 * this.low.run(b) + 0.72 * rumble + 1.1 * this.hollow.run(rumble));
+      s += 0.33 * this.hiss * uneven * this.sprayTop.run(this.spray.run(a));
       if (this.lug > 1e-5) {
-        this.turn += v.lugRate / rate;
+        this.turn += (v.lugRate * this.pace) / rate;
         if (this.turn >= 1) {
           this.turn -= Math.floor(this.turn);
-          this.strike = 0.75 + 0.25 * a;
+          this.strike = 0.65 + 0.35 * a;
+          this.pace = 1 + 0.3 * b * (1 - v.steel);
         }
-        const thump = this.strike * Math.sin(2 * Math.PI * this.turn);
+        // Each block thumps down, and squeezes out a little air.
+        const wave = Math.sin(2 * Math.PI * this.turn);
+        const thump = this.strike * (wave + 0.6 * b * (1 - v.steel) * Math.max(0, wave));
         this.strike *= 1 - Math.min(0.5, (3 * v.lugRate * v.steel) / rate);
         s += this.lug * (this.block.run(thump) * (1 - 0.5 * v.steel) + v.steel * 2.4 * this.clank.run(a) * this.strike);
       }

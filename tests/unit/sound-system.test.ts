@@ -5,7 +5,8 @@ import { SoundSystem } from '../../src/audio/sound';
 import { propStartPitch } from '../../src/audio/mix';
 import { autumnAmbience, autumnSamples, halloweenAmbience, halloweenSamples, halloweenSongs, samples, winterAmbience, winterLoops, winterSamples, winterSongs, type SampleName } from '../../src/audio/samples';
 import { specs } from '../../src/gameplay/vehicles';
-import { spoolUp, starterOf } from '../../src/audio/starters';
+import { Biquad } from '../../src/audio/engine-dsp';
+import { spoolUp, spoolVoice, starterOf } from '../../src/audio/starters';
 import { mixFor, silentState, engines, type SoundState } from '../../src/audio/mix';
 
 /** An audio parameter that remembers what was scheduled on it. */
@@ -577,6 +578,67 @@ describe('starting everything else (specs/10-sound.md#starting-up)', () => {
       sound.getIn({ door: false, engine: true, start });
       expect(played, model).toEqual([]);
       expect(ctx.made.slice(before).filter((n) => n.kind === 'oscillator'), model).toHaveLength(1);
+    }
+  });
+
+  // Out again at once, the start still came, over the shutdown and after you'd left.
+  it('cuts a start short when you get out, and winds down from as far as it got', () => {
+    const start = starterOf(specs.f16)!;
+    const seat = { door: false, engine: true, start };
+    /** Getting out `after` s into it: the first whine, and the second if there is one. */
+    const leave = (after: number) => {
+      const { sound, ctx } = system();
+      sound.getIn(seat);
+      ctx.currentTime = 10 + after;
+      sound.getOut(seat);
+      const [up, down] = ctx.made.filter((n) => n.kind === 'oscillator');
+      expect(Math.min(...up.stopped), `${after} s`).toBeLessThanOrEqual(10 + after + 0.2);
+      return down;
+    };
+    const from = (o: ReturnType<typeof leave>) => o.frequency.calls[0][1];
+    expect(leave(0.05)).toBeUndefined();
+    expect(from(leave(2))).toBeLessThan(0.7 * from(leave(6)));
+    expect(from(leave(6))).toBeCloseTo(start.spool!.hz, 0);
+    // Straight into another vehicle, it winds down behind you; back into it, it starts over.
+    for (const [next, stops] of [[specs.sedan, 1], [specs.f16, 2]] as const) {
+      const { sound, ctx } = system();
+      sound.getOut(seat);
+      const down = ctx.made.find((n) => n.kind === 'oscillator')!;
+      sound.getIn({ door: false, engine: true, start: starterOf(next) });
+      expect(down.stopped).toHaveLength(stops);
+    }
+    // A car's starter waits for its door to shut: out before then, it doesn't crank behind you.
+    const { sound, ctx, played } = withRecordings();
+    const car = { door: true, engine: true, start: starterOf(specs.sedan) };
+    sound.getIn(car);
+    const cranking = ctx.made.filter((n) => n.kind === 'buffer').find((n) => (n as unknown as { buffer: { name: string } }).buffer.name === 'engineStart')!;
+    expect(cranking.stopped).toEqual([]);
+    sound.getOut(car);
+    expect(cranking.stopped).toHaveLength(1);
+    expect(played.map((p) => p.name)).toContain('engineOff');
+  });
+
+  it('whines rather than hisses as a turbine starts', () => {
+    const rate = 48000;
+    for (const model of ['tank', 'f16', 'jet', 'md500', 'apache', 'spooky'] as const) {
+      const v = spoolVoice(starterOf(specs[model])!.spool!);
+      const band = new Biquad(),
+        top = new Biquad(),
+        above = [new Biquad(), new Biquad()];
+      band.set('bandpass', v.band, v.q, rate);
+      top.set('lowpass', v.top, Math.SQRT1_2, rate);
+      for (const f of above) f.set('bandpass', 4000, 0.7, rate);
+      let all = 0,
+        hiss = 0,
+        seed = 1;
+      for (let i = 0; i < rate; i++) {
+        seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+        const air = v.rush * top.run(band.run(seed / 2147483648 - 1)),
+          x = air + v.whine * (2 / Math.PI) * Math.asin(Math.sin((2 * Math.PI * v.hz * i) / rate));
+        all += x * x;
+        hiss += above[1].run(above[0].run(air)) ** 2;
+      }
+      expect(Math.sqrt(hiss / all), model).toBeLessThan(0.15);
     }
   });
 

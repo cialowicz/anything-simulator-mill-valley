@@ -55,5 +55,17 @@ export function starterOf(spec: VehicleSpec): Starter | null {
   }
 }
 
+/**
+ * What a spool-up sounds like at the top: a whine at `hz`, and a dull rush of air in a band, its
+ * highs cut twice over so it doesn't hiss. The whine and the band climb together.
+ */
+export const spoolVoice = (s: Spool) => ({ hz: s.hz, whine: 0.032 * s.level, rush: 0.3 * s.level, band: 0.3 * s.hz, q: 0.9, top: 0.55 * s.hz });
+
+/** How far up its climb a turbine is `since` s after it began to turn, 0–1, and how loud: it swells over the first 60%. */
+export function spoolReached(since: number, s: Spool) {
+  const far = Math.min(1, Math.max(0, since / s.seconds));
+  return { far, loud: 10 ** (-4 * (1 - Math.min(1, far / 0.6))) };
+}
+
 /** How far a turbine has come up `since` s after its starter turned: its running loops come in over the last of the whine. */
 export const spoolUp = (since: number, s: Spool) => Math.min(1, Math.max(0, (since - 0.35 * s.seconds) / (0.65 * s.seconds)));

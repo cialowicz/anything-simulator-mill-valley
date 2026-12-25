@@ -44,6 +44,9 @@ export interface TiresHeard {
 /** Tires rolling straight on dry pavement, or on none. */
 export const rollingOn = (pavement: boolean): TiresHeard => ({ front: { amount: 0, slip: 0 }, rear: { amount: 0, slip: 0 }, rolling: pavement ? 1 : 0, wet: 0 });
 
+/** How loud a tire at the very edge of its grip sings, against a full slide's squeal. */
+const song = 0.11;
+
 /** Existing squeal and crunch voices can both be audible with two wheels off the road. */
 export function tireSound(wheels: readonly TireContact[], speed: number) {
   let skid = 0;
@@ -56,7 +59,7 @@ export function tireSound(wheels: readonly TireContact[], speed: number) {
       // Under flick handling a tire sings as it nears its grip, before it slides (specs/82-driving-model.md#seeing-and-hearing-it).
       // Water under the tread hushes a squeal to a sixth.
       const wetness = w.wetness ?? 0;
-      const loud = (Math.max(intensity(w), 0.3 * (w.effort ?? 0) ** 2 * down) / 2) * (1 - 0.85 * wetness);
+      const loud = (Math.max(intensity(w), song * (w.effort ?? 0) ** 2 * down) / 2) * (1 - 0.85 * wetness);
       skid += loud;
       const axle = w.front ? tires.front : tires.rear;
       axle.amount += loud;

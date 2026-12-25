@@ -144,10 +144,9 @@ describe('engine model', () => {
       for (const load of [0, 1, 0, 1])
         for (const rpm of [engine.idle, (engine.idle + engine.redline) / 2, engine.redline]) {
           const out = run(synth, 0.2, { rpm, load, gain: 0.8 });
-          for (const v of out) {
-            expect(Number.isFinite(v)).toBe(true);
-            expect(Math.abs(v)).toBeLessThanOrEqual(0.8);
-          }
+          // Every sample, but one `expect` for them all: millions of them took minutes on a busy machine.
+          const bad = out.findIndex((v) => !Number.isFinite(v) || Math.abs(v) > 0.8);
+          expect(bad, `${engine.name} at ${rpm} RPM: ${out[bad]}`).toBe(-1);
         }
     }
   });
