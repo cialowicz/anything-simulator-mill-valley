@@ -67,5 +67,11 @@ export function spoolReached(since: number, s: Spool) {
   return { far, loud: 10 ** (-4 * (1 - Math.min(1, far / 0.6))) };
 }
 
+/** How long a turbine takes to wind down, s, from as `far` up its climb as it got: longer than it takes to come up. */
+export const windDown = (s: Spool, far = 1) => s.seconds * (0.3 + 1.2 * far);
+
+/** How much of its running sound is left `since` s after it was shut down, 0–1, from as `far` up as it got. */
+export const spoolDown = (since: number, s: Spool, far = 1) => spoolUp(far * s.seconds, s) * Math.max(0, 1 - Math.max(0, since) / windDown(s, far)) ** 1.5;
+
 /** How far a turbine has come up `since` s after its starter turned: its running loops come in over the last of the whine. */
 export const spoolUp = (since: number, s: Spool) => Math.min(1, Math.max(0, (since - 0.35 * s.seconds) / (0.65 * s.seconds)));

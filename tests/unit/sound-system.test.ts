@@ -6,7 +6,7 @@ import { propStartPitch } from '../../src/audio/mix';
 import { autumnAmbience, autumnSamples, halloweenAmbience, halloweenSamples, halloweenSongs, samples, winterAmbience, winterLoops, winterSamples, winterSongs, type SampleName } from '../../src/audio/samples';
 import { specs } from '../../src/gameplay/vehicles';
 import { Biquad } from '../../src/audio/engine-dsp';
-import { spoolUp, spoolVoice, starterOf } from '../../src/audio/starters';
+import { spoolDown, spoolUp, spoolVoice, starterOf, windDown } from '../../src/audio/starters';
 import { mixFor, silentState, engines, type SoundState } from '../../src/audio/mix';
 
 /** An audio parameter that remembers what was scheduled on it. */
@@ -616,6 +616,37 @@ describe('starting everything else (specs/10-sound.md#starting-up)', () => {
     sound.getOut(car);
     expect(cranking.stopped).toHaveLength(1);
     expect(played.map((p) => p.name)).toContain('engineOff');
+  });
+
+  // The jet cut out the moment you left, with only the whine winding down.
+  it('winds an aircraft’s running sound down when you get out, in pitch and loudness, where it stands', () => {
+    for (const [model, loop] of [['f16', 'jet'], ['jet', 'jet'], ['spooky', 'turboprop'], ['md500', 'heli'], ['apache', 'rotor']] as const) {
+      const spec = specs[model];
+      if (spec.kind !== 'plane') throw new Error(model);
+      const s = starterOf(spec)!.spool!;
+      const throttle = loop === 'heli' || loop === 'rotor' ? 1 : 0.1;
+      const running = mixFor({ ...silentState, mode: 'plane', plane: spec.style, throttle });
+      const left = (since: number, distance = 3, far = 1, mode: SoundState['mode'] = 'foot') => mixFor({ ...silentState, mode, stopping: { plane: spec.style, throttle, up: spoolDown(since, s, far), distance } });
+      const end = windDown(s);
+      expect(left(0).loops[loop].gain, model).toBeCloseTo(running.loops[loop].gain, 6);
+      expect(left(0).loops[loop].rate, model).toBeCloseTo(running.loops[loop].rate, 6);
+      expect(left(0).thruster.rumble, model).toBeCloseTo(running.thruster.rumble, 6);
+      const heard = [0, 0.25, 0.5, 0.75, 1].map((k) => left(k * end));
+      for (let i = 1; i < heard.length; i++) {
+        expect(heard[i].loops[loop].gain, model).toBeLessThanOrEqual(heard[i - 1].loops[loop].gain);
+        if (heard[i].loops[loop].gain > 0) expect(heard[i].loops[loop].rate, model).toBeLessThanOrEqual(heard[i - 1].loops[loop].rate);
+      }
+      expect(heard[2].loops[loop].gain, model).toBeGreaterThan(0);
+      expect(heard[2].loops[loop].rate, model).toBeLessThan(heard[0].loops[loop].rate);
+      expect(heard[2].loops[loop].gain, model).toBeLessThan(0.7 * heard[0].loops[loop].gain);
+      const voices = (m: ReturnType<typeof mixFor>) => m.loops[loop].gain + m.loops.jet.gain + m.thruster.rumble + m.prop.gain + m.jet.gain;
+      expect(voices(heard[4]), model).toBe(0);
+      // Halfway up, it winds down from there; far off, it's not heard; in a car beside it, it is.
+      expect(left(0, 3, 0.6).loops[loop].gain, model).toBeLessThan(left(0).loops[loop].gain);
+      expect(left(0, 3, 0.2).loops[loop].gain, model).toBe(0);
+      expect(voices(left(0, 300)), model).toBe(0);
+      expect(left(0, 3, 1, 'car').loops[loop].gain, model).toBeGreaterThan(0);
+    }
   });
 
   it('whines rather than hisses as a turbine starts', () => {

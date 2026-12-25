@@ -6,14 +6,14 @@ import { thunderMix } from './audio/events';
 import { hornOf, sirenOn, styleOf } from './audio/horns';
 import { boatRpm, cabinOf, engineOf, engineUp, Gearbox, openAir, silentState, treadOf, type Cabin, type SoundState } from './audio/mix';
 import { EngineRevs, planeHeard, rideSound } from './audio/remote-sound';
-import { spoolUp, starterOf } from './audio/starters';
+import { type Spool, spoolDown, spoolReached, spoolUp, starterOf } from './audio/starters';
 import { rainWind } from './audio/rain-dsp';
 import { stormSamples } from './audio/samples';
 import { SoundSystem } from './audio/sound';
 import { rainInWind } from './gameplay/graphics';
 import { gustAt } from './gameplay/sailing-wind';
 import { stormRules } from './gameplay/storm';
-import { specs, type ModelId, type VehicleSpec } from './gameplay/vehicles';
+import { specs, type ModelId, type PlaneSpec, type VehicleSpec } from './gameplay/vehicles';
 import type { DinoCall } from './gameplay/dinosaurs';
 
 const audio = new SoundSystem();
@@ -160,8 +160,16 @@ let riding: { spec: VehicleSpec; since: number; box: Gearbox | null; siren: bool
 let pulling: number | null = null;
 let passing: { since: number; key: string; revs: EngineRevs | null } | null = null;
 const seatOf = (spec: VehicleSpec) => ({ door: spec.kind === 'car' && !spec.bike, engine: starterOf(spec) !== null, start: starterOf(spec) });
+/** The turbine aircraft you got out of, winding down. */
+let winding: { plane: PlaneSpec['style']; spool: Spool; throttle: number; far: number; at: number } | null = null;
 const leave = () => {
-  if (riding) audio.getOut(seatOf(riding.spec));
+  if (riding) {
+    audio.getOut(seatOf(riding.spec));
+    const { spec, since } = riding,
+      spool = starterOf(spec)?.spool,
+      now = performance.now() / 1000;
+    if (spec.kind === 'plane' && spool) winding = { plane: spec.style, spool, throttle: num('gas'), far: spoolReached(now - since, spool).far, at: now };
+  }
   riding = pulling = null;
   $('ride').textContent = 'Get in';
 };
@@ -172,6 +180,7 @@ $('ride').addEventListener('click', () => {
   const spec = picked();
   riding = { spec, since: performance.now() / 1000, box: spec.kind === 'car' ? new Gearbox(spec.topSpeed, engineOf(spec)) : null, siren: false };
   audio.getIn(seatOf(spec));
+  if (starterOf(spec)?.spool) winding = null;
   $('ride').textContent = 'Get out';
   log(`${spec.name}: ${engineOf(spec).name} engine`);
 });
@@ -189,6 +198,7 @@ $('pass').addEventListener('click', () => {
 /** What you hear of the vehicle you're in, and of the one passing. */
 const vehicleState = (now: number, dt: number): Partial<SoundState> => {
   const state: Partial<SoundState> = {};
+  if (winding) state.stopping = { plane: winding.plane, throttle: winding.throttle, up: spoolDown(now - winding.at, winding.spool, winding.far), distance: 3 };
   if (riding) {
     const { spec, box } = riding;
     if (pulling !== null) {

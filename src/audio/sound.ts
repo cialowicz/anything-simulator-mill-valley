@@ -5,7 +5,7 @@
 import type { Callout } from '../gameplay/cockpit-warnings';
 import { radioVoices } from './radio';
 import { hash01, seeded } from '../net/objects';
-import { spoolReached, spoolVoice, type Spool, type Starter } from './starters';
+import { spoolReached, spoolVoice, windDown, type Spool, type Starter } from './starters';
 import { type Horn, hornGain, horns, type SirenKind, sirens } from './horns';
 import { type AircraftLoop, aircraftLoopNames, type EngineLoop, engineLoopNames, mixFor, thrusterVoice, winterMix, unmuffled, airCutoff, airFloor, attenuate, recordedTwins, turboprops, type EngineProfile, type EngineVoice, type Mix, type SoundState } from './mix';
 import {
@@ -2740,8 +2740,7 @@ export class SoundSystem {
     const ctx = this.ctx!;
     const v = spoolVoice(s);
     const t = ctx.currentTime + delay,
-      // Winding down takes longer than winding up.
-      end = t + s.seconds * (up ? 1.25 : 0.3 + 1.2 * reached.far),
+      end = t + (up ? s.seconds * 1.25 : windDown(s, reached.far)),
       there = t + s.seconds;
     const [from, to] = up ? [0.12, 1] : [0.12 ** (1 - reached.far), 0.1];
     const whine = ctx.createOscillator();

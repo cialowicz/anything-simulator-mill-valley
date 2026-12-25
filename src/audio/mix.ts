@@ -569,6 +569,8 @@ export interface SoundState {
   aircraft: { distance: number; doppler: number; at: Vec; voice?: AircraftVoice } | null;
   /** An airplane, helicopter or tank you just started: how far its engine has come up (`engineUp`, `spoolUp`); none, running. */
   starting?: number;
+  /** A turbine aircraft you just got out of: its throttle as you did, how much of its sound is left (`spoolDown`), and how far off it is (m). */
+  stopping?: { plane: PlaneSpec['style']; throttle: number; up: number; distance: number };
   /** Your siren, if it's on: a police cruiser's or a fire engine's. */
   siren?: SirenKind | null;
   /** Your turret's motor, and how fast it's slewing as a share of its full rate (specs/39-military-vehicles.md#sounds). */
@@ -903,6 +905,8 @@ export const airFloor = 18000;
 
 /** Airplanes carry farther than the town's sounds. */
 export const aircraftRange = 600;
+/** How far an aircraft winding down carries, m. */
+export const stoppingRange = 300;
 
 /** The recordings another's aircraft may play. */
 export const aircraftLoopNames = ['piston', 'radial', 'turboprop', 'jet', 'heli', 'rotor'] as const;
@@ -1056,6 +1060,47 @@ const taxiLevel = 1.1,
 /** The cabin's drone under the cruise: heard, but the Cessna's own engine stays on top. */
 const cabinLevel = 0.35;
 
+/**
+ * A turbine aircraft running: a helicopter, the C-130 or a jet, at `throttle` (a helicopter's rotor
+ * speed), its engines `up` as far as they are (0–1) as they start or wind down.
+ */
+function turbineMix(mix: Mix, plane: PlaneSpec['style'], throttle: number, burning: number, up: number, v: number) {
+  if (plane === 'md500' || plane === 'apache') {
+    // A turbine helicopter: five blades at 8.2 turns a second, a fast slapping buzz that
+    // rises with the rotor's speed, over the turbine's whine. Its throttle is the rotor speed.
+    // The Apache's four big blades turn at 4.8 a second: a slower, deeper beat.
+    const rotor = throttle;
+    const apache = plane === 'apache';
+    mix.prop = { freq: (apache ? 19 : 41) * Math.max(0.15, rotor), gain: v * up * (apache ? 0.3 : 0.22) * rotor };
+    mix.jet = { freq: (apache ? 1500 : 1800) + 3200 * rotor, gain: v * up * 0.06 * rotor };
+    // The recording, winding up and down with the rotor: for the MD 500 a Bell 206's turbine
+    // and rotor, a touch quicker for its smaller, faster rotor; for the Apache a Huey's big
+    // blades booming. The synthesized blade buzz stays on top.
+    const spun = Math.min(1, rotor * 1.5);
+    if (apache) mix.loops.rotor = { rate: Math.max(0.5, rotor), gain: v * up * 0.6 * spun };
+    else mix.loops.heli = { rate: Math.max(0.5, 1.15 * rotor), gain: v * up * 0.4 * spun };
+  } else if (plane === 'cargo') {
+    // Four turboprops: a deep, steady drone of four-bladed propellers, and a turbine whine.
+    const rpm = 1000 + 20 * throttle;
+    mix.prop = { freq: (rpm / 60) * 4 * (0.9 + 0.2 * throttle) * (0.4 + 0.6 * up), gain: v * up * (0.2 + 0.24 * throttle) };
+    // Constant-speed propellers barely change pitch; the turbines spool up a little. The
+    // recording's six blades beat at 103 Hz, the C-130's four at 68 Hz: two-thirds as fast.
+    mix.loops.turboprop = { rate: (0.66 + 0.04 * throttle) * (0.5 + 0.5 * up), gain: v * up * (0.3 + 0.25 * throttle) };
+    // The T56's whine over them: the recorded jet, slowed, between 800 Hz and 3.5 kHz.
+    mix.loops.jet = { rate: (0.75 + 0.15 * throttle) * (0.5 + 0.5 * up), gain: v * up * 0.15 * (0.4 + 0.6 * throttle), cutoff: 3500, highpass: 800 };
+  } else {
+    // The Iskra's and the F-16's jet (the F-16 deeper and heavier), slowed, its whine and hiss
+    // low-passed out until the throttle opens it up; a rumble under it, and the F-16's
+    // separately selected afterburner.
+    const f16 = plane === 'f16';
+    const t = throttle;
+    mix.loops.jet = f16 ? { rate: (0.6 + 0.3 * t) * (0.5 + 0.5 * up), gain: v * up * (0.18 + 0.32 * t), cutoff: 1200 + 3800 * t ** 1.5 } : { rate: (0.7 + 0.3 * t) * (0.5 + 0.5 * up), gain: v * up * (0.15 + 0.3 * t), cutoff: 1500 + 4000 * t ** 2 };
+    const afterburner = f16 ? burning : 0;
+    const burner = thrusterVoice(afterburner);
+    mix.thruster = { ...burner, roar: { ...burner.roar, gain: v * burner.roar.gain }, rush: { ...burner.rush, gain: v * burner.rush.gain }, rumble: v * (up * ((f16 ? 0.45 : 0.32) + (f16 ? 0.5 : 0.4) * t) + 0.5 * burner.rumble), rumbleTop: 200 };
+  }
+}
+
 export function mixFor(s: SoundState): Mix {
   const v = s.paused ? 0 : s.volume;
   const mix: Mix = {
@@ -1186,43 +1231,17 @@ export function mixFor(s: SoundState): Mix {
     // Turbines come up behind their starters' whine; a piston engine's own mix does it as it catches.
     const up = s.starting ?? 1;
     if (s.plane === 'cessna' || s.plane === 'cub' || s.plane === 'gyro' || s.plane === 'beaver') pistonMix(mix, s, v);
-    else if (s.plane === 'md500' || s.plane === 'apache') {
-      // A turbine helicopter: five blades at 8.2 turns a second, a fast slapping buzz that
-      // rises with the rotor's speed, over the turbine's whine. Its throttle is the rotor speed.
-      // The Apache's four big blades turn at 4.8 a second: a slower, deeper beat.
-      const rotor = s.throttle;
-      const apache = s.plane === 'apache';
-      mix.prop = { freq: (apache ? 19 : 41) * Math.max(0.15, rotor), gain: v * up * (apache ? 0.3 : 0.22) * rotor };
-      mix.jet = { freq: (apache ? 1500 : 1800) + 3200 * rotor, gain: v * up * 0.06 * rotor };
-      // The recording, winding up and down with the rotor: for the MD 500 a Bell 206's turbine
-      // and rotor, a touch quicker for its smaller, faster rotor; for the Apache a Huey's big
-      // blades booming. The synthesized blade buzz stays on top.
-      const spun = Math.min(1, rotor * 1.5);
-      if (apache) mix.loops.rotor = { rate: Math.max(0.5, rotor), gain: v * up * 0.6 * spun };
-      else mix.loops.heli = { rate: Math.max(0.5, 1.15 * rotor), gain: v * up * 0.4 * spun };
-    } else if (s.plane === 'cargo') {
-      // Four turboprops: a deep, steady drone of four-bladed propellers, and a turbine whine.
-      const rpm = 1000 + 20 * s.throttle;
-      mix.prop = { freq: (rpm / 60) * 4 * (0.9 + 0.2 * s.throttle) * (0.4 + 0.6 * up), gain: v * up * (0.2 + 0.24 * s.throttle) };
-      // Constant-speed propellers barely change pitch; the turbines spool up a little. The
-      // recording's six blades beat at 103 Hz, the C-130's four at 68 Hz: two-thirds as fast.
-      mix.loops.turboprop = { rate: (0.66 + 0.04 * s.throttle) * (0.5 + 0.5 * up), gain: v * up * (0.3 + 0.25 * s.throttle) };
-      // The T56's whine over them: the recorded jet, slowed, between 800 Hz and 3.5 kHz.
-      mix.loops.jet = { rate: (0.75 + 0.15 * s.throttle) * (0.5 + 0.5 * up), gain: v * up * 0.15 * (0.4 + 0.6 * s.throttle), cutoff: 3500, highpass: 800 };
-    } else {
-      // The Iskra's and the F-16's jet (the F-16 deeper and heavier), slowed, its whine and hiss
-      // low-passed out until the throttle opens it up; a rumble under it, and the F-16's
-      // separately selected afterburner.
-      const f16 = s.plane === 'f16';
-      const t = s.throttle;
-      mix.loops.jet = f16 ? { rate: (0.6 + 0.3 * t) * (0.5 + 0.5 * up), gain: v * up * (0.18 + 0.32 * t), cutoff: 1200 + 3800 * t ** 1.5 } : { rate: (0.7 + 0.3 * t) * (0.5 + 0.5 * up), gain: v * up * (0.15 + 0.3 * t), cutoff: 1500 + 4000 * t ** 2 };
-      const afterburner = f16 ? (s.burner ?? 0) : 0;
-      const burner = thrusterVoice(afterburner);
-      mix.thruster = { ...burner, roar: { ...burner.roar, gain: v * burner.roar.gain }, rush: { ...burner.rush, gain: v * burner.rush.gain }, rumble: v * (up * ((f16 ? 0.45 : 0.32) + (f16 ? 0.5 : 0.4) * t) + 0.5 * burner.rumble), rumbleTop: 200 };
-    }
+    else turbineMix(mix, s.plane ?? 'iskra', s.throttle, s.burner ?? 0, up, v);
     mix.wind = v * wind;
     if (s.buffet) mix.loops.mtbRoll = { rate: 0.65, gain: v * 0.22 * s.buffet };
   } else if (s.fall > 3) mix.wind = v * wind;
+  // An aircraft you just got out of, winding down where it stands (specs/10-sound.md#starting-up):
+  // a helicopter's rotor slows, and a turbine sinks from the throttle it was at.
+  if (s.stopping && s.mode !== 'plane' && s.stopping.up > 0) {
+    const { plane, throttle, up, distance } = s.stopping;
+    const rotor = plane === 'md500' || plane === 'apache';
+    turbineMix(mix, plane, throttle * up, 0, rotor ? 1 : up, v * attenuate(distance, stoppingRange));
+  }
   // The jet pack and Steelsuit's armor: a rocket's roar and rumble rising and brightening with the
   // burn, silent when it doesn't burn; Steelsuit flying, the wind of his speed too.
   const scaled = (t: Thruster): Thruster => ({ ...t, roar: { ...t.roar, gain: v * t.roar.gain }, rush: { ...t.rush, gain: v * t.rush.gain }, rumble: v * t.rumble });

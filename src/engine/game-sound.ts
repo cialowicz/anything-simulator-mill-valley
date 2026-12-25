@@ -35,14 +35,14 @@ import { Boat } from '../physics/boat';
 import { Car } from '../physics/car';
 import { EngineRevs, type EngineSource, loudestAircraft, nearestEngine, planeHeard, rideSound, topSpeedOf } from '../audio/remote-sound';
 import { patternPlane, blipRules, boatRpm, cabinHeard, engineForStyle, engineOf, engines, engineUp, Gearbox, hushOf, silentState, sirenRange, snowHush, treadOf, type SoundState } from '../audio/mix';
-import { type Starter, spoolUp, starterOf } from '../audio/starters';
+import { type Spool, type Starter, spoolDown, spoolReached, spoolUp, starterOf } from '../audio/starters';
 import { hornOf, type SirenKind, sirenOf, sirenOn, styleOf } from '../audio/horns';
 import { ambientRules, ambientSounds, hoofBeats, ridingCalls } from '../gameplay/ambient';
 import { dinoAmbient } from '../gameplay/dino-voice';
 import { animalCall, dogCry, personCry, voiceOf } from '../audio/events';
 import { exposureAt } from '../gameplay/water';
 import { festiveRules } from '../gameplay/festive';
-import { gunOf, specs } from '../gameplay/vehicles';
+import { gunOf, type PlaneSpec, specs } from '../gameplay/vehicles';
 import { hash01 } from '../net/objects';
 import { jetpackRules } from '../gameplay/jetpack';
 import { snowShare } from '../gameplay/snow';
@@ -79,6 +79,15 @@ export interface ListeningSetting {
   /** The lobby's connection, if any, and the shared clock things are heard by. */
   client: () => LobbyClient | null;
   sharedClock: () => number;
+}
+
+/** A turbine aircraft with its engines turning: which, at what throttle, how far up they've come (0–1) and where it is. */
+interface Turning {
+  plane: PlaneSpec['style'];
+  spool: Spool;
+  throttle: number;
+  far: number;
+  where: { x: number; y: number; z: number };
 }
 
 export function installListening(setting: ListeningSetting) {
@@ -160,6 +169,9 @@ export function installListening(setting: ListeningSetting) {
   let lastSeat: { mode: string; door: boolean; engine: boolean; start: Starter | null } | null = null;
   /** When you sat down in an airplane, helicopter or tank and its engine started coming up; none, it's running. */
   let crankedAt: number | null = null;
+  /** The turbine aircraft you fly: its throttle, and how far its engines have come up. And the one you got out of, winding down since `at`. */
+  let flown: Turning | null = null;
+  let winding: (Turning & { at: number }) | null = null;
   const listen = (eye: Vec3, dt: number) => {
     const c = game.current;
     // Getting in or out (specs/10-sound.md#your-vehicle): a car's doors (not a bike's), and the
@@ -177,6 +189,10 @@ export function installListening(setting: ListeningSetting) {
           : null;
     if ((seat?.mode ?? null) !== (lastSeat?.mode ?? null)) {
       if (lastSeat) audio.getOut(lastSeat);
+      // Shut down on the ground, its running sound winds down too; back in one, it starts over.
+      if (seat?.start?.spool) winding = null;
+      else if (flown && lastSeat?.engine) winding = { ...flown, at: game.time };
+      flown = null;
       if (seat) audio.getIn(seat);
       crankedAt = seat?.engine && (seat.start?.spool || seat.start?.how === 'prop') ? game.time : null;
     }
@@ -462,6 +478,11 @@ export function installListening(setting: ListeningSetting) {
         spool = lastSeat?.start?.spool;
       state.starting = spool ? spoolUp(since, spool) : engineUp(since);
     }
+    if (winding) {
+      const up = spoolDown(game.time - winding.at, winding.spool, winding.far);
+      if (up > 0) state.stopping = { plane: winding.plane, throttle: winding.throttle, up, distance: Math.hypot(winding.where.x - eye.x, winding.where.y - eye.y, winding.where.z - eye.z) };
+      else winding = null;
+    }
     // Riding with someone: their vehicle's engine, as they hear it.
     const back = game.holdPlane;
     const ride = ridePose?.k === 'ride' ? rideSound(ridePose.model, ridePose.speed, ridePose.th) : null;
@@ -504,6 +525,8 @@ export function installListening(setting: ListeningSetting) {
       });
     } else if (c && game.plane) {
       const plane = game.plane;
+      const spool = lastSeat?.start?.spool;
+      flown = spool && c.spec.kind === 'plane' ? { plane: c.spec.style, spool, throttle: plane.engine, far: crankedAt === null ? 1 : spoolReached(game.time - crankedAt, spool).far, where: plane.body.position } : null;
       // The hang glider's variometer hears how fast it climbs (specs/43-flight-challenges.md).
       Object.assign(state, { mode: 'plane', speed: plane.airspeed, throttle: plane.engine, burner: plane.burner, buffet: plane.buffet, plane: c.spec.style, vario: plane.airborne ? plane.body.velocity.y : 0 });
     } else if (back) {

@@ -144,9 +144,10 @@ test('the Iskra spools up in silence before its jet comes in, and winds down whe
   await expect.poll(async () => (await sound(page)).planeLoop).toBe('jet');
   await page.keyboard.press('e');
   await advanceTime(page, 300);
-  const down = await sound(page);
-  expect(down.planeLoop).toBeNull();
-  expect(down.turbine).toBe('down');
+  // The jet winds down with its turbine, rather than cutting out.
+  expect(await sound(page)).toMatchObject({ planeLoop: 'jet', turbine: 'down' });
+  await advanceTime(page, 6000);
+  expect((await sound(page)).planeLoop).toBeNull();
   // In and straight out again: the start doesn't run on without you.
   await board(page, 'jet');
   await page.keyboard.press('e');
