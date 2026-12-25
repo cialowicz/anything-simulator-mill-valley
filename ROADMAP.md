@@ -11,6 +11,7 @@
 - [Eight-phase visual refinement pass](specs/62-models-and-motion.md#eight-phase-refinement-pass) — Dinosaur movement and encounters, wildlife, characters, vehicles, landscape, architecture and lighting, followed by paired performance and visual checks. [Watch the second animation pass](docs/model-review-2026-12-13/index.html#close) and [see the open checks](specs/62-models-and-motion.md#second-pass--close-animation).
 
 ## Completed
+- [Cars stay planted at low speed](specs/82-driving-model.md#at-low-speed) — Weaving at 15 mph no longer swings the rear about: the rear wheels follow the front until about 28 mph in the WR-C, and the flick is as it was from about 38.
 - [Play with a gamepad](specs/87-gamepad.md) — Xbox, PlayStation and Nintendo controllers, on a computer or an iPad: gas, brakes, steering and the yoke by how far you push, on foot and in the menus too. Press a button to play with it and a key or the screen to come back. The prompts, the strip of keys and what people say name your controller's own buttons.
 - [Everything says its name as it starts](specs/88-starting-titles.md) — Jobs, missions, challenges, races, rescues and the story's missions bring up a title and the place over the game, which goes on. Those that put you somewhere else cut to black, as before.
 - [Other players' aircraft sound like themselves](specs/10-sound.md#other-aircraft) — An F-16 roars over, an Apache thumps and a C-130 drones, each at its pilot's throttle and from farther off, where all of them sounded like a Cessna.

@@ -12,9 +12,9 @@ type Keys = (t: number) => string;
 /** Lift, steer away for a third of a second, steer in, then back on the gas and out. */
 const flick: Keys = (t) => (t < 0.35 ? 'a' : t < 0.7 ? 'd' : t < 2.6 ? 'wd' : 'w');
 
-interface Drive { model?: 'arcade' | 'realistic'; on?: FlatWorldOptions; seconds?: number; player?: boolean }
+interface Drive { model?: 'arcade' | 'realistic'; on?: FlatWorldOptions; seconds?: number; player?: boolean; cruise?: boolean }
 
-function drive(id: ModelId, speed: number, keys: Keys, { model = 'arcade', on = {}, seconds = 4.5, player = true }: Drive = {}) {
+function drive(id: ModelId, speed: number, keys: Keys, { model = 'arcade', on = {}, seconds = 4.5, player = true, cruise = false }: Drive = {}) {
   const world = flatWorld(on);
   const car = new Car(specs[id] as ConstructorParameters<typeof Car>[0]);
   car.aids = defaultAids();
@@ -23,9 +23,10 @@ function drive(id: ModelId, speed: number, keys: Keys, { model = 'arcade', on = 
   car.body.wake();
   car.driven = true;
   car.body.velocity = car.body.forward.scale(speed * mph);
-  const out = { car, peak: 0, lean: 0, spun: false, side: [] as number[], slide: [] as number[], skidding: false };
+  const out = { car, peak: 0, lean: 0, rear: 0, yaw: 0, spun: false, side: [] as number[], slide: [] as number[], skidding: false };
   for (let i = 0; i < seconds / dt; i++) {
-    const k = keys(i * dt);
+    // Cruising: dabs of gas hold the speed.
+    const k = keys(i * dt) + (cruise && car.speed < speed * mph ? 'w' : '');
     car.controls = {
       throttle: k.includes('w') ? 1 : 0, brake: k.includes('s') ? 1 : minimumBrake, steer: (k.includes('d') ? 1 : 0) - (k.includes('a') ? 1 : 0),
       handbrake: k.includes(' '), byStick: false, player, playerKeys: player,
@@ -37,6 +38,11 @@ function drive(id: ModelId, speed: number, keys: Keys, { model = 'arcade', on = 
     out.slide.push(slide);
     if (v.length() > 3) {
       out.peak = Math.max(out.peak, slide);
+      // How far sideways the rear axle itself is going, whichever way.
+      const turn = car.body.angular.dot(car.body.up);
+      const across = v.dot(car.body.right) + turn * Math.max(...car.wheels.map((w) => w.rest.z));
+      out.rear = Math.max(out.rear, Math.abs(Math.atan2(across, v.dot(car.body.forward))) / degree);
+      out.yaw = Math.max(out.yaw, Math.abs(turn) / degree);
       if (Math.abs(slide) > 80) out.spun = true;
     }
     out.lean = Math.max(out.lean, Math.abs(Math.asin(Math.max(-1, Math.min(1, car.body.right.y)))) / degree);
@@ -61,10 +67,48 @@ describe('flick handling', () => {
     expect(drive('rstron', 58, flick).peak).toBeGreaterThan(2 * drive('rstron', 58, flick, { model: 'realistic' }).peak);
   });
 
+  const weave = (period: number): Keys => (t) => (Math.floor(t / period) % 2 ? 'd' : 'a');
+
+  it.each(['wrc', 'grpb', 'sport', 'rstron', 'hatchback', 'sedan', 'pickup', 'suv', 'fireEngine', 'bus'] as const)('keeps the rear of the %s behind the front in a slow weave', (id) => {
+    for (const speed of [8, 12, 15]) for (const period of [0.35, 0.6, 1]) {
+      const r = drive(id, speed, weave(period), { cruise: true });
+      expect(r.rear, `${speed} mph, ${period} s`).toBeLessThan(13);
+      expect(r.yaw, `${speed} mph, ${period} s`).toBeLessThan(120);
+    }
+  });
+
+  it('settles at once when a slow weave ends', () => {
+    const r = drive('wrc', 15, (t) => (t < 2.4 ? weave(0.6)(t) : ''), { cruise: true, seconds: 3.6 });
+    expect(Math.max(...r.slide.slice(3 / dt).map(Math.abs))).toBeLessThan(2);
+  });
+
+  it('turns as tightly at a crawl as Realistic does', () => {
+    const turned = (model: Drive['model']) => {
+      const { car } = drive('wrc', 12, () => 'd', { model, cruise: true, seconds: 1.5 });
+      return -car.pathRate;
+    };
+    expect(turned('arcade')).toBeGreaterThan(0.85 * turned('realistic'));
+  });
+
+  it('lets the tail go with speed: planted to 25 mph, loosening through 30, all of it by 40', () => {
+    const thrown: Keys = (t) => (t < 0.35 ? 'a' : t < 1.8 ? 'd' : '');
+    const [slow, middling, starting, quick, fast] = [15, 25, 32, 40, 50].map((mph) => drive('wrc', mph, thrown, { cruise: true }).rear);
+    expect(slow).toBeLessThan(13);
+    expect(middling).toBeLessThan(13);
+    expect(starting).toBeGreaterThan(middling + 3);
+    expect(starting).toBeLessThan(0.8 * quick);
+    expect(quick).toBeGreaterThan(30);
+    expect(fast).toBeGreaterThan(30);
+  });
+
+  it('still comes round on the handbrake at 20 mph', () => {
+    expect(drive('wrc', 20, (t) => (t < 0.3 ? 'd' : 'd '), { seconds: 2.5 }).peak).toBeGreaterThan(35);
+  });
+
   it('needs a lift: with the gas down, a quick left-right is only a correction', () => {
-    const weave: Keys = (t) => (t < 0.35 ? 'wa' : t < 0.7 ? 'wd' : 'w');
+    const held: Keys = (t) => (t < 0.35 ? 'wa' : t < 0.7 ? 'wd' : 'w');
     const lifted: Keys = (t) => (t < 0.35 ? 'a' : t < 0.7 ? 'd' : 'w');
-    expect(drive('sport', 50, weave).peak).toBeLessThan(0.75 * drive('sport', 50, lifted).peak);
+    expect(drive('sport', 50, held).peak).toBeLessThan(0.75 * drive('sport', 50, lifted).peak);
   });
 
   it('steps the tail out on the throttle in rear and all-wheel drive, and pulls a front-driver straight', () => {

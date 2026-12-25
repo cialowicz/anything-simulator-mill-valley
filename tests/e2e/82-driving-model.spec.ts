@@ -57,6 +57,40 @@ test('flicks the RS Tron into a slide on Default, and holds its line on Realisti
   expect(real.peak).toBeLessThan(fun.peak / 2);
 });
 
+test('keeps the rear of a car in line when it weaves at 15 mph on Default', async ({ page, browserName }) => {
+  test.setTimeout(120_000);
+  await startPlaying(page, browserName, '?quality=low&traffic=off&lab');
+  await skipDrawing(page);
+  await page.evaluate(() => {
+    const { game, world } = (window as unknown as { simulator: GamePage['simulator'] & { world: import('../../src/world/map').MillValley } }).simulator;
+    game.enterVehicle('lab-rstron');
+    const [a, b] = world.airfields.find((f) => f.military)!.centerline;
+    const dx = b.x - a.x, dz = b.z - a.z, car = game.car!;
+    car.place(game.world, a.x + dx * 0.4, a.z + dz * 0.4, Math.atan2(-dx, -dz));
+    car.resetState();
+    car.body.wake();
+    car.body.velocity = car.body.forward.scale(6.7);
+    const seen = ((window as unknown as { weave: { rear: number; yaw: number } }).weave = { rear: 0, yaw: 0 });
+    const axle = Math.max(...car.wheels.map((w) => w.rest.z));
+    const step = game.step.bind(game);
+    game.step = (...args) => {
+      step(...args);
+      const v = car.body.velocity, turn = car.body.angular.dot(car.body.up);
+      if (v.length() < 3) return;
+      seen.rear = Math.max(seen.rear, (Math.abs(Math.atan2(v.dot(car.body.right) + turn * axle, v.dot(car.body.forward))) * 180) / Math.PI);
+      seen.yaw = Math.max(seen.yaw, Math.abs(turn));
+    };
+  });
+  for (const key of ['a', 'd', 'a', 'd']) await driveFor(page, [key], 500);
+  const { rear, yaw, arcade } = await page.evaluate(() => ({
+    ...(window as unknown as { weave: { rear: number; yaw: number } }).weave,
+    arcade: (window as unknown as GamePage).simulator.game.car!.arcade,
+  }));
+  expect(arcade).toBe(true);
+  expect(yaw).toBeGreaterThan(0.5); // it did weave
+  expect(rear).toBeLessThan(15);
+});
+
 test('a save from Driving Aids carries over: Disabled becomes Realistic (No Aids)', async ({ page, browserName }) => {
   await page.addInitScript(() => {
     if (!localStorage.getItem('anything-simulator:settings')) localStorage.setItem('anything-simulator:settings', JSON.stringify({ quality: 'low', drivingAids: 'disabled' }));

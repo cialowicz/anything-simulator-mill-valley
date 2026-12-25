@@ -6,6 +6,7 @@
 //   pull it back, and throttle, lifting off, braking, loose ground and the handbrake weaken that pull.
 // Weight thrown the other way first adds to the push, which is the flick. Nothing holds an angle:
 // too much push for too long and the car comes round.
+// All that is for a car going fast enough to use up its tires. Slower, the rear wheels follow the front.
 import type { Car } from './car';
 import { approach, clamp, V3 } from './math';
 import { gravity } from './rigid-body';
@@ -29,6 +30,12 @@ export const arcadeTune = {
   /** How strongly full throttle, and a flick, loosen the tail: 1 takes away 62% and 78% of the pull. */
   power: 1.05,
   flick: 1.6,
+  /** The tail starts to come loose once full lock would ask for this many times the car's grip, and is all loose by the second. */
+  bite: [1, 6.5],
+  /** How soon the rear wheels fall in behind the front while they only follow, s. */
+  follow: 0.05,
+  /** How fast that gives way as the tail comes loose: higher is sooner. */
+  giveWay: 4,
   /** Off the gas, the engine holds the car back by this, g. */
   engineBrake: 0.08,
   /** Wheelspin the traction control allows, as a multiple of the physical car's. */
@@ -38,6 +45,7 @@ export const arcadeTune = {
 };
 
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
+const smoothstep = (x: number) => clamp(x, 0, 1) ** 2 * (3 - 2 * clamp(x, 0, 1));
 /** Eases by `dt` toward a target with time constant `t`. */
 const ease = (dt: number, t: number) => 1 - Math.exp(-dt / t);
 
@@ -46,6 +54,8 @@ export class ArcadeHandling {
   hold = 0;
   /** The nose's angle to the way the car is going, rad, left positive. */
   slide = 0;
+  /** The part of that which is the tail stepping out, rather than the rear wheels rolling after the front. */
+  private stepOut = 0;
   /** Steering as the car takes it, -1 left to 1 right. */
   steer = 0;
   /** Sideways pull, m/s², left positive. */
@@ -70,7 +80,7 @@ export class ArcadeHandling {
   }
 
   private letGo(car: Car) {
-    this.hold = this.slide = this.side = this.swing = 0;
+    this.hold = this.slide = this.stepOut = this.side = this.swing = 0;
     this.path = this.yaw = null;
     for (const w of car.wheels) {
       w.sideShare = 1;
@@ -120,6 +130,16 @@ export class ArcadeHandling {
     const thrown = clamp((across - 0.9) / 0.55, 0, 1) * (0.12 + 0.88 * clamp(1 - gas * 1.5, 0, 1));
     this.fling = Math.max(this.fling * Math.exp(-dt / 0.55), thrown);
 
+    const wide = clamp((Math.abs(this.stepOut) - 0.45) / 0.6, 0, 1);
+    const g = gravity * spec.grip * grip * tune.grip * (1 + tune.fastGrip * Math.min(tune.most, (flat / tune.fast) ** 2)) * (1 - 0.35 * wide);
+    const lock = (flat * flat * Math.tan(spec.steer)) / spec.wheelbase;
+    // How far the tail can come loose. A car too slow to use up its grip on full lock rolls round a
+    // corner, its rear wheels following the front. The handbrake always slides it.
+    const bite = Math.max(smoothstep((lock / g - tune.bite[0]) / (tune.bite[1] - tune.bite[0])), this.yank);
+    const rear = Math.max(...car.wheels.map((w) => w.rest.z));
+    const out = slide + (1 - bite) * Math.atan((rear * body.angular.dot(body.up)) / flat);
+    this.stepOut = out;
+
     // The pull that brings the tail back into line, and what weakens it.
     const quick = clamp((flat - 25) / 25, 0, 1);
     let spring = tune.spring * (1 + 0.35 * quick);
@@ -134,10 +154,8 @@ export class ArcadeHandling {
     const back = spring * tune.slideMost * Math.tanh(slide / tune.slideMost);
 
     // The path: mostly the steering, and the angle the car is already at. Big angles scrub grip away.
-    const wide = clamp((Math.abs(slide) - 0.45) / 0.6, 0, 1);
-    const g = gravity * spec.grip * grip * tune.grip * (1 + tune.fastGrip * Math.min(tune.most, (flat / tune.fast) ** 2)) * (1 - 0.35 * wide);
-    const ask = clamp(0.78 * s + Math.sin(slide) * 2.4, -1, 1);
-    const tightest = ((flat * flat * Math.tan(spec.steer)) / spec.wheelbase) * (1 + 1.5 * this.yank);
+    const ask = clamp(0.78 * s + Math.sin(out) * 2.4 * bite, -1, 1);
+    const tightest = lock * (1 + 1.5 * this.yank);
     this.side += (clamp(ask * g, -tightest, tightest) - this.side) * ease(dt, 0.09);
     const turn = this.side / flat;
     // Bend the travel by that much from where it was; anything else that pushed the car sideways is resisted up to the grip.
@@ -145,7 +163,7 @@ export class ArcadeHandling {
     const limit = ((g * 1.2 + 0.3 * gravity) * dt) / flat;
     const bend = clamp(off, -limit, limit) * hold;
     // Corners and slides cost speed; the throttle covers most of it.
-    const scrub = gravity * (0.1 * Math.abs(ask) * Math.min(1, flat / 20) + 0.55 * Math.sin(Math.abs(slide)) * (1 - 0.75 * this.gas)) * grip * hold;
+    const scrub = gravity * (0.1 * Math.abs(ask) * Math.min(1, flat / 20) + 0.55 * Math.sin(Math.abs(out)) * (1 - 0.75 * this.gas)) * grip * hold;
     const kept = Math.max(0, 1 - (scrub * dt) / flat);
     const cos = Math.cos(bend) * kept,
       sin = Math.sin(bend) * kept;
@@ -157,20 +175,22 @@ export class ArcadeHandling {
       yaw = body.angular.dot(up);
     const knock = this.yaw === null ? yaw - turn - this.swing : yaw - this.yaw;
     const swing = this.swing + (this.yaw === null || Math.abs(knock) > 0.15 ? knock : 0);
-    this.swing = swing + (push * s - back - damp * swing) * dt;
+    // Rolling, it turns at just the rate that keeps the rear axle from going sideways.
+    const rolling = (-flat * Math.sin(slide)) / rear - turn;
+    this.swing = swing + bite * (push * s - back - damp * swing) * dt + (1 - bite) ** tune.giveWay * (rolling - swing) * ease(dt, tune.follow);
     body.angular = body.angular.addScaled(up, (turn + this.swing - yaw) * hold);
     this.yaw = body.angular.dot(up);
     this.slide = slide;
 
     // What the tires show: singing as they near their grip, sliding once the tail is out.
     const work = Math.abs(this.side) / Math.max(1, g),
-      angle = Math.abs(slide);
+      angle = Math.abs(out);
     for (const w of down) {
       w.effort = clamp((work - 0.5) / 0.5, 0, 1) * hold;
-      const out = angle - (w.front ? 0.16 : 0.1);
-      if (out > 0 && flat > 6) {
+      const past = angle - (w.front ? 0.16 : 0.1);
+      if (past > 0 && flat > 6) {
         w.skidding = true;
-        w.slide = Math.max(w.slide, flat * Math.sin(Math.min(1.4, out + 0.04)));
+        w.slide = Math.max(w.slide, flat * Math.sin(Math.min(1.4, past + 0.04)));
       }
     }
   }

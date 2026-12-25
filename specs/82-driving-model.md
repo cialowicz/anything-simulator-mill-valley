@@ -45,7 +45,17 @@ Everything that makes a slide fun weakens that pull:
 - **Heavy vehicles** swing slower and less. Tall ones lean but don't trip over: the body never leans past 45% of what would tip it.
 - **Slides cost speed**, less with the throttle down.
 - Off the gas, the engine holds the car back a little (0.08 g). Traction control lets the wheels spin half as much again.
+- **Slow, the rear follows the front** ([below](#at-low-speed)).
 - Below about 6 mph, in reverse, and with fewer than two wheels on the ground, the car is all physical.
+
+### At low speed
+
+**Requested 2026-12-24.** Weaving the WR-C at 15 mph used to swing its rear wheels 50° sideways, because the nose was pushed as hard at 15 mph as at 50. A real car that slow can't turn hard enough to use up its tires.
+
+- **Planted.** While full lock can't ask for more than the tires' grip, the rear wheels simply roll after the front ones, whatever you do with the steering and gas. The car still turns as tightly as in Realistic.
+- **Then looser with speed.** The tail starts to come free as full lock asks for more than the grip, and is all free at 6.5 times it. For the WR-C on pavement that is planted to about 28 mph, loosening through the low 30s and fully free from about 38, where nothing has changed.
+- **Loose ground frees it sooner**, by a few mph. A long or slow-steering vehicle needs more speed.
+- **Space always works.** The handbrake slides the rear at any speed above a crawl.
 
 ### Seeing and hearing it
 
@@ -69,5 +79,6 @@ At [Lagunitas Ridge](64-formula-racing.md) running wide should cost time, not en
 
 - `tests/unit/driving-model.test.ts` drives the keys as a player would and checks each row above, that every four-wheeler can be thrown side to side without spinning or tipping, and the saved setting.
 - `tests/unit/lagunitas.test.ts` checks the verge and the gravel beds.
-- `tests/e2e/82-driving-model.spec.ts` picks each model in Settings, reloads, and flicks a car.
+- It also weaves ten vehicles, from the WR-C to the bus, at 8 to 15 mph and checks that the rear axle stays in line, that the tail frees up with speed, and that the handbrake still turns the car at 20 mph.
+- `tests/e2e/82-driving-model.spec.ts` picks each model in Settings, reloads, flicks a car, and weaves one at 15 mph.
 - By hand: how it feels.
