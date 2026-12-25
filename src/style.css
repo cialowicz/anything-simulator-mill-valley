@@ -339,6 +339,50 @@ button.travelling::after {
     opacity: 1;
   }
 }
+/* A gamepad (specs/87-gamepad.md): no pointer over the game, no touch controls, a ring on the focus. */
+body.pad-free #game {
+  cursor: none;
+}
+body.pad-input.pad-input #touch {
+  display: none;
+}
+body.pad-input :is(button, a, select, input, summary):focus,
+body.pad-input button.quiet-focus:focus-visible,
+body.pad-input label:has(:focus) {
+  outline: 3px solid #ffdfa6;
+  outline-offset: 2px;
+}
+#pad-menu {
+  position: fixed;
+  left: 50%;
+  bottom: 7rem;
+  z-index: 25;
+  transform: translateX(-50%);
+  min-width: 15rem;
+  max-height: 60vh;
+  overflow: hidden;
+  padding: 0.5rem;
+  border: 1px solid #f9fde333;
+  border-radius: 10px;
+  background: rgba(21, 34, 30, 0.94);
+  color: #f4efe4;
+}
+#pad-menu[hidden] {
+  display: none;
+}
+#pad-menu [role='menuitem'] {
+  padding: 0.45rem 0.8rem;
+  border-radius: 6px;
+}
+#pad-menu .on {
+  background: #ffdfa6;
+  color: #2a1d0c;
+}
+#pad-menu small {
+  display: block;
+  padding: 0.45rem 0.8rem 0.2rem;
+  opacity: 0.75;
+}
 /* Rain on the windshield (specs/35-graphics.md#rain-on-the-windshield), under the instruments. */
 #windshield {
   position: absolute;

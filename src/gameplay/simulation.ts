@@ -13,7 +13,7 @@ import { stormRules } from './storm';
 import { steerEaseAt, type StickPush } from '../controls/touch-layout';
 import { axisOf, held } from '../controls/bindings';
 import { cockpitKind, neverExceed, pullUpWanted, type Callout } from './cockpit-warnings';
-import { aimLaw, arcadeLaw, freshHold, gliderLaw, heliLaw, heliYokeLaw, leverLaw, pivotLaw, readPilot, throttleLaw, yokeLaw, type ArcadeHold, type Lever, type PilotInput } from './flight-laws';
+import { aimLaw, arcadeLaw, freshHold, gliderLaw, heliLaw, heliYokeLaw, leverLaw, pivotLaw, readPilot, throttleLaw, yokeLaw, type ArcadeHold, type Lever, type PadPilot, type PilotInput } from './flight-laws';
 import { island } from '../world/mesozoic';
 import { isDinoRef, type Dinosaurs } from './dinosaurs';
 import { Car, bodyCircles, minimumBrake } from '../physics/car';
@@ -111,7 +111,7 @@ const physicsStep = 1 / 120;
 /** Boats ride the waves within this many meters of you; farther off, flat water. */
 const boatWaves = 250;
 /** Camera rotation in radians per pixel at 100% sensitivity. */
-const mouseLookSpeed = 0.0025;
+export const mouseLookSpeed = 0.0025;
 const touchLookSpeed = 4 * mouseLookSpeed;
 /** Mouse-aim sensitivity for flying, radians per pixel. */
 export const aimSpeed = 0.0016;
@@ -1014,6 +1014,8 @@ export class Simulation {
    * it's pushed rather than all or nothing (specs/30-touch-controls.md#how-far-you-push).
    */
   stick: StickPush | null = null;
+  /** Playing by the gamepad: what flying takes from it beyond the keys it presses (specs/87-gamepad.md). Its driving and walking come as `stick`. */
+  pad: PadPilot | null = null;
   /** The old stick (?steer=old) steers a car as a share of full lock, not of the grip at its speed (specs/30-touch-controls.md#the-old-stick). */
   stickScheme: 'new' | 'old' = 'new';
   /** Playing by touch: on the ground an airplane asks the stick for a speed (specs/05-flight.md#taxiing-by-touch). */
@@ -1731,6 +1733,10 @@ export class Simulation {
    * power, nor where it already looks around its own way (the yoke, the Apache), nor through
    * binoculars or at the AC-130's gun.
    */
+  /** The view is turning by itself, while what you drive or fly goes its own way. */
+  get lookingAround() {
+    return this.glancing || this.freeLook;
+  }
   get glanceFree() {
     if (this.gunner || this.yoking || this.binoculars) return false;
     if (this.plane instanceof Helicopter && this.plane.spec.gun) return false;
@@ -6718,12 +6724,14 @@ export class Simulation {
     if (this.paused) return;
     if (!this.handsOff) return this.advance(dt, keys);
     this.cutHold = Math.max(0, this.cutHold - dt);
-    const { stick } = this;
+    const { stick, pad } = this;
     this.stick = null;
+    this.pad = null;
     // The touch lever goes back to the throttle that's set.
     this.leverFor = null;
     this.advance(dt, noKeys);
     this.stick = stick;
+    this.pad = pad;
     this.leverFor = null;
   }
 
@@ -7070,6 +7078,8 @@ export class Simulation {
     const p = e.physics;
     p.driven = true;
     if (keys.size) p.body.wake();
+    // The gamepad's stick is the yoke, and centers when it's let go.
+    if (this.pad && this.yoking) this.touchYoke(this.pad.stick);
     if (p instanceof Car) {
       p.power = enginePower(e.condition);
       const forward = p.speed;
@@ -7180,10 +7190,10 @@ export class Simulation {
     } else {
       throttle = e.condition <= 0 ? 0 : taxi ? taxi.throttle : throttleLaw(p.controls.throttle, input, dt);
       // On the ground, S cuts the throttle to idle and puts the brakes on, full in 0.4 s; letting
-      // go coasts. Space brakes fully, as the touch Brake button does.
+      // go coasts. Space brakes fully, as the touch Brake button does. A trigger brakes as far as it's pulled.
       const braking = input.power < 0 && p.onGround;
       if (braking && !taxi) throttle = 0;
-      this.wheelBrake = braking ? Math.min(1, this.wheelBrake + dt / groundBrakeRules.rise) : 0;
+      this.wheelBrake = braking ? Math.min(-input.power, this.wheelBrake + dt / groundBrakeRules.rise) : 0;
       brake = input.brake ? 1 : this.wheelBrake;
       // With A or D too, slow, it keeps the power to pivot round the braked wheel.
       const pivoting = braking && Math.abs(input.pedals) > 0.3 && e.condition > 0;
@@ -7207,7 +7217,16 @@ export class Simulation {
 
   /** What the pilot is doing this step, whatever the device (specs/59-flight-controls.md#the-layers). */
   private pilotInput(keys: ReadonlySet<string>): PilotInput {
-    return readPilot({ keys, stick: this.stick, yoke: { roll: this.yokeRoll, pitch: this.yokePitch, trim: this.trim }, pullToClimb: this.yoke });
+    // By the gamepad the stick steers on the ground too, when the bumpers don't.
+    const { pad } = this;
+    const grounded = this.plane && !(this.plane instanceof Helicopter) && this.plane.onGround;
+    return readPilot({
+      keys,
+      stick: this.stick,
+      yoke: { roll: this.yokeRoll, pitch: this.yokePitch, trim: this.trim },
+      pullToClimb: this.yoke,
+      pad: pad && { power: pad.power, pedals: pad.pedals || (grounded ? pad.stick.x : 0) },
+    });
   }
 
   /**

@@ -16,7 +16,8 @@ export interface PilotInput {
   powerKeys: { up: boolean; down: boolean };
   /**
    * The pedals, -1…1 (right positive): how far the touch throttle lever is pushed sideways while
-   * a finger is on it (Pro and Arcade on touch), else the touch stick's sideways push, else A and D.
+   * a finger is on it (Pro and Arcade on touch), else the touch stick's sideways push, else A and D;
+   * by the gamepad, its bumpers.
    */
   pedals: number;
   /** The touch stick's push while a finger is on it. */
@@ -39,13 +40,20 @@ export interface Lever {
   rudder: number;
 }
 
-/** Reads the pilot's input from the keys held, the touch stick or lever, and the yoke and trim. */
-export function readPilot(at: { keys: KeysDown; stick: StickPush | null; yoke: PilotInput['yoke']; pullToClimb: boolean; lever?: Lever | null }): PilotInput {
-  const { keys, stick } = at;
+/** Flying by the gamepad (specs/87-gamepad.md#sticks-and-triggers): the triggers, up less down, and the bumpers, right less left, each -1…1, and the left stick. */
+export interface PadPilot {
+  power: number;
+  pedals: number;
+  stick: StickPush;
+}
+
+/** Reads the pilot's input from the keys held, the touch stick or lever or the gamepad, and the yoke and trim. */
+export function readPilot(at: { keys: KeysDown; stick: StickPush | null; yoke: PilotInput['yoke']; pullToClimb: boolean; lever?: Lever | null; pad?: Pick<PadPilot, 'power' | 'pedals'> | null }): PilotInput {
+  const { keys, stick, pad } = at;
   return {
-    power: axisOf(keys, 'throttleUp', 'throttleDown'),
+    power: pad?.power || axisOf(keys, 'throttleUp', 'throttleDown'),
     powerKeys: { up: held(keys, 'throttleUp'), down: held(keys, 'throttleDown') },
-    pedals: at.lever?.rudder || stick?.x || axisOf(keys, 'pedalRight', 'pedalLeft'),
+    pedals: pad?.pedals || at.lever?.rudder || stick?.x || axisOf(keys, 'pedalRight', 'pedalLeft'),
     stick,
     nose: axisOf(keys, 'pull', 'push') * (at.pullToClimb ? 1 : -1),
     brake: held(keys, 'brake'),

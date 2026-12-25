@@ -49,7 +49,7 @@ export function powerGauge(p: { throttle: number; collective?: number; brake: nu
 /** The leading shortcut in each hint. Leave prose such as "Look up and hold to swing" alone. */
 export function controlHints(text: string): [string, string][] {
   return text.split(' · ').map((hint) => {
-    const shortcut = /^(Wheel or \[ \]|Right button|(?:Left|Right|Hold) click|Shift\+W|Shift|Space|Tab|Esc|Delete|Click|Wheel|Mouse|Arcade yoke|WASD|[A-Z]\/([A-Z]|mouse)|[A-Z]|↓\/↑|1–5|\d)(?= |:)/.exec(hint);
+    const shortcut = /^(D-pad [↑↓←→]|(?:LT|RT|LB|RB|ZL|ZR|[LR][123]?)(?: \/ (?:LT|RT|LB|RB|ZL|ZR|[LR][12]?))?|Left stick|Right stick|Back|Start|Create|Options|[✕○□△+−]|Wheel or \[ \]|Right button|(?:Left|Right|Hold) click|Shift\+W|Shift|Space|Tab|Esc|Delete|Click|Wheel|Mouse|Arcade yoke|WASD|[A-Z]\/([A-Z]|mouse)|[A-Z]|↓\/↑|1–5|\d)(?= |:)/.exec(hint);
     return shortcut ? [shortcut[0], hint.slice(shortcut[0].length).trimStart()] : ['', hint];
   });
 }

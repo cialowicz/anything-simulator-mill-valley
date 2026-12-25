@@ -49,6 +49,8 @@ import {
 import { bindControls } from '../controls/input';
 import { pressHandlers } from '../controls/bindings';
 import { installLiftPanel, liftKey } from './lift-panel';
+import { GamepadControls } from '../controls/gamepad';
+import { padName } from '../controls/pad-layout';
 import { TouchControls } from '../controls/touch';
 import { showFrameStats } from './frame-stats';
 import type { NetCast } from '../net/outbox';
@@ -953,7 +955,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   const endKey = new EndKey();
   extraKeys.KeyX = () => {
     const r = running();
-    if (endKey.press(game.time, r && { name: r.name, end: () => endRunning(r) }) === 'asked') game.message(askAgain(r!.name, document.body.classList.contains('touch-input')), endRules.again);
+    if (endKey.press(game.time, r && { name: r.name, end: () => endRunning(r) }) === 'asked') game.message(askAgain(r!.name, document.body.classList.contains('touch-input'), gamepad.active ? padName('a', gamepad.id) : undefined), endRules.again);
   };
   // R turns a capsized boat back upright (specs/40-watercraft.md#riding), and a car on its side
   // or roof (specs/04-driving-physics.md). With a gun in hand it reloads, in input.ts; racing again is Delete's.
@@ -1079,7 +1081,13 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     // At the chunkin' cannon, Fire rather than Punch (specs/52-autumn.md).
     cannon: () => autumn.chunkinActive(),
   });
-  hud.touch = () => document.body.classList.contains('touch-play');
+  // A gamepad, whenever one's button is pressed (specs/87-gamepad.md).
+  const gamepad = new GamepadControls(game, controls, () => touchControls.now());
+  hud.touch = () => document.body.classList.contains('touch-play') && !gamepad.active;
+  hud.padKeys = () => gamepad.strip();
+  // Browsers let sound start only from a click, a tap or a key: begun by the gamepad, it waits for one.
+  const soundAllowed = () => (navigator as { userActivation?: { hasBeenActive: boolean } }).userActivation?.hasBeenActive ?? true;
+  for (const type of ['pointerdown', 'keydown'] as const) document.addEventListener(type, () => played && audio.start(), { once: true });
   // Actions done by a press, on the keys the bindings give them (specs/59-flight-controls.md#bindings).
   Object.assign(
     extraKeys,
@@ -1180,10 +1188,11 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     hudTime = 0,
     skyTime = 0;
   function frame(dt: number) {
+    gamepad.update(dt);
     touchControls.update();
     game.flight = flightPick.plane;
     game.heliFlight = flightPick.heli;
-    game.touch = controls.touch;
+    game.touch = controls.touch && !gamepad.active;
     multiplayer.sync();
     // Standing on an elevator stop's square as another player's ride leaves it, you go too.
     if (!game.paused && world.hq && !game.lift)
@@ -1192,6 +1201,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
         if (p?.k === 'foot' && p.lf && game.joinLift(p.lf[0], p.lf[1], p.lf[2])) break;
       }
     if (!game.paused) {
+      if (!played && gamepad.active && !soundAllowed()) game.message('Press a key or click once for sound', 6);
       played = true;
       // Shots go where the camera (and its crosshair) points.
       const eyePos = camera.getPosition(),

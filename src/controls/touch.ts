@@ -234,7 +234,17 @@ export class TouchControls {
   }
 
   private get playing() {
-    return document.body.classList.contains('touch-play');
+    // Not while a gamepad has the game (specs/87-gamepad.md#whichever-you-touched-last).
+    return document.body.classList.contains('touch-play') && !document.body.classList.contains('pad-input');
+  }
+
+  /** What the player is doing now, for the buttons, here and on a gamepad. */
+  now(): TouchSituation {
+    const s = situationOf(this.game, this.hooks.lobby(), this.hooks.retry?.() ?? false, this.hooks.drop?.() ?? false, this.hooks.cannon?.() ?? false);
+    s.nextLeg = this.hooks.nextLeg?.();
+    s.dullDrive = this.hooks.dullDrive?.();
+    s.goOn = this.hooks.goOn?.();
+    return s;
   }
 
   /** Call each frame: shows the buttons for what you're doing, and lets go when play stops. */
@@ -243,10 +253,7 @@ export class TouchControls {
       this.reset();
       return;
     }
-    const s = situationOf(this.game, this.hooks.lobby(), this.hooks.retry?.() ?? false, this.hooks.drop?.() ?? false, this.hooks.cannon?.() ?? false);
-    s.nextLeg = this.hooks.nextLeg?.();
-    s.dullDrive = this.hooks.dullDrive?.();
-    s.goOn = this.hooks.goOn?.();
+    const s = this.now();
     if (this.situation?.mode !== s.mode) this.showPanel(null);
     this.situation = s;
     this.view.hidden = Boolean(s.dino);

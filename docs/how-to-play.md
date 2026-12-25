@@ -798,6 +798,7 @@ Run `npm run lan` on the computer, and the game is served over your home Wi-Fi. 
 - **Looking around** takes a short swipe. On foot, drag your right thumb about 80 pixels to turn 46° at the default setting. Adjust **Settings → Mouse sensitivity** to change how fast the view turns on both touch and mouse.
 - Tap **Weapon** to cycle or **⋯ → Weapons** to pick one. Heroes use **Powers**. Photo, Binoculars, Reset and End activity stay in **⋯**.
 - Hold **Handbrake** in a car. In a plane, **Flaps** and **Gear** appear beside **⋯** when available. Tap Flaps to advance one notch or return to up from full. Tap Gear to raise or lower the wheels.
+- **A gamepad** works on a computer or an iPad: connect an Xbox, PlayStation or Nintendo controller and press any button. Driving, the right trigger is the gas and the left the brake, by how far you pull. The strip along the bottom names your controller's buttons for what you're doing, and **D-pad left** opens a menu with the rest. Press a key or touch the screen to go back. The game's sound needs one click, tap or key press first.
 
 ![The game on an iPad, with a move stick at the bottom left and Jump, Punch and Use buttons at the bottom right](screenshots/ipad-touch-controls.jpg)
 

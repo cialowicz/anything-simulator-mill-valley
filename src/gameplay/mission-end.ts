@@ -37,7 +37,8 @@ export class EndKey {
 }
 
 /** What X's first press says: on a touch screen, the End button's tap. */
-export const askAgain = (name: string, touch: boolean) => `${touch ? 'Tap End' : 'Press X'} again to end ${name}`;
+/** `button`: a gamepad's, which picks it from the More menu again. */
+export const askAgain = (name: string, touch: boolean, button?: string) => `${button !== undefined ? 'Press ' + button : touch ? 'Tap End' : 'Press X'} again to end ${name}`;
 
 /** Asked before fast travel while something runs. */
 export const travelQuestion = (name: string) => `Fast travel ends ${name}. End it and go?`;

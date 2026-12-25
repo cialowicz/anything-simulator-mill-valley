@@ -11,6 +11,7 @@
 - [Eight-phase visual refinement pass](specs/62-models-and-motion.md#eight-phase-refinement-pass) — Dinosaur movement and encounters, wildlife, characters, vehicles, landscape, architecture and lighting, followed by paired performance and visual checks. [Watch the second animation pass](docs/model-review-2026-12-13/index.html#close) and [see the open checks](specs/62-models-and-motion.md#second-pass--close-animation).
 
 ## Completed
+- [Play with a gamepad](specs/87-gamepad.md) — Xbox, PlayStation and Nintendo controllers, on a computer or an iPad: gas, brakes, steering and the yoke by how far you push, on foot and in the menus too. Press a button to play with it and a key or the screen to come back. The prompts, the strip of keys and what people say name your controller's own buttons.
 - [Other players' aircraft sound like themselves](specs/10-sound.md#other-aircraft) — An F-16 roars over, an Apache thumps and a C-130 drones, each at its pilot's throttle and from farther off, where all of them sounded like a Cessna.
 - [Engines start as they should](specs/10-sound.md#starting-up) — Buses and trucks crank over slow and deep, the Formula 88 spins up fast, boats have a starter, and the tank, jets, helicopters and C-130 spool up and wind down. Get out early and the start stops with you. The jets rumble from idle up.
 - [Every car has its own engine](specs/10-sound.md#your-vehicle) — The sports car howls on a flat six, the wagon clatters on a diesel five, the RS Wagon has turbos, the Nightcar a supercharger and the Webcar a dune buggy's flat four. Eight had shared one V8, and seven one four-cylinder.
@@ -800,7 +801,5 @@ Form, not polygons: every model reworked from references (blueprints, the ANSUR 
 - A radio with code-made music.
 - Collectibles at real landmarks that unlock vehicles and paint colors.
 - More challenges: precision landings and a downhill run.
-- A parachute and mountain bikes for the fire roads.
 - Building interiors and shop signs downtown.
-- Gamepad and touch controls.
 - Owl Watch at Muir Woods: a Canopy Line ride where you photograph northern spotted owls perched near the lines ([spec 55](specs/55-muir-woods.md)).

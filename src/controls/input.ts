@@ -44,13 +44,18 @@ export function bindControls(canvas: HTMLCanvasElement, game: Simulation, extra:
   // The Controls tab shows the touch controls on a touch screen from the start.
   document.body.classList.toggle('touch-input', touch);
   let pressedWith: string | undefined;
+  // By a gamepad (specs/87-gamepad.md#whichever-you-touched-last): `padInUse` while it's what was
+  // touched last, and `pad` while playing by it without the mouse captured, as touch plays.
+  let padInUse = false;
+  let pad = false;
+  const free = () => touch || pad;
   let touchPlaying = false;
   let started = false;
   let wasPlaying = false;
   let liveDialog: HTMLDialogElement | null = null;
   const sync = () => {
     if (liveDialog?.open && !game.paused) return;
-    const playing = touch ? touchPlaying : document.pointerLockElement === canvas;
+    const playing = free() ? touchPlaying : document.pointerLockElement === canvas;
     keys.clear();
     released.clear();
     const intro = document.getElementById('intro')!;
@@ -86,6 +91,8 @@ export function bindControls(canvas: HTMLCanvasElement, game: Simulation, extra:
     // Just paused: Resume has the focus, so Enter goes back in (specs/41-menus.md#the-pause-menu).
     if (wasPlaying && !playing && !menu.hidden) quietFocus(button);
     wasPlaying = playing;
+    // The pointer's hidden over the game until the mouse is clicked (style.css).
+    document.body.classList.toggle('pad-free', pad && playing);
   };
   const release = () => {
     keys.clear();
@@ -97,7 +104,9 @@ export function bindControls(canvas: HTMLCanvasElement, game: Simulation, extra:
   };
   /** Goes (back) into the game: captures the mouse, or on a touch screen simply resumes. */
   const capture = async () => {
-    if (touch) {
+    // A browser captures the mouse only for a click or a key, so a gamepad goes without.
+    pad = padInUse && !touch;
+    if (free()) {
       touchPlaying = true;
       sync();
       return;
@@ -115,7 +124,8 @@ export function bindControls(canvas: HTMLCanvasElement, game: Simulation, extra:
   button.disabled = false;
   /** Into the game from a press of Play (or the lobby's Enter game) made with `pointerType`. */
   const play = async (pointerType: string | undefined) => {
-    touch = playMode(location.search, pointerType, matches) === 'touch';
+    // Pressed by the gamepad, it's as it was: on a touch screen, touch is still there to go back to.
+    if (!padInUse) touch = playMode(location.search, pointerType, matches) === 'touch';
     try {
       await capture();
     } catch {
@@ -131,7 +141,14 @@ export function bindControls(canvas: HTMLCanvasElement, game: Simulation, extra:
   });
   pauseButton.addEventListener('click', release);
   document.addEventListener('pointerlockerror', captureFailed);
-  document.addEventListener('pointerlockchange', sync);
+  document.addEventListener('pointerlockchange', () => {
+    // Captured by a click while the gamepad played without it: the mouse has the game.
+    if (document.pointerLockElement === canvas) pad = false;
+    sync();
+  });
+  canvas.addEventListener('click', () => {
+    if (pad && !game.paused) void canvas.requestPointerLock()?.catch(() => {});
+  });
   window.addEventListener('blur', release);
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) release();
@@ -175,7 +192,9 @@ export function bindControls(canvas: HTMLCanvasElement, game: Simulation, extra:
     down(e.code, e.repeat);
   });
   window.addEventListener('keyup', (e) => up(e.code));
-  window.addEventListener('mousemove', (e) => game.look(e.movementX, e.movementY));
+  window.addEventListener('mousemove', (e) => {
+    if (!pad) game.look(e.movementX, e.movementY);
+  });
   // Mouse buttons count as keys (Mouse0 fires, Mouse2 aims), latched like quick key taps.
   window.addEventListener('mousedown', (e) => {
     if (game.paused || document.pointerLockElement !== canvas) return;
@@ -204,7 +223,7 @@ export function bindControls(canvas: HTMLCanvasElement, game: Simulation, extra:
       if (document.pointerLockElement === canvas) document.exitPointerLock();
       dialog.addEventListener('close', () => {
         liveDialog = null;
-        if (game.paused || touch) return;
+        if (game.paused || free()) return;
         void capture().catch(() => {
           release();
           captureFailed();
@@ -215,13 +234,17 @@ export function bindControls(canvas: HTMLCanvasElement, game: Simulation, extra:
     get touch() {
       return touch;
     },
+    /** The gamepad was touched last, or something else was. */
+    usePad(on: boolean) {
+      padInUse = on;
+    },
     /** Into the game from a press made with `pointerType`, as Play does; call from a click. */
     play: (pointerType: string | undefined) => void play(pointerType),
     /** Back into the game after a panel closes. */
     capture: () => void capture().catch(captureFailed),
     /** Out of the game for a panel to open: lets go of the mouse, or on a touch screen pauses. */
     release() {
-      if (touch) {
+      if (free()) {
         if (touchPlaying) release();
       } else if (document.pointerLockElement) document.exitPointerLock();
     },

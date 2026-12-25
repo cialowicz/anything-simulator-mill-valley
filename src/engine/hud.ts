@@ -30,7 +30,9 @@ import { turretWeapons } from '../gameplay/turrets';
 import { fighterWeapons } from '../gameplay/missiles';
 import { weaponStats } from '../gameplay/weapons';
 import { heroStats, powerStats } from '../gameplay/heroes';
-import { mapTitle, touchPrompt, touchSpeech } from '../controls/touch-layout';
+import { mapTitle } from '../controls/touch-layout';
+import { padName } from '../controls/pad-layout';
+import { padId, sayPrompt, saySpeech } from './say';
 import { keyLabel } from '../controls/bindings';
 import { flapText } from '../gameplay/flaps';
 import { Helicopter } from '../physics/helicopter';
@@ -337,6 +339,8 @@ export function createHud(
     deliveries: (): { rings: { x: number; z: number; radius: number }[]; houses: readonly { x: number; z: number }[]; reached: readonly boolean[] } | null => null,
     /** Playing with touch controls: prompts name buttons, not keys. */
     touch: () => false,
+    /** The strip of buttons while a gamepad has the game, or null for the keys' (specs/87-gamepad.md#on-screen). */
+    padKeys: (): string | null => null,
     /** The story's next stop can be skipped to (specs/22-story.md#skipping-a-dull-drive). */
     dullDrive: () => false,
     /** Y goes on to Fire Season's next mission, or tries again the one just lost: what it says, by key and in the ⋯ menu (specs/63-fire-season.md#the-story). */
@@ -622,18 +626,18 @@ export function createHud(
         }
       }
     }
-    set('objective', self.touch() ? touchPrompt(objective, game.yoking) : objective);
+    set('objective', sayPrompt(objective, self.touch(), game.yoking));
     nav.setAvoid(avoid);
     directions(p, target, plane !== undefined || boat !== undefined || game.falling, c !== undefined);
     if (note !== null) set('record', note);
     else if (target) {
       const d = Math.hypot(target.x - p.x, target.z - p.z);
       // The story's next stop far off with nothing on the way (specs/22-story.md#skipping-a-dull-drive).
-      const skip = self.dullDrive() ? (self.touch() ? ' · ⋯ Skip the drive' : ' · Y · Skip the drive') : '';
+      const skip = self.dullDrive() ? (padId() !== undefined ? ' · D-pad ← · Skip the drive' : self.touch() ? ' · ⋯ Skip the drive' : ' · Y · Skip the drive') : '';
       set('record', d < 8 ? '' : `${target.label} · ${distanceText(d)} ${compass(target.x - p.x, target.z - p.z)}${skip}`);
     } else {
       const on = self.goOn();
-      set('record', on ? (self.touch() ? `⋯ ${on.touch}` : `Y · ${on.key}`) : '');
+      set('record', on ? (padId() !== undefined ? `D-pad ← · ${on.touch}` : self.touch() ? `⋯ ${on.touch}` : `Y · ${on.key}`) : '');
     }
     load.hidden = !plane?.flightEffects;
     if (plane?.flightEffects) {
@@ -644,7 +648,7 @@ export function createHud(
     if (plane?.shade) shade.style.opacity = plane.shade.toFixed(3);
     burner.hidden = plane?.spec.style !== 'f16' || (plane.controls.throttle < 1 && !plane.burner);
     if (plane && !burner.hidden) {
-      burner.textContent = plane.afterburner || plane.burner ? 'AB' : self.touch() ? 'AB ready' : keyLabel('throttleUp') + ' for AB';
+      burner.textContent = plane.afterburner || plane.burner ? 'AB' : self.touch() ? 'AB ready' : (padId() !== undefined ? padName('rt', padId()!) : keyLabel('throttleUp')) + ' for AB';
       burner.classList.toggle('lit', plane.burner > 0);
     }
     // Out of an aircraft the throttle gauge goes, rather than staying at its last reading.
@@ -746,7 +750,7 @@ export function createHud(
       }
       if (zip) {
         set('speed', speedText(Math.abs(zip.ride.v)));
-        set('details', zip.ride.stalled ? 'W · Pull yourself in' : self.touch() ? 'Stick: tuck, brake · Jump: let go' : 'W tuck · S brake · Space let go');
+        set('details', zip.ride.stalled ? 'W · Pull yourself in' : padId() !== undefined ? `Left stick: tuck, brake · ${padName('a', padId()!)} let go` : self.touch() ? 'Stick: tuck, brake · Jump: let go' : 'W tuck · S brake · Space let go');
       }
     }
     showDial(boat?.spec.drive === 'sail' && c ? windDial(game.water?.wind?.() ?? { x: 0, z: 0 }, boat.body.forward) : null);
@@ -825,23 +829,25 @@ export function createHud(
     if (self.dropReady()) prompt = `${keyLabel('drop')} · ${self.dropDoes()}`;
     const exit = game.movingExit;
     const confirm = game.confirmingExit;
-    const exitHint = (self.touch() ? 'Tap Use' : 'E') + (confirm ? ' again' : ' twice') + ' · ' + exit;
+    const exitHint = (padId() !== undefined ? padName('y', padId()!) : self.touch() ? 'Tap Use' : 'E') + (confirm ? ' again' : ' twice') + ' · ' + exit;
     const ordinary = !prompt || /^E · (Jump|Bail|Get out|Exit|Get off)/.test(prompt);
     if (exit && ordinary) prompt = exitHint + (prompt.includes('Ramp open') ? ' · Ramp open' : '');
     else {
-      if (self.touch()) prompt = touchPrompt(prompt, game.yoking);
-      if (exit && (confirm || prompt.includes('On fire!'))) prompt = prompt.replace('Get out · E', '') + ' · ' + exitHint;
+      const burning = prompt.includes('On fire!');
+      if (exit && burning) prompt = prompt.replace('Get out · E', '');
+      prompt = sayPrompt(prompt, self.touch(), game.yoking);
+      if (exit && (confirm || burning)) prompt += ' · ' + exitHint;
     }
-    if (game.dino && game.dinoBite) prompt = self.touch() ? 'Tap Chomp to eat' : 'Left click · Chomp';
+    if (game.dino && game.dinoBite) prompt = padId() !== undefined ? `${padName('rt', padId()!)} · Chomp` : self.touch() ? 'Tap Chomp to eat' : 'Left click · Chomp';
     set('prompt', prompt);
     // What's said names buttons on a touch screen, as the story's lines do (specs/30-touch-controls.md#what-people-say).
     const said = self.speech();
-    caption(said && self.touch() ? { ...said, text: touchSpeech(said.text, game.flownBy !== 'aim') } : said);
+    caption(said && { ...said, text: saySpeech(said.text, self.touch(), game.flownBy !== 'aim') });
     roster(self.aboard());
     // Wearing night vision goggles, every set of keys names theirs.
     const goggleKey = (keys: string) => (game.goggles ? keys.replace('Esc pause', 'N night vision · Esc pause') : keys);
     showKeys(
-      game.dino ? `WASD walk · Shift sprint · Space ${playDinos[game.dino].special} · R roar · Left click chomp · Right click stomp · Tab map · Esc pause` : goggleKey(game.gunner
+      self.padKeys() ?? (game.dino ? `WASD walk · Shift sprint · Space ${playDinos[game.dino].special} · R roar · Left click chomp · Right click stomp · Tab map · Esc pause` : goggleKey(game.gunner
         ? 'Mouse aims the howitzer · Click fire · K back to flying · Tab map · Esc pause'
         : plane instanceof Helicopter
         ? `${game.yoking ? `Mouse cyclic (${game.heliFlight === 'arcade' ? 'tilts it' : 'turns it'}) · ${keyLabel('center')} center · ${keyLabel('throttleUp')}/${keyLabel('throttleDown')} collective · ${keyLabel('pedalLeft')}/${keyLabel('pedalRight')} pedals · ${keyLabel('hover')} hover · ${keyLabel('look')} look · ` : `Look down to fly forward, up to slow · Mouse turns · ${keyLabel('throttleUp')}/${keyLabel('throttleDown')} collective · ${keyLabel('pedalLeft')}/${keyLabel('pedalRight')} sidestep, or turn at speed · ${keyLabel('hover')} hover · `}${c?.spec.kind === 'plane' && c.spec.gun ? `${keyLabel('primary')} gun · ${keyLabel('secondary')} rockets · ${game.yoking ? '' : `${keyLabel('look')} look · `}` : ''}Tab map · V view · Delete reset · Esc pause`
@@ -881,7 +887,7 @@ export function createHud(
             ? 'Mouse look · Wheel zoom · B lower binoculars · WASD walk · Esc pause'
             : game.hero
               ? `WASD walk · Shift run · Space jump · E enter or take a car · ${heroKeys(game)}${keyLabel('binoculars')} binoculars · Tab map · Esc pause`
-              : `WASD walk · Shift run · Space jump · E enter or take a car · 1–5 weapons · ${game.armory.current ? 'Click fire · R reload' : 'Click punch'} · ${keyLabel('binoculars')} binoculars · Tab map · Esc pause`),
+              : `WASD walk · Shift run · Space jump · E enter or take a car · 1–5 weapons · ${game.armory.current ? 'Click fire · R reload' : 'Click punch'} · ${keyLabel('binoculars')} binoculars · Tab map · Esc pause`)),
     );
     set('location', place(p.x, p.z) + ' · ' + clockText(hour()));
     // The weapon in hand and its magazine.
@@ -1823,6 +1829,10 @@ export function createHud(
     /** The island's motion tracker. */
     set motion(fn: typeof self.motion) {
       self.motion = fn;
+    },
+    /** Set to name the gamepad's buttons in place of the keys. */
+    set padKeys(fn: typeof self.padKeys) {
+      self.padKeys = fn;
     },
     /** Set to list who rides with you. */
     set aboard(fn: typeof self.aboard) {

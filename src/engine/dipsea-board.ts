@@ -1,6 +1,8 @@
 // June's board (specs/60-dipsea.md#pick-a-runner): the six runners to race as, each with their
 // age, head start, what they're like and your best place; and the strip that shows your place,
 // legs and the next pack while you run.
+import { padName } from '../controls/pad-layout';
+import { padId } from './say';
 import { dipseaRunners, headStart, ordinal, type RunnerId } from '../gameplay/dipsea';
 import type { DipseaDay, DipseaView } from '../gameplay/dipsea-day';
 import { clockTime } from '../gameplay/activities';
@@ -78,7 +80,10 @@ export class DipseaBoard {
         return card;
       }),
     );
-    document.getElementById('dipsea-how')!.textContent = document.body.classList.contains('touch-input')
+    const pad = padId();
+    document.getElementById('dipsea-how')!.textContent = pad !== undefined
+      ? `${padName('b', pad)} pushes, and tires your legs · sit in a pack or walk the steep climbs to rest them · ${padName('y', pad)} calls “On your left!”`
+      : document.body.classList.contains('touch-input')
       ? 'Push goes harder, and tires your legs · sit in a pack or walk the steep climbs to rest them · Use calls “On your left!”'
       : 'Shift pushes, and tires your legs · sit in a pack or walk the steep climbs to rest them · E calls “On your left!”';
     this.panel.hidden = false;

@@ -20,6 +20,8 @@ import type { browserStorage } from './settings-panel';
 import { type CarSpec } from '../gameplay/vehicles';
 import { Cover, Kind } from '../world/map';
 import { CreekIce } from '../gameplay/creek-ice';
+import { padName } from '../controls/pad-layout';
+import { padId } from './say';
 import { DeliveryRound, nearestWaiting, nextRound, outsideRound, roundBriefing, type RoundDef, roundTargets, SantaFarewell, SantaQuest, santaRules, throwingPresents } from '../gameplay/santa';
 import { FestiveRenderer } from './festive-actors';
 import { airfieldSleigh, airfieldSleighSpot, airfieldSwap } from '../gameplay/airfield-sleigh';
@@ -297,7 +299,7 @@ export function installWinter(setting: WinterSetting) {
           audio.cue('santaLaugh', 0.6);
           audio.cue('bellsShake', 0.5);
           // Where to deliver, then how (specs/48-seasons.md#the-delivery-challenge).
-          const [where, how] = roundBriefing(def, document.body.classList.contains('touch-input'));
+          const [where, how] = roundBriefing(def, document.body.classList.contains('touch-input'), padId() === undefined ? undefined : padName('b', padId()!));
           game.message(where, santaRules.briefingGap);
           briefing = { line: how, at: santaRules.briefingGap };
           // The sleigh waits out on the mountain: you start out of town, and are told the way.

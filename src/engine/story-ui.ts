@@ -3,7 +3,7 @@
 import { characterNames, type CharacterId, type Story } from '../gameplay/story';
 import type { Line } from '../gameplay/dialogue';
 import type { Simulation } from '../gameplay/simulation';
-import { touchSpeech } from '../controls/touch-layout';
+import { saySpeech } from './say';
 import { quietFocus } from './quiet-focus';
 
 /**
@@ -92,8 +92,8 @@ export class DialoguePanel {
     this.index = index;
     const line = this.lines[index];
     this.speaker.textContent = line.who ? characterNames[line.who].full : this.name;
-    // On a touch screen people name the buttons rather than keys and the mouse.
-    this.text.textContent = document.body.classList.contains('touch-input') ? touchSpeech(line.text, this.game.flownBy !== 'aim') : line.text;
+    // On a touch screen or with a gamepad people name its buttons rather than keys and the mouse.
+    this.text.textContent = saySpeech(line.text, document.body.classList.contains('touch-input'), this.game.flownBy !== 'aim');
     this.choices.replaceChildren();
     const options = line.choices ?? [{ label: index === this.lines.length - 1 ? 'Bye!' : 'Next', next: index + 1 }];
     for (const c of options) {

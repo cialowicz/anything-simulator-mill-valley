@@ -54,10 +54,10 @@ export function roundTargets(def: RoundDef, houses: readonly { x: number; z: num
 
 /**
  * What Santa says starting a round (specs/48-seasons.md#the-delivery-challenge): where to deliver,
- * then how; on touch the second names the Presents button.
+ * then how; on touch the second names the Presents button, and with a gamepad its `button`.
  */
-export function roundBriefing(def: RoundDef, touch: boolean): [string, string] {
-  const hold = touch ? 'Hold Presents' : 'Hold Space or the mouse button';
+export function roundBriefing(def: RoundDef, touch: boolean, button?: string): [string, string] {
+  const hold = button !== undefined ? `Hold ${button}` : touch ? 'Hold Presents' : 'Hold Space or the mouse button';
   return [
     `Santa: Ho ho ho! Will you help me with my first stop tonight, ${def.name}? Every house with its holiday lights on gets a present: they're the red dots inside the gold ring on your map. Then I'm off to the rest of the world!`,
     `Santa: ${hold} over the rooftops, and out of the sack they go! One that lands on a lit house or right beside it counts, and a gold star twinkles over it. ${def.goal} houses in ${Math.round(def.time / 60)} minutes, and we'll be right on schedule!`,

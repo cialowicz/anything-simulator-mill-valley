@@ -4,7 +4,7 @@
 import { clockTime, type Activities } from '../gameplay/activities';
 import type { Medal } from '../gameplay/activities';
 import { lid } from '../gameplay/dot';
-import { touchPrompt } from '../controls/touch-layout';
+import { sayPrompt } from './say';
 import { ziplineRules } from '../gameplay/zipline';
 
 /** What a results card says: its title, a row per part (name, points), the total, the medal and the last line. */
@@ -103,7 +103,7 @@ export function challengeCard(activities: Activities, other: () => CardView | nu
     const total = card.querySelector('.total')!;
     total.textContent = view.total;
     total.className = `total ${view.medal ?? ''}`;
-    card.querySelector('.compare')!.textContent = document.body.classList.contains('touch-play') ? touchPrompt(view.compare) : view.compare;
+    card.querySelector('.compare')!.textContent = sayPrompt(view.compare, document.body.classList.contains('touch-play'));
   };
   return showCard;
 }
