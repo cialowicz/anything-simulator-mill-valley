@@ -27,7 +27,7 @@ import { petShops } from '../world/pet-sites';
 import { shopTitle } from '../gameplay/shops';
 import { mountStats } from '../gameplay/garage';
 import { turretWeapons } from '../gameplay/turrets';
-import { fighterWeapons } from '../gameplay/missiles';
+import { fighterWeapons, noseCannon } from '../gameplay/missiles';
 import { weaponStats } from '../gameplay/weapons';
 import { heroStats, powerStats } from '../gameplay/heroes';
 import { mapTitle } from '../controls/touch-layout';
@@ -854,7 +854,7 @@ export function createHud(
         : plane?.spec.feet
         ? `${game.yoking ? `Mouse yoke (${game.yoke ? 'pull back' : 'push up'} to raise the nose) · Wheel or [ ] trim · C center` : `Mouse aim (${game.yoke ? 'pull back' : 'push up'} to climb)`} · W run · A/D turn on the ground · S stop · E unclip or bail out · X quit a challenge · Tab map · V view · Delete reset · Esc pause`
         : plane
-        ? `${game.yoking ? (game.flight === 'arcade' ? `Arcade yoke (${game.yoke ? 'pull back' : 'push up'} to climb, let go to hold) · ${keyLabel('center')} center · ${keyLabel('look')} look` : `Mouse yoke (${game.yoke ? 'pull back' : 'push up'} to climb) · Wheel or ${keyLabel('trimDown')} ${keyLabel('trimUp')} trim · ${keyLabel('center')} center · ${keyLabel('look')} look`) : `Mouse aim (${game.yoke ? 'pull back' : 'push up'} to climb)`} · ${keyLabel('throttleUp')}/${keyLabel('throttleDown')} throttle (${keyLabel('throttleDown')} brakes on the ground) · ${keyLabel('pedalLeft')}/${keyLabel('pedalRight')} rudder · ${keyLabel('pull')}/${keyLabel('push')} pitch · ${c?.spec.kind === 'plane' && c.spec.flaps ? `${keyLabel('flaps')} flaps · ` : ''}${c?.spec.kind === 'plane' && c.spec.retract ? `${keyLabel('gear')} gear · ` : ''}${c?.spec.kind === 'plane' && c.spec.ramp ? `${keyLabel('ramp')} ramp · ` : ''}${c?.spec.kind === 'plane' && c.spec.retardant ? `${keyLabel('primary')} drops retardant · ` : ''}${c?.spec.kind === 'plane' && c.spec.fighter ? `${keyLabel('primary')} gun · ${keyLabel('secondary')} missile · ` : ''}${c?.spec.kind === 'plane' && c.spec.gun?.weapon === 'howitzer' ? `${keyLabel('primary')} howitzer · ${keyLabel('gunner')} gunner · ` : ''}Tab map · V view · Delete reset · Esc pause`
+        ? `${game.yoking ? (game.flight === 'arcade' ? `Arcade yoke (${game.yoke ? 'pull back' : 'push up'} to climb, let go to hold) · ${keyLabel('center')} center · ${keyLabel('look')} look` : `Mouse yoke (${game.yoke ? 'pull back' : 'push up'} to climb) · Wheel or ${keyLabel('trimDown')} ${keyLabel('trimUp')} trim · ${keyLabel('center')} center · ${keyLabel('look')} look`) : `Mouse aim (${game.yoke ? 'pull back' : 'push up'} to climb)`} · ${keyLabel('throttleUp')}/${keyLabel('throttleDown')} throttle (${keyLabel('throttleDown')} brakes on the ground) · ${keyLabel('pedalLeft')}/${keyLabel('pedalRight')} rudder · ${keyLabel('pull')}/${keyLabel('push')} pitch · ${c?.spec.kind === 'plane' && c.spec.flaps ? `${keyLabel('flaps')} flaps · ` : ''}${c?.spec.kind === 'plane' && c.spec.retract ? `${keyLabel('gear')} gear · ` : ''}${c?.spec.kind === 'plane' && c.spec.ramp ? `${keyLabel('ramp')} ramp · ` : ''}${c?.spec.kind === 'plane' && c.spec.retardant ? `${keyLabel('primary')} drops retardant · ` : ''}${c?.spec.kind === 'plane' && c.spec.fighter ? `${keyLabel('primary')} gun · ${keyLabel('secondary')} missile · ` : ''}${c?.spec.kind === 'plane' && c.spec.cannon ? `${keyLabel('primary')} cannon · ${keyLabel('secondary')} rockets · ` : ''}${c?.spec.kind === 'plane' && c.spec.gun?.weapon === 'howitzer' ? `${keyLabel('primary')} howitzer · ${keyLabel('gunner')} gunner · ` : ''}Tab map · V view · Delete reset · Esc pause`
         : boat
           ? boat.spec.drive === 'sail'
             ? 'W haul in the sail · S let it out · A/D steer · Space outboard · Tab map · V view · Delete tow to the dock · Esc pause'
@@ -899,7 +899,8 @@ export function createHud(
     // A Humvee's or tank's turret (specs/39-military-vehicles.md).
     const turret = c && game.mode === c.id ? gunOf(c.spec) : undefined;
     const fighter = c && game.mode === c.id && c.spec.kind === 'plane' ? c.spec.fighter : undefined;
-    weapon.hidden = !game.tool && !armory.current && !mounted && !power && !turret && !fighter;
+    const cannon = c && game.mode === c.id && c.spec.kind === 'plane' && c.spec.cannon !== undefined;
+    weapon.hidden = !game.tool && !armory.current && !mounted && !power && !turret && !fighter && !cannon;
     let ammo = '';
     if (game.tool) ammo = game.tool === 'torch' ? 'Drip torch' : 'Marker smoke';
     else if (power) ammo = powerStats[power].name;
@@ -913,7 +914,8 @@ export function createHud(
       // The F-16 (specs/39-military-vehicles.md#the-f-16): its gun, and its seeker's lock.
       const lock = game.seeker.state === 'locked' ? ' · LOCK' : game.seeker.state === 'locking' ? ' · Locking…' : '';
       ammo = `${fighterWeapons.vulcan.name} · ${keyLabel('secondary')} ${fighterWeapons.sidewinder.name}${lock}`;
-    } else if (turret) {
+    } else if (cannon) ammo = `${noseCannon.name} · ${keyLabel('secondary')} rockets`;
+    else if (turret) {
       const s = turretWeapons[turret.weapon];
       ammo = turret.weapon === 'cannon' && (c?.reload ?? 0) > 0 ? `${s.name} · Reloading…` : c?.spec.kind === 'plane' && c.spec.rocketPods ? `${s.name} · ${keyLabel('secondary')} rockets` : s.name;
     }

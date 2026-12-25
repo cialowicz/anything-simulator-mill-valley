@@ -57,11 +57,12 @@ export type NetFx =
 export const swingMoves = ['bat', 'punch', 'swipe', 'jab'] as const;
 export type SwingMove = (typeof swingMoves)[number];
 
-/** A rocket in flight: where it is and its velocity. */
-export type NetRocket = [number, number, number, number, number, number];
+/** A rocket in flight: where it is and its velocity, then 1 if it's a guided missile, drawn larger with its smoke. */
+export type NetRocket = [number, number, number, number, number, number, 1?];
 
 const r2 = (v: number) => Math.round(v * 100) / 100;
 const triple = (p: { x: number; y: number; z: number }): Triple => [r2(p.x), r2(p.y), r2(p.z)];
+const netRocket = (r: [number, number, number, number, number, number], missile?: boolean): NetRocket => (missile ? [...r, 1] : r);
 
 /**
  * Town events waiting to go out with the next pose. Aims are sent four times a second, the
@@ -258,7 +259,7 @@ export function parseCast(v: unknown): NetCast | null {
 export function fitPose(
   p: NetPose,
   fx: NetFx[],
-  rockets: readonly { position: { x: number; y: number; z: number }; velocity: { x: number; y: number; z: number } }[],
+  rockets: readonly { position: { x: number; y: number; z: number }; velocity: { x: number; y: number; z: number }; missile?: boolean }[],
   escorts: RidePose[],
   cast?: NetCast,
   hits: readonly NetHit[] = [],
@@ -267,7 +268,7 @@ export function fitPose(
   if (hits.length) m.ht = hits.slice(0, outboxRules.hits);
   if (cast) m.cs = cast;
   if (fx.length) m.fx = fx.slice();
-  if (rockets.length) m.rk = rockets.slice(0, outboxRules.rockets).map((r) => [r2(r.position.x), r2(r.position.y), r2(r.position.z), r2(r.velocity.x), r2(r.velocity.y), r2(r.velocity.z)]);
+  if (rockets.length) m.rk = rockets.slice(0, outboxRules.rockets).map((r) => netRocket([...triple(r.position), ...triple(r.velocity)], r.missile));
   if (escorts.length) m.es = escorts.slice(0, outboxRules.escorts);
   const size = () => JSON.stringify({ t: 'pose', ...m }).length;
   while (size() >= outboxRules.maxBytes) {
@@ -329,8 +330,8 @@ export function parseRockets(v: unknown): NetRocket[] | null {
   if (!Array.isArray(v) || v.length > outboxRules.rockets) return null;
   const out: NetRocket[] = [];
   for (const r of v) {
-    if (!Array.isArray(r) || r.length !== 6 || !point(r.slice(0, 3)) || !r.slice(3).every((n) => within(n, -2000, 2000))) return null;
-    out.push([r[0], r[1], r[2], r[3], r[4], r[5]]);
+    if (!Array.isArray(r) || (r.length !== 6 && (r.length !== 7 || r[6] !== 1)) || !point(r.slice(0, 3)) || !r.slice(3, 6).every((n) => within(n, -2000, 2000))) return null;
+    out.push(netRocket([r[0], r[1], r[2], r[3], r[4], r[5]], r.length === 7));
   }
   return out;
 }

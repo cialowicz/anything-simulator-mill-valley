@@ -4,6 +4,7 @@ import type { PlaneSpec } from '../../gameplay/vehicles';
 import { MeshData, shade, type Color, type Vec3 } from '../lowpoly';
 import { Airframe, endCap, finRib, finSkin, hull, mouth, nozzle, pod, rings, shell, shrunk, strut, tip, tire, wingRib, wingSkin, type Rib, type WingPlan } from './close-air';
 import { glassy, lerp, pad, patch, pipe, rect, seam, signText, turned, type P2, type Skin } from './close-skin';
+import { rocketPod } from './close-copters';
 import { surface, type Panel } from './flight-surfaces';
 import type { VehicleModel } from './types';
 
@@ -300,6 +301,11 @@ function iskra(spec: PlaneSpec, plain: VehicleModel, panels?: Panel[]): VehicleM
   );
   mouth(f.trim, duct, 1.02, -1.12, -1, { lip: 0.04, deep: 0.6, color: paint });
   nozzle(f.one, spec.exhausts![0][1], 2.3, 2.62, 0.33, 0.29, 0x6a6c6e, 10);
+  // The Apache's rocket pods under the wings, about half the size, and the cannon low on the right of the nose.
+  for (const at of spec.rocketPods!.filter((p) => p[0] > 0)) rocketPod(f.trim, at, spec.wingHeight - 0.02, shade(paint, -0.12), shade(paint, -0.2), 0.55);
+  const [gx, gy, gz] = spec.cannon!;
+  pod(f.one, [{ z: gz + 0.42, y0: gy - 0.05, y1: gy + 0.05, w: 0.05 }, { z: gz + 0.7, y0: gy - 0.09, y1: gy + 0.09, w: 0.09 }, { z: gz + 1.7, y0: gy - 0.08, y1: gy + 0.08, w: 0.07 }], gx, shade(paint, -0.1), { around: 8, every: 0.5 });
+  turned(f.one, [gx, gy, gz + 0.45], [0, 0, -1], [[0, 0.03], [0.32, 0.028], [0.32, 0.036], [0.45, 0.036], [0.45, 0.018, 0x0c0d0e], [0.4, 0, 0x0c0d0e]], 0x26292b, { sides: 10 });
 
   // The fin on its fillet, the tailplane through it, and the checkerboards.
   const finAt = (y: number) => {

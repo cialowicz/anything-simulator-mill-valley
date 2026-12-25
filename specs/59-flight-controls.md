@@ -30,8 +30,8 @@ As of step 1:
 | `center` | C, middle click | Centers the yoke |
 | `look` | Right button | Looks around without flying |
 | `trimUp` / `trimDown` | ] / [ (and the wheel) | Pitch trim |
-| `primary` | Click | The main weapon or action: the F-16's gun, the turret guns, the AC-130's howitzer, the Cal Fire tanker's retardant |
-| `secondary` | Q | The second weapon: the F-16's Sidewinders, the Apache's rockets |
+| `primary` | Click | The main weapon or action: the F-16's gun, the Iskra's cannon, the turret guns, the AC-130's howitzer, the Cal Fire tanker's retardant |
+| `secondary` | Q | The second weapon: the F-16's Sidewinders, the Apache's and the Iskra's rockets |
 | `drop` | Q | A crate on a cargo drop, a pumpkin from the C-130, while one can go |
 | `flaps` | F | Flaps down a notch, or from full all the way up ([flight](05-flight.md#flaps)). In an aircraft, it takes the press before the hero's car |
 | `heroCar` | F | On foot, a hero calls his car |

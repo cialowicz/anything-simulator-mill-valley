@@ -14,7 +14,7 @@ import { webCarModel } from './webcar';
 import { rstronModel } from './rstron';
 import { archDepth, grpbParts, grpbShape, wrcParts, wrcShape } from './rally-cars';
 import { snowmobileModel } from './snowmobile';
-import { apacheModel } from './apache';
+import { apacheModel, rocketPod } from './apache';
 import { hangGliderModel } from './glider';
 import { barrel } from './close-curves';
 import { surface, type Panel } from './flight-surfaces';
@@ -3426,6 +3426,11 @@ function iskra(spec: PlaneSpec, panels?: Panel[], released?: MeshData): VehicleM
       1,
     );
   }
+  // The rocket pods under the wings, smaller than the Apache's, and the cannon low on the right of the nose.
+  for (const at of spec.rocketPods!) rocketPod(m, at, spec.wingHeight - 0.05, shade(paint, -0.15), shade(paint, -0.2), 0.55);
+  const [gx, gy, gz] = spec.cannon!;
+  m.cylinder([gx, gy, gz + 1.3], [gx, gy, gz + 0.5], 0.1, 0.07, 6, shade(paint, -0.15));
+  m.cylinder([gx, gy, gz + 0.5], [gx, gy, gz], 0.03, 0.03, 6, 0x1c1d1e);
   // The nozzle, under the boom at the pod's end.
   const [, ny, nz] = spec.exhausts![0];
   m.cylinder([0, ny, nz - 0.3], [0, ny, nz], 0.31, 0.28, 10, burnt);

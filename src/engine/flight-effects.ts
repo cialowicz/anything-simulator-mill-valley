@@ -120,6 +120,8 @@ export class FlightEffects {
     this.mesh.update();
     this.ribbons = meshEntity(app.graphicsDevice, 'Wingtip vapor', this.mesh, { ...unlit, material: translucent() });
     this.ribbons.render!.meshInstances[0].cull = false;
+    // After the water, which would paint over it: vapor leaves no depth for it to stop at.
+    this.ribbons.render!.meshInstances[0].drawBucket = 100;
     app.root.addChild(this.ribbons);
   }
 

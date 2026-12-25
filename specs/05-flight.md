@@ -340,6 +340,7 @@ The aircraft use fitted fuselage contours and separate wing, float, rotor and ta
 - **Shape.** A pod-and-boom fuselage: a rounded nose, a long two-seat canopy, the jet's intakes in the wing roots, and its single nozzle under the slim tail boom. The straight, tapered wing sits mid-fuselage with no tip tanks. A tall swept fin carries the tailplane partway up. It's painted silver, with the red-and-white Polish checkerboard on the fin and the rear fuselage, and green wheel hubs. The sheet's side number isn't drawn.
 - **Seats.** Two seats one behind the other: the pilot in front, a passenger behind and a little higher.
 - **Gear.** Tricycle gear, as before retracting in 5 s: the nose leg forward into the nose, the main legs inward into the wing.
+- **Weapons.** A cannon in the nose on the click and a rocket pod under each wing on **Q** ([its weapons](39-military-vehicles.md#the-ts-11-iskras-cannon-and-rockets)).
 - **Parking.** Two Iskras face the taxiway at [Richardson Bay](80-richardson-bay-apron.md). The first (`jet`) is the arrival and [winter sleigh](48-seasons.md#the-sleigh-at-the-airfield) spot. The second (`jet-2`) stays beside the Cessna year-round.
 
 ## Altitude and Iskra performance

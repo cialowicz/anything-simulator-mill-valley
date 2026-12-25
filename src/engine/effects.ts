@@ -6,6 +6,7 @@ import { MeshData } from '../world/lowpoly';
 import type { Shot } from '../gameplay/simulation';
 import { turretWeapons } from '../gameplay/turrets';
 import { glowMaterial, meshEntity, toMesh } from './meshes';
+import { MissileTrails } from './missile-trails';
 import { puffBlob, soften, softPuffMaterial } from './soft';
 
 interface Effect {
@@ -63,8 +64,11 @@ export class Effects {
   explosions = 0;
   private flying: Entity[] = [];
   private trailTime = 0;
+  /** The F-16's Sidewinders in flight, and their smoke. */
+  readonly missiles: MissileTrails;
 
   constructor(private readonly app: AppBase) {
+    this.missiles = new MissileTrails(app);
     const make = (build: (m: MeshData) => void) => {
       const m = new MeshData();
       build(m);

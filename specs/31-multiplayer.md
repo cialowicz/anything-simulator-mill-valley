@@ -308,7 +308,7 @@ Every device stays in the shared town however hard its player plays. Holding a g
 Each update a device sends carries what its player did since the last one. The server passes it on with the update, and other devices play it 150 ms behind, as they draw the player.
 
 - **Shots.** Each shot's weapon, muzzle and where it ended, and what it hit. Others see its flash, tracer and puff of dust, sparks or "pow", and hear the gunshot from where it was fired, fading out with distance (heavy guns and cannon carry 500 m, hand guns 250 m). Fast guns send at most 4 shots of each weapon per update. That's enough for the tracers to look the same and still keeps the message small.
-- **Rockets in flight.** Every rocket, missile and shell of yours in flight: where it is and how fast it's going. Others see it fly, with its smoke trail, carried on along its velocity between updates. One missing from updates for 0.3 s is gone.
+- **Rockets in flight.** Every rocket, missile and shell of yours in flight: where it is and how fast it's going. Others see it fly, with its smoke trail, carried on along its velocity between updates. A Sidewinder is marked as one, for its [longer smoke](39-military-vehicles.md#seeing-the-missiles). One missing from updates for 0.3 s is gone.
 - **Explosions.** Every blast your weapons or your vehicles set off: others see its fire and smoke and hear its boom. A car in traffic that blows up is the server's, and each device sees that one from the snapshots, so it isn't sent twice.
 - **Horns.** Your horn or bicycle bell, heard where you are.
 - **Crashes.** Each crash your vehicles have, with its choice of recordings and delays, heard where it happened as you heard it.

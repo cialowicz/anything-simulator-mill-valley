@@ -10,6 +10,16 @@ import type { VehicleModel } from './types';
 const steel = 0x5b6064,
   ink = 0x202325;
 
+/** A rocket pod of nineteen tubes on its pylon, under a wing whose height is `wingY`, `k` times the Apache's size. */
+export function rocketPod(m: MeshData, [x, y, z]: Vec3, wingY: number, pylon: Color, tint: Color, k = 1) {
+  const profile: [number, number, Color?][] = [[0, 0, ink], [0, 0.2, ink], [-0.01, 0.24], [0.04, 0.3], [0.5, 0.3], [0.5, 0.306], [0.54, 0.306], [0.54, 0.3], [1.66, 0.3], [1.72, 0.275], [1.7, 0.265], [1.7, 0]];
+  strut(m, [x, wingY, z], [x, y + 0.24 * k, z], [0.6, 0.5], [0.09 * k, 0.09 * k], pylon, 8);
+  turned(m, [x, y, z + 0.85 * k], [0, 0, -1], profile.map(([d, r, c]) => (c === undefined ? [d * k, r * k] : [d * k, r * k, c])), tint, { sides: 20 });
+  const face = flat([x, y, z - 0.85 * k], [1, 0, 0], [0, 1, 0], [0, 0, -1]);
+  for (const [n, r] of [[1, 0], [6, 0.1], [12, 0.2]] as const)
+    for (let i = 0; i < n; i++) patch(m, face, disc(r * k * Math.cos((i * 2 * Math.PI) / n), r * k * Math.sin((i * 2 * Math.PI) / n), 0.038 * k, 8), ink, { off: 0.004, layer: 1 });
+}
+
 /** Main and tail rotors on the plain model's hubs: fine blades on a head with grips, dampers and pitch links. */
 function rotors(spec: PlaneSpec, plain: VehicleModel, look: { chord: number; thick: number; tail: number; sweep?: number; cap: Color }): Pick<VehicleModel, 'rotor' | 'tailRotor'> {
   const { rotor, tailRotor } = plain,
@@ -208,12 +218,7 @@ function apache(spec: PlaneSpec, plain: VehicleModel): VehicleModel {
         wall(f.trim, [[hx + dx + 0.08 * Math.cos(q), y + 0.08 * Math.sin(q), wz + 0.4], [hx + dx + 0.13 * Math.cos(q), y + 0.13 * Math.sin(q), wz + 0.56], [hx + dx + 0.13 * Math.cos(q), y + 0.13 * Math.sin(q), wz + 0.72], [hx + dx + 0.08 * Math.cos(q), y + 0.08 * Math.sin(q), wz + 0.72]], [-Math.sin(q), Math.cos(q), 0], ink);
       }
     }
-  for (const [x, y, z] of (spec.rocketPods ?? []).filter((p) => p[0] > 0)) {
-    strut(f.trim, [x, wy, z], [x, y + 0.24, z], [0.6, 0.5], [0.09, 0.09], trim, 8);
-    turned(f.trim, [x, y, z + 0.85], [0, 0, -1], [[0, 0, ink], [0, 0.2, ink], [-0.01, 0.24], [0.04, 0.3], [0.5, 0.3], [0.5, 0.306], [0.54, 0.306], [0.54, 0.3], [1.66, 0.3], [1.72, 0.275], [1.7, 0.265], [1.7, 0]], deep, { sides: 20 });
-    const face = flat([x, y, z - 0.85], [1, 0, 0], [0, 1, 0], [0, 0, -1]);
-    for (const [n, r] of [[1, 0], [6, 0.1], [12, 0.2]] as const) for (let i = 0; i < n; i++) patch(f.trim, face, disc(r * Math.cos((i * 2 * Math.PI) / n), r * Math.sin((i * 2 * Math.PI) / n), 0.038, 8), ink, { off: 0.004, layer: 1 });
-  }
+  for (const at of (spec.rocketPods ?? []).filter((p) => p[0] > 0)) rocketPod(f.trim, at, wy, trim, deep);
 
   // The tail: a thick swept fin, the stabilator at its foot, and the gearbox for the tail rotor.
   const th = spec.rotor!.tail.hub;

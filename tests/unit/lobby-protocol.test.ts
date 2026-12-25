@@ -111,7 +111,7 @@ describe('town events and effects from players', () => {
       { k: 'honk' },
       { k: 'honk', bell: 1 },
     ];
-    const m = { t: 'pose', p: foot, fx, rk: [[1, 2, 3, 40, 0, -10]], es: [ride] };
+    const m = { t: 'pose', p: foot, fx, rk: [[1, 2, 3, 40, 0, -10], [1, 2, 3, 40, 0, -300, 1]], es: [ride] };
     expect(parseClientMessage(JSON.stringify(m))).toEqual(m);
     const extra = { ...m, fx: [{ ...fx[0], boom: 9 }], es: [{ ...ride, crown: true }] };
     expect(parseClientMessage(JSON.stringify(extra))).toEqual({ ...m, fx: [fx[0]] });
@@ -127,6 +127,8 @@ describe('town events and effects from players', () => {
       { fx: 'boom' },
       { rk: [[1, 2, 3]] },
       { rk: [[1, 2, 3, 1e6, 0, 0]] },
+      { rk: [[1, 2, 3, 4, 5, 6, 2]] },
+      { rk: [[1, 2, 3, 4, 5, 6, 1, 1]] },
       { es: Array(5).fill(ride) },
       { es: [foot] },
       { es: [{ ...ride, vid: undefined }] },

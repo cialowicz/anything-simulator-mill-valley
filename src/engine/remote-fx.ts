@@ -104,16 +104,16 @@ export class RemoteFx {
   }
 
   /** Others' rockets in flight, carried on along their velocity since their last update. */
-  rockets(): { position: V3; velocity: V3 }[] {
+  rockets(): { position: V3; velocity: V3; missile: boolean }[] {
     const client = this.client();
     if (!client || client.status !== 'open') return [];
     const time = client.drawTime();
-    const out: { position: V3; velocity: V3 }[] = [];
+    const out: { position: V3; velocity: V3; missile: boolean }[] = [];
     for (const { time: sent, list } of client.rockets.values()) {
       const age = time - sent;
       if (age < -0.2 || age > outboxRules.rocketGone) continue;
       const t = Math.max(0, age);
-      for (const [x, y, z, vx, vy, vz] of list) out.push({ position: new V3(x + vx * t, y + vy * t, z + vz * t), velocity: new V3(vx, vy, vz) });
+      for (const [x, y, z, vx, vy, vz, missile] of list) out.push({ position: new V3(x + vx * t, y + vy * t, z + vz * t), velocity: new V3(vx, vy, vz), missile: missile === 1 });
     }
     return out;
   }

@@ -178,6 +178,53 @@ test('Richardson Bay Airfield has two F-16s, two Apaches and two Humvees: climb 
   await page.keyboard.press('e');
   await advanceTime(page, 300);
   await expect(page.locator('#ammo')).toContainText('M61 Vulcan');
+  // A Sidewinder leaves smoke that hangs in the air after it bursts (specs/39-military-vehicles.md#seeing-the-missiles).
+  const missile = () =>
+    page.evaluate(() => {
+      const { game, effects } = (window as unknown as { simulator: Sim & { effects: import('../../src/engine/effects').Effects } }).simulator;
+      return { flying: game.rockets.length, smoke: effects.missiles.smoke.list.map((t) => ({ flying: t.flying, points: t.points.length })) };
+    });
+  await page.keyboard.press('q');
+  await advanceTime(page, 300);
+  expect(await missile()).toMatchObject({ flying: 1, smoke: [{ flying: true }] });
+  for (let i = 0; i < 50 && (await missile()).flying; i++) await advanceTime(page, 250);
+  await advanceTime(page, 100);
+  const after = await missile();
+  expect(after.flying).toBe(0);
+  expect(after.smoke).toHaveLength(1);
+  expect(after.smoke[0].flying).toBe(false);
+  expect(after.smoke[0].points).toBeGreaterThan(5);
+  await advanceTime(page, 4500);
+  expect((await missile()).smoke).toHaveLength(0);
+});
+
+test('the Iskra at Richardson Bay fires its nose cannon and its rockets', async ({ page, browserName }) => {
+  test.setTimeout(120_000);
+  await startPlaying(page, browserName, '?quality=low&traffic=off');
+  await skipDrawing(page);
+  await advanceTime(page, 160);
+  await page.evaluate(() => {
+    const { game } = (window as unknown as { simulator: Sim }).simulator;
+    Object.assign(game.walker, game.entryPoint('jet', -1));
+  });
+  await advanceTime(page, 300);
+  await page.keyboard.press('e');
+  await advanceTime(page, 300);
+  await expect(page.locator('#mode')).toHaveText('TS-11 Iskra');
+  await expect(page.locator('#ammo')).toHaveText('NR-23 cannon · Q rockets');
+  await expect(page.locator('#keys')).toContainText('Click cannon · Q rockets');
+  await page.mouse.down();
+  await advanceTime(page, 200);
+  await page.mouse.up();
+  await expect.poll(() => page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.audio.state.lastSample)).toMatch(/^(chaingun|boom)$/);
+  // Let go, it stops.
+  await advanceTime(page, 300);
+  expect(await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.game.entry('jet')!.reload ?? 0)).toBe(0);
+  await page.keyboard.press('q');
+  await advanceTime(page, 100);
+  expect(await page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.game.rockets.filter((r) => !r.missile).length)).toBe(1);
+  await drawNow(page);
+  await page.screenshot({ path: test.info().outputPath('iskra.png') });
 });
 
 test('board the AC-130 on the base apron, take it up, fire the howitzer flying it, then from the gunner’s seat out the left side', async ({ page, browserName }) => {

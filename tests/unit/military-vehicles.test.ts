@@ -5,7 +5,9 @@ import { Helicopter, heliRules } from '../../src/physics/helicopter';
 import { slewTurret, turretWeapons, trackRules } from '../../src/gameplay/turrets';
 import { fighterWeapons } from '../../src/gameplay/missiles';
 import { toughnessOf } from '../../src/gameplay/explosions';
+import { armed } from '../../src/gameplay/garage';
 import { Car } from '../../src/physics/car';
+import { V3 } from '../../src/physics/math';
 import { flatWorld } from '../../src/physics/world';
 import { carModel, planeModel } from '../../src/world/models';
 import { parsePose, type RidePose } from '../../src/net/presence';
@@ -451,6 +453,83 @@ describe('the F-16', () => {
     const model = planeModel(f16);
     expect(model.gear).toHaveLength(3);
     expect(model.propeller).toBeUndefined();
+  });
+});
+
+describe("the TS-11 Iskra's cannon and rockets", () => {
+  const jet = specs.jet as PlaneSpec;
+  const fly = (distance: number) => {
+    const game = testGame({}, [
+      { id: 'spark', model: 'jet', x: 0, z: 0, yaw: 0 },
+      { id: 'target', model: 'humvee', x: 0, z: -distance, yaw: Math.PI / 2 },
+    ]);
+    game.resume();
+    Object.assign(game.walker, game.entryPoint('spark', -1));
+    game.interact();
+    expect(game.mode).toBe('spark');
+    run(game, 0.5);
+    game.shots.length = 0;
+    return game;
+  };
+
+  it("are one gun in the nose and a pod of the Apache's rockets under each wing, clear of the wheels", () => {
+    expect(jet.cannon![2]).toBeLessThan(jet.eye[2] - 1);
+    expect(Math.abs(jet.cannon![0])).toBeLessThan(0.5);
+    const [[lx, ly, lz], [rx, ry, rz]] = jet.rocketPods!;
+    expect([rx, ry, rz]).toEqual([-lx, ly, lz]);
+    expect(lx).toBeLessThan(jet.gear[1][0] - 0.4);
+    expect(ly).toBeLessThan(jet.wingHeight);
+    expect(armed(jet)).toBe(true);
+  });
+
+  it('fires the cannon from the nose while the click is held, about 13 rounds a second, wearing a Humvee down', () => {
+    const game = fly(200);
+    run(game, 1, new Set(['Mouse0']));
+    expect(game.rockets).toHaveLength(0);
+    const fired = game.shots.filter((s) => s.weapon === 'chaingun');
+    expect(fired.length).toBeGreaterThanOrEqual(13);
+    expect(fired.length).toBeLessThanOrEqual(15);
+    const b = game.plane!.body;
+    for (const s of fired) {
+      expect(s.from.sub(b.position).dot(b.forward)).toBeGreaterThan(4);
+      expect(s.to.sub(s.from).normalize().dot(b.forward)).toBeGreaterThan(Math.cos(1 * rad));
+    }
+    expect(game.entry('target')!.condition).toBeLessThan(90);
+    game.shots.length = 0;
+    run(game, 0.5);
+    expect(game.shots).toHaveLength(0);
+  });
+
+  it('fires rockets on Q, left and right in turn, faster than it flies and along the nose', () => {
+    const game = fly(3000);
+    const p = game.plane!,
+      b = p.body;
+    b.position = b.position.add(new V3(0, 400, 0));
+    b.velocity = b.forward.scale(180);
+    // Each as it leaves: the jet turns its nose in the meantime.
+    const sides: number[] = [];
+    for (let t = 0; t < 1; t += dt) {
+      const before = game.rockets.length;
+      const nose = b.forward,
+        speed = b.velocity.length();
+      game.step(dt, new Set(['KeyQ']));
+      if (game.rockets.length === before) continue;
+      const r = game.rockets[game.rockets.length - 1];
+      expect(r.velocity.length()).toBeGreaterThan(speed + 100);
+      expect(r.velocity.normalize().dot(nose)).toBeGreaterThan(Math.cos(3 * rad));
+      sides.push(Math.sign(r.position.sub(b.position).dot(b.right)));
+    }
+    expect(sides.length).toBeGreaterThanOrEqual(3);
+    expect(sides.length).toBeLessThanOrEqual(5);
+    for (let i = 1; i < sides.length; i++) expect(sides[i]).toBe(-sides[i - 1]);
+  });
+
+  it("doesn't fire from a wreck", () => {
+    const game = fly(200);
+    game.entry('spark')!.condition = 0;
+    run(game, 0.5, new Set(['Mouse0', 'KeyQ']));
+    expect(game.shots.filter((s) => s.weapon === 'chaingun' || s.weapon === 'rockets')).toHaveLength(0);
+    expect(game.rockets).toHaveLength(0);
   });
 });
 

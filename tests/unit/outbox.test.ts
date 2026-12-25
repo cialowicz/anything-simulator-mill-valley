@@ -138,6 +138,11 @@ describe('sending effects', () => {
     expect(m.es!.length).toBe(outboxRules.escorts);
     expect(m.rk!.length).toBeLessThanOrEqual(outboxRules.rockets);
     expect(m.fx!.length).toBeGreaterThan(0);
+    // A guided missile is marked, so others see its smoke; a plain rocket isn't.
+    const [missile, rocket] = fitPose(ride, [], [{ ...rockets[0], missile: true }, rockets[1]], []).rk!;
+    expect(missile).toHaveLength(7);
+    expect(missile[6]).toBe(1);
+    expect(rocket).toHaveLength(6);
     // With the most hits a pose carries too, those stay whole: shots and rockets give way first.
     const hits = Array.from({ length: outboxRules.hits }, (_, i) => ({ to: `p${i}`, on: 'cruiser' as const, vid: `police-chase-${i}`, n: 123.45, push: [-12.34, 23.45] as [number, number] }));
     const box2 = new FxOutbox();

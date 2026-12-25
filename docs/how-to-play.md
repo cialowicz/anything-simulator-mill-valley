@@ -185,7 +185,7 @@ Three **AH-64 Apache** helicopters stand on the helipads at the east end of the 
 
 ![An AH-64 Apache flying low over the air base and the mesa](screenshots/apache-over-the-mesa.jpg)
 
-Three **F-16 Fighting Falcons** wait in the aircraft shelters at the west end of the flight line. Taxi out, take off at full throttle, and press **G** to raise the gear. Click (or hold) to fire the 20 mm Vulcan straight ahead, where the green cross on the flight display points. Point the nose at a vehicle and hold it there: a dashed box appears around it, and after a second it turns solid red with **LOCK** on the weapon panel and a high tone. Then press **Q** to fire a Sidewinder, which steers itself to the target. Without a lock, a missile flies straight ahead. On a touch screen, use the **Fire** and **Missile** buttons.
+Three **F-16 Fighting Falcons** wait in the aircraft shelters at the west end of the flight line. Taxi out, take off at full throttle, and press **G** to raise the gear. Click (or hold) to fire the 20 mm Vulcan straight ahead, where the green cross on the flight display points. Point the nose at a vehicle and hold it there: a dashed box appears around it, and after a second it turns solid red with **LOCK** on the weapon panel and a high tone. Then press **Q** to fire a Sidewinder, which steers itself to the target. Without a lock, a missile flies straight ahead. Follow its white smoke and the glare of its motor all the way in. On a touch screen, use the **Fire** and **Missile** buttons.
 
 ![An F-16 with its gear up, low over the golden hills of the Bolinas mesa](screenshots/f-16-over-bolinas.jpg)
 
@@ -830,7 +830,7 @@ Run `npm run lan` on the computer, and the game is served over your home Wi-Fi. 
 | Jet pack | **E** straps it on at its rack. **Space** full thrust, **Shift** hover, **WASD** lean, mouse turns. **G** on the ground takes it off. **R** flies a challenge again. |
 | Helicopter | **W/S** raise and lower the collective, which holds its setting. The mouse is the cyclic: forward to fly forward, back to slow, sideways to slide. **A/D** turn it, and holding **Space** hovers. On Mouse aim, look down to fly forward and up to slow, the mouse turns it and **A/D** sidestep. |
 | Boats | **W** ahead, **S** astern, **A/D** steer. In the sailboat, **W/S** haul the sail in and let it out, and **Space** runs the outboard. **R** turns a capsized boat upright, or starts a challenge again. |
-| Armed vehicles | In a Humvee, tank, Apache or the fire engine, the gun follows your look: click to fire. In the F-16, click fires the Vulcan. **Q** fires the Apache's rockets or the F-16's Sidewinder. |
+| Armed vehicles | In a Humvee, tank, Apache or the fire engine, the gun follows your look: click to fire. In the F-16, click fires the Vulcan; in the Iskra, the cannon in its nose. **Q** fires the Apache's and the Iskra's rockets or the F-16's Sidewinder. |
 | [Dinosaurs](#play-as-a-dinosaur) | **R** roar, **left click** chomp, **right click** stomp, **Space** species move, **Shift** sprint. |
 | Superheroes | **1**, **2**, **3** pick the hero's powers and click uses them; with none picked, click punches. Webshot swings when you look up and hold, Steelsuit flies on a second **Space** in the air, Brooding Benevolent Billionaire glides on **Space** in the air, and Mr. Hangreen leaps when you hold **Space**. **F** calls the Nightcar or the Webcar. |
 | Anywhere | **V** first or third person, **Tab** big map, **J** journal, **P** take a photo, **X** quit an activity or job, **Delete** (Backspace) reset, **M** mute, **N** night vision goggles (if you're wearing them), **Enter** or **T** chat with friends, **Esc** pause. |
@@ -844,10 +844,10 @@ Key by key:
 | **Shift** | Run | | |
 | **Space** | Jump, or open the parachute | Handbrake (sailboat: run the outboard) | Wheel brakes (helicopter: hover) |
 | **E** | Get in, talk, take a car | Once stopped, twice moving | Once parked, twice in flight to bail out or eject |
-| **Click** | Swing or fire (punch with nothing in hand), or use a hero's power | Fire car weapons or the turret's gun | The main weapon or action: the gun (Apache, F-16), the howitzer (AC-130), retardant (the Cal Fire tanker) |
+| **Click** | Swing or fire (punch with nothing in hand), or use a hero's power | Fire car weapons or the turret's gun | The main weapon or action: the gun (Apache, F-16, Iskra), the howitzer (AC-130), retardant (the Cal Fire tanker) |
 | **Right-click** | Aim | | |
 | **1 2 3 4 5** | Bat, pistol, shotgun, rifle, RPG (a hero's powers) | | |
-| **Q** or **0** | Put the weapon away | | The second weapon or action: Apache rockets, F-16 Sidewinder, drop a crate from the C-130 |
+| **Q** or **0** | Put the weapon away | | The second weapon or action: Apache and Iskra rockets, F-16 Sidewinder, drop a crate from the C-130 |
 | **R** | Reload | Race the time trial again (a boat: turn it upright, or run a challenge again) | Fly a flight challenge again |
 | **C** | Dive (in water) | | |
 | **H** | | Horn (or bell) | |

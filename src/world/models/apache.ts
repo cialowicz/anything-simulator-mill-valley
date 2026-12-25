@@ -13,6 +13,13 @@ const dark = 0x26292b;
 const steel = 0x55595d;
 
 
+/** A rocket pod hung under a wing whose height is `wingY`, `k` times the Apache's size. */
+export function rocketPod(m: MeshData, [x, y, z]: Vec3, wingY: number, pylon: Color, tint: Color, k = 1) {
+  m.box(x, (y + wingY) / 2, z, 0.1 * k, wingY - y, 0.5, pylon);
+  m.cylinder([x, y, z - 0.85 * k], [x, y, z + 0.85 * k], 0.3 * k, 0.3 * k, 8, tint);
+  m.cylinder([x, y, z - 0.87 * k], [x, y, z - 0.85 * k], 0.25 * k, 0.25 * k, 8, dark);
+}
+
 /** A fuselage station: z, bottom, sill (where the sides start to lean in), top; half-widths at the bottom, the sill and the top. */
 type Station = [z: number, bottom: number, sill: number, top: number, wb: number, ws: number, wt: number];
 
@@ -161,9 +168,7 @@ export function apacheModel(spec: PlaneSpec, rich = false): VehicleModel {
       }
   }
   for (const [x, y, z] of pods) {
-    m.box(x, (y + wingY) / 2, z, 0.1, wingY - y, 0.5, trim);
-    m.cylinder([x, y, z - 0.85], [x, y, z + 0.85], 0.3, 0.3, 8, shade(paint, -0.12));
-    m.cylinder([x, y, z - 0.87], [x, y, z - 0.85], 0.25, 0.25, 8, dark);
+    rocketPod(m, [x, y, z], wingY, trim, shade(paint, -0.12));
   }
   // The tail: a swept fin from below the boom's end up past the tail rotor, the stabilator at
   // its foot, the tail rotor's gearbox at its top, and the tail wheel under it all.

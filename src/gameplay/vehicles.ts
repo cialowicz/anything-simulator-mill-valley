@@ -315,6 +315,8 @@ export interface PlaneSpec {
    * missile's nose), model frame.
    */
   fighter?: { gun: Vec3; rails: Vec3[] };
+  /** A cannon in the nose, by its muzzle, firing along it ([the Iskra's](../../specs/39-military-vehicles.md#the-ts-11-iskras-cannon-and-rockets)), model frame. */
+  cannon?: Vec3;
   eye: Vec3;
   /** Seats, the pilot's included: how many players can fly in it together. */
   seats: number;
@@ -2369,6 +2371,12 @@ export const specs = withoutPrototype({
     cgHeight: 1.3,
     // One jet, its nozzle under the tail boom.
     exhausts: [[0, 1.18, 2.62]],
+    // Low on the right of the nose, and the Apache's rockets under the wings, outboard of the wheels.
+    cannon: [0.27, 1.02, -4.95],
+    rocketPods: [
+      [-2.75, 0.86, -0.35],
+      [2.75, 0.86, -0.35],
+    ],
     // The pilot up front in the long canopy, its top 25 cm overhead; the passenger sits behind.
     eye: [0, 2.12, -2.45],
     tandem: true,

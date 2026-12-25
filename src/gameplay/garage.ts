@@ -103,7 +103,7 @@ export const autoAim = 8 * degree;
 export function armed(spec: VehicleSpec, loadout?: { weapon: MountId | null } | null) {
   if (loadout?.weapon) return true;
   if (spec.kind === 'car') return Boolean(spec.turret);
-  if (spec.kind === 'plane') return Boolean(spec.fighter || spec.rocketPods || spec.gun);
+  if (spec.kind === 'plane') return Boolean(spec.fighter || spec.rocketPods || spec.gun || spec.cannon);
   return false;
 }
 

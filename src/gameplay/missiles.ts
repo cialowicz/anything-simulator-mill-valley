@@ -5,6 +5,9 @@ import type { BlastPower } from './explosions';
 
 const degree = Math.PI / 180;
 
+/** The TS-11 Iskra's nose gun ([military vehicles](../../specs/39-military-vehicles.md#the-ts-11-iskras-cannon-and-rockets)): 800 rounds a minute. */
+export const noseCannon = { name: 'NR-23 cannon', damage: 30, rate: 0.075, range: 1000, spread: 0.3 * degree, burst: { damage: 15, radius: 2, shove: 2 } satisfies BlastPower };
+
 export const fighterWeapons = {
   /** Six barrels at 100 rounds a second; the game flies a round every 0.03 s. */
   vulcan: { name: 'M61 Vulcan', damage: 25, rate: 0.03, range: 1000, spread: 0.35 * degree, burst: { damage: 12, radius: 2, shove: 2 } satisfies BlastPower },
@@ -74,4 +77,95 @@ export function steerMissile(pos: V3, vel: V3, target: V3, targetVel: V3, dt: nu
   const l = side.length();
   if (l > w.turn) side = side.scale(w.turn / l);
   return heading.scale(speed).addScaled(side, dt).normalize().scale(speed);
+}
+
+/** The smoke a Sidewinder leaves ([military vehicles](../../specs/39-military-vehicles.md#seeing-the-missiles)). */
+export const smokeRules = {
+  /** A point at least every this many meters, however few frames a second. */
+  spacing: 10,
+  /** Seconds it hangs in the air. */
+  life: 4,
+  /** The most points one trail keeps: more than a missile at top speed leaves in its smoke's life. */
+  points: 240,
+  /** From the missile's nose, where its position is, back to its nozzle, m. */
+  length: 2.9,
+  /** How far from where it should be a missile can turn up and still be the same one, m. */
+  reach: 30,
+};
+
+type Moving = { position: { x: number; y: number; z: number }; velocity: { x: number; y: number; z: number } };
+
+export interface SmokeTrail {
+  /** Oldest first. */
+  points: { x: number; y: number; z: number; age: number }[];
+  /** The missile's nose and velocity when last seen. */
+  position: V3;
+  velocity: V3;
+  /** Its missile hasn't burst yet. */
+  flying: boolean;
+}
+
+/**
+ * Every missile's smoke. Missiles are told apart by where they should be by now, since other
+ * players' come as a bare list each update.
+ */
+export class SmokeTrails {
+  list: SmokeTrail[] = [];
+
+  update(missiles: readonly Moving[], dt: number, wind: { x: number; z: number }) {
+    for (const t of this.list) {
+      for (const p of t.points) {
+        p.age += dt;
+        p.x += wind.x * dt;
+        p.z += wind.z * dt;
+      }
+      while (t.points.length && t.points[0].age >= smokeRules.life) t.points.shift();
+    }
+    const pairs: { t: SmokeTrail; m: Moving; d: number }[] = [];
+    for (const t of this.list) {
+      if (!t.flying) continue;
+      const due = t.position.addScaled(t.velocity, dt);
+      const reach = smokeRules.reach + t.velocity.length() * dt;
+      for (const m of missiles) {
+        const d = Math.hypot(m.position.x - due.x, m.position.y - due.y, m.position.z - due.z);
+        if (d <= reach) pairs.push({ t, m, d });
+      }
+    }
+    pairs.sort((a, b) => a.d - b.d);
+    const followed = new Set<SmokeTrail>(),
+      claimed = new Set<Moving>();
+    for (const { t, m } of pairs) {
+      if (followed.has(t) || claimed.has(m)) continue;
+      followed.add(t);
+      claimed.add(m);
+      this.extend(t, m);
+    }
+    for (const t of this.list) t.flying = followed.has(t);
+    for (const m of missiles) {
+      if (claimed.has(m)) continue;
+      const t: SmokeTrail = { points: [], position: new V3(), velocity: new V3(), flying: true };
+      this.extend(t, m);
+      this.list.push(t);
+    }
+    this.list = this.list.filter((t) => t.flying || t.points.length > 1);
+  }
+
+  /** On to where the missile is now, with points at even distances along the way. */
+  private extend(t: SmokeTrail, m: Moving) {
+    t.position = new V3(m.position.x, m.position.y, m.position.z);
+    t.velocity = new V3(m.velocity.x, m.velocity.y, m.velocity.z);
+    const nozzle = t.position.addScaled(t.velocity.normalize(), -smokeRules.length);
+    const last = t.points.at(-1);
+    if (!last) return void t.points.push({ x: nozzle.x, y: nozzle.y, z: nozzle.z, age: 0 });
+    const from = new V3(last.x, last.y, last.z);
+    const way = nozzle.sub(from);
+    const on = way.normalize().scale(smokeRules.spacing);
+    // The drawing joins the last point to the nozzle.
+    const steps = Math.floor(way.length() / smokeRules.spacing);
+    for (let i = 1; i <= steps; i++) {
+      const p = from.addScaled(on, i);
+      t.points.push({ x: p.x, y: p.y, z: p.z, age: 0 });
+    }
+    if (t.points.length > smokeRules.points) t.points.splice(0, t.points.length - smokeRules.points);
+  }
 }

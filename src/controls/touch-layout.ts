@@ -247,8 +247,8 @@ export interface TouchSituation {
   helicopter?: boolean;
   /** In a sleigh: flying, Space throws presents (specs/48-seasons.md#the-delivery-challenge); on the ground it brakes. */
   sleigh?: 'flying' | 'ground';
-  /** Flying an armed aircraft: a gun, and its secondary action fires rockets (the Apache) or missiles (the F-16). */
   burner?: boolean;
+  /** Flying an armed aircraft: a gun, and its secondary action fires rockets (the Apache, the Iskra) or missiles (the F-16). */
   armed?: 'rockets' | 'missiles';
   bicycle: boolean;
   /** Riding a mountain bike (Space hops grounded, triggers tricks airborne; specs/52-autumn.md). */

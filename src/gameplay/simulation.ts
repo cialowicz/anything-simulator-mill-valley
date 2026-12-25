@@ -52,7 +52,7 @@ import { blastDistance, blastRules, blastTargets, burns, falloff, fate, toughnes
 import { gearRules } from './gear';
 import { turnGlance } from './glance';
 import { aimOf, gunDirection, gunnerPitch, muzzleOf, reaches, slewTurret, turretWeapons, type TurretAim } from './turrets';
-import { fighterWeapons, seekerPick, seekerRules, steerMissile, type SeekerState } from './missiles';
+import { fighterWeapons, noseCannon, seekerPick, seekerRules, steerMissile, type SeekerState } from './missiles';
 import { bodyOf, clawMoves, heroCars, heroMatch, heroStats, powerStats, Powers, type ClawMove, type HeroId, type MeleeStats, type PowerId } from './heroes';
 import { anchorFor, capSpeed, webRules, type Swing } from './web';
 import { armorRules, flightTarget, type Flight } from './armor';
@@ -5489,21 +5489,23 @@ export class Simulation {
     this.retardant = this.retardant.filter((d) => d.left > 0);
   }
 
-  /** A gunship's rocket pods: one rocket along the nose while its secondary action (Q) is held, left and right in turn. */
+  /** The Apache's and the Iskra's rocket pods: one rocket along the nose while its secondary action (Q) is held, left and right in turn. */
   private firePods(c: VehicleEntry, pods: readonly (readonly [number, number, number])[], dt: number, keys: ReadonlySet<string>) {
     const w = turretWeapons.hydra;
     const pod = (c.pods ??= { next: 0, side: 0 });
-    const firing = held(keys, 'secondary') && c.condition > 0;
+    const p = c.physics;
+    const firing = held(keys, 'secondary') && c.condition > 0 && !(p instanceof Plane && p.crashed);
     pod.next = Math.max(firing ? -dt : 0, pod.next - dt);
     if (!firing) return;
-    const p = c.physics;
+    // A jet flies faster than the rockets do alone, so there they leave with its speed as well.
+    const speed = w.speed + (p instanceof Helicopter ? 0 : Math.max(0, p.body.velocity.dot(p.body.forward)));
     while (pod.next <= 1e-9) {
       pod.next += w.rate;
       const [x, y, z] = pods[pod.side];
       pod.side = (pod.side + 1) % pods.length;
       const from = p.toWorld(new V3(x, y, z - 1));
       const dir = p.body.forward;
-      this.rockets.push({ position: from, velocity: dir.scale(w.speed), travelled: 0, range: w.range, gunship: c.id === 'park-apache' });
+      this.rockets.push({ position: from, velocity: dir.scale(speed), travelled: 0, range: w.range, gunship: c.id === 'park-apache' });
       this.shots.push({ weapon: 'rockets', from, to: from.addScaled(dir, 1.5), hit: null });
     }
     this.npcs?.alarm?.(p.body.position.x, p.body.position.z, 60);
@@ -5542,22 +5544,7 @@ export class Simulation {
       lock.held += dt;
       if (lock.held >= seekerRules.lockTime) lock.state = 'locked';
     }
-    // The Vulcan, along the nose.
-    const gun = fighterWeapons.vulcan;
-    const firing = held(keys, 'primary');
-    c.reload = Math.max(firing ? -dt : 0, (c.reload ?? 0) - dt);
-    if (firing) {
-      while (c.reload <= 1e-9) {
-        c.reload += gun.rate;
-        const from = p.toWorld(new V3(...f.gun));
-        const d = this.jitter(b.forward, gun.spread);
-        const hit = this.raycast(from, d, gun.range);
-        if (hit?.target) hit.target.hit(gun.damage, { x: d.x * 2, z: d.z * 2 }, hit.point, false, 'pistol');
-        this.shots.push({ weapon: 'vulcan', from, to: hit ? hit.point : from.addScaled(d, gun.range), hit: hit ? (hit.target?.kind ?? 'world') : null });
-        if (hit) this.blast(hit.point, gun.burst);
-      }
-      this.npcs?.alarm?.(b.position.x, b.position.z, 60);
-    }
+    this.fireNoseGun(c, f.gun, fighterWeapons.vulcan, 'vulcan', dt, keys);
     // A Sidewinder from each wingtip in turn, guided if the seeker has a lock.
     const w = fighterWeapons.sidewinder;
     const rail = (c.pods ??= { next: 0, side: 0 });
@@ -5580,6 +5567,25 @@ export class Simulation {
       });
       this.shots.push({ weapon: 'sidewinder', from, to: from.addScaled(b.forward, 2), hit: null });
     }
+  }
+
+  /** A gun fixed in an airplane's nose or wing root, firing along the nose while the click is held: the F-16's Vulcan, the Iskra's cannon. */
+  private fireNoseGun(c: VehicleEntry, muzzle: readonly [number, number, number], gun: typeof fighterWeapons.vulcan, weapon: 'vulcan' | 'chaingun', dt: number, keys: ReadonlySet<string>) {
+    const p = c.physics,
+      b = p.body;
+    const firing = held(keys, 'primary') && c.condition > 0 && !(p instanceof Plane && p.crashed);
+    c.reload = Math.max(firing ? -dt : 0, (c.reload ?? 0) - dt);
+    if (!firing) return;
+    while (c.reload <= 1e-9) {
+      c.reload += gun.rate;
+      const from = p.toWorld(new V3(...muzzle));
+      const d = this.jitter(b.forward, gun.spread);
+      const hit = this.raycast(from, d, gun.range);
+      if (hit?.target) hit.target.hit(gun.damage, { x: d.x * 2, z: d.z * 2 }, hit.point, false, 'pistol');
+      this.shots.push({ weapon, from, to: hit ? hit.point : from.addScaled(d, gun.range), hit: hit ? (hit.target?.kind ?? 'world') : null });
+      if (hit) this.blast(hit.point, gun.burst);
+    }
+    this.npcs?.alarm?.(b.position.x, b.position.z, 60);
   }
 
   /** What a heat-seeker sees within `range`: the middles of vehicles' parts, yours left out. */
@@ -6854,6 +6860,8 @@ export class Simulation {
       if (c.spec.kind === 'plane' && c.spec.retardant) this.dropRetardant(c, c.spec.retardant, dt, keys);
       if (c.spec.kind === 'plane' && c.spec.fighter) this.useFighter(c, c.spec.fighter, dt, keys);
       else this.seeker = { state: 'off', held: 0, scan: 0 };
+      // The Iskra's cannon sounds as the Apache's chain gun; its rockets are the Apache's, fired with the turrets.
+      if (c.spec.kind === 'plane' && c.spec.cannon) this.fireNoseGun(c, c.spec.cannon, noseCannon, 'chaingun', dt, keys);
       this.keepInBounds(c);
       this.updateFlight(c);
       if (c.physics instanceof Car && this.frameImpact > 8) this.hurt(5 * (this.frameImpact - 8));

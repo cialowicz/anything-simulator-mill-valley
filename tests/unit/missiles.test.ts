@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { V3 } from '../../src/physics/math';
 import { Car } from '../../src/physics/car';
-import { fighterWeapons, seekerPick, seekerRules, steerMissile } from '../../src/gameplay/missiles';
+import { fighterWeapons, seekerPick, seekerRules, SmokeTrails, smokeRules, steerMissile } from '../../src/gameplay/missiles';
 import type { Simulation } from '../../src/gameplay/simulation';
 import { dt, testGame } from './helpers';
 
@@ -46,6 +46,58 @@ describe('guidance', () => {
       closest = Math.min(closest, pos.sub(target).length());
     }
     expect(closest).toBeLessThan(w.fuse);
+  });
+});
+
+describe('the smoke behind a missile', () => {
+  const calm = { x: 0, z: 0 };
+  const missile = (x: number, z: number, speed = 500) => ({ position: new V3(x, 300, z), velocity: new V3(0, 0, -speed) });
+
+  it('is unbroken: a point at least every 10 m, whatever the frame rate', () => {
+    for (const frame of [1 / 120, 1 / 60, 1 / 15]) {
+      const trails = new SmokeTrails();
+      let m = missile(0, 0);
+      for (let t = 0; t < 2; t += frame) {
+        trails.update([m], frame, calm);
+        m = missile(0, m.position.z - 500 * frame);
+      }
+      expect(trails.list).toHaveLength(1);
+      const { points } = trails.list[0];
+      expect(points.length).toBeGreaterThan(80);
+      for (let i = 1; i < points.length; i++) expect(Math.abs(points[i].z - points[i - 1].z)).toBeLessThanOrEqual(smokeRules.spacing + 1e-6);
+    }
+  });
+
+  it('hangs in the air after the missile bursts, drifting with the wind, then is gone', () => {
+    const trails = new SmokeTrails();
+    for (let i = 0; i < 30; i++) trails.update([missile(0, -i * 8)], 1 / 60, calm);
+    trails.update([], 1 / 60, calm);
+    expect(trails.list[0].flying).toBe(false);
+    const x = trails.list[0].points.at(-1)!.x;
+    for (let t = 0; t < 2; t += 0.1) trails.update([], 0.1, { x: 3, z: 0 });
+    expect(trails.list[0].points.at(-1)!.x - x).toBeCloseTo(6, 0);
+    for (let t = 0; t < smokeRules.life; t += 0.1) trails.update([], 0.1, calm);
+    expect(trails.list).toHaveLength(0);
+  });
+
+  it("keeps two missiles' smoke apart when the first bursts and the list closes up", () => {
+    const trails = new SmokeTrails();
+    for (let i = 0; i < 20; i++) trails.update([missile(0, -1000 - i * 8), missile(9, -i * 8)], 1 / 60, calm);
+    for (let i = 20; i < 40; i++) trails.update([missile(9, -i * 8)], 1 / 60, calm);
+    expect(trails.list).toHaveLength(2);
+    expect(trails.list.filter((t) => t.flying)).toHaveLength(1);
+    for (const t of trails.list) expect(new Set(t.points.map((p) => p.x)).size).toBe(1);
+  });
+
+  it('holds still while the game is paused, and never outgrows its mesh', () => {
+    const trails = new SmokeTrails();
+    let z = 0;
+    for (let i = 0; i < 600; i++) trails.update([missile(0, (z -= 550 / 60), 550)], 1 / 60, calm);
+    const n = trails.list[0].points.length;
+    expect(n).toBeLessThanOrEqual(smokeRules.points);
+    for (let i = 0; i < 300; i++) trails.update([missile(0, z, 550)], 0, calm);
+    expect(trails.list).toHaveLength(1);
+    expect(trails.list[0].points).toHaveLength(n);
   });
 });
 

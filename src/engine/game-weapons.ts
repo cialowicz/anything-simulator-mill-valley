@@ -66,6 +66,7 @@ export function installWeapons(setting: WeaponsSetting) {
   const webs = new WebActors(app);
   let lastWeb: { at: number; pitch: number } | null = null;
   let lastBeam = -Infinity;
+  let lastDrawn = 0;
   const fireworks = () => {
     const fired = new Set<string>();
     const sharing = lobby.client?.status === 'open';
@@ -150,7 +151,11 @@ export function installWeapons(setting: WeaponsSetting) {
       if (sharing) sentFx.shot(shot);
     }
     // Rockets in flight, their bursts, and an empty mount's click.
-    effects.rockets([...game.rockets, ...othersFx.rockets()], 1 / 60);
+    const flying = [...game.rockets, ...othersFx.rockets()];
+    effects.rockets(flying.filter((r) => !r.missile), 1 / 60);
+    // Sidewinders larger, with smoke that hangs in the air (specs/39-military-vehicles.md#seeing-the-missiles).
+    effects.missiles.update(flying.filter((r) => r.missile), game.paused ? 0 : Math.min(0.1, ticks.elapsed - lastDrawn), game.wind, rig.camera.getPosition());
+    lastDrawn = ticks.elapsed;
     for (const b of game.blasts) {
       if (sharing) sentFx.blast(b);
       rig.shake.blast(fromEye(b.at), Boolean(b.big || b.shell));
