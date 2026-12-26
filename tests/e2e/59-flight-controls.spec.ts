@@ -8,7 +8,7 @@ test.use({ deviceScaleFactor: 0.5 });
 
 type Sim = { game: import('../../src/gameplay/simulation').Simulation };
 
-test('in the F-16, Q fires a Sidewinder and F fires nothing', async ({ page, browserName }) => {
+test('in the F-16, a tap of Q fires a Sidewinder, holding it looks for a target, and F fires nothing', async ({ page, browserName }) => {
   test.setTimeout(120_000);
   await startPlaying(page, browserName, '?quality=low&traffic=off');
   await skipDrawing(page);
@@ -25,7 +25,7 @@ test('in the F-16, Q fires a Sidewinder and F fires nothing', async ({ page, bro
   await page.keyboard.press('e');
   await advanceTime(page, 300);
   await expect(page.locator('#mode')).toHaveText('F-16 Fighting Falcon');
-  await expect(page.locator('#keys')).toContainText('Click gun · Q missile');
+  await expect(page.locator('#keys')).toContainText('Click gun · Q missile (hold to lock on)');
   await expect(page.locator('#ammo')).toHaveText(/^M61 Vulcan · Q Sidewinder/);
   // The rails take turns: the next missile's side flips with each launch.
   const rail = () => page.evaluate(() => ((window as unknown as { simulator: Sim }).simulator.game.entry('base-f16-0') as unknown as { pods?: { side: number } }).pods?.side ?? 0);
@@ -34,6 +34,40 @@ test('in the F-16, Q fires a Sidewinder and F fires nothing', async ({ page, bro
   expect(await rail()).toBe(0);
   await page.keyboard.press('q');
   await advanceTime(page, 100);
+  expect(await rail()).toBe(1);
+  // Held, the seeker comes on and locks onto a Humvee put 600 m ahead.
+  const seeker = () => page.evaluate(() => (window as unknown as { simulator: Sim }).simulator.game.seeker.state);
+  expect(await seeker()).toBe('off');
+  await advanceTime(page, 1600);
+  await page.evaluate(() => {
+    const { game } = (window as unknown as { simulator: Sim }).simulator;
+    const { position, forward } = game.entry('base-f16-0')!.physics.body;
+    const humvee = game.entry('base-humvee-0')!;
+    const at = position.addScaled(forward, 600);
+    // Its parking spot too, or, out of your sight, it's sent back there.
+    humvee.spot = { ...humvee.spot, x: at.x, z: at.z, yaw: humvee.physics.body.yaw };
+    humvee.physics.body.wake();
+    humvee.physics.body.position = at;
+  });
+  await page.keyboard.down('q');
+  await advanceTime(page, 400);
+  expect(await seeker()).toBe('locking');
+  await expect(page.locator('#ammo')).toContainText('Locking…');
+  await advanceTime(page, 1200);
+  expect(await seeker()).toBe('locked');
+  await expect(page.locator('#ammo')).toContainText('LOCK, let go to fire');
+  // Ejecting with a lock puts it away, tone and all (it used to sing on for good).
+  await page.evaluate(() => {
+    const { game } = (window as unknown as { simulator: Sim }).simulator;
+    const { body } = game.plane!;
+    body.velocity = body.forward.scale(20);
+    game.interact();
+    game.interact();
+  });
+  await advanceTime(page, 200);
+  expect(await seeker()).toBe('off');
+  await page.keyboard.up('q');
+  await advanceTime(page, 200);
   expect(await rail()).toBe(1);
 });
 

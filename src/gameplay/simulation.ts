@@ -52,7 +52,7 @@ import { blastDistance, blastRules, blastTargets, burns, falloff, fate, toughnes
 import { gearRules } from './gear';
 import { turnGlance } from './glance';
 import { aimOf, gunDirection, gunnerPitch, muzzleOf, reaches, slewTurret, turretWeapons, type TurretAim } from './turrets';
-import { fighterWeapons, noseCannon, seekerPick, seekerRules, steerMissile, type SeekerState } from './missiles';
+import { fighterWeapons, noseCannon, type Seeker, seekerOff, seekerPick, seekerRules, steerMissile } from './missiles';
 import { bodyOf, clawMoves, heroCars, heroMatch, heroStats, powerStats, Powers, type ClawMove, type HeroId, type MeleeStats, type PowerId } from './heroes';
 import { anchorFor, capSpeed, webRules, type Swing } from './web';
 import { armorRules, flightTarget, type Flight } from './armor';
@@ -870,6 +870,7 @@ export class Simulation {
    */
   cut(title: string, quick = false) {
     this.cutHold = quick ? cutRules.quick : cutRules.hold;
+    this.seeker = seekerOff();
     this.centerYoke();
     this.onCut?.(title, quick);
   }
@@ -930,8 +931,8 @@ export class Simulation {
   readonly mount = new MountTrigger();
   /** Rockets in flight, and bursts since the renderer last collected them. */
   readonly rockets: Rocket[] = [];
-  /** A fighter's heat-seeker (specs/39-military-vehicles.md#the-f-16): its state, what it's on, and for how long. */
-  seeker: { state: SeekerState; at?: V3; held: number; scan: number } = { state: 'off', held: 0, scan: 0 };
+  /** A fighter's heat-seeker (specs/39-military-vehicles.md#the-f-16). */
+  seeker: Seeker = seekerOff();
   /** Blasts this frame, for the effects and sound: `big` a vehicle blowing up, `shell` a tank shell bursting. */
   /** Blasts this frame; `remote`, an NPC car the server blew up (everyone sees it from the snapshots). */
   readonly blasts: { at: V3; time: number; big?: boolean; shell?: boolean; remote?: boolean }[] = [];
@@ -1688,9 +1689,10 @@ export class Simulation {
   resume() {
     this.paused = false;
   }
-  /** Pausing lowers the binoculars, so their frame never covers the menu. */
+  /** Pausing lowers the binoculars, so their frame never covers the menu, and lets go of the keys: a held missile isn't fired by it. */
   pause() {
     this.pendingExit = null;
+    this.seeker = seekerOff();
     this.paused = true;
     this.binoculars = 0;
   }
@@ -5512,61 +5514,68 @@ export class Simulation {
   }
 
   /**
-   * A fighter's weapons (specs/39-military-vehicles.md#the-f-16): the seeker looking along the
-   * nose for a vehicle to lock onto, the Vulcan on the click, and a Sidewinder on F.
+   * A fighter's weapons (specs/39-military-vehicles.md#the-f-16): the Vulcan on the click, and its
+   * Sidewinders. While the secondary action is held the seeker looks along the nose for a vehicle to
+   * lock onto; letting go fires at it, or, with no lock, puts the seeker away. A tap fires straight.
    */
   private useFighter(c: VehicleEntry, f: NonNullable<PlaneSpec['fighter']>, dt: number, keys: ReadonlySet<string>) {
-    const p = c.physics,
-      b = p.body;
-    const s = this.seeker;
-    const alive = c.condition > 0 && !(p instanceof Plane && p.crashed);
-    if (!alive) {
-      this.seeker = { state: 'off', held: 0, scan: 0 };
+    const p = c.physics;
+    if (c.condition <= 0 || (p instanceof Plane && p.crashed)) {
+      this.seeker = seekerOff();
       return;
     }
-    // The seeker looks ten times a second, keeping to what it's on if it can.
+    this.fireNoseGun(c, f.gun, fighterWeapons.vulcan, 'vulcan', dt, keys);
+    const rail = (c.pods ??= { next: 0, side: 0 });
+    rail.next = Math.max(0, rail.next - dt);
+    if (held(keys, 'secondary')) return this.seek(p.body.position, p.body.forward, dt, rail.next <= 0);
+    const { state, at, pressed } = this.seeker;
+    this.seeker = seekerOff();
+    if (rail.next > 0) return;
+    if (state === 'locked' && at) this.fireSidewinder(c, f.rails, rail, at);
+    else if (pressed > 0 && pressed <= seekerRules.tap) this.fireSidewinder(c, f.rails, rail);
+  }
+
+  /** The seeker looks ten times a second, keeping to what it's on if it can. It locks once a missile is `ready` to go. */
+  private seek(from: V3, forward: V3, dt: number, ready: boolean) {
+    const s = this.seeker;
+    if (s.state === 'off') s.state = 'search';
+    s.pressed += dt;
     s.scan -= dt;
     if (s.scan <= 0) {
       s.scan = seekerRules.scan;
-      const points = this.heatSources(b.position, seekerRules.range);
-      const forward = b.forward;
+      const points = this.heatSources(from, seekerRules.range);
       const tracked = s.at ? this.nearestPoint(points, s.at, 15) : -1;
-      const keeps = tracked >= 0 && seekerPick(b.position, forward, [points[tracked]], s.state === 'locked' ? seekerRules.keep : seekerRules.cone) === 0;
-      const pick = keeps ? tracked : seekerPick(b.position, forward, points);
-      if (pick < 0) this.seeker = { state: 'search', held: 0, scan: s.scan };
+      const keeps = tracked >= 0 && seekerPick(from, forward, [points[tracked]], s.state === 'locked' ? seekerRules.keep : seekerRules.cone) === 0;
+      const pick = keeps ? tracked : seekerPick(from, forward, points);
+      if (pick < 0) Object.assign(s, { state: 'search', at: undefined, held: 0 });
       else {
         if (!keeps) Object.assign(s, { state: 'locking', held: 0 });
         s.at = new V3(points[pick].x, points[pick].y, points[pick].z);
       }
     }
-    const lock = this.seeker;
-    if (lock.state === 'locking') {
-      lock.held += dt;
-      if (lock.held >= seekerRules.lockTime) lock.state = 'locked';
+    if (s.state === 'locking') {
+      s.held += dt;
+      if (s.held >= seekerRules.lockTime && ready) s.state = 'locked';
     }
-    this.fireNoseGun(c, f.gun, fighterWeapons.vulcan, 'vulcan', dt, keys);
-    // A Sidewinder from each wingtip in turn, guided if the seeker has a lock.
-    const w = fighterWeapons.sidewinder;
-    const rail = (c.pods ??= { next: 0, side: 0 });
-    const launching = held(keys, 'secondary');
-    rail.next = Math.max(0, rail.next - dt);
-    if (launching && rail.next <= 0) {
-      rail.next = w.reload;
-      const from = p.toWorld(new V3(...f.rails[rail.side]));
-      rail.side = (rail.side + 1) % f.rails.length;
-      const velocity = b.velocity.add(b.forward.scale(w.launch));
-      const target = lock.state === 'locked' && lock.at ? lock.at : null;
-      this.rockets.push({
-        position: from,
-        velocity,
-        travelled: 0,
-        range: w.range,
-        power: w.power,
-        missile: true,
-        seek: target ? { at: target, velocity: new V3(0, 0, 0), distance: target.sub(from).length() } : undefined,
-      });
-      this.shots.push({ weapon: 'sidewinder', from, to: from.addScaled(b.forward, 2), hit: null });
-    }
+  }
+
+  /** A Sidewinder off each wingtip in turn, guided to `target` if the seeker had one. */
+  private fireSidewinder(c: VehicleEntry, rails: NonNullable<PlaneSpec['fighter']>['rails'], rail: { next: number; side: number }, target?: V3) {
+    const w = fighterWeapons.sidewinder,
+      b = c.physics.body;
+    rail.next = w.reload;
+    const from = c.physics.toWorld(new V3(...rails[rail.side]));
+    rail.side = (rail.side + 1) % rails.length;
+    this.rockets.push({
+      position: from,
+      velocity: b.velocity.add(b.forward.scale(w.launch)),
+      travelled: 0,
+      range: w.range,
+      power: w.power,
+      missile: true,
+      seek: target ? { at: target, velocity: new V3(0, 0, 0), distance: target.sub(from).length() } : undefined,
+    });
+    this.shots.push({ weapon: 'sidewinder', from, to: from.addScaled(b.forward, 2), hit: null });
   }
 
   /** A gun fixed in an airplane's nose or wing root, firing along the nose while the click is held: the F-16's Vulcan, the Iskra's cannon. */
@@ -6849,6 +6858,8 @@ export class Simulation {
     // The elevator's floor panel closes once you're away from its doors.
     if (this.liftPanel && this.liftStopNear() !== this.liftPanel.from) this.liftPanel = null;
     this.stepMissionDoor();
+    // Out of a fighter, by its canopy or its ejection seat, its seeker goes quiet.
+    if (!(c && this.mode === c.id && !this.riding(c) && c.spec.kind === 'plane' && c.spec.fighter)) this.seeker = seekerOff();
     if (c && this.mode === c.id && !this.riding(c)) {
       if (this.wash.sites.length && this.wash.step(this, c, dt)) {
         this.repair(c);
@@ -6859,7 +6870,6 @@ export class Simulation {
       this.useTurret(c, dt, keys);
       if (c.spec.kind === 'plane' && c.spec.retardant) this.dropRetardant(c, c.spec.retardant, dt, keys);
       if (c.spec.kind === 'plane' && c.spec.fighter) this.useFighter(c, c.spec.fighter, dt, keys);
-      else this.seeker = { state: 'off', held: 0, scan: 0 };
       // The Iskra's cannon sounds as the Apache's chain gun; its rockets are the Apache's, fired with the turrets.
       if (c.spec.kind === 'plane' && c.spec.cannon) this.fireNoseGun(c, c.spec.cannon, noseCannon, 'chaingun', dt, keys);
       this.keepInBounds(c);

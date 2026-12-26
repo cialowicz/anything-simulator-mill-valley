@@ -31,10 +31,22 @@ export const fighterWeapons = {
   },
 };
 
-/** The seeker: its cone to find a target and the wider one to keep it, its reach, and the seconds to lock. */
-export const seekerRules = { cone: 12 * degree, keep: 20 * degree, range: 3000, min: 100, lockTime: 1, scan: 0.1 };
+/** The seeker: its cone to find a target and the wider one to keep it, its reach, the seconds to lock, and the longest press that's a tap, firing unguided. */
+export const seekerRules = { cone: 12 * degree, keep: 20 * degree, range: 3000, min: 100, lockTime: 1, scan: 0.1, tap: 0.3 };
 
 export type SeekerState = 'off' | 'search' | 'locking' | 'locked';
+
+/** A fighter's heat-seeker: its state, what it's on and for how long, the time to its next look, and how long its key has been held. */
+export interface Seeker {
+  state: SeekerState;
+  at?: V3;
+  held: number;
+  scan: number;
+  pressed: number;
+}
+
+/** A seeker put away. */
+export const seekerOff = (): Seeker => ({ state: 'off', held: 0, scan: 0, pressed: 0 });
 
 /** Of `points`, the one nearest the nose within `cone` and the seeker's reach; -1 if none. */
 export function seekerPick(from: V3, forward: V3, points: readonly { x: number; y: number; z: number }[], cone: number = seekerRules.cone) {

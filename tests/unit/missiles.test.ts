@@ -101,6 +101,8 @@ describe('the smoke behind a missile', () => {
   });
 });
 
+const lockOn = new Set(['KeyQ']);
+
 /** The test town with the player in an F-16 at the origin facing north, and a sedan `distance` m ahead. */
 function armed(distance = 1000) {
   const game = testGame({}, [
@@ -115,17 +117,82 @@ function armed(distance = 1000) {
 }
 
 describe('in the F-16', () => {
-  it('locks onto a car ahead after a second of looking, and loses it when the car is 25° off the nose', () => {
+  it('looks only while Q is held: it locks onto a car ahead after a second, and loses it 25° off the nose', () => {
     const game = armed();
-    run(game, 0.6);
+    run(game, 2);
+    expect(game.seeker.state).toBe('off');
+    run(game, 0.6, lockOn);
     expect(game.seeker.state).toBe('locking');
-    run(game, 0.6);
+    run(game, 0.6, lockOn);
     expect(game.seeker.state).toBe('locked');
     expect(Math.abs(game.seeker.at!.z + 1000)).toBeLessThan(5);
     const sedan = game.entry('sedan')!.physics as Car;
     sedan.place(game.world, -Math.tan(25 * rad) * 1000, -1000, Math.PI / 2);
-    run(game, 0.3);
+    run(game, 0.3, lockOn);
     expect(game.seeker.state).toBe('search');
+    // Let go with nothing locked: the seeker goes off, and the missile stays on its rail.
+    run(game, 0.3);
+    expect(game.seeker.state).toBe('off');
+    expect(game.rockets).toHaveLength(0);
+  });
+
+  it('fires nothing when let go before it has locked', () => {
+    const game = armed();
+    run(game, 0.7, lockOn);
+    expect(game.seeker.state).toBe('locking');
+    run(game, 0.2);
+    expect(game.rockets).toHaveLength(0);
+    // Holding again starts over.
+    run(game, 0.7, lockOn);
+    expect(game.seeker.state).toBe('locking');
+  });
+
+  it('locks again only once the next missile is ready, so a lock can always be fired', () => {
+    const game = armed();
+    run(game, 1.2, lockOn);
+    run(game, dt);
+    expect(game.rockets).toHaveLength(1);
+    run(game, 1.2, lockOn);
+    expect(game.seeker.state).toBe('locking');
+    run(game, 0.4, lockOn);
+    expect(game.seeker.state).toBe('locked');
+  });
+
+  it('goes off when you eject with a lock, and stays off, firing nothing', () => {
+    const game = armed();
+    run(game, 1.2, lockOn);
+    expect(game.seeker.state).toBe('locked');
+    game.plane!.body.velocity = game.plane!.body.forward.scale(20);
+    game.interact();
+    game.interact();
+    expect(game.mode).toBe('foot');
+    expect(game.ejection).toBeTruthy();
+    run(game, dt, lockOn);
+    expect(game.seeker.state).toBe('off');
+    run(game, 1);
+    expect(game.seeker.state).toBe('off');
+    expect(game.rockets).toHaveLength(0);
+  });
+
+  it('goes off, firing nothing, when you get out, pause or the screen cuts to black with a lock', () => {
+    const ways: Record<string, (game: Simulation) => void> = {
+      'getting out': (game) => game.interact(),
+      pausing: (game) => {
+        game.pause();
+        expect(game.seeker.state).toBe('off');
+        game.resume();
+      },
+      'a cut': (game) => game.cut('Elsewhere'),
+    };
+    for (const [name, way] of Object.entries(ways)) {
+      const game = armed();
+      run(game, 1.2, lockOn);
+      expect(game.seeker.state, name).toBe('locked');
+      way(game);
+      run(game, 0.3);
+      expect(game.seeker.state, name).toBe('off');
+      expect(game.rockets, name).toHaveLength(0);
+    }
   });
 
   it('sends a locked missile into a car rolling across its path 1.5 km away, and blows it up', () => {
@@ -133,11 +200,12 @@ describe('in the F-16', () => {
     const sedan = game.entry('sedan')!;
     // Watch it from beside it, so it isn't sent home while it rolls.
     game.eye = { x: 30, y: 5, z: -1500, dx: -1, dz: 0 };
-    run(game, 1.3);
+    run(game, 1.3, lockOn);
     expect(game.seeker.state).toBe('locked');
     sedan.physics.body.wake();
     sedan.physics.body.velocity = new V3(15, 0, 0);
-    run(game, dt, new Set(['KeyQ']));
+    expect(game.rockets).toHaveLength(0);
+    run(game, dt);
     expect(game.rockets).toHaveLength(1);
     expect(game.rockets[0].seek).toBeDefined();
     expect(game.shots.some((s) => s.weapon === 'sidewinder')).toBe(true);
@@ -153,19 +221,23 @@ describe('in the F-16', () => {
     expect(blown).toBe(true);
   });
 
-  it('fires straight along the nose without a lock, from the wingtips in turn, 1.5 s apart', () => {
-    const game = armed(5000);
-    run(game, 0.5);
-    expect(game.seeker.state).toBe('search');
-    run(game, dt, new Set(['KeyQ']));
+  it('fires straight along the nose on a tap, from the wingtips in turn, 1.5 s apart', () => {
+    const game = armed();
+    const tap = () => {
+      run(game, dt, lockOn);
+      run(game, dt);
+    };
+    tap();
     expect(game.rockets).toHaveLength(1);
+    expect(game.rockets[0].seek).toBeUndefined();
     const first = game.rockets[0];
     const x0 = first.position.x;
     run(game, 0.5);
     expect(Math.abs(first.velocity.normalize().dot(game.plane!.body.forward))).toBeGreaterThan(0.999);
-    run(game, 0.5, new Set(['KeyQ']));
+    tap();
     expect(game.rockets).toHaveLength(1);
-    run(game, 0.6, new Set(['KeyQ']));
+    run(game, 1);
+    tap();
     expect(game.rockets).toHaveLength(2);
     expect(Math.sign(game.rockets[1].position.x - game.plane!.body.position.x)).toBe(-Math.sign(x0 - game.plane!.body.position.x));
   });

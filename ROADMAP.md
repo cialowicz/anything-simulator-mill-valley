@@ -11,6 +11,7 @@
 - [Eight-phase visual refinement pass](specs/62-models-and-motion.md#eight-phase-refinement-pass) — Dinosaur movement and encounters, wildlife, characters, vehicles, landscape, architecture and lighting, followed by paired performance and visual checks. [Watch the second animation pass](docs/model-review-2026-12-13/index.html#close) and [see the open checks](specs/62-models-and-motion.md#second-pass--close-animation).
 
 ## Completed
+- [Missiles that wait for you](specs/39-military-vehicles.md#the-f-16) — The F-16's seeker is off until you hold Q: it finds a vehicle ahead and locks on, and letting go fires. A tap fires straight, as before. Its tone no longer sings on for good if you eject with a lock.
 - [Missiles you can follow](specs/39-military-vehicles.md#seeing-the-missiles) — The F-16's Sidewinders fly at full size, with a glaring motor and an unbroken white smoke trail that hangs in the air behind them. Other players see it too.
 - [A cannon and rockets on the Iskra](specs/39-military-vehicles.md#the-ts-11-iskras-cannon-and-rockets) — A 23 mm cannon in the nose on the click, and the Apache's rocket pods under the wings on Q.
 - [Cars stay planted at low speed](specs/82-driving-model.md#at-low-speed) — Weaving at 15 mph no longer swings the rear about: the rear wheels follow the front until about 28 mph in the WR-C, and the flick is as it was from about 38.

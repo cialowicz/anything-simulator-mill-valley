@@ -24,7 +24,7 @@ export const bindings = {
   trimDown: ['BracketLeft'],
   /** The main weapon or action: a gun, the AC-130's howitzer, the tanker's retardant. */
   primary: ['Mouse0'],
-  /** The second weapon or action: the F-16's Sidewinders, the Apache's rockets. */
+  /** The second weapon or action: the F-16's Sidewinders (held to lock on, let go to fire), the Apache's rockets. */
   secondary: ['KeyQ'],
   /** A crate (or a pumpkin) out of the C-130's open ramp: its secondary action while one can go. */
   drop: ['KeyQ'],
