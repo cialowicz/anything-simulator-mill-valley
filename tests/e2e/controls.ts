@@ -82,6 +82,9 @@ export async function driveFor(page: Page, keys: string[], milliseconds: number)
 
 export async function captureMouse(page: Page, button: string) {
   await page.bringToFront();
+  // After a jump the button's held while the town is built there, 10 s and more on High on a slow
+  // CI runner, and then the game goes on by itself.
+  await expect(page.locator('#play')).toBeEnabled({ timeout: loadTimeout });
   await expect(async () => {
     // A panel's own button (like the garage's Done) may already have captured the mouse,
     // with the menu still showing until pointerlockchange arrives. Bound the click so a
@@ -209,7 +212,8 @@ export async function visitTransporter(page: Page, touch = false) {
     await activities.click();
     await go.click();
   }
-  await expect(page.locator('#menu')).toBeHidden();
+  // Once the town is built there.
+  await expect(page.locator('#menu')).toBeHidden({ timeout: loadTimeout });
 }
 
 type Staging = {
