@@ -16,6 +16,7 @@ A **Settings** panel in the start and pause menus lets you tune the game to your
 | Helicopters | Arcade, Pro, Mouse aim | Arcade |
 | Pull back to climb (yoke) | On, Off | On |
 | Volume | 0% to 100% | 70% |
+| Radio volume | 0% to 100% | 70% |
 | Time of day | Cycle, Morning, Noon, Sunset, Night | Cycle |
 | Weather | Changing, Clear, Foggy, Windy, Stormy, Thunderstorm | Changing |
 | Season | Summer, Winter ([seasons](48-seasons.md)) | Summer |
@@ -58,7 +59,7 @@ The graphics level is the one setting the game can't guess well: a fast computer
 - **Driving Model** sits beside the aircraft controls. Default is the [flick handling](82-driving-model.md#flick-handling), made for fun. Realistic is physical handling with its aids, and Realistic (No Aids) turns all five off. The choice applies at once without resetting the vehicle, follows the player between vehicles and survives reload. Missing and invalid saves start on Default, and a [Driving Aids choice saved before](82-driving-model.md#the-setting) carries over. The lab's O key is a temporary comparison and never writes this preference. `?driving=default`, `realistic` or `unassisted` picks one for the visit.
 - **Airplanes** and **Helicopters** each pick how those fly, on every device ([flight controls](59-flight-controls.md#pro-arcade-and-mouse-aim)): **Arcade** (the default) holds the bank and climb you leave it in and coordinates the turns; **Pro** moves the control surfaces (or tips the rotor) directly, as in a flight simulator; **Mouse aim** points where you want to go and an autopilot flies there. Saved from before they were apart (one **Flying** setting), Mouse aim carries into both and anything else starts on Arcade, since Pro was the default for a day and not necessarily picked.
 - **Pull back to climb** is the yoke style from [flight](05-flight.md): moving the mouse down raises the nose. Turning it off makes moving the mouse up raise the nose. The ↑ and ↓ keys follow the same choice.
-- **Volume** sets the level of every [sound](10-sound.md). **M** mutes and unmutes while playing.
+- **Volume** sets the level of every [sound](10-sound.md). **M** mutes and unmutes while playing. **Radio volume** is the [car radio](89-car-radio.md#sound)'s, on top of it.
 - **Time of day** either runs the [day and night](12-day-and-night.md) cycle or pins the clock to one time.
 - **Weather** lets the [weather](20-water.md) change on its own or pins it to clear, [foggy](12-day-and-night.md#fog), windy, stormy or a [thunderstorm](20-water.md#thunderstorms) (Thundersnow in winter).
 

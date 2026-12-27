@@ -136,6 +136,12 @@ Walk up to any vehicle and press **E**. Between two vehicles, turn to face the o
 - **Explosions:** at 0% a vehicle catches fire (**On fire! Get out · E**) and blows up 5 seconds later, or at once from a big enough hit like a rocket. The fireball knocks people over, hurts you, shoves cars away and can set them off too. Big vehicles take much more: a bike or a Maluch goes up quickly, and a tank takes a beating. What's left is a charred shell; get in and press **Delete** to tow it back.
 - **Your car:** a car you leave behind drives itself home once you can't see it. You can make most cars or bikes *yours* at a garage or in the pause menu's **You** tab, and it will wait for you at the start.
 
+### The car radio
+
+Cars, trucks, buses and aircraft have a radio that plays real stations, live. Press **/** to turn it on or off, and **,** or **.** to change stations. By touch, use the power button and arrows on the radio's panel, or pick any station from **⋯ → Radio**; on a gamepad, open **More → Radio**. The panel shows the station, and the song too on KEXP, BFF.fm and TruckersFM. Your station goes with you from vehicle to vehicle. **Radio volume** is in Settings.
+
+On the dial: [Radio Sausalito](https://radiosausalito.org), [KWMR](https://kwmr.org), [KCSM](https://kcsm.org), [BFF.fm](https://bff.fm), [KALW](https://www.kalw.org), [KEXP](https://www.kexp.org), [KPFA](https://kpfa.org), [KQED](https://www.kqed.org), [TruckersFM](https://www.truckers.fm) and [OOC Radio](https://oocradio.com). It needs the internet, and what's on is up to the station: there can be ads or strong language.
+
 ### Driving Lagunitas Ridge
 
 Choose **Lagunitas Ridge** in Locations or **Activities → Racing & time trials → Drive Lagunitas Ridge**. Press **E** or tap **Use** to get into the sports car. Drive past the numbered garages and merge left when the pit wall ends. The checkered stripe marks the start of a 5.24 km lap. Watch for the distance boards before the bends and the downhill turn just over the crest. If you run wide, lift off **W**, brake early with **S** and steer toward the road. As you slow down, release **S** and feed in power once you’re pointing back toward the track. The gravel slows you down and the green padded barriers soften the impact. A hard hit can still dent the car.
@@ -864,6 +870,8 @@ Key by key:
 | **Tab** | Big map | Big map | Big map |
 | **J** | Journal | Journal | Journal |
 | **M** | Mute | Mute | Mute |
+| **/** | | Car radio on or off | |
+| **,** and **.** | | Radio station before or after | |
 | **N** | Night vision goggles | Night vision goggles | Night vision goggles |
 | **Enter** or **T** | Chat (with friends) | Chat | Chat |
 | **Esc** | Pause | Pause | Pause |

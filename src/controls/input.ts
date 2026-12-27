@@ -188,7 +188,8 @@ export function bindControls(canvas: HTMLCanvasElement, game: Simulation, extra:
     if (game.paused) return;
     // Typing in a text field, like the chat line, isn't driving.
     if (e.target instanceof HTMLElement && e.target.matches('input, textarea, select')) return;
-    if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab', 'Backspace'].includes(e.code)) e.preventDefault();
+    // (/ opens Firefox's quick find.)
+    if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab', 'Backspace', 'Slash'].includes(e.code)) e.preventDefault();
     down(e.code, e.repeat);
   });
   window.addEventListener('keyup', (e) => up(e.code));

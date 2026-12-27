@@ -36,6 +36,7 @@ export const saveKeys = {
   lobbyName: { key: 'anything-simulator:lobby-name', kind: 'yours', what: 'Your name in a lobby' },
   welcomed: { key: 'anything-simulator:welcomed', kind: 'yours', what: "You've played before, so the menu no longer greets you as new" },
   touchTip: { key: 'anything-simulator:touch-tip', kind: 'device', what: 'The touch controls tip has been shown here' },
+  radioTip: { key: 'anything-simulator:radio-tip', kind: 'device', what: 'The car radio tip has been shown here' },
   lobbyToken: { key: 'anything-simulator:lobby-token', kind: 'device', what: "This tab's seat in a lobby (in the tab's session storage)" },
   qualityPicked: { key: 'anything-simulator:quality-picked', kind: 'device', what: 'Whether a graphics level was picked here' },
 } as const satisfies Record<string, { key: string; kind: SaveKind; what: string }>;

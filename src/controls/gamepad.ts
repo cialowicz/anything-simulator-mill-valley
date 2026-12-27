@@ -3,7 +3,7 @@
 import { aimSpeed, mouseLookSpeed, type Simulation } from '../gameplay/simulation';
 import { menuBack, menuMove, menuPress, menuScroll, menuTab, mapOpen, mapZoom, topPanel } from './menu-pad';
 import { padButtons, padDrive, padLook, padMenu, padName, padOrder, padRules, padStick, padStrip, padTrigger, type PadAction, type PadButton, type Way } from './pad-layout';
-import { stickKeys, touchChoices, touchEmotes, type MenuItem, type TouchSituation } from './touch-layout';
+import { radioChoices, stickKeys, touchChoices, touchEmotes, type MenuItem, type TouchSituation } from './touch-layout';
 
 /** What the gamepad needs from input.ts. */
 export interface PadKeys {
@@ -283,6 +283,7 @@ export class GamepadControls {
 
   private pick(item: MenuItem) {
     const s = this.situation!;
+    if (item.id === 'radio') return this.openMenu(radioChoices(s));
     if (item.key === 'choices') return this.openMenu(touchChoices(s));
     if (item.key === 'emotes') return this.openMenu(touchEmotes(s));
     if (item.key === 'back') return this.openMenu(padMenu(s));

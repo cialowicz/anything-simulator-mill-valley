@@ -22,6 +22,8 @@ export interface Settings {
   yoke: boolean;
   /** Master volume, 0–1. */
   volume: number;
+  /** The car radio's, on top of it (specs/89-car-radio.md#sound). */
+  radioVolume: number;
   time: TimeSetting;
   weather: WeatherSetting;
   /** Summer (the default) or winter (specs/48-seasons.md). */
@@ -103,6 +105,7 @@ export const defaultSettings: Readonly<Settings> = Object.freeze({
   heliFlight: 'arcade',
   yoke: true,
   volume: 0.7,
+  radioVolume: 0.7,
   time: 'cycle',
   weather: 'changing',
   season: 'summer',
@@ -142,6 +145,7 @@ export function sanitize(raw: unknown): Settings {
     heliFlight: choice(r.heliFlight ?? (r.flight === 'aim' ? 'aim' : undefined), flightModes, d.heliFlight),
     yoke: flag(r.yoke, d.yoke),
     volume: number(r.volume, d.volume, 0, 1),
+    radioVolume: number(r.radioVolume, d.radioVolume, 0, 1),
     time: choice(r.time, timeSettings, d.time),
     weather: choice(r.weather, weatherSettings, d.weather),
     season: choice(r.season, seasons, d.season),

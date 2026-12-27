@@ -2,6 +2,7 @@ import { radioVoices } from '../../src/audio/radio';
 import { horns } from '../../src/audio/horns';
 import { describe, expect, it } from 'vitest';
 import { SoundSystem } from '../../src/audio/sound';
+import { streamRules } from '../../src/audio/radio-stream';
 import { propStartPitch } from '../../src/audio/mix';
 import { autumnAmbience, autumnSamples, halloweenAmbience, halloweenSamples, halloweenSongs, samples, winterAmbience, winterLoops, winterSamples, winterSongs, type SampleName } from '../../src/audio/samples';
 import { specs } from '../../src/gameplay/vehicles';
@@ -146,6 +147,60 @@ describe('the radio (specs/10-sound.md#the-radio)', () => {
     expect(Math.min(...calls()[0].stopped)).toBeLessThanOrEqual(11.05);
     expect(calls()[1].playbackRate.value).toBeGreaterThan(calls()[0].playbackRate.value);
     expect(sound.state.radios).toEqual(['Coach Sam', 'Dr. Patel']);
+  });
+});
+
+describe('the car radio in the mix (specs/89-car-radio.md#sound)', () => {
+  const tuned = () => {
+    const { sound, ctx } = system();
+    const wired: [unknown, unknown][] = [];
+    const plain = ctx.createGain.bind(ctx);
+    const node = () => {
+      const n = plain();
+      n.connect = (to: unknown) => (wired.push([n, to]), to);
+      return n;
+    };
+    const out = ctx.createGain();
+    let sources = 0;
+    let loud = 0;
+    Object.assign(ctx, {
+      createMediaElementSource: () => (sources++, node()),
+      createGain: node,
+      createAnalyser: () => ({ fftSize: 0, getFloatTimeDomainData: (d: Float32Array) => d.fill(loud) }),
+    });
+    Object.assign(sound as unknown as Record<string, unknown>, { out });
+    expect(sound.mixRadio({} as HTMLMediaElement)).toBe(true);
+    const radio = (sound as unknown as { carRadio: { level: { gain: Param }; duck: { gain: Param } } }).carRadio;
+    return { sound, ctx, out, wired, radio, sources: () => sources, hear: (v: number) => (loud = v) };
+  };
+
+  it('is wired once, straight to the way out, and waits for a mixer', () => {
+    expect(new SoundSystem().mixRadio({} as HTMLMediaElement)).toBe(false);
+    const { sound, wired, out, radio, sources } = tuned();
+    expect(sound.mixRadio({} as HTMLMediaElement)).toBe(true);
+    expect(sources()).toBe(1);
+    expect(wired).toContainEqual([radio.duck, out]);
+  });
+
+  it('starts each station at its own level, by the radio volume', () => {
+    const { sound, radio } = tuned();
+    sound.radioVolume = 0.5;
+    sound.levelRadio(streamRules.target);
+    expect(radio.level.gain.value).toBeCloseTo(0.5, 3);
+    sound.levelRadio(streamRules.target + 6);
+    expect(radio.level.gain.value).toBeCloseTo(0.25, 2);
+  });
+
+  it('dips for a call, and stays down through one straight after', () => {
+    const { sound, ctx, radio } = tuned();
+    (sound as unknown as { recordings: Map<string, unknown[]> }).recordings.set('radio', [{ length: 50000, duration: 2 }]);
+    sound.radio('Dee');
+    const back = 10 + 2 / radioVoices.Dee;
+    expect(radio.duck.gain.calls.slice(-2)).toEqual([['target', 0.25, 10, 0.03], ['target', 1, back, 0.13]]);
+    ctx.currentTime = 11;
+    sound.radio('Dee');
+    // The first call's way back up is off, before the second's is set.
+    expect(radio.duck.gain.calls.slice(-3)).toEqual([['cancel', 11], ['target', 0.25, 11, 0.03], ['target', 1, back + 1, 0.13]]);
   });
 });
 

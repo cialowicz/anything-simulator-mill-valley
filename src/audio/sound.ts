@@ -4,6 +4,7 @@
 // synthesized stand-ins until they load.
 import type { Callout } from '../gameplay/cockpit-warnings';
 import { radioVoices } from './radio';
+import { Leveler } from './radio-stream';
 import { hash01, seeded } from '../net/objects';
 import { spoolReached, spoolVoice, windDown, type Spool, type Starter } from './starters';
 import { type Horn, hornGain, horns, type SirenKind, sirens } from './horns';
@@ -414,6 +415,10 @@ export class SoundSystem {
   private radios: string[] = [];
   volume = 0.7;
   muted = false;
+  /** The car radio's volume, on top of it, and its way into the mix once it's been turned on. */
+  radioVolume = 0.7;
+  private carRadio: { level: GainNode; duck: GainNode; meter: AnalyserNode; heard: Float32Array<ArrayBuffer>; at: number } | null = null;
+  private readonly leveler = new Leveler();
   /** The latest targets, for tests and debugging. */
   last: Mix | null = null;
 
@@ -1775,6 +1780,7 @@ export class SoundSystem {
     const t = ctx.currentTime;
     const level = this.muted ? 0 : this.volume;
     this.out.gain.setTargetAtTime(state.paused ? 0 : level, t, 0.05);
+    this.evenRadio(t);
     const m = mixFor({ ...state, volume: 1 });
     this.last = mixFor({ ...state, volume: this.muted ? 0 : this.volume });
     const set = (p: AudioParam, v: number) => p.setTargetAtTime(v, t, smooth);
@@ -1965,9 +1971,72 @@ export class SoundSystem {
     if (!ctx) return;
     this.radioPlaying?.stop(ctx.currentTime + 0.02);
     this.radioPlaying = null;
-    if (!this.play('radio', 0.35, 'cockpit', radioVoices[speaker] ?? 1, 0, undefined, true)) return;
+    const rate = radioVoices[speaker] ?? 1;
+    if (!this.play('radio', 0.35, 'cockpit', rate, 0, undefined, true)) return;
     this.radioPlaying = this.lastSource;
+    this.duckRadio((this.lastSource?.buffer?.duration ?? 0) / rate);
     this.radios = [...this.radios.slice(-4), speaker];
+  }
+
+  /** Whether there's a mixer yet: it takes a click, tap or key. */
+  get started() {
+    return this.ctx !== null;
+  }
+
+  /**
+   * Puts the car radio's element through the mix (specs/89-car-radio.md#sound), once: straight to
+   * the way out, neither echoing nor muffled by the car. False with no mixer yet.
+   */
+  mixRadio(element: HTMLMediaElement) {
+    const ctx = this.ctx;
+    if (!ctx || this.carRadio) return ctx !== null;
+    const source = ctx.createMediaElementSource(element);
+    const level = ctx.createGain();
+    const duck = ctx.createGain();
+    level.gain.value = 0;
+    source.connect(level).connect(duck).connect(this.out);
+    // Measured as the ear weighs it (BS.1770's K weighting; a low-pass or high-pass Q is in dB here).
+    const shelf = ctx.createBiquadFilter();
+    shelf.type = 'highshelf';
+    shelf.frequency.value = 1682;
+    shelf.gain.value = 4;
+    const low = ctx.createBiquadFilter();
+    low.type = 'highpass';
+    low.frequency.value = 38;
+    low.Q.value = -6;
+    const meter = ctx.createAnalyser();
+    meter.fftSize = 4096;
+    source.connect(shelf).connect(low).connect(meter);
+    this.carRadio = { level, duck, meter, heard: new Float32Array(meter.fftSize), at: ctx.currentTime };
+    return true;
+  }
+
+  /** Tuned to a station broadcast at `loudness` LUFS: its level starts right. */
+  levelRadio(loudness: number) {
+    this.leveler.start(loudness);
+    if (this.carRadio) this.carRadio.level.gain.setValueAtTime(this.radioVolume * this.leveler.gain, this.ctx!.currentTime);
+  }
+
+  /** Every tenth of a second: hears how loud the station is, and evens it out. */
+  private evenRadio(t: number) {
+    const r = this.carRadio;
+    if (!r || t - r.at < 0.1) return;
+    r.meter.getFloatTimeDomainData(r.heard);
+    let power = 0;
+    for (const v of r.heard) power += v * v;
+    this.leveler.hear(power / r.heard.length, Math.min(0.5, t - r.at));
+    r.at = t;
+    r.level.gain.setTargetAtTime(this.radioVolume * this.leveler.gain, t, 0.1);
+  }
+
+  /** The car radio 12 dB down for a call of `seconds`; another call keeps it down. */
+  private duckRadio(seconds: number) {
+    const gain = this.carRadio?.duck.gain;
+    if (!gain) return;
+    const t = this.ctx!.currentTime;
+    gain.cancelScheduledValues(t);
+    gain.setTargetAtTime(0.25, t, 0.03);
+    gain.setTargetAtTime(1, t + seconds, 0.13);
   }
 
   /** The player's horn, or a bicycle's bell. */

@@ -48,6 +48,7 @@ import {
 } from 'playcanvas';
 import { bindControls } from '../controls/input';
 import { pressHandlers } from '../controls/bindings';
+import { installCarRadio } from './car-radio';
 import { installLiftPanel, liftKey } from './lift-panel';
 import { GamepadControls } from '../controls/gamepad';
 import { padName } from '../controls/pad-layout';
@@ -1031,6 +1032,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   // Sound starts with the Play click, since browsers only allow audio after one.
   const audio = new SoundSystem();
   audio.volume = settings.volume;
+  audio.radioVolume = settings.radioVolume;
   document.getElementById('play')!.addEventListener('click', () => audio.start());
   document.addEventListener('visibilitychange', () => audio.hidden(document.hidden));
   // With the LAN server, Join game opens the lobby; its Enter game starts the game as Play does.
@@ -1082,6 +1084,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     drop: () => activities.canDrop(game) || autumn.canDropC130Pumpkin(),
     // At the chunkin' cannon, Fire rather than Punch (specs/52-autumn.md).
     cannon: () => autumn.chunkinActive(),
+    radio: () => carRadio.now(),
   });
   // A gamepad, whenever one's button is pressed (specs/87-gamepad.md).
   const gamepad = new GamepadControls(game, controls, () => touchControls.now());
@@ -1090,12 +1093,19 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   // Browsers let sound start only from a click, a tap or a key: begun by the gamepad, it waits for one.
   const soundAllowed = () => (navigator as { userActivation?: { hasBeenActive: boolean } }).userActivation?.hasBeenActive ?? true;
   for (const type of ['pointerdown', 'keydown'] as const) document.addEventListener(type, () => played && audio.start(), { once: true });
+  // The car radio (specs/89-car-radio.md).
+  const carRadio = installCarRadio({
+    game, audio, storage,
+    by: () => (gamepad.active ? { with: 'pad', more: padName('left', gamepad.id) } : { with: document.body.classList.contains('touch-play') ? 'touch' : 'keys' }),
+  });
+  Object.assign(extraKeys, carRadio.picks);
   // What's just started, and where (specs/88-starting-titles.md).
   const startTitles = new StartTitles();
   // Actions done by a press, on the keys the bindings give them (specs/59-flight-controls.md#bindings).
   Object.assign(
     extraKeys,
     pressHandlers({
+      ...carRadio.handlers,
       throttleUp: () => (game.pressPower(), true),
       // A pilot's ramp, or on foot the binoculars.
       ramp: () => (game.current ? (game.toggleRamp(), true) : false),
@@ -1643,6 +1653,7 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
     scenery.updateFar(eye);
     signals.update(eye, traffic.time);
     listen(eye, dt);
+    carRadio.update(dt);
     othersFx.update(dt, eye);
     weapons.fireworks();
     effects.update(dt);
@@ -1718,5 +1729,5 @@ export async function startGame(canvas: HTMLCanvasElement, status?: (text: strin
   if (new URLSearchParams(location.search).has('stats')) showFrameStats(app);
   app.start();
   if (import.meta.env.MODE === 'render-lab') Object.assign(window, { dinoActors });
-  Object.assign(window, { simulator: { formula, laps, trialGhost, points, airfieldLights, dipsea, santa, santaPresents: winter.presents, santaRound: winter.round, santaFarewell: winter.farewell, plowed: winter.plowed, skiRuns: winter.skiRuns, autumn, park, horseActors, groundShadows, fires, fireActors, dangerActors, plume, plumes, clouds: cloudsNow, fog: fogNow, weatherClock, windshield, cameraRig: rig, exhaustHeat, post, nightSky, surfaceEffects, headlightShadows, matchPlay, game, walker, effects, animals, npcs, world, forest, furniture, traffic, control, scenery, app, settings, clock, ocean, wakes, swell: () => swell, sky: () => sky, nav: hud.nav, mapPictures: hud.pictures, remotes, othersFx, lobby, vehicles, audio, wildlife, monsters, sealife, weather, story, activities, hero: () => hero, creator, driveLog, labPanel, rescues: rescues.rescues } });
+  Object.assign(window, { simulator: { formula, laps, trialGhost, points, airfieldLights, dipsea, santa, santaPresents: winter.presents, santaRound: winter.round, santaFarewell: winter.farewell, plowed: winter.plowed, skiRuns: winter.skiRuns, autumn, park, horseActors, groundShadows, fires, fireActors, dangerActors, plume, plumes, clouds: cloudsNow, fog: fogNow, weatherClock, windshield, cameraRig: rig, exhaustHeat, post, nightSky, surfaceEffects, headlightShadows, matchPlay, carRadio, game, walker, effects, animals, npcs, world, forest, furniture, traffic, control, scenery, app, settings, clock, ocean, wakes, swell: () => swell, sky: () => sky, nav: hud.nav, mapPictures: hud.pictures, remotes, othersFx, lobby, vehicles, audio, wildlife, monsters, sealife, weather, story, activities, hero: () => hero, creator, driveLog, labPanel, rescues: rescues.rescues } });
 }

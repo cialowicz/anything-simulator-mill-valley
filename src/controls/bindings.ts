@@ -36,6 +36,10 @@ export const bindings = {
   ramp: ['KeyB'],
   binoculars: ['KeyB'],
   gunner: ['KeyK'],
+  /** The car radio: on or off, and the station before or after (specs/89-car-radio.md). */
+  radioPower: ['Slash'],
+  radioBefore: ['Comma'],
+  radioAfter: ['Period'],
 } as const satisfies Record<string, readonly string[]>;
 
 export type Action = keyof typeof bindings;
@@ -66,6 +70,9 @@ const named: Record<string, string> = {
   ArrowLeft: '←',
   ArrowRight: '→',
   BracketLeft: '[',
+  Slash: '/',
+  Comma: ',',
+  Period: '.',
   BracketRight: ']',
   ShiftLeft: 'Shift',
   ShiftRight: 'Shift',

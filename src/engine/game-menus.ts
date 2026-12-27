@@ -418,6 +418,7 @@ export function installMenus(setting: MenusSetting) {
       if (lobby.client?.host) lobby.client.sendSky(s);
     }
     else if (changed === 'volume') audio.volume = s.volume;
+    else if (changed === 'radioVolume') audio.radioVolume = s.radioVolume;
   };
   const setSeason = bindSettingsPanel(document.getElementById('settings') as HTMLFormElement, settings, storage, applySetting);
   // The first visit ever: no graphics level until one is picked (specs/09-settings.md#picking-a-level-first).

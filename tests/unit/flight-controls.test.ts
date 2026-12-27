@@ -47,6 +47,9 @@ describe('bindings', () => {
       ramp: ['KeyB'],
       binoculars: ['KeyB'],
       gunner: ['KeyK'],
+      radioPower: ['Slash'],
+      radioBefore: ['Comma'],
+      radioAfter: ['Period'],
     });
   });
 

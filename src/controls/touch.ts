@@ -22,6 +22,7 @@ import {
   touchActions,
   touchChoices,
   touchEmotes,
+  radioChoices,
   touchButtons,
   touchRules,
   type MenuItem,
@@ -50,6 +51,8 @@ export interface TouchHooks {
   drop?: () => boolean;
   /** Manning the chunkin' cannon. */
   cannon?: () => boolean;
+  /** The radio here, if there is one. */
+  radio?: () => TouchSituation['radio'];
 }
 
 /** What the player is doing, for the buttons. */
@@ -118,7 +121,7 @@ function element<K extends keyof HTMLElementTagNameMap>(tag: K, className: strin
   return e;
 }
 
-type Panel = 'Options' | 'Actions' | 'Weapons' | 'Powers' | 'Emotes';
+type Panel = 'Options' | 'Actions' | 'Weapons' | 'Powers' | 'Radio' | 'Emotes';
 
 export class TouchControls {
   readonly layer: HTMLElement;
@@ -244,6 +247,7 @@ export class TouchControls {
     s.nextLeg = this.hooks.nextLeg?.();
     s.dullDrive = this.hooks.dullDrive?.();
     s.goOn = this.hooks.goOn?.();
+    s.radio = this.hooks.radio?.();
     return s;
   }
 
@@ -384,7 +388,7 @@ export class TouchControls {
 
   private toggle(panel: Panel) {
     const current = this.openPanel;
-    const close = panel === current || (panel === 'Actions' && (current === 'Weapons' || current === 'Powers'));
+    const close = panel === current || (panel === 'Actions' && (current === 'Weapons' || current === 'Powers' || current === 'Radio'));
     this.showPanel(close ? null : panel);
   }
 
@@ -399,6 +403,7 @@ export class TouchControls {
     const items: MenuItem[] = panel === 'Options' ? menuItems(s)
       : panel === 'Actions' ? touchActions(s)
       : panel === 'Emotes' ? touchEmotes(s)
+      : panel === 'Radio' ? radioChoices(s)
       : touchChoices(s);
     if (!items.length) {
       this.showPanel(null);
@@ -425,7 +430,7 @@ export class TouchControls {
         if (item.key === 'choices') button.setAttribute('aria-haspopup', 'menu');
         if (item.key === 'back') button.className = 'touch-back';
         button.addEventListener('click', () => {
-          if (item.key === 'choices') return this.showPanel(item.id === 'powers' ? 'Powers' : 'Weapons');
+          if (item.key === 'choices') return this.showPanel(item.id === 'powers' ? 'Powers' : item.id === 'radio' ? 'Radio' : 'Weapons');
           if (item.key === 'back') return this.showPanel('Actions');
           this.showPanel(null);
           if (item.key === 'pause') this.keys.pause();

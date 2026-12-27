@@ -383,6 +383,154 @@ button.travelling::after {
     animation-timing-function: step-end;
   }
 }
+/* The car radio (specs/89-car-radio.md#the-panel). Placed by src/engine/car-radio.ts, by its right-hand end. */
+#car-radio {
+  --button: 44px;
+  position: fixed;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  width: var(--on);
+  height: 56px;
+  padding: 5px;
+  border: 1px solid #f9fde333;
+  border-radius: 10px;
+  background: rgba(21, 34, 30, 0.9);
+  color: #f4efe4;
+  pointer-events: none;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+#car-radio:is(.off, .small) {
+  width: auto;
+}
+#car-radio[hidden],
+#car-radio.off :is(.before, .after, .dial),
+#car-radio.small :is(.before, .after, .dial),
+body.pad-input #car-radio button {
+  display: none;
+}
+main:has(#touch .touch-pop:not([hidden])) #car-radio {
+  visibility: hidden;
+}
+#car-radio button {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3rem;
+  min-width: 1.9rem;
+  min-height: 0;
+  height: var(--button);
+  padding: 0 0.35rem;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  box-shadow: none;
+  color: inherit;
+}
+#car-radio svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+#car-radio kbd {
+  min-width: 1.5rem;
+  border: 1px solid #c5e78a88;
+  border-radius: 5px;
+  color: #c5e78a;
+  font: inherit;
+  font-size: 1.3rem;
+  font-weight: 800;
+  line-height: 1.5rem;
+}
+#car-radio:not(.off) .power svg {
+  color: #c5e78a;
+}
+#car-radio .dial {
+  display: grid;
+  flex: 1;
+  gap: 0.1rem;
+  min-width: 0;
+  padding: 0 0.4rem;
+}
+#car-radio .dial > * {
+  overflow: hidden;
+  font-size: 0.8rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#car-radio .dial strong {
+  font-size: 0.95rem;
+}
+/* With the keys, the arrows are the keys; by touch, the buttons are. */
+body:not(.touch-play) #car-radio :is(.before, .after) svg,
+body.touch-play #car-radio kbd {
+  display: none;
+}
+body.touch-play #car-radio button {
+  width: var(--button);
+  padding: 0;
+  pointer-events: auto;
+  touch-action: none;
+}
+body.touch-play #car-radio button.down {
+  background: #ffffff2e;
+}
+/* On a phone, shallower. */
+#car-radio.compact {
+  height: 46px;
+  padding: 0;
+}
+#car-radio.compact .dial {
+  gap: 0;
+}
+#car-radio.compact .dial > * {
+  font-size: 0.75rem;
+  line-height: 1.3;
+}
+#car-radio.compact .dial strong {
+  font-size: 0.8rem;
+}
+#radio-tip[hidden] {
+  display: none;
+}
+#radio-tip {
+  position: absolute;
+  top: 31%;
+  left: 50%;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: min(27rem, 56vw);
+  padding: 0.7rem 1rem;
+  transform: translateX(-50%);
+  border: 1px solid #f9fde333;
+  border-radius: 7px;
+  background: rgba(21, 34, 30, 0.9);
+  color: #f4efe4;
+  text-align: center;
+  pointer-events: none;
+}
+/* An iPad held upright: under the vehicle's panel. */
+@media (min-width: 521px) and (min-height: 501px) and (orientation: portrait) {
+  body.touch-play #radio-tip {
+    top: max(31%, 25rem);
+  }
+}
+/* A phone held sideways: over the road, clear of the stick. */
+@media (max-height: 500px) {
+  body.touch-play #radio-tip {
+    top: 35.5%;
+    max-width: min(20rem, 40vw);
+    font-size: 0.85rem;
+  }
+}
 /* A gamepad (specs/87-gamepad.md): no pointer over the game, no touch controls, a ring on the focus. */
 body.pad-free #game {
   cursor: none;

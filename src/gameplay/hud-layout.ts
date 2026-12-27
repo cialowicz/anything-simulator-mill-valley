@@ -46,6 +46,30 @@ export function powerGauge(p: { throttle: number; collective?: number; brake: nu
   return { label: p.collective === undefined ? 'Throttle' : 'Collective', share, text, braking };
 }
 
+/** Whether `box` overlaps none of `blockers`. */
+export const clearOf = (box: Box, blockers: readonly Box[]) =>
+  !blockers.some((b) => box.left < b.right && box.right > b.left && box.top < b.bottom && box.bottom > b.top);
+
+/**
+ * Where a panel of `size` can go: over, under or beside the first of `anchors` with room for it
+ * there, clear of the `blockers` and on the screen. Null with room by none of them.
+ */
+export function freeSpot(size: { width: number; height: number }, anchors: readonly Box[], blockers: readonly Box[], screen: { width: number; height: number }) {
+  const { width, height } = size;
+  const edge = 4;
+  for (const a of anchors) {
+    const right = a.right - width,
+      over = a.top - panelGap - height,
+      under = a.bottom + panelGap;
+    const spots = [[right, over], [right, under], [a.left, over], [a.left, under], [a.left - panelGap - width, a.bottom - height], [a.right + panelGap, a.top]];
+    for (const [left, top] of spots) {
+      if (left < edge || top < edge || left + width > screen.width - edge || top + height > screen.height - edge) continue;
+      if (clearOf({ left, top, right: left + width, bottom: top + height }, blockers)) return { left, top };
+    }
+  }
+  return null;
+}
+
 /** The leading shortcut in each hint. Leave prose such as "Look up and hold to swing" alone. */
 export function controlHints(text: string): [string, string][] {
   return text.split(' · ').map((hint) => {

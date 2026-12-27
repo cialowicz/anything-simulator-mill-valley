@@ -5,6 +5,7 @@ import { playDinos, type PlayDino } from '../gameplay/play-dino';
 import type { HeroId, PowerId } from '../gameplay/heroes';
 import type { WeaponId } from '../gameplay/weapons';
 import type { Tool } from '../gameplay/activities';
+import { stations } from '../gameplay/car-radio';
 import { emoteRules, emotes } from '../gameplay/emotes';
 import { keyLabel, keyOf, keyWord } from './bindings';
 
@@ -297,6 +298,8 @@ export interface TouchSituation {
   sneak?: boolean;
   /** Running the Dipsea: Push in place of the weapons (specs/60-dipsea.md#on-a-touch-screen). */
   racing?: boolean;
+  /** In something with a radio: the station that's on, or null for off (specs/89-car-radio.md). */
+  radio?: { station: string | null };
   /** Manning the chunkin' cannon: Fire builds its pressure (specs/52-autumn.md). */
   cannon?: boolean;
 }
@@ -341,12 +344,12 @@ export function touchButtons(s: TouchSituation): TouchButton[] {
       { id: 'fire', label: 'Chomp', key: 'Mouse0', press: 'tap' },
       { id: 'aim', label: 'Stomp', key: 'Mouse2', press: 'tap' },
     ];
-  // Passengers have the eye button too. Only goggles need an actions menu.
+  // Passengers have the eye button too. Only goggles and the radio need an actions menu.
   if (s.mode === 'passenger')
     return [
       { id: 'use', label: 'Use', key: 'KeyE', press: 'tap' },
       ...(s.gunnerSeat ? [{ id: 'fire', label: 'Fire', key: 'Mouse0', press: 'hold' } as TouchButton] : []),
-      ...(s.goggles ? [{ id: 'actions' as const, label: '⋯' }] : []),
+      ...(s.goggles || s.radio ? [{ id: 'actions' as const, label: '⋯' }] : []),
     ];
   // On horseback (specs/44-horses.md#riding): Jump (Soothe while taming) and Use to get off; the stick rides.
   // Riding with a hand free: Weapon draws the pistol, and with it out there's Fire, Aim and Reload.
@@ -460,7 +463,8 @@ export interface MenuItem {
 export function touchActions(s: TouchSituation): MenuItem[] {
   if (s.dino) return [];
   const goggles: MenuItem[] = s.goggles ? [{ id: 'nightvision', label: 'Night vision', key: 'KeyN' }] : [];
-  if (s.mode === 'passenger') return goggles;
+  const radio: MenuItem[] = s.radio ? [{ id: 'radio', label: 'Radio', key: 'choices' }] : [];
+  if (s.mode === 'passenger') return [...goggles, ...radio];
   const list: MenuItem[] = [...goggles];
   if (s.goOn) list.push({ id: 'go-on', label: s.goOn, key: 'KeyY' });
   if (s.dullDrive) list.push({ id: 'skip', label: 'Skip the drive', key: 'KeyY' });
@@ -471,6 +475,7 @@ export function touchActions(s: TouchSituation): MenuItem[] {
   if (s.mode === 'plane' && s.ramp) list.push({ id: 'ramp', label: 'Ramp', key: keyOf('ramp') });
   if (s.mode === 'plane' && s.gunship) list.push({ id: 'gunner', label: s.gunner ? 'Fly' : 'Gunner', key: keyOf('gunner') });
   if (s.mode === 'foot') list.push({ id: 'photo', label: 'Photo', key: 'KeyP' }, { id: 'binoculars', label: 'Binoculars', key: keyOf('binoculars') });
+  list.push(...radio);
   const group = choiceGroup(s);
   if (group) list.push({ id: group, label: group === 'powers' ? 'Powers' : 'Weapons', key: 'choices' });
   list.push({ id: 'reset', label: 'Reset', key: 'Backspace' }, { id: 'quit', label: 'End activity', key: 'KeyX' });
@@ -509,6 +514,14 @@ export function touchChoices(s: TouchSituation): MenuItem[] {
       { id: 'rpg', label: 'RPG', key: 'Digit5' },
     );
   return list;
+}
+
+/** The radio's list: Off, then the stations, the one that's on marked (specs/89-car-radio.md#at-the-wheel). */
+export function radioChoices(s: TouchSituation): MenuItem[] {
+  if (!s.radio) return [];
+  const on = s.radio.station;
+  const row = (id: string, name: string, now: boolean): MenuItem => ({ id: 'radio-' + id, label: now ? `♪ ${name}` : name, key: 'Radio:' + id });
+  return [{ id: 'back', label: 'Back', key: 'back' }, row('off', 'Off', on === null), ...stations.map((x) => row(x.id, x.name, x.id === on))];
 }
 
 /** The ☰ options menu. */

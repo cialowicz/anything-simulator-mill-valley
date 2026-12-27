@@ -252,6 +252,9 @@
               <label>Volume
                 <input type="range" name="volume" min="0" max="1" step="0.05" /><output></output>
               </label>
+              <label>Radio volume
+                <input type="range" name="radioVolume" min="0" max="1" step="0.05" /><output></output>
+              </label>
             </form>
             <div class="menu-row" id="full-screen-row" hidden>
               <button type="button" class="secondary" id="full-screen">Full screen</button>
@@ -290,6 +293,8 @@
                 <dd>The mouse is the cyclic: forward to fly forward, back to slow, sideways to slide (Arcade tips it as far as you move it and levels when centered; Pro keeps tipping while held). W/S collective, A/D pedals, Space hover, C centers, the right button looks around. On Mouse aim, look down to fly forward and up to slow, the mouse turns and A/D sidestep.</dd>
                 <dt>Boats</dt>
                 <dd>W ahead, S slow and astern, A/D steer (or the arrow keys). Under sail, W hauls the sail in and S lets it out, and Space runs the outboard. Delete tows you back to the dock.</dd>
+                <dt>Car radio</dt>
+                <dd>In a car, truck, bus or aircraft, / turns the radio on or off, and comma or period changes the station, which stays with you from vehicle to vehicle. It plays real stations, live, over the internet. By touch, use the radio's own buttons, or pick a station under ⋯. On a gamepad it's under More.</dd>
                 <dt>Everywhere</dt>
                 <dd>E talks to people with a yellow ! or a blue ?, J opens your journal, Tab the big map, V switches view, holding the right mouse button glances around wherever it doesn't aim (let go to look ahead again), P takes a photo at a camera on a tripod, N flips down night vision goggles if you're wearing them, X quits an activity, Delete resets, M mutes, Enter or T chats, Z then 1–4 waves, points, cheers or puts your hands up for friends, Esc pauses. Stop a car in a green arch to start a time trial.</dd>
                 <dt>Gamepad</dt>
@@ -473,6 +478,7 @@
         <div id="countdown" role="status" hidden></div>
         <div id="cut" role="status" hidden><strong></strong></div>
         <div id="start-title" role="status" hidden><strong></strong><span></span></div>
+        <div id="radio-tip" role="status" hidden></div>
         <div id="speech" aria-live="polite" hidden><strong></strong><span></span></div>
         <div id="prompt"></div>
         <div id="keys"></div>
@@ -484,6 +490,13 @@
           <path class="exit" d="M19 11h-6V5M13 11l7-7M5 13h6v6M11 13l-7 7" />
         </svg>
       </button>
+      <!-- The car radio (specs/89-car-radio.md#the-panel), over the touch controls so its buttons can be tapped. -->
+      <section id="car-radio" aria-label="Car radio" hidden>
+        <button type="button" class="before" aria-label="Station before"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5v14M19 5 9 12l10 7Z" /></svg><kbd>,</kbd></button>
+        <div class="dial"><strong role="status"></strong><span></span></div>
+        <button type="button" class="after" aria-label="Station after"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 5v14M5 5l10 7-10 7Z" /></svg><kbd>.</kbd></button>
+        <button type="button" class="power" aria-label="Radio power" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v9M7 6.5a8 8 0 1 0 10 0" /></svg><kbd>/</kbd></button>
+      </section>
     </main>
     <div id="stale-build" role="alert" hidden>The game on the Mac was updated. Reload to play together. <button type="button">Reload</button></div>
     <script type="module" src="/src/main.ts"></script>

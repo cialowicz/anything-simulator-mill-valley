@@ -39,6 +39,8 @@ As of step 1:
 | `ramp` | B | The C-130's ramp (in a vehicle) |
 | `binoculars` | B | Binoculars (on foot) |
 | `gunner` | K | The AC-130's gunner's seat |
+| `radioPower` | / | The [car radio](89-car-radio.md), on or off |
+| `radioBefore`, `radioAfter` | , and . | Its station before, or after |
 
 ## Steps
 
