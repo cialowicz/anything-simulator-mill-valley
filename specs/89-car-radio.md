@@ -12,7 +12,7 @@ Get in the Maluch, press **/** and drive down to the waterfront with Radio Sausa
 | Station before, after | **,** and **.** | the panel's arrows | the same list |
 | Any station | | **⋯ → Radio**, then the station or **Off** | the same list |
 
-- **What has one**: cars, rally cars, trucks, vans, buses, emergency vehicles, and every aircraft you sit in, for whoever's driving or flying and for a passenger. Not the Formula cars, tank, tractor, snowmobile, two-wheelers, boats or hang glider (`hasRadio`).
+- **What has one**: everything you drive, ride, sail or fly, for a passenger too, but the pedal bikes, Formula cars, tank and hang glider (`hasRadio`).
 - **/** turns it on at once, with nothing to confirm. It starts **off**, so nothing connects to a station until you ask.
 - **,** and **.** go round the list, wrapping at both ends, one station a press. With the radio off they only say how to turn it on.
 - **It goes with you from vehicle to vehicle**, aircraft included: the same station, on or off as you left it. On foot, or in something without a radio, it's quiet, and it picks up again in the next one that has it. It lasts until the page is reloaded; nothing is saved.
@@ -87,6 +87,6 @@ These are live and unfiltered: a station can play an ad or a swear word. None of
 | Finding the panel a place; reading each station's song, and nonsense; asking every 20 s, only while playing, and ignoring a late answer from the station before | `radio-panel.test.ts` |
 | One stream at a time, late events from the station before ignored, retries and their waits, a refused start, silence without sound, staying connected through a short pause | `radio-stream.test.ts` |
 | Levelling: every station within 1 dB of the others at the start and after a change, silence not turned up, limits. The dip for a call, and two calls in a row | `radio-stream.test.ts`, `sound-system.test.ts` |
-| Nothing connects until **/**; the tip; stations round; steering while it plays; pausing; getting out; the same station in an airplane, with the panel clear of the flight controls; no signal and back; the panel's buttons by touch, its song, and its place on an iPad, phones and a computer; the volume setting. Local made-up audio, no station contacted | `tests/e2e/89-car-radio.spec.ts` |
+| Nothing connects until **/**; the tip; stations round; steering while it plays; pausing; getting out; the same station in an airplane, on a scooter and on a sailboat, with the panel clear of their controls and instruments; no signal and back; the panel's buttons by touch, its song, and its place on an iPad, phones and a computer; the volume setting. Local made-up audio, no station contacted | `tests/e2e/89-car-radio.spec.ts` |
 
 Not in the automated tests: the real stations. On December 26, 2026 all ten were tuned to in the built game, in Chromium: each started within 2 s and was heard through the mixer. Do that again when an address changes: a server can answer and still not allow mixing, as BFF.fm's usual address does. Not yet tried in Safari or on an iPad.

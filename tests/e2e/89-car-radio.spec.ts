@@ -286,4 +286,52 @@ test.describe('by touch', () => {
     await choose('Off');
     expect(await radio(page)).toMatchObject({ station: null, connected: '' });
   });
+
+  test('goes with you from a scooter to a sailboat, clear of the sailing dials', async ({ page, browserName }) => {
+    test.setTimeout(240_000);
+    await onAir(page);
+    await startPlaying(page, browserName, '?quality=low&traffic=off&input=touch');
+    await page.locator('#touch-tip-ok').tap();
+    await skipDrawing(page);
+    await advanceTime(page, 200);
+    const panel = page.locator('#car-radio');
+    const power = panel.getByRole('button', { name: 'Radio power' });
+    const board = async (model: string) => {
+      const id = await page.evaluate((model) => {
+        const { game } = (window as unknown as Sim).simulator;
+        const it = game.vehicles.find((v) => v.model === model)!;
+        // From the dock, or swimming if there's none; on the side away from what's parked next to it.
+        const others = game.vehicles.filter((v) => v !== it).map((v) => v.physics.body.position);
+        const room = (d: { x: number; z: number }) => Math.min(...others.map((o) => Math.hypot(o.x - d.x, o.z - d.z)));
+        const doors = [-1, 1].map((side) => game.entryPoint(it.id, side)).sort((a, b) => room(b) - room(a));
+        const door = doors.find((d) => d.y > game.world.waterLevel) ?? doors[0];
+        Object.assign(game.walker, { x: door.x, z: door.z, y: Math.max(door.y, game.world.waterLevel - 1.25) });
+        return it.id;
+      }, model);
+      await advanceTime(page, 200);
+      await page.getByRole('button', { name: 'Use', exact: true }).tap();
+      await advanceTime(page, 300);
+      expect((await state(page)).mode).toBe(id);
+    };
+    const clear = async (what: string) => {
+      for (const [width, height] of [[667, 320], [844, 390], [390, 844], [820, 1180], [1180, 820]]) {
+        await page.setViewportSize({ width, height });
+        await advanceTime(page, 650);
+        await expect(power).toBeVisible();
+        expect(await overlaps(page, '#car-radio'), `${what} at ${width}`).toEqual([]);
+      }
+    };
+    await board('scooter');
+    await power.tap();
+    await waitFor(page, 'playing');
+    await panel.getByRole('button', { name: 'Station after' }).tap();
+    await clear('riding');
+    await page.getByRole('button', { name: 'Use', exact: true }).tap();
+    await advanceTime(page, 1500);
+    expect(await radio(page)).toMatchObject({ station: null, connected: '' });
+    await board('sloop');
+    await waitFor(page, 'playing');
+    expect(await radio(page)).toMatchObject({ station: stations[1].id, connected: stations[1].url });
+    await clear('sailing');
+  });
 });

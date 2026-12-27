@@ -21,14 +21,9 @@ describe('stations', () => {
 });
 
 describe('which vehicles have a radio', () => {
-  it('cars, trucks, buses and aircraft you sit in do; bikes, boats, the hang glider and the rest do not', () => {
-    const having = Object.entries(specs).filter(([, s]) => hasRadio(s)).map(([id]) => id);
-    expect(having).toEqual(expect.arrayContaining(['maluch', 'pickup', 'bus', 'police', 'wrc', 'plane', 'cub', 'beaver', 'spooky', 'tanker', 'gyro', 'md500', 'apache', 'f16', 'jet']));
-    for (const s of Object.values(specs)) {
-      if (s.kind === 'plane') expect(hasRadio(s)).toBe(s.style !== 'glider');
-      else if (s.kind === 'boat' || s.bike || s.formula || ['tank', 'tractor', 'snowmobile'].includes(s.style)) expect(hasRadio(s)).toBe(false);
-      else expect(hasRadio(s)).toBe(true);
-    }
+  it('everything but the pedal bikes, Formula cars, tank and hang glider', () => {
+    const without = Object.entries(specs).filter(([, s]) => !hasRadio(s)).map(([id]) => id);
+    expect(without.sort()).toEqual(['bmx', 'formula', 'glider', 'mountainBike', 'roadBike', 'tank']);
     expect(hasRadio(undefined)).toBe(false);
   });
 });

@@ -138,7 +138,7 @@ Walk up to any vehicle and press **E**. Between two vehicles, turn to face the o
 
 ### The car radio
 
-Cars, trucks, buses and aircraft have a radio that plays real stations, live. Press **/** to turn it on or off, and **,** or **.** to change stations. By touch, use the power button and arrows on the radio's panel, or pick any station from **⋯ → Radio**; on a gamepad, open **More → Radio**. The panel shows the station, and the song too on KEXP, BFF.fm and TruckersFM. Your station goes with you from vehicle to vehicle. **Radio volume** is in Settings.
+Cars, trucks, buses, motorcycles, boats, aircraft, the snowmobile and the tractor have a radio that plays real stations, live. Press **/** to turn it on or off, and **,** or **.** to change stations. By touch, use the power button and arrows on the radio's panel, or pick any station from **⋯ → Radio**; on a gamepad, open **More → Radio**. The panel shows the station, and the song too on KEXP, BFF.fm and TruckersFM. Your station goes with you from vehicle to vehicle. **Radio volume** is in Settings.
 
 On the dial: [Radio Sausalito](https://radiosausalito.org), [KWMR](https://kwmr.org), [KCSM](https://kcsm.org), [BFF.fm](https://bff.fm), [KALW](https://www.kalw.org), [KEXP](https://www.kexp.org), [KPFA](https://kpfa.org), [KQED](https://www.kqed.org), [TruckersFM](https://www.truckers.fm) and [OOC Radio](https://oocradio.com). It needs the internet, and what's on is up to the station: there can be ads or strong language.
 

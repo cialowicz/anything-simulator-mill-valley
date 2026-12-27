@@ -1,7 +1,7 @@
 // The car radio's stations and sets (specs/89-car-radio.md): what's on, and which
 // vehicles have one. Yours alone, never sent to other players. src/audio/radio-stream.ts plays it.
 import { saveKeys } from './saves';
-import type { CarStyle, VehicleSpec } from './vehicles';
+import type { VehicleSpec } from './vehicles';
 
 export interface Station {
   id: string;
@@ -44,11 +44,9 @@ export const stations: readonly Station[] = [
   { id: 'ooc', name: 'OOC Radio', about: 'Hits, for gamers', url: 'https://radio.oocradio.com/', loudness: -7.9 },
 ];
 
-const without: readonly CarStyle[] = ['tank', 'tractor', 'snowmobile'];
-
-/** Whether it has a radio: anything on four wheels or more with a dashboard, and every aircraft but the hang glider. */
+/** Whether it has a radio: all but the hang glider, the pedal bikes, the Formula cars and the tank. */
 export const hasRadio = (spec: VehicleSpec | undefined) =>
-  spec?.kind === 'plane' ? spec.style !== 'glider' : spec?.kind === 'car' && !spec.bike && !spec.formula && !without.includes(spec.style);
+  spec?.kind === 'car' ? spec.bike !== 'bicycle' && !spec.formula && spec.style !== 'tank' : spec !== undefined && spec.style !== 'glider';
 
 /** Your radio: one that goes with you, whichever vehicle you're in. */
 export class CarRadio {
